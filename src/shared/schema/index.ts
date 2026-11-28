@@ -1,0 +1,32 @@
+export { normalizeDocument } from "./normalize.js";
+export { validateDocument, validateFragment } from "./validate.js";
+export { serializeFragment } from "./serialize.js";
+export {
+  collectFootnoteReferences,
+  findFootnotesSection,
+  renumberFootnotes,
+  validateFootnotes,
+} from "./footnotes.js";
+export { normalizeStyleAttribute, parseStyleAttribute } from "./style.js";
+export {
+  DOCUMENT_HEADER,
+  findArticle,
+  parseDocumentFragment,
+} from "./parse.js";
+export {
+  ALLOWED_STYLE_PROPERTIES,
+  BLOCK_KEYS,
+  CALLOUT_KINDS,
+  HIGHLIGHT_COLORS,
+  IMAGE_ID_PATTERN,
+  INLINE_KEYS,
+  NOTE_ID_PATTERN,
+} from "./whitelist.js";
+export type {
+  ChildPolicy,
+  ElementRule,
+  NormalizeResult,
+  ValidationResult,
+  Violation,
+  ViolationKind,
+} from "./types.js";

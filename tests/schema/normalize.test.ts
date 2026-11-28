@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { DOCUMENT_HEADER, normalizeDocument, validateDocument } from "@shared/schema/index.js";
+import { FULL_DOCUMENT, documentWith } from "./fixtures.js";
+
+function normalizeOrThrow(html: string): string {
+  const result = normalizeDocument(html);
+  if (!result.ok) {
+    throw new Error(`정규화 실패: ${JSON.stringify(result.violations, null, 2)}`);
+  }
+  return result.html;
+}
+
+describe("정규 직렬화", () => {
+  it("모든 허용 요소를 쓴 문서를 통과시킨다", () => {
+    expect(normalizeDocument(FULL_DOCUMENT).ok).toBe(true);
+  });
+
+  it("두 번 직렬화하면 바이트가 동일하다", () => {
+    const once = normalizeOrThrow(FULL_DOCUMENT);
+    const twice = normalizeOrThrow(once);
+    expect(twice).toBe(once);
+  });
+
+  it("세 번째도 동일하다", () => {
+    const once = normalizeOrThrow(FULL_DOCUMENT);
+    expect(normalizeOrThrow(normalizeOrThrow(once))).toBe(once);
+  });
+
+  it("정규화 결과는 다시 검증을 통과한다", () => {
+    expect(validateDocument(normalizeOrThrow(FULL_DOCUMENT)).ok).toBe(true);
+  });
+
+  it("헤더를 항상 선두에 붙인다", () => {
+    const output = normalizeOrThrow(documentWith("<p>본문</p>"));
+    expect(output.startsWith(`${DOCUMENT_HEADER}\n`)).toBe(true);
+  });
+
+  it("헤더가 없던 입력에도 헤더가 붙고, 두 번째 정규화에서 중복되지 않는다", () => {
+    const once = normalizeOrThrow(documentWith("<p>본문</p>"));
+    const twice = normalizeOrThrow(once);
+    expect(twice).toBe(once);
+    expect(twice.split(DOCUMENT_HEADER).length - 1).toBe(1);
+  });
+
+  it("속성 순서를 규칙 순서로 고정한다", () => {
+    const shuffled = `<article data-updated="2026-11-28T11:00:00+09:00" data-id="${"n_000000000000"}" data-created="2026-11-28T10:12:00+09:00"><h1>제목</h1><p>본문</p></article>`;
+    expect(normalizeOrThrow(shuffled)).toContain(
+      '<article data-id="n_000000000000" data-created="2026-11-28T10:12:00+09:00" data-updated="2026-11-28T11:00:00+09:00">',
+    );
+  });
+
+  it("스타일 선언 순서와 간격을 고정한다", () => {
+    const html = documentWith(
+      '<p><span style="font-size:14px;color:#c00000">주의</span></p>',
+    );
+    expect(normalizeOrThrow(html)).toContain(
+      '<span style="color: #c00000; font-size: 14px">주의</span>',
+    );
+  });
+
+  it("들여쓰기가 달라도 같은 결과로 모인다", () => {
+    const compact = `<article data-id="n_000000000000"><h1>제목</h1><ul><li>하나</li><li>둘</li></ul></article>`;
+    const spread = `<article data-id="n_000000000000">
+        <h1>제목</h1>
+        <ul>
+              <li>하나</li>
+              <li>둘</li>
+        </ul>
+      </article>`;
+    expect(normalizeOrThrow(spread)).toBe(normalizeOrThrow(compact));
+  });
+
+  it("인라인 사이의 공백을 지우지 않는다", () => {
+    const html = documentWith("<p><strong>가</strong> <em>나</em></p>");
+    expect(normalizeOrThrow(html)).toContain("<strong>가</strong> <em>나</em>");
+  });
+
+  it("코드블록 내부 공백과 줄바꿈을 그대로 보존한다", () => {
+    const code = "if (0 === x) {\n    return;\n}";
+    const html = documentWith(`<pre><code data-lang="c">${code}</code></pre>`);
+    const output = normalizeOrThrow(html);
+    expect(output).toContain(code);
+    expect(normalizeOrThrow(output)).toBe(output);
+  });
+
+  it("특수문자를 이스케이프하고 왕복에도 변하지 않는다", () => {
+    const html = documentWith("<p>a &amp; b &lt; c</p>");
+    const output = normalizeOrThrow(html);
+    expect(output).toContain("a &amp; b &lt; c");
+    expect(normalizeOrThrow(output)).toBe(output);
+  });
+
+  it("중첩 목록이 있는 li 를 안정적으로 직렬화한다", () => {
+    const html = documentWith("<ul><li>부모<ul><li>자식</li></ul></li></ul>");
+    const output = normalizeOrThrow(html);
+    expect(output).toContain("<li>부모");
+    expect(normalizeOrThrow(output)).toBe(output);
+  });
+});
