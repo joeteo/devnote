@@ -10,9 +10,12 @@ let mainWindow: BrowserWindow | null = null;
 let vault: VaultSession | null = null;
 let disposeBridge: (() => void) | null = null;
 
-/** M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다. */
+/**
+ * M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다.
+ * 개발 중에는 DEVNOTE_VAULT 로 시험용 Vault 를 가리킨다.
+ */
 function defaultVaultRoot(): string {
-  return join(app.getPath("documents"), "DevNote");
+  return process.env["DEVNOTE_VAULT"] ?? join(app.getPath("documents"), "DevNote");
 }
 
 function createMainWindow(): BrowserWindow {
@@ -37,7 +40,7 @@ function createMainWindow(): BrowserWindow {
   });
 
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
-  if (undefined === devServerUrl) {
+  if (devServerUrl === undefined) {
     void window.loadFile(join(currentDirectory, "../renderer/index.html"));
   } else {
     void window.loadURL(devServerUrl);
@@ -53,17 +56,17 @@ void app.whenReady().then(async () => {
   mainWindow = createMainWindow();
 
   app.on("activate", () => {
-    if (0 === BrowserWindow.getAllWindows().length) mainWindow = createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow();
   });
 });
 
 app.on("window-all-closed", () => {
-  if ("darwin" !== process.platform) app.quit();
+  if (process.platform !== "darwin") app.quit();
 });
 
 // 대기 중인 자동 커밋을 흘려보내고 워처를 닫는다.
 app.on("before-quit", (event) => {
-  if (null === vault) return;
+  if (vault === null) return;
 
   const closing = vault;
   vault = null;

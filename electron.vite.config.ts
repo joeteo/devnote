@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
 const sharedAlias = {
@@ -19,6 +20,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, "src/renderer"),
+    plugins: [react()],
     resolve: { alias: sharedAlias },
     build: {
       rollupOptions: { input: resolve(__dirname, "src/renderer/index.html") },

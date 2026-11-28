@@ -1,0 +1,396 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type Modifier,
+} from "@dnd-kit/core";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { FolderPlus, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useShallow } from "zustand/react/shallow";
+import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { selectOnly, toggleKey } from "./selection.js";
+import * as actions from "./tree-actions.js";
+import { TreeContextMenu, type TreeMenuItem } from "./TreeContextMenu.js";
+import {
+  buildRows,
+  categoryKey,
+  containingCategoryPath,
+  deepestLevel,
+  keyOf,
+  notesToMove,
+  parentPathOf,
+  type TreeKey,
+  type TreeRow,
+} from "./tree-model.js";
+import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
+import { useTreeStore } from "./tree-store.js";
+import { useTreeSync } from "./useTreeSync.js";
+import "./tree.css";
+
+const ROOT_DROP_ID = "tree-root";
+/** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
+const HOVER_EXPAND_MS = 700;
+/** 가장 깊은 행에서도 이름이 이만큼은 보이도록 가로 스크롤 폭을 잡는다. */
+const MIN_LABEL_WIDTH = 200;
+
+/** 겹친 드롭 영역 중 가장 작은 것(가장 안쪽 행)을 고른다. 트리 전체가 루트 드롭 영역이다. */
+const innermostDroppable: CollisionDetection = (args) => {
+  const areaOf = (id: string | number): number => {
+    const rect = args.droppableRects.get(id);
+    return rect === undefined ? Number.POSITIVE_INFINITY : rect.width * rect.height;
+  };
+  return [...pointerWithin(args)].sort((left, right) => areaOf(left.id) - areaOf(right.id));
+};
+
+/** 끌기 표시를 커서 오른쪽 아래에 붙인다. 놓을 자리의 이름을 가리지 않는다. */
+const CURSOR_OFFSET = 14;
+const followCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  if (activatorEvent === null || draggingNodeRect === null || !("clientX" in activatorEvent)) return transform;
+  const pointer = activatorEvent as PointerEvent;
+  return {
+    ...transform,
+    x: transform.x + pointer.clientX - draggingNodeRect.left + CURSOR_OFFSET,
+    y: transform.y + pointer.clientY - draggingNodeRect.top + CURSOR_OFFSET,
+  };
+};
+
+interface MenuState {
+  readonly x: number;
+  readonly y: number;
+  readonly target: TreeNode | null;
+}
+
+function selectedNotes(index: ReadonlyMap<TreeKey, TreeNode>, keys: ReadonlySet<TreeKey>): readonly TreeNoteNode[] {
+  return [...keys]
+    .map((key) => index.get(key))
+    .filter((node): node is TreeNoteNode => node !== undefined && node.kind === "note");
+}
+
+function rowIdOf(position: number | undefined): string | undefined {
+  return position === undefined ? undefined : `tree-row-${position}`;
+}
+
+export function CategoryTree() {
+  useTreeSync();
+  const { root, index, loadError, expanded, selection, editing } = useTreeStore(
+    useShallow((state) => ({
+      root: state.root,
+      index: state.index,
+      loadError: state.loadError,
+      expanded: state.expanded,
+      selection: state.selection,
+      editing: state.editing,
+    })),
+  );
+  const store = useTreeStore.getState;
+
+  const rows = useMemo(() => (root === null ? [] : buildRows(root, expanded, editing)), [root, expanded, editing]);
+  const rowIndexByKey = useMemo(() => new Map(rows.map((row, position) => [row.key, position])), [rows]);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+  });
+
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [draggedKey, setDraggedKey] = useState<TreeKey | null>(null);
+  const [dropPath, setDropPath] = useState<string | null>(null);
+  const hoverExpandTimer = useRef<number | undefined>(undefined);
+
+  const rootDroppable = useDroppable({ id: ROOT_DROP_ID, data: { targetPath: "" } satisfies DropPayload });
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+
+  const focusNode = selection.focus === null ? null : (index.get(selection.focus) ?? null);
+
+  const startCreate = useCallback(
+    (kind: "createNote" | "createCategory", parentPath?: string) => {
+      const current = store();
+      const focus = current.selection.focus === null ? undefined : current.index.get(current.selection.focus);
+      const parent = parentPath ?? (focus === undefined ? "" : containingCategoryPath(focus));
+      if (parent !== "") current.reveal(parent);
+      current.beginEdit({ kind, parentPath: parent });
+    },
+    [store],
+  );
+
+  const startRename = (node: TreeNode): void => {
+    store().beginEdit({ kind: "rename", key: keyOf(node) });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (!event.ctrlKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== "n") return;
+      event.preventDefault();
+      startCreate("createNote");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [startCreate]);
+
+  const focusRow = (row: TreeRow | undefined): void => {
+    if (row === undefined || row.type !== "node") return;
+    store().setSelection(selectOnly(row.key));
+    const position = rowIndexByKey.get(row.key);
+    if (position !== undefined) virtualizer.scrollToIndex(position);
+  };
+
+  const onRowClick = (row: TreeRow, event: MouseEvent): void => {
+    if (row.type !== "node") return;
+    treeRef.current?.focus();
+    if (event.ctrlKey || event.metaKey) {
+      store().setSelection(toggleKey(selection, row.key));
+      return;
+    }
+    store().setSelection(selectOnly(row.key));
+    if (row.node.kind === "category") store().toggleExpanded(row.node.path);
+    else actions.openNote(row.node);
+  };
+
+  const openMenu = (event: MouseEvent, target: TreeNode | null): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (target !== null && !selection.keys.has(keyOf(target))) store().setSelection(selectOnly(keyOf(target)));
+    setMenu({ x: event.clientX, y: event.clientY, target });
+  };
+
+  const menuItems = (target: TreeNode | null): readonly TreeMenuItem[] => {
+    if (target === null || target.kind === "category") {
+      const parentPath = target === null ? "" : target.path;
+      const items: TreeMenuItem[] = [
+        { label: "새 노트", shortcut: "Ctrl N", run: () => startCreate("createNote", parentPath) },
+        { label: "새 카테고리", run: () => startCreate("createCategory", parentPath) },
+      ];
+      if (target !== null) items.push({ label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) });
+      return items;
+    }
+
+    const notes = selection.keys.has(keyOf(target)) ? selectedNotes(index, selection.keys) : [target];
+    return [
+      { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
+      {
+        label: notes.length > 1 ? `노트 ${notes.length}개 휴지통으로` : "휴지통으로",
+        shortcut: "Delete",
+        run: () => void actions.trashNotes(notes),
+      },
+    ];
+  };
+
+  /** 입력 칸이 사라지면 포커스가 body 로 빠진다. 키보드 조작이 이어지도록 트리로 되돌린다. */
+  const finishEdit = (): void => {
+    store().endEdit();
+    treeRef.current?.focus();
+  };
+
+  const commitName = (row: TreeRow, value: string): void => {
+    const current = editing;
+    finishEdit();
+    if (current === null) return;
+    if (current.kind === "createNote") void actions.createNote(current.parentPath, value);
+    else if (current.kind === "createCategory") void actions.createCategory(current.parentPath, value);
+    else if (row.type === "node" && value !== row.node.title) {
+      if (row.node.kind === "note") void actions.renameNote(row.node, value);
+      else void actions.renameCategory(row.node, value);
+    }
+  };
+
+  const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (editing !== null) return;
+    const position = selection.focus === null ? -1 : (rowIndexByKey.get(selection.focus) ?? -1);
+    const current = rows[position];
+
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        focusRow(rows[position + 1]);
+        return;
+      case "ArrowUp":
+        event.preventDefault();
+        focusRow(rows[Math.max(0, position - 1)]);
+        return;
+      case "ArrowRight": {
+        if (current?.type !== "node" || current.node.kind !== "category") return;
+        event.preventDefault();
+        if (!expanded.has(current.node.path)) {
+          store().setExpanded(current.node.path, true);
+          return;
+        }
+        const next = rows[position + 1];
+        if (next !== undefined && next.level === current.level + 1) focusRow(next);
+        return;
+      }
+      case "ArrowLeft": {
+        if (current?.type !== "node") return;
+        event.preventDefault();
+        if (current.node.kind === "category" && expanded.has(current.node.path)) {
+          store().setExpanded(current.node.path, false);
+          return;
+        }
+        const parentPath = current.node.kind === "category" ? parentPathOf(current.node.path) : current.node.categoryPath;
+        const parentPosition = rowIndexByKey.get(categoryKey(parentPath));
+        if (parentPath !== "" && parentPosition !== undefined) focusRow(rows[parentPosition]);
+        return;
+      }
+      case "Enter":
+        if (current?.type !== "node") return;
+        event.preventDefault();
+        if (current.node.kind === "category") store().toggleExpanded(current.node.path);
+        else actions.openNote(current.node);
+        return;
+      case "F2":
+        if (focusNode === null) return;
+        event.preventDefault();
+        startRename(focusNode);
+        return;
+      case "Delete": {
+        const notes = selectedNotes(index, selection.keys);
+        if (notes.length === 0) return;
+        event.preventDefault();
+        void actions.trashNotes(notes);
+        return;
+      }
+    }
+  };
+
+  const clearHoverExpand = (): void => {
+    window.clearTimeout(hoverExpandTimer.current);
+    hoverExpandTimer.current = undefined;
+  };
+
+  const onDragStart = (event: DragStartEvent): void => {
+    setMenu(null);
+    setDraggedKey(String(event.active.id));
+  };
+
+  const onDragOver = (event: DragOverEvent): void => {
+    clearHoverExpand();
+    const payload = event.over?.data.current as DropPayload | undefined;
+    setDropPath(payload?.targetPath ?? null);
+
+    const overNode = event.over === null ? undefined : index.get(String(event.over.id));
+    if (overNode?.kind === "category" && !expanded.has(overNode.path)) {
+      const path = overNode.path;
+      hoverExpandTimer.current = window.setTimeout(() => store().setExpanded(path, true), HOVER_EXPAND_MS);
+    }
+  };
+
+  const finishDrag = (): void => {
+    clearHoverExpand();
+    setDraggedKey(null);
+    setDropPath(null);
+  };
+
+  const onDragEnd = (event: DragEndEvent): void => {
+    const payload = event.over?.data.current as DropPayload | undefined;
+    finishDrag();
+    if (payload === undefined) return;
+    const notes = notesToMove(index, selection.keys, String(event.active.id), payload.targetPath);
+    void actions.moveNotes(notes, payload.targetPath);
+  };
+
+  const draggedCount =
+    draggedKey === null ? 0 : selection.keys.has(draggedKey) ? selectedNotes(index, selection.keys).length : 1;
+  const draggedTitle = draggedKey === null ? "" : (index.get(draggedKey)?.title ?? "");
+  const contentWidth = `max(100%, ${BASE_INDENT + deepestLevel(rows) * INDENT_PER_LEVEL + CHEVRON_SPACE + MIN_LABEL_WIDTH}px)`;
+
+  const setScrollRef = (element: HTMLDivElement | null): void => {
+    scrollRef.current = element;
+    rootDroppable.setNodeRef(element);
+  };
+
+  return (
+    <nav className="tree-panel" aria-label="카테고리">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={innermostDroppable}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={finishDrag}
+      >
+        <div
+          ref={setScrollRef}
+          className={dropPath === "" ? "tree-scroll drop-target" : "tree-scroll"}
+          onContextMenu={(event) => openMenu(event, null)}
+        >
+          {loadError !== null && <p className="tree-message error">트리를 읽지 못했다: {loadError}</p>}
+          {root !== null && rows.length === 0 && (
+            <p className="tree-message">노트가 없다. 아래 버튼으로 새 노트나 카테고리를 만든다.</p>
+          )}
+          <div
+            ref={treeRef}
+            role="tree"
+            aria-label="카테고리 트리"
+            aria-multiselectable
+            aria-activedescendant={selection.focus === null ? undefined : rowIdOf(rowIndexByKey.get(selection.focus))}
+            tabIndex={0}
+            className="tree"
+            style={{ height: virtualizer.getTotalSize(), width: contentWidth }}
+            onKeyDown={onTreeKeyDown}
+          >
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index];
+              if (row === undefined) return null;
+              const category = row.type === "node" && row.node.kind === "category" ? row.node : null;
+              return (
+                <TreeRowView
+                  key={row.key}
+                  row={row}
+                  rowId={rowIdOf(item.index) ?? ""}
+                  top={item.start}
+                  expanded={category !== null && expanded.has(category.path)}
+                  selected={selection.keys.has(row.key)}
+                  focused={selection.focus === row.key}
+                  dropTarget={category !== null && dropPath !== null && dropPath !== "" && category.path === dropPath}
+                  renaming={editing?.kind === "rename" && editing.key === row.key}
+                  onClick={(event) => onRowClick(row, event)}
+                  onContextMenu={(event) => openMenu(event, row.type === "node" ? row.node : null)}
+                  onCommitName={(value) => commitName(row, value)}
+                  onCancelEdit={finishEdit}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <DragOverlay dropAnimation={null} modifiers={[followCursor]}>
+          {draggedKey !== null && (
+            <div className="tree-drag-chip">{draggedCount > 1 ? `노트 ${draggedCount}개` : draggedTitle}</div>
+          )}
+        </DragOverlay>
+      </DndContext>
+
+      <div className="tree-footer">
+        <button type="button" className="tree-new-note" onClick={() => startCreate("createNote")}>
+          <Plus size={13} aria-hidden />
+          <span>새 노트</span>
+          <kbd>Ctrl N</kbd>
+        </button>
+        <button
+          type="button"
+          className="tree-new-category"
+          aria-label="새 카테고리"
+          title="새 카테고리"
+          onClick={() => startCreate("createCategory")}
+        >
+          <FolderPlus size={15} aria-hidden />
+        </button>
+      </div>
+
+      {menu !== null && (
+        <TreeContextMenu x={menu.x} y={menu.y} items={menuItems(menu.target)} onClose={() => setMenu(null)} />
+      )}
+    </nav>
+  );
+}

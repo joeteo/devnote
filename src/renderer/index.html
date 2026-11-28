@@ -4,55 +4,12 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     />
     <title>DevNote</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        --surface: #ffffff;
-        --text: #1a1a1a;
-        --muted: #6b7280;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --surface: #18181b;
-          --text: #f4f4f5;
-          --muted: #a1a1aa;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        background: var(--surface);
-        color: var(--text);
-        font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
-      }
-      .placeholder {
-        text-align: center;
-      }
-      .placeholder h1 {
-        margin: 0 0 0.25rem;
-        font-size: 1.5rem;
-        font-weight: 600;
-      }
-      .placeholder p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.875rem;
-      }
-    </style>
   </head>
   <body>
-    <div class="placeholder">
-      <h1>DevNote</h1>
-      <p>M0 — 스키마 기반</p>
-    </div>
-    <script type="module" src="./main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>

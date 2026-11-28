@@ -1,0 +1,117 @@
+import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import type { CSSProperties, MouseEvent } from "react";
+import { TreeNameInput } from "./TreeNameInput.js";
+import type { TreeRow } from "./tree-model.js";
+
+export const ROW_HEIGHT = 28;
+export const BASE_INDENT = 8;
+export const INDENT_PER_LEVEL = 12;
+/** 카테고리 화살표 폭만큼 노트 이름을 밀어 같은 레벨의 이름 시작점을 맞춘다. */
+export const CHEVRON_SPACE = 16;
+
+export interface DropPayload {
+  readonly targetPath: string;
+}
+
+export interface TreeRowViewProps {
+  readonly row: TreeRow;
+  readonly rowId: string;
+  readonly top: number;
+  readonly expanded: boolean;
+  readonly selected: boolean;
+  readonly focused: boolean;
+  readonly dropTarget: boolean;
+  readonly renaming: boolean;
+  readonly onClick: (event: MouseEvent) => void;
+  readonly onContextMenu: (event: MouseEvent) => void;
+  readonly onCommitName: (value: string) => void;
+  readonly onCancelEdit: () => void;
+}
+
+function indentOf(level: number, isCategory: boolean): number {
+  return BASE_INDENT + level * INDENT_PER_LEVEL + (isCategory ? 0 : CHEVRON_SPACE);
+}
+
+export function TreeRowView(props: TreeRowViewProps) {
+  const { row } = props;
+  const style: CSSProperties = { top: props.top, height: ROW_HEIGHT };
+
+  if (row.type === "draft") {
+    return (
+      <div className="tree-row draft" style={{ ...style, paddingLeft: indentOf(row.level, false) }}>
+        <TreeNameInput
+          initialValue=""
+          label={row.kind === "note" ? "새 노트 제목" : "새 카테고리 이름"}
+          onCommit={props.onCommitName}
+          onCancel={props.onCancelEdit}
+        />
+      </div>
+    );
+  }
+
+  return <TreeNodeRow {...props} nodeRow={row} style={style} />;
+}
+
+interface TreeNodeRowProps extends TreeRowViewProps {
+  readonly nodeRow: Extract<TreeRow, { type: "node" }>;
+  readonly style: CSSProperties;
+}
+
+function TreeNodeRow(props: TreeNodeRowProps) {
+  const { nodeRow, style } = props;
+  const node = nodeRow.node;
+  const isCategory = node.kind === "category";
+  const targetPath = node.kind === "category" ? node.path : node.categoryPath;
+
+  const draggable = useDraggable({ id: nodeRow.key, disabled: isCategory || props.renaming });
+  const droppable = useDroppable({ id: nodeRow.key, data: { targetPath } satisfies DropPayload });
+
+  const setRef = (element: HTMLDivElement | null): void => {
+    draggable.setNodeRef(element);
+    droppable.setNodeRef(element);
+  };
+
+  const classes = ["tree-row", isCategory ? "category" : "note"];
+  if (props.selected) classes.push("selected");
+  if (props.focused) classes.push("focused");
+  if (props.dropTarget) classes.push("drop-target");
+  if (draggable.isDragging) classes.push("dragging");
+
+  return (
+    <div
+      ref={setRef}
+      {...draggable.attributes}
+      {...draggable.listeners}
+      id={props.rowId}
+      role="treeitem"
+      tabIndex={-1}
+      aria-level={nodeRow.level + 1}
+      aria-selected={props.selected}
+      aria-expanded={isCategory ? props.expanded : undefined}
+      className={classes.join(" ")}
+      style={{ ...style, paddingLeft: indentOf(nodeRow.level, isCategory) }}
+      onClick={props.onClick}
+      onContextMenu={props.onContextMenu}
+    >
+      {isCategory && (
+        <span className="tree-chevron" aria-hidden>
+          {props.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        </span>
+      )}
+      {props.renaming ? (
+        <TreeNameInput
+          initialValue={node.title}
+          label="새 이름"
+          onCommit={props.onCommitName}
+          onCancel={props.onCancelEdit}
+        />
+      ) : (
+        <span className="tree-label" title={node.title}>
+          {node.title}
+        </span>
+      )}
+      {node.kind === "category" && !props.renaming && <span className="tree-count">{node.noteCount}</span>}
+    </div>
+  );
+}
