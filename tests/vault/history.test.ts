@@ -1,0 +1,126 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  createHistory,
+  createNote,
+  ensureCategory,
+  ensureRepository,
+  layoutOf,
+  listCommits,
+  type VaultLayout,
+} from "@main/vault/index.js";
+
+const NOW = "2026-11-28T10:00:00.000Z";
+
+let root: string;
+let layout: VaultLayout;
+
+/** Vault 루트 기준 노트 경로. isomorphic-git 은 `/` 구분자를 쓴다. */
+function notePath(categoryPath: string, fileName: string): string {
+  return `notes/${categoryPath}/${fileName}`;
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "devnote-history-"));
+  layout = layoutOf(root);
+  await ensureRepository(layout);
+  await ensureCategory(layout, "개발환경-구축", "개발환경 구축");
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+describe("저장소 초기화", () => {
+  it("git 저장소와 .gitignore 를 만든다", async () => {
+    const ignore = await readFile(join(root, ".gitignore"), "utf8");
+    expect(ignore).toContain(".index/");
+    expect(ignore).toContain("composite.png");
+  });
+
+  it("두 번 불러도 안전하다", async () => {
+    await ensureRepository(layout);
+    expect(await listCommits(layout)).toEqual([]);
+  });
+});
+
+describe("자동 커밋", () => {
+  it("사람이 쓴 변경은 편집 접두사를 붙인다", async () => {
+    const { outcome } = await createNote(layout, "개발환경-구축", "WSL2 세팅", NOW);
+    if (!outcome.ok) throw new Error("노트 생성 실패");
+
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("WSL2 세팅", "user", [notePath("개발환경-구축", outcome.record.fileName)]);
+    await history.flush();
+
+    const commits = await listCommits(layout);
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.message).toBe("편집: WSL2 세팅");
+    expect(commits[0]?.author).toBe("user");
+  });
+
+  it("AI 가 쓴 변경은 AI 접두사를 붙인다", async () => {
+    const { outcome } = await createNote(layout, "개발환경-구축", "AI 노트", NOW);
+    if (!outcome.ok) throw new Error("노트 생성 실패");
+
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("write_note AI 노트", "ai", [
+      notePath("개발환경-구축", outcome.record.fileName),
+    ]);
+    await history.flush();
+
+    const commits = await listCommits(layout);
+    expect(commits[0]?.message).toBe("AI: write_note AI 노트");
+    expect(commits[0]?.author).toBe("ai");
+  });
+
+  it("여러 건을 한 커밋으로 묶는다", async () => {
+    const first = await createNote(layout, "개발환경-구축", "하나", NOW);
+    const second = await createNote(layout, "개발환경-구축", "둘", NOW);
+    if (!first.outcome.ok || !second.outcome.ok) throw new Error("노트 생성 실패");
+
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("하나", "user", [notePath("개발환경-구축", first.outcome.record.fileName)]);
+    history.record("둘", "user", [notePath("개발환경-구축", second.outcome.record.fileName)]);
+    await history.flush();
+
+    const commits = await listCommits(layout);
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.message).toBe("편집: 하나 외 1건");
+  });
+
+  it("사람과 AI 의 변경을 한 커밋에 섞지 않는다", async () => {
+    const byUser = await createNote(layout, "개발환경-구축", "사람", NOW);
+    const byAi = await createNote(layout, "개발환경-구축", "에이아이", NOW);
+    if (!byUser.outcome.ok || !byAi.outcome.ok) throw new Error("노트 생성 실패");
+
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("사람", "user", [notePath("개발환경-구축", byUser.outcome.record.fileName)]);
+    history.record("에이아이", "ai", [notePath("개발환경-구축", byAi.outcome.record.fileName)]);
+    await history.flush();
+
+    const commits = await listCommits(layout);
+    expect(commits).toHaveLength(2);
+    expect(commits.map((commit) => commit.author)).toEqual(["ai", "user"]);
+  });
+
+  it("바뀐 파일이 없으면 커밋하지 않는다", async () => {
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("변경 없음", "user", []);
+    await history.flush();
+    expect(await listCommits(layout)).toEqual([]);
+  });
+
+  it("파생물은 추적하지 않는다", async () => {
+    await mkdir(join(root, ".index"), { recursive: true });
+    await writeFile(join(root, ".index", "search.sqlite"), "x", "utf8");
+
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("인덱스만 생성", "user", [".index/search.sqlite"]);
+    await history.flush();
+
+    expect(await listCommits(layout)).toEqual([]);
+  });
+});

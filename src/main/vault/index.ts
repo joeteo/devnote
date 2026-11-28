@@ -33,6 +33,17 @@ export {
 } from "./category-store.js";
 
 export {
+  authorOfMessage,
+  createHistory,
+  ensureRepository,
+  listCommits,
+  type ChangeAuthor,
+  type CommitRecord,
+  type HistoryOptions,
+  type VaultHistory,
+} from "./history.js";
+
+export {
   breadcrumbOf,
   buildTree,
   indexNotesById,
