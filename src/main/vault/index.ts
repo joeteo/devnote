@@ -33,6 +33,23 @@ export {
 } from "./category-store.js";
 
 export {
+  breadcrumbOf,
+  buildTree,
+  indexNotesById,
+  type TreeCategory,
+  type TreeEntry,
+  type TreeNote,
+} from "./tree.js";
+
+export {
+  watchVault,
+  type VaultChange,
+  type VaultChangeKind,
+  type VaultWatcher,
+  type VaultWatcherOptions,
+} from "./watcher.js";
+
+export {
   createNote,
   moveNote,
   readNoteHtml,

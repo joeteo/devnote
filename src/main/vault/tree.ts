@@ -1,0 +1,137 @@
+import { readDocumentMeta } from "@shared/schema/index.js";
+import { joinCategoryPath, splitCategoryPath, type NoteId } from "@shared/vault-model/index.js";
+import { listCategoryChildren, readCategoryMeta } from "./category-store.js";
+import { segmentOfNoteFileName, type VaultLayout } from "./layout.js";
+import { readNoteHtml } from "./note-store.js";
+
+export interface TreeNote {
+  readonly kind: "note";
+  readonly id: NoteId;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+  readonly updated: string | null;
+}
+
+export interface TreeCategory {
+  readonly kind: "category";
+  /** 루트는 빈 문자열이다. */
+  readonly path: string;
+  readonly title: string;
+  readonly depth: number;
+  readonly children: readonly TreeEntry[];
+  /** 하위 카테고리까지 합친 노트 수. */
+  readonly noteCount: number;
+}
+
+export type TreeEntry = TreeCategory | TreeNote;
+
+const ROOT_TITLE = "전체";
+
+/**
+ * Vault 를 통째로 읽어 트리를 만든다.
+ * 노트 메타를 얻으려면 파일을 열어야 하므로 노트 수에 비례해 느려진다.
+ * M4 의 검색 인덱스가 생기면 그쪽을 캐시로 쓴다.
+ */
+export async function buildTree(layout: VaultLayout): Promise<TreeCategory> {
+  return buildCategory(layout, "", 0);
+}
+
+async function buildCategory(
+  layout: VaultLayout,
+  categoryPath: string,
+  depth: number,
+): Promise<TreeCategory> {
+  const [meta, children] = await Promise.all([
+    readCategoryMeta(layout, categoryPath),
+    listCategoryChildren(layout, categoryPath),
+  ]);
+
+  const subCategories = await Promise.all(
+    children.categories.map((segment) =>
+      buildCategory(layout, appendSegment(categoryPath, segment), depth + 1),
+    ),
+  );
+
+  const notes = await Promise.all(
+    children.notes.map((fileName) => buildNote(layout, categoryPath, fileName)),
+  );
+  const presentNotes = notes.filter((note): note is TreeNote => null !== note);
+
+  const noteCount =
+    presentNotes.length +
+    subCategories.reduce((total, category) => total + category.noteCount, 0);
+
+  return {
+    kind: "category",
+    path: categoryPath,
+    title: "" === categoryPath ? ROOT_TITLE : meta.title,
+    depth,
+    children: [...subCategories, ...presentNotes],
+    noteCount,
+  };
+}
+
+async function buildNote(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+): Promise<TreeNote | null> {
+  let html: string;
+  try {
+    html = await readNoteHtml(layout, categoryPath, fileName);
+  } catch {
+    return null;
+  }
+
+  const meta = readDocumentMeta(html);
+  if (null === meta) return null;
+
+  return {
+    kind: "note",
+    id: meta.id as NoteId,
+    title: "" === meta.title ? segmentOfNoteFileName(fileName) : meta.title,
+    categoryPath,
+    fileName,
+    updated: meta.updated,
+  };
+}
+
+function appendSegment(categoryPath: string, segment: string): string {
+  return joinCategoryPath([...splitCategoryPath(categoryPath), segment]);
+}
+
+/** 트리를 훑어 노트 ID 로 위치를 찾는 표를 만든다. note:// 링크 해석에 쓴다. */
+export function indexNotesById(root: TreeCategory): ReadonlyMap<NoteId, TreeNote> {
+  const index = new Map<NoteId, TreeNote>();
+
+  const walk = (category: TreeCategory): void => {
+    for (const child of category.children) {
+      if ("category" === child.kind) walk(child);
+      else index.set(child.id, child);
+    }
+  };
+
+  walk(root);
+  return index;
+}
+
+/** 카테고리 경로를 표시명 배열로 바꾼다. 브레드크럼에 쓴다. */
+export function breadcrumbOf(root: TreeCategory, categoryPath: string): readonly TreeCategory[] {
+  const segments = splitCategoryPath(categoryPath);
+  const trail: TreeCategory[] = [];
+
+  let current = root;
+  let accumulated = "";
+  for (const segment of segments) {
+    accumulated = appendSegment(accumulated, segment);
+    const next = current.children.find(
+      (child): child is TreeCategory =>
+        "category" === child.kind && child.path === accumulated,
+    );
+    if (undefined === next) break;
+    trail.push(next);
+    current = next;
+  }
+  return trail;
+}
