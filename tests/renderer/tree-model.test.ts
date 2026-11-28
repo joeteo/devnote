@@ -3,6 +3,7 @@ import type { TreeCategoryNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import {
   ancestorPaths,
   buildRows,
+  categoryTrail,
   categoryKey,
   deepestLevel,
   findNoteById,
@@ -84,6 +85,11 @@ describe("경로 도우미", () => {
   it("부모 경로를 구한다", () => {
     expect(parentPathOf("a/b/c")).toBe("a/b");
     expect(parentPathOf("a")).toBe("");
+  });
+
+  it("노트가 든 카테고리까지의 경로를 위에서부터 준다", () => {
+    expect(categoryTrail(indexByKey(tree), "dev/wsl").map((category) => category.path)).toEqual(["dev", "dev/wsl"]);
+    expect(categoryTrail(indexByKey(tree), "")).toEqual([]);
   });
 
   it("ID 로 노트를 찾는다. 이동해도 ID 는 같다", () => {

@@ -140,11 +140,16 @@ export function CategoryTree() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [startCreate]);
 
+  // 초점이 화면 밖이면 스크롤한다. 키보드 이동과 브레드크럼에서 온 이동 모두 여기로 온다.
+  useEffect(() => {
+    if (selection.focus === null) return;
+    const position = rowIndexByKey.get(selection.focus);
+    if (position !== undefined) virtualizer.scrollToIndex(position, { align: "auto" });
+  }, [selection.focus, rowIndexByKey, virtualizer]);
+
   const focusRow = (row: TreeRow | undefined): void => {
     if (row === undefined || row.type !== "node") return;
     store().setSelection(selectOnly(row.key));
-    const position = rowIndexByKey.get(row.key);
-    if (position !== undefined) virtualizer.scrollToIndex(position);
   };
 
   const onRowClick = (row: TreeRow, event: MouseEvent): void => {

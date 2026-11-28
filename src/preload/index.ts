@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import {
+  APP_CHANNEL,
+  APP_EVENT,
   VAULT_CHANNEL,
   VAULT_EVENT,
   type ChangeAuthor,
@@ -7,8 +9,24 @@ import {
   type ExternalChange,
 } from "@shared/ipc/contract.js";
 
+const beforeCloseListeners = new Set<() => Promise<void>>();
+
+ipcRenderer.on(APP_EVENT.beforeClose, () => {
+  void Promise.allSettled([...beforeCloseListeners].map((listener) => listener())).then(() =>
+    ipcRenderer.invoke(APP_CHANNEL.readyToClose),
+  );
+});
+
 const api: DevNoteApi = {
   version: "0.0.1",
+  app: {
+    onBeforeClose(listener) {
+      beforeCloseListeners.add(listener);
+      return () => {
+        beforeCloseListeners.delete(listener);
+      };
+    },
+  },
   vault: {
     info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),
     tree: () => ipcRenderer.invoke(VAULT_CHANNEL.tree),

@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { normalizeDocument } from "@shared/schema/index.js";
+import { editorExtensions } from "../../src/renderer/editor/extensions.js";
+import { composeNoteDocument, parseNoteDocument } from "../../src/renderer/editor/note-document.js";
+import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
+
+const ARTICLE = '<article data-id="n_0123456789ab" data-created="2026-11-28T00:00:00.000Z" data-updated="2026-11-28T00:00:00.000Z">';
+
+function normalized(body: string): string {
+  const result = normalizeDocument(`${ARTICLE}<h1>제목</h1>${body}</article>`);
+  if (!result.ok) throw new Error(JSON.stringify(result.violations));
+  return result.html;
+}
+
+let editor: Editor | null = null;
+afterEach(() => {
+  editor?.destroy();
+  editor = null;
+});
+
+/** 저장 형식 → 편집기 → 저장 형식. 정규화 결과가 같아야 한다. */
+function roundTrip(body: string): string {
+  editor = new Editor({ extensions: editorExtensions(), content: storedToEditorHtml(body) });
+  return normalized(editorToStoredHtml(editor.getHTML()));
+}
+
+const CASES: Record<string, string> = {
+  "문단과 제목": "<h2>설치</h2><p>본문</p><h3>세부</h3><h4>더 세부</h4><p></p>",
+  "인라인 서식": "<p><strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s></p>",
+  "형광": '<p><mark data-color="yellow">노랑</mark> <mark data-color="gray">회색</mark></p>',
+  "글자색·폰트·크기": '<p><span style="color: #f03e3e; font-family: D2Coding, monospace; font-size: 19px">코드</span></p>',
+  "불릿 목록 중첩": "<ul><li>하나<ul><li>하나-하나</li></ul></li><li>둘</li></ul>",
+  "번호 목록": "<ol><li>첫째</li><li>둘째</li></ol>",
+  "체크박스 목록": '<ul><li data-checked="true">끝남</li><li data-checked="false">남음</li></ul>',
+  "줄바꿈": "<p>첫 줄<br>둘째 줄</p>",
+};
+
+describe("저장 형식 왕복", () => {
+  for (const [name, body] of Object.entries(CASES)) {
+    it(name, () => {
+      expect(roundTrip(body)).toBe(normalized(body));
+    });
+  }
+
+  it("허용 밖 요소는 편집기에 들어오지 않는다", () => {
+    editor = new Editor({ extensions: editorExtensions(), content: "<h1>큰 제목</h1><p>본문<img src='x.png'></p>" });
+    const stored = editorToStoredHtml(editor.getHTML());
+    expect(stored).not.toContain("<h1");
+    expect(stored).not.toContain("<img");
+    expect(normalizeDocument(`${ARTICLE}<h1>제목</h1>${stored}</article>`).ok).toBe(true);
+  });
+
+  it("체크 여부가 빠진 항목은 체크 안 됨으로 연다", () => {
+    expect(storedToEditorHtml('<ul><li data-checked="true">가</li><li>나</li></ul>')).toContain(
+      '<li data-type="taskItem" data-checked="false"><p>나</p></li>',
+    );
+  });
+});
+
+describe("노트 문서 나누기", () => {
+  it("제목과 본문을 나누고 다시 합친다", () => {
+    const html = `<!-- devnote v1 -->\n${ARTICLE}\n  <h1>WSL2 세팅</h1>\n  <p>본문</p>\n</article>\n`;
+    const note = parseNoteDocument(html);
+    expect(note?.title).toBe("WSL2 세팅");
+    if (note === null) return;
+    expect(normalizeDocument(composeNoteDocument(note, note.bodyHtml))).toEqual(normalizeDocument(html));
+  });
+});

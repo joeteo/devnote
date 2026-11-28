@@ -91,6 +91,16 @@ export function containingCategoryPath(node: TreeNode): string {
   return node.kind === "category" ? node.path : node.categoryPath;
 }
 
+/** 노트가 든 카테고리까지의 경로. 브레드크럼에 쓴다. 루트는 넣지 않는다. */
+export function categoryTrail(
+  index: ReadonlyMap<TreeKey, TreeNode>,
+  categoryPath: string,
+): readonly TreeCategoryNode[] {
+  return ancestorPaths(categoryPath)
+    .map((path) => index.get(categoryKey(path)))
+    .filter((node): node is TreeCategoryNode => node !== undefined && node.kind === "category");
+}
+
 /** "a/b/c" → ["a", "a/b", "a/b/c"]. 그 경로를 드러내려면 펼쳐야 하는 카테고리들이다. */
 export function ancestorPaths(categoryPath: string): readonly string[] {
   const segments = categoryPath.split("/").filter((segment) => segment !== "");

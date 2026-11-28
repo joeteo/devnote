@@ -24,6 +24,15 @@ export const VAULT_EVENT = {
   externalChange: "vault:external-change",
 } as const;
 
+/** 창 수명 주기. 닫기 전에 renderer 가 미저장 변경을 흘려보낼 기회를 준다. */
+export const APP_CHANNEL = {
+  readyToClose: "app:ready-to-close",
+} as const;
+
+export const APP_EVENT = {
+  beforeClose: "app:before-close",
+} as const;
+
 export type ChangeAuthor = "user" | "ai";
 
 export interface NoteSummary {
@@ -86,6 +95,10 @@ export interface ExternalChange {
 /** preload 가 `window.devnote` 로 노출하는 모양. */
 export interface DevNoteApi {
   readonly version: string;
+  readonly app: {
+    /** 창이 닫히기 직전에 불린다. 돌려준 Promise 가 끝나야 창이 닫힌다. 등록 해제 함수를 돌려준다. */
+    onBeforeClose(listener: () => Promise<void>): () => void;
+  };
   readonly vault: {
     info(): Promise<VaultInfo>;
     tree(): Promise<TreeCategoryNode>;

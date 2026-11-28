@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, app } from "electron";
+import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { openVault, type VaultSession } from "@main/vault/index.js";
 
@@ -35,6 +36,7 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once("ready-to-show", () => window.show());
+  guardWindowClose(window);
   window.on("closed", () => {
     if (window === mainWindow) mainWindow = null;
   });
@@ -52,6 +54,7 @@ function createMainWindow(): BrowserWindow {
 void app.whenReady().then(async () => {
   vault = await openVault(defaultVaultRoot());
   disposeBridge = registerVaultBridge(vault, () => mainWindow);
+  registerCloseGuardChannel();
 
   mainWindow = createMainWindow();
 
