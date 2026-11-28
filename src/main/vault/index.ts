@@ -1,0 +1,47 @@
+export {
+  assetDirectory,
+  categoryDirectory,
+  categoryMetaFile,
+  isNoteFileName,
+  layoutOf,
+  noteFile,
+  noteFileNameOf,
+  segmentOfNoteFileName,
+  CATEGORY_META_FILE,
+  NOTE_EXTENSION,
+  VAULT_CONFIG_FILE,
+  type VaultLayout,
+} from "./layout.js";
+
+export {
+  pathLengthStatus,
+  reportPathLength,
+  toLongPath,
+  PATH_WARNING_THRESHOLD,
+  WINDOWS_MAX_PATH,
+  type PathLengthReport,
+  type PathLengthStatus,
+} from "./path-guard.js";
+
+export {
+  ensureCategory,
+  listCategoryChildren,
+  readCategoryMeta,
+  writeCategoryMeta,
+  type CategoryChildren,
+  type CategoryMeta,
+} from "./category-store.js";
+
+export {
+  createNote,
+  moveNote,
+  readNoteHtml,
+  readNoteRecord,
+  renameNote,
+  saveNoteHtml,
+  trashNote,
+  uniqueNoteFileName,
+  type CreateNoteOutcome,
+  type NoteRecord,
+  type SaveOutcome,
+} from "./note-store.js";

@@ -1,0 +1,103 @@
+import { normalizeDocument, normalizeFragment } from "./normalize.js";
+import {
+  attributeValueOf,
+  childElementsOf,
+  childNodesOf,
+  createTextNode,
+  findArticle,
+  isElement,
+  isTextNode,
+  parseDocumentFragment,
+  replaceChildren,
+  type ParsedElement,
+} from "./parse.js";
+import type { NormalizeResult } from "./types.js";
+
+export interface DocumentMeta {
+  readonly id: string;
+  readonly title: string;
+  readonly created: string | null;
+  readonly updated: string | null;
+}
+
+function textContentOf(element: ParsedElement): string {
+  return childNodesOf(element)
+    .map((child) => {
+      if (isTextNode(child)) return child.value;
+      return isElement(child) ? textContentOf(child) : "";
+    })
+    .join("");
+}
+
+function headingOf(article: ParsedElement): ParsedElement | null {
+  return childElementsOf(article).find((element) => "h1" === element.tagName) ?? null;
+}
+
+/**
+ * 검증 없이 메타만 꺼낸다.
+ * 트리 표시처럼 본문이 필요 없는 곳에서 쓴다.
+ */
+export function readDocumentMeta(html: string): DocumentMeta | null {
+  const article = findArticle(parseDocumentFragment(html));
+  if (null === article) return null;
+
+  const id = attributeValueOf(article, "data-id");
+  if (undefined === id) return null;
+
+  const heading = headingOf(article);
+  return {
+    id,
+    title: null === heading ? "" : textContentOf(heading).trim(),
+    created: attributeValueOf(article, "data-created") ?? null,
+    updated: attributeValueOf(article, "data-updated") ?? null,
+  };
+}
+
+function escapeText(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function escapeAttributeValue(value: string): string {
+  return escapeText(value).replace(/"/g, "&quot;");
+}
+
+/** 빈 노트 하나를 정규 형태로 만든다. */
+export function createEmptyDocument(
+  id: string,
+  title: string,
+  timestamp: string,
+): NormalizeResult {
+  const raw =
+    `<article data-id="${escapeAttributeValue(id)}"` +
+    ` data-created="${escapeAttributeValue(timestamp)}"` +
+    ` data-updated="${escapeAttributeValue(timestamp)}">` +
+    `<h1>${escapeText(title)}</h1><p></p></article>`;
+  return normalizeDocument(raw);
+}
+
+/** 본문의 h1 만 바꾼다. 노트 이름 변경에 쓴다. */
+export function withTitle(
+  html: string,
+  title: string,
+  updatedAt?: string,
+): NormalizeResult {
+  const fragment = parseDocumentFragment(html);
+  const article = findArticle(fragment);
+  if (null === article) {
+    return {
+      ok: false,
+      violations: [{ kind: "invalidStructure", path: "", detail: "article 요소가 없다" }],
+    };
+  }
+
+  const heading = headingOf(article);
+  if (null === heading) {
+    return {
+      ok: false,
+      violations: [{ kind: "invalidStructure", path: "article", detail: "h1 이 없다" }],
+    };
+  }
+
+  replaceChildren(heading, [createTextNode(title, heading)]);
+  return normalizeFragment(fragment, undefined === updatedAt ? {} : { updatedAt });
+}

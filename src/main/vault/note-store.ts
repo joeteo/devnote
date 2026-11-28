@@ -1,0 +1,207 @@
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  createEmptyDocument,
+  normalizeDocument,
+  readDocumentMeta,
+  withTitle,
+  type Violation,
+} from "@shared/schema/index.js";
+import { createNoteId, toSafeSegment, type NoteId } from "@shared/vault-model/index.js";
+import {
+  categoryDirectory,
+  isNoteFileName,
+  noteFile,
+  noteFileNameOf,
+  segmentOfNoteFileName,
+  type VaultLayout,
+} from "./layout.js";
+import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
+
+export interface NoteRecord {
+  readonly id: NoteId;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+  readonly created: string | null;
+  readonly updated: string | null;
+}
+
+export type SaveOutcome =
+  | { readonly ok: true; readonly record: NoteRecord }
+  | { readonly ok: false; readonly violations: readonly Violation[] };
+
+export async function readNoteHtml(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+): Promise<string> {
+  return readFile(toLongPath(noteFile(layout, categoryPath, fileName)), "utf8");
+}
+
+export async function readNoteRecord(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+): Promise<NoteRecord | null> {
+  const html = await readNoteHtml(layout, categoryPath, fileName);
+  const meta = readDocumentMeta(html);
+  if (null === meta) return null;
+
+  return {
+    id: meta.id as NoteId,
+    title: meta.title,
+    categoryPath,
+    fileName,
+    created: meta.created,
+    updated: meta.updated,
+  };
+}
+
+/**
+ * 본문을 저장한다. 스키마 검증을 통과하지 못하면 파일을 건드리지 않고
+ * 위반 목록을 돌려준다.
+ */
+export async function saveNoteHtml(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+  html: string,
+  now: string,
+): Promise<SaveOutcome> {
+  const normalized = normalizeDocument(html, { updatedAt: now });
+  if (!normalized.ok) return { ok: false, violations: normalized.violations };
+
+  const meta = readDocumentMeta(normalized.html);
+  if (null === meta) {
+    return {
+      ok: false,
+      violations: [{ kind: "invalidStructure", path: "", detail: "메타를 읽을 수 없다" }],
+    };
+  }
+
+  const target = noteFile(layout, categoryPath, fileName);
+  await mkdir(toLongPath(categoryDirectory(layout, categoryPath)), { recursive: true });
+  await writeFile(toLongPath(target), normalized.html, "utf8");
+
+  return {
+    ok: true,
+    record: {
+      id: meta.id as NoteId,
+      title: meta.title,
+      categoryPath,
+      fileName,
+      created: meta.created,
+      updated: meta.updated,
+    },
+  };
+}
+
+/** 폴더 안에서 겹치지 않는 파일명을 만든다. */
+export async function uniqueNoteFileName(
+  layout: VaultLayout,
+  categoryPath: string,
+  title: string,
+): Promise<string> {
+  const base = toSafeSegment(title);
+  const directory = categoryDirectory(layout, categoryPath);
+
+  let taken: readonly string[] = [];
+  try {
+    taken = (await readdir(toLongPath(directory))).filter(isNoteFileName);
+  } catch {
+    taken = [];
+  }
+
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let candidate = noteFileNameOf(base);
+  let suffix = 2;
+  while (used.has(candidate.toLowerCase())) {
+    candidate = noteFileNameOf(`${base}-${suffix}`);
+    suffix += 1;
+  }
+  return candidate;
+}
+
+export interface CreateNoteOutcome {
+  readonly outcome: SaveOutcome;
+  readonly pathReport: PathLengthReport;
+}
+
+export async function createNote(
+  layout: VaultLayout,
+  categoryPath: string,
+  title: string,
+  now: string,
+): Promise<CreateNoteOutcome> {
+  const fileName = await uniqueNoteFileName(layout, categoryPath, title);
+  const document = createEmptyDocument(createNoteId(), title, now);
+  const pathReport = reportPathLength(noteFile(layout, categoryPath, fileName));
+
+  if (!document.ok) {
+    return { outcome: { ok: false, violations: document.violations }, pathReport };
+  }
+  const outcome = await saveNoteHtml(layout, categoryPath, fileName, document.html, now);
+  return { outcome, pathReport };
+}
+
+/** 제목과 파일명을 함께 바꾼다. 노트 ID 는 그대로 둔다. */
+export async function renameNote(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+  title: string,
+  now: string,
+): Promise<SaveOutcome> {
+  const html = await readNoteHtml(layout, categoryPath, fileName);
+  const retitled = withTitle(html, title, now);
+  if (!retitled.ok) return { ok: false, violations: retitled.violations };
+
+  const desired = toSafeSegment(title);
+  const nextFileName =
+    desired === segmentOfNoteFileName(fileName)
+      ? fileName
+      : await uniqueNoteFileName(layout, categoryPath, title);
+
+  const saved = await saveNoteHtml(layout, categoryPath, nextFileName, retitled.html, now);
+  if (saved.ok && nextFileName !== fileName) {
+    await rm(toLongPath(noteFile(layout, categoryPath, fileName)), { force: true });
+  }
+  return saved;
+}
+
+/** 다른 카테고리로 옮긴다. 본문과 ID 는 건드리지 않는다. */
+export async function moveNote(
+  layout: VaultLayout,
+  fromCategoryPath: string,
+  fileName: string,
+  toCategoryPath: string,
+): Promise<NoteRecord | null> {
+  const target = await uniqueNoteFileName(
+    layout,
+    toCategoryPath,
+    segmentOfNoteFileName(fileName),
+  );
+  await mkdir(toLongPath(categoryDirectory(layout, toCategoryPath)), { recursive: true });
+  await rename(
+    toLongPath(noteFile(layout, fromCategoryPath, fileName)),
+    toLongPath(noteFile(layout, toCategoryPath, target)),
+  );
+  return readNoteRecord(layout, toCategoryPath, target);
+}
+
+/** 휴지통으로 옮긴다. 바로 지우지 않는다. */
+export async function trashNote(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+  now: string,
+): Promise<void> {
+  const stamp = now.replace(/[:.]/g, "-");
+  const directory = join(layout.trash, stamp);
+  await mkdir(toLongPath(directory), { recursive: true });
+  await rename(
+    toLongPath(noteFile(layout, categoryPath, fileName)),
+    toLongPath(join(directory, fileName)),
+  );
+}

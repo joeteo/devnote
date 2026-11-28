@@ -1,7 +1,10 @@
 import { resolve } from "node:path";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
-const sharedAlias = { "@shared": resolve(__dirname, "src/shared") };
+const sharedAlias = {
+  "@shared": resolve(__dirname, "src/shared"),
+  "@main": resolve(__dirname, "src/main"),
+};
 
 export default defineConfig({
   main: {

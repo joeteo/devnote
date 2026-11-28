@@ -1,4 +1,14 @@
-export { normalizeDocument } from "./normalize.js";
+export {
+  normalizeDocument,
+  normalizeFragment,
+  type NormalizeOptions,
+} from "./normalize.js";
+export {
+  createEmptyDocument,
+  readDocumentMeta,
+  withTitle,
+  type DocumentMeta,
+} from "./document-meta.js";
 export { validateDocument, validateFragment } from "./validate.js";
 export { serializeFragment } from "./serialize.js";
 export {
