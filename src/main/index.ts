@@ -1,8 +1,19 @@
-import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BrowserWindow, app } from "electron";
+import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
+import { openVault, type VaultSession } from "@main/vault/index.js";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
+
+let mainWindow: BrowserWindow | null = null;
+let vault: VaultSession | null = null;
+let disposeBridge: (() => void) | null = null;
+
+/** M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다. */
+function defaultVaultRoot(): string {
+  return join(app.getPath("documents"), "DevNote");
+}
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -21,6 +32,9 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once("ready-to-show", () => window.show());
+  window.on("closed", () => {
+    if (window === mainWindow) mainWindow = null;
+  });
 
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
   if (undefined === devServerUrl) {
@@ -32,14 +46,31 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
-void app.whenReady().then(() => {
-  createMainWindow();
+void app.whenReady().then(async () => {
+  vault = await openVault(defaultVaultRoot());
+  disposeBridge = registerVaultBridge(vault, () => mainWindow);
+
+  mainWindow = createMainWindow();
 
   app.on("activate", () => {
-    if (0 === BrowserWindow.getAllWindows().length) createMainWindow();
+    if (0 === BrowserWindow.getAllWindows().length) mainWindow = createMainWindow();
   });
 });
 
 app.on("window-all-closed", () => {
   if ("darwin" !== process.platform) app.quit();
+});
+
+// 대기 중인 자동 커밋을 흘려보내고 워처를 닫는다.
+app.on("before-quit", (event) => {
+  if (null === vault) return;
+
+  const closing = vault;
+  vault = null;
+  event.preventDefault();
+
+  disposeBridge?.();
+  disposeBridge = null;
+
+  void closing.close().finally(() => app.quit());
 });

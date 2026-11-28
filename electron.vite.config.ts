@@ -14,6 +14,7 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
+    resolve: { alias: sharedAlias },
     build: { lib: { entry: resolve(__dirname, "src/preload/index.ts") } },
   },
   renderer: {

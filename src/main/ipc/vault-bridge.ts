@@ -1,0 +1,166 @@
+import { ipcMain, type BrowserWindow } from "electron";
+import {
+  VAULT_CHANNEL,
+  VAULT_EVENT,
+  type ChangeAuthor,
+  type CommitSummary,
+  type CreateNoteReply,
+  type NoteSummary,
+  type SaveReply,
+  type TreeCategoryNode,
+  type TreeNode,
+  type VaultInfo,
+} from "@shared/ipc/contract.js";
+import type {
+  NoteRecord,
+  TreeCategory,
+  TreeEntry,
+  VaultSession,
+} from "@main/vault/index.js";
+
+function toNoteSummary(record: NoteRecord): NoteSummary {
+  return {
+    id: record.id,
+    title: record.title,
+    categoryPath: record.categoryPath,
+    fileName: record.fileName,
+    updated: record.updated,
+  };
+}
+
+function toTreeNode(entry: TreeEntry): TreeNode {
+  if ("note" === entry.kind) {
+    return {
+      kind: "note",
+      id: entry.id,
+      title: entry.title,
+      categoryPath: entry.categoryPath,
+      fileName: entry.fileName,
+      updated: entry.updated,
+    };
+  }
+  return toTreeCategoryNode(entry);
+}
+
+function toTreeCategoryNode(category: TreeCategory): TreeCategoryNode {
+  return {
+    kind: "category",
+    path: category.path,
+    title: category.title,
+    depth: category.depth,
+    noteCount: category.noteCount,
+    children: category.children.map(toTreeNode),
+  };
+}
+
+/**
+ * VaultSession 을 IPC 로 노출한다.
+ * 도메인 타입을 계약 타입으로 바꾸는 일도 여기서 끝낸다.
+ * renderer 는 main 의 타입을 알지 못한다.
+ */
+export function registerVaultBridge(
+  vault: VaultSession,
+  windowOf: () => BrowserWindow | null,
+): () => void {
+  const handle = <Args extends unknown[], Result>(
+    channel: string,
+    handler: (...args: Args) => Promise<Result> | Result,
+  ): void => {
+    ipcMain.handle(channel, async (_event, ...args) => handler(...(args as Args)));
+  };
+
+  handle(VAULT_CHANNEL.info, (): VaultInfo => ({
+    root: vault.layout.root,
+    schemaVersion: vault.config.schemaVersion,
+    createdAt: vault.config.createdAt,
+  }));
+
+  handle(VAULT_CHANNEL.tree, async (): Promise<TreeCategoryNode> =>
+    toTreeCategoryNode(await vault.tree()),
+  );
+
+  handle(VAULT_CHANNEL.readNote, (categoryPath: string, fileName: string) =>
+    vault.readNote(categoryPath, fileName),
+  );
+
+  handle(
+    VAULT_CHANNEL.saveNote,
+    async (
+      categoryPath: string,
+      fileName: string,
+      html: string,
+      author: ChangeAuthor = "user",
+    ): Promise<SaveReply> => {
+      const outcome = await vault.saveNote(categoryPath, fileName, html, author);
+      return outcome.ok
+        ? { ok: true, note: toNoteSummary(outcome.record) }
+        : { ok: false, violations: outcome.violations };
+    },
+  );
+
+  handle(
+    VAULT_CHANNEL.createNote,
+    async (
+      categoryPath: string,
+      title: string,
+      author: ChangeAuthor = "user",
+    ): Promise<CreateNoteReply> => {
+      const created = await vault.createNote(categoryPath, title, author);
+      const result: SaveReply = created.outcome.ok
+        ? { ok: true, note: toNoteSummary(created.outcome.record) }
+        : { ok: false, violations: created.outcome.violations };
+      return { result, pathReport: created.pathReport };
+    },
+  );
+
+  handle(
+    VAULT_CHANNEL.renameNote,
+    async (categoryPath: string, fileName: string, title: string): Promise<SaveReply> => {
+      const outcome = await vault.renameNote(categoryPath, fileName, title);
+      return outcome.ok
+        ? { ok: true, note: toNoteSummary(outcome.record) }
+        : { ok: false, violations: outcome.violations };
+    },
+  );
+
+  handle(
+    VAULT_CHANNEL.moveNote,
+    async (
+      fromCategoryPath: string,
+      fileName: string,
+      toCategoryPath: string,
+    ): Promise<NoteSummary | null> => {
+      const moved = await vault.moveNote(fromCategoryPath, fileName, toCategoryPath);
+      return null === moved ? null : toNoteSummary(moved);
+    },
+  );
+
+  handle(VAULT_CHANNEL.trashNote, (categoryPath: string, fileName: string) =>
+    vault.trashNote(categoryPath, fileName),
+  );
+
+  handle(VAULT_CHANNEL.createCategory, (parentPath: string, title: string) =>
+    vault.createCategory(parentPath, title),
+  );
+
+  handle(VAULT_CHANNEL.renameCategory, (categoryPath: string, title: string) =>
+    vault.renameCategory(categoryPath, title),
+  );
+
+  handle(
+    VAULT_CHANNEL.commits,
+    async (limit?: number): Promise<readonly CommitSummary[]> =>
+      (await vault.commits(limit)).map((commit) => ({ ...commit })),
+  );
+
+  const unsubscribe = vault.onExternalChange((changes) => {
+    windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);
+  });
+
+  return () => {
+    unsubscribe();
+    for (const channel of Object.values(VAULT_CHANNEL)) {
+      ipcMain.removeHandler(channel);
+    }
+  };
+}

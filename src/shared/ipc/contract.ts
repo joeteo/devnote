@@ -1,0 +1,121 @@
+import type { Violation } from "../schema/index.js";
+
+/**
+ * main 과 renderer 가 함께 쓰는 IPC 계약.
+ * 채널 이름과 타입을 한 곳에 두어 양쪽이 어긋나지 않게 한다.
+ */
+
+export const VAULT_CHANNEL = {
+  tree: "vault:tree",
+  readNote: "vault:read-note",
+  saveNote: "vault:save-note",
+  createNote: "vault:create-note",
+  renameNote: "vault:rename-note",
+  moveNote: "vault:move-note",
+  trashNote: "vault:trash-note",
+  createCategory: "vault:create-category",
+  renameCategory: "vault:rename-category",
+  commits: "vault:commits",
+  info: "vault:info",
+} as const;
+
+/** main 에서 renderer 로 밀어내는 채널. */
+export const VAULT_EVENT = {
+  externalChange: "vault:external-change",
+} as const;
+
+export type ChangeAuthor = "user" | "ai";
+
+export interface NoteSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+  readonly updated: string | null;
+}
+
+export interface TreeNoteNode extends NoteSummary {
+  readonly kind: "note";
+}
+
+export interface TreeCategoryNode {
+  readonly kind: "category";
+  readonly path: string;
+  readonly title: string;
+  readonly depth: number;
+  readonly noteCount: number;
+  readonly children: readonly TreeNode[];
+}
+
+export type TreeNode = TreeCategoryNode | TreeNoteNode;
+
+export interface PathLengthReport {
+  readonly status: "ok" | "warn" | "tooLong";
+  readonly length: number;
+  readonly limit: number;
+  readonly path: string;
+}
+
+export type SaveReply =
+  | { readonly ok: true; readonly note: NoteSummary }
+  | { readonly ok: false; readonly violations: readonly Violation[] };
+
+export interface CreateNoteReply {
+  readonly result: SaveReply;
+  readonly pathReport: PathLengthReport;
+}
+
+export interface CommitSummary {
+  readonly oid: string;
+  readonly message: string;
+  readonly timestamp: number;
+  readonly author: ChangeAuthor;
+}
+
+export interface VaultInfo {
+  readonly root: string;
+  readonly schemaVersion: number;
+  readonly createdAt: string;
+}
+
+export interface ExternalChange {
+  readonly kind: "added" | "changed" | "removed";
+  readonly path: string;
+}
+
+/** preload 가 `window.devnote` 로 노출하는 모양. */
+export interface DevNoteApi {
+  readonly version: string;
+  readonly vault: {
+    info(): Promise<VaultInfo>;
+    tree(): Promise<TreeCategoryNode>;
+    readNote(categoryPath: string, fileName: string): Promise<string>;
+    saveNote(
+      categoryPath: string,
+      fileName: string,
+      html: string,
+      author?: ChangeAuthor,
+    ): Promise<SaveReply>;
+    createNote(
+      categoryPath: string,
+      title: string,
+      author?: ChangeAuthor,
+    ): Promise<CreateNoteReply>;
+    renameNote(
+      categoryPath: string,
+      fileName: string,
+      title: string,
+    ): Promise<SaveReply>;
+    moveNote(
+      fromCategoryPath: string,
+      fileName: string,
+      toCategoryPath: string,
+    ): Promise<NoteSummary | null>;
+    trashNote(categoryPath: string, fileName: string): Promise<void>;
+    createCategory(parentPath: string, title: string): Promise<string>;
+    renameCategory(categoryPath: string, title: string): Promise<void>;
+    commits(limit?: number): Promise<readonly CommitSummary[]>;
+    /** 등록 해제 함수를 돌려준다. */
+    onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
+  };
+}
