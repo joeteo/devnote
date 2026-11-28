@@ -33,6 +33,21 @@ export {
 } from "./category-store.js";
 
 export {
+  openVault,
+  type ExternalChangeListener,
+  type VaultOptions,
+  type VaultSession,
+} from "./vault.js";
+
+export {
+  ensureVaultStructure,
+  readVaultConfig,
+  writeVaultConfig,
+  CURRENT_SCHEMA_VERSION,
+  type VaultConfig,
+} from "./config.js";
+
+export {
   authorOfMessage,
   createHistory,
   ensureRepository,

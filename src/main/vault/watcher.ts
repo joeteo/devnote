@@ -18,6 +18,11 @@ export interface VaultWatcherOptions {
 }
 
 export interface VaultWatcher {
+  /**
+   * 초기 스캔이 끝나면 풀린다.
+   * 이 전에 생긴 변경은 감지되지 않으므로, 감시가 필요한 쪽은 기다려야 한다.
+   */
+  readonly ready: Promise<void>;
   /** 앱이 곧 쓸 파일을 알린다. 그 쓰기로 생긴 이벤트는 무시된다. */
   suppress(absolutePath: string): void;
   close(): Promise<void>;
@@ -79,6 +84,10 @@ export function watchVault(
     awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 30 },
   });
 
+  const ready = new Promise<void>((resolve) => {
+    watcher.once("ready", () => resolve());
+  });
+
   watcher.on("add", (absolutePath) => record("added", absolutePath));
   watcher.on("change", (absolutePath) => record("changed", absolutePath));
   watcher.on("unlink", (absolutePath) => record("removed", absolutePath));
@@ -86,6 +95,7 @@ export function watchVault(
   watcher.on("unlinkDir", (absolutePath) => record("removed", absolutePath));
 
   return {
+    ready,
     suppress(absolutePath: string): void {
       suppressedUntil.set(absolutePath, Date.now() + suppressWindowMs);
     },
