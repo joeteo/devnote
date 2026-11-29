@@ -69,7 +69,9 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await seed(page, "await v.createNote('', '붙여넣기');");
     await openNote(page, "붙여넣기");
     await editorBody(page).click();
-    await app.evaluate(({ clipboard }) => clipboard.write({ html: "<p><strong>굵은</strong> 글</p>", text: "굵은 글" }));
+    await app.evaluate(({ clipboard, ClipboardItem }) =>
+      clipboard.write([new ClipboardItem({ "text/html": "<p><strong>굵은</strong> 글</p>", "text/plain": "굵은 글" })]),
+    );
 
     await page.keyboard.press("Control+Shift+V");
     await expect(editorBody(page)).toHaveText("굵은 글");
