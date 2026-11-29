@@ -151,9 +151,10 @@
   font-size: 12px;
 }
 
+/* 대화상자 뒤 막. 상단 바는 가리지 않는다 — 창 버튼(Windows 가 그린다)은 막에 덮이지 않아 혼자 밝게 남는다 */
 .dialog-backdrop {
   position: fixed;
-  inset: 0;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
   z-index: 40;
   display: grid;
   place-items: center;
@@ -281,7 +282,7 @@
 /* 설정 창. 왼쪽 분류, 오른쪽 항목. 모서리와 그림자를 절제한다 */
 .settings-backdrop {
   position: fixed;
-  inset: 0;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
   z-index: 70;
   display: grid;
   place-items: center;
