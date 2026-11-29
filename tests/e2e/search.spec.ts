@@ -85,4 +85,13 @@ test.describe("모든 노트에서 찾기", () => {
     await page.keyboard.type("외부편집기");
     await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
   });
+
+  test("현재 카테고리는 트리에서 고른 카테고리다(열린 노트가 다른 카테고리에 있어도)", async ({ page }) => {
+    await seed(page, "await v.createCategory('', 'B'); await v.createCategory('B', 'C'); await v.createCategory('', 'D'); await v.createNote('D', 'D 안 노트');");
+    await treeRow(page, "D").click();
+    await treeRow(page, "D 안 노트").click();
+    await treeRow(page, "B").click();
+    await page.keyboard.press("Control+Shift+F");
+    await expect(page.getByRole("radiogroup", { name: "찾을 범위" }).getByRole("radio").nth(1)).toHaveText("B");
+  });
 });

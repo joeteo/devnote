@@ -52,15 +52,16 @@ const FIELD_CHOICES: readonly { readonly field: SearchFieldFilter | null; readon
   { field: "captions", name: "캡션" },
 ];
 
-/** 지금 보고 있는 노트의 카테고리. 없으면 트리에서 고른 카테고리. */
+/**
+ * "현재 카테고리": 트리에서 고른 것이 먼저다(카테고리면 그것, 노트면 그 노트의 카테고리).
+ * 트리에서 고른 게 없으면 열린 노트의 카테고리.
+ */
 function currentCategory(): { readonly path: string; readonly title: string } | null {
   const tree = useTreeStore.getState();
+  const focus = tree.selection.focus === null ? undefined : tree.index.get(tree.selection.focus);
   const openId = useWorkspaceStore.getState().openNoteId;
-  const note = openId === null ? null : findNoteById(tree.index, openId);
-  const path = note?.categoryPath ?? (() => {
-    const focus = tree.selection.focus === null ? undefined : tree.index.get(tree.selection.focus);
-    return focus?.kind === "category" ? focus.path : null;
-  })();
+  const open = openId === null ? null : findNoteById(tree.index, openId);
+  const path = focus?.kind === "category" ? focus.path : focus?.kind === "note" ? focus.categoryPath : (open?.categoryPath ?? null);
   if (path === null || path === "") return null;
   const trail = categoryTrail(tree.index, path);
   return { path, title: trail[trail.length - 1]?.title ?? path };
@@ -100,6 +101,7 @@ export function SearchPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   // 열린 노트·트리가 바뀌면 "현재 카테고리" 칩을 다시 그린다
   useWorkspaceStore((state) => state.openNoteId);
+  useTreeStore((state) => state.selection);
   const index = useTreeStore((state) => state.index);
   const category = currentCategory();
 
