@@ -2,7 +2,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { SearchField, SearchHit, SearchSnippet } from "@shared/search.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
-import { selectOnly } from "../tree/selection.js";
+import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById, noteKey } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { useSearchStore } from "./search-store.js";
@@ -37,10 +37,7 @@ function openHit(hit: SearchHit): void {
   const tree = useTreeStore.getState();
   const node = tree.index.get(noteKey(hit.categoryPath, hit.fileName));
   const note = node?.kind === "note" ? node : hit.id === null ? null : findNoteById(tree.index, hit.id);
-  if (note === null) return;
-  tree.reveal(note.categoryPath);
-  tree.setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
-  useWorkspaceStore.getState().open(note.id);
+  if (note !== null) revealAndOpenNote(note);
 }
 
 function Highlighted({ snippet }: { readonly snippet: SearchSnippet }) {

@@ -41,6 +41,13 @@ export function openNote(note: TreeNoteNode): void {
   useWorkspaceStore.getState().open(note.id);
 }
 
+/** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. */
+export function revealAndOpenNote(note: TreeNoteNode): void {
+  store().reveal(note.categoryPath);
+  store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
+  useWorkspaceStore.getState().open(note.id);
+}
+
 /** 제목을 받기 전 새 노트의 이름. 편집기 제목 칸은 비어 있고 "제목을 입력하세요" 가 보인다. */
 export const UNTITLED_NOTE_TITLE = "제목 없음";
 

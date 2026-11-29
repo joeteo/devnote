@@ -229,6 +229,59 @@ mark {
   margin: 0 auto;
 }
 
+/* 백링크: 문서 밖. 바탕색을 달리해 문서와의 경계를 보인다. 편집 화면 아래 여백까지 채운다 */
+.backlinks {
+  margin: 36px -32px -80px;
+  padding: 16px 32px 40px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.backlinks-inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.backlinks-title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.backlinks-title span {
+  margin-left: 2px;
+  font-weight: 400;
+}
+
+.backlink {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backlink-title {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.backlink:hover .backlink-title {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.backlink-trail {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
 .breadcrumb {
   display: flex;
   align-items: center;

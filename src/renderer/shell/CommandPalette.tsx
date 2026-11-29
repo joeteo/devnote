@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { searchNotes } from "../tree/note-search.js";
-import { selectOnly } from "../tree/selection.js";
-import { noteKey } from "../tree/tree-model.js";
+import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { allCommands, onCommandsChanged, type AppCommand } from "./commands.js";
 import { COMMAND_PREFIX, usePaletteStore } from "./palette-store.js";
-import { useWorkspaceStore } from "./workspace-store.js";
 
 const NOTE_LIMIT = 30;
 
@@ -70,12 +68,7 @@ export function CommandPalette() {
       title: note.title,
       detail: trail,
       disabled: false,
-      run: () => {
-        const tree = useTreeStore.getState();
-        tree.reveal(note.categoryPath);
-        tree.setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
-        useWorkspaceStore.getState().open(note.id);
-      },
+      run: () => revealAndOpenNote(note),
     }));
     // 명령이 새로 등록되면 다시 거른다
   }, [commandMode, query, index, commandsVersion]);

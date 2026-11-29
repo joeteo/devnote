@@ -19,6 +19,7 @@ import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { FootnoteList } from "./FootnoteList.js";
+import { Backlinks } from "./Backlinks.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
@@ -320,6 +321,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
         </article>
+        <Backlinks noteId={noteId} />
       </div>
       <LinkPreview editor={editor} />
       {mathAt !== null && <MathPopover key={mathAt} editor={editor} pos={mathAt} onClose={() => setMathAt(null)} />}

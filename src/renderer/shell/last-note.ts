@@ -1,5 +1,5 @@
-import { selectOnly } from "../tree/selection.js";
-import { findNoteById, noteKey } from "../tree/tree-model.js";
+import { revealAndOpenNote } from "../tree/tree-actions.js";
+import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { useSettingsStore } from "./settings-store.js";
 import { useWorkspaceStore } from "./workspace-store.js";
@@ -19,10 +19,7 @@ export function followLastNote(vaultRoot: string): () => void {
     if (noteId === undefined || useWorkspaceStore.getState().openNoteId !== null) return;
     const note = findNoteById(tree.index, noteId);
     // 지워졌으면 빈 화면 안내를 둔다
-    if (note === null) return;
-    tree.reveal(note.categoryPath);
-    tree.setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
-    useWorkspaceStore.getState().open(note.id);
+    if (note !== null) revealAndOpenNote(note);
   };
 
   const remember = (noteId: string | null): void => {
