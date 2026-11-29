@@ -2,6 +2,7 @@ import { useEditorState, type Editor } from "@tiptap/react";
 import { ChevronDown, List, ListChecks, ListOrdered } from "lucide-react";
 import type { ReactNode } from "react";
 import {
+  BLOCK_STYLES,
   DEFAULT_FONT_SIZE,
   FONT_CHOICES,
   FONT_SIZES,
@@ -47,9 +48,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
       const textStyle = current.getAttributes("textStyle");
       const highlight = current.getAttributes("highlight");
       return {
-        h2: current.isActive("heading", { level: 2 }),
-        h3: current.isActive("heading", { level: 3 }),
-        h4: current.isActive("heading", { level: 4 }),
+        headingLevel: ([2, 3, 4] as const).find((level) => current.isActive("heading", { level })) ?? null,
         bold: current.isActive("bold"),
         italic: current.isActive("italic"),
         underline: current.isActive("underline"),
@@ -66,15 +65,38 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
   });
 
   const chain = () => editor.chain().focus();
-  const toggleHeading = (level: 2 | 3 | 4) => chain().toggleHeading({ level }).run();
-  const fontName = FONT_CHOICES.find((choice) => choice.family === state.fontFamily)?.name ?? "고딕";
+  const blockStyle = BLOCK_STYLES.find((style) => style.level === state.headingLevel) ?? BLOCK_STYLES[BLOCK_STYLES.length - 1];
+  const fontName = FONT_CHOICES.find((choice) => choice.family === state.fontFamily)?.name ?? FONT_CHOICES[0]?.name;
   const fontSize = state.fontSize === null ? DEFAULT_FONT_SIZE : Number.parseInt(state.fontSize, 10);
 
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="서식">
-      <ToolbarButton label="제목 2" shortcut="Ctrl+Alt+2" active={state.h2} onRun={() => toggleHeading(2)}>H2</ToolbarButton>
-      <ToolbarButton label="제목 3" shortcut="Ctrl+Alt+3" active={state.h3} onRun={() => toggleHeading(3)}>H3</ToolbarButton>
-      <ToolbarButton label="제목 4" shortcut="Ctrl+Alt+4" active={state.h4} onRun={() => toggleHeading(4)}>H4</ToolbarButton>
+      <ToolbarPopover
+        label="문단 스타일"
+        title="문단 스타일"
+        face={<span className="toolbar-select block-style-face">{blockStyle?.name}<ChevronDown size={11} aria-hidden /></span>}
+      >
+        {(close) =>
+          BLOCK_STYLES.map((style) => (
+            <button
+              key={style.name}
+              type="button"
+              role="menuitemradio"
+              aria-checked={style === blockStyle}
+              className={style === blockStyle ? "panel-option block-style-option active" : "panel-option block-style-option"}
+              data-level={style.level ?? "body"}
+              onClick={() => {
+                if (style.level === null) chain().setParagraph().run();
+                else chain().setHeading({ level: style.level }).run();
+                close();
+              }}
+            >
+              <span>{style.name}</span>
+              <kbd>{style.shortcut}</kbd>
+            </button>
+          ))
+        }
+      </ToolbarPopover>
       <Divider />
 
       <ToolbarPopover
@@ -88,7 +110,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
               key={choice.name}
               type="button"
               className={choice.family === state.fontFamily ? "panel-option active" : "panel-option"}
-              style={choice.family === null ? undefined : { fontFamily: choice.family }}
+              style={{ fontFamily: choice.family ?? "var(--font-body)" }}
               onClick={() => {
                 chain().setFontFamily(choice.family).run();
                 close();

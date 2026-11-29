@@ -273,22 +273,23 @@ mark {
   margin: 0;
 }
 
+/* 제목 1·2·3 = h2·h3·h4. 크기 단계는 블로그 편집기를 따른다. 본문은 15px */
 .note-body h2 {
   margin: 1.4em 0 0.4em;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .note-body h3 {
   margin: 1.2em 0 0.3em;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 650;
 }
 
 .note-body h4 {
   margin: 1em 0 0.2em;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 650;
 }
 
@@ -330,4 +331,44 @@ mark {
   height: 0;
   color: var(--faint);
   pointer-events: none;
+}
+
+.block-style-face {
+  min-width: 64px;
+  justify-content: space-between;
+}
+
+/* 선택판에서 각 스타일을 실제 모습으로 보인다 */
+.block-style-option {
+  min-width: 190px;
+  height: auto;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.block-style-option kbd {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.block-style-option[data-level="2"] > span {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.block-style-option[data-level="3"] > span {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.block-style-option[data-level="4"] > span {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.block-style-option[data-level="body"] > span {
+  font-size: 13.5px;
 }

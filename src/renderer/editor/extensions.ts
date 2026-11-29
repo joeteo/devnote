@@ -3,6 +3,7 @@ import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
+import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
 import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
@@ -112,13 +113,26 @@ export interface EditorExtensionOptions {
   readonly placeholder?: string;
 }
 
+/** 단축키를 보이는 이름에 맞춘다. 제목 1(h2) = Ctrl+Alt+1. 본문은 Paragraph 기본값 Ctrl+Alt+0. */
+const BlogHeading = Heading.extend({
+  addKeyboardShortcuts() {
+    return Object.fromEntries(
+      BLOCK_STYLES.flatMap((style, index) =>
+        style.level === null
+          ? []
+          : [[`Mod-Alt-${index + 1}`, () => this.editor.commands.toggleHeading({ level: style.level as 2 | 3 | 4 })]],
+      ),
+    );
+  },
+});
+
 export function editorExtensions(options: EditorExtensionOptions = {}): Extensions {
   return [
     Document,
     Paragraph,
     Text,
     HardBreak,
-    Heading.configure({ levels: [2, 3, 4] }),
+    BlogHeading.configure({ levels: [2, 3, 4] }),
     Bold,
     Italic,
     Underline,
