@@ -25,15 +25,24 @@ export {
 
 export {
   ensureCategory,
+  entriesUnder,
   listCategoryChildren,
+  moveCategory,
+  parentCategoryPath,
+  trashCategory,
+  uniqueCategorySegment,
   readCategoryMeta,
   writeCategoryMeta,
   type CategoryChildren,
   type CategoryMeta,
+  type MoveCategoryOutcome,
 } from "./category-store.js";
+
+export { moveToTrash } from "./trash.js";
 
 export {
   openVault,
+  type CreateCategoryOutcome,
   type ExternalChangeListener,
   type VaultOptions,
   type VaultSession,
@@ -85,6 +94,7 @@ export {
   trashNote,
   uniqueNoteFileName,
   type CreateNoteOutcome,
+  type MoveNoteOutcome,
   type NoteRecord,
   type SaveOutcome,
 } from "./note-store.js";

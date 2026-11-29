@@ -16,7 +16,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { FolderPlus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import type { TreeNode } from "@shared/ipc/contract.js";
 import { selectOnly, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
 import { TreeContextMenu, type TreeMenuItem } from "./TreeContextMenu.js";
@@ -25,8 +25,11 @@ import {
   categoryKey,
   containingCategoryPath,
   deepestLevel,
+  itemCount,
+  itemsToMove,
   keyOf,
-  notesToMove,
+  NO_ITEMS,
+  outermostItems,
   parentPathOf,
   type TreeKey,
   type TreeRow,
@@ -69,12 +72,6 @@ interface MenuState {
   readonly target: TreeNode | null;
 }
 
-function selectedNotes(index: ReadonlyMap<TreeKey, TreeNode>, keys: ReadonlySet<TreeKey>): readonly TreeNoteNode[] {
-  return [...keys]
-    .map((key) => index.get(key))
-    .filter((node): node is TreeNoteNode => node !== undefined && node.kind === "note");
-}
-
 function rowIdOf(position: number | undefined): string | undefined {
   return position === undefined ? undefined : `tree-row-${position}`;
 }
@@ -108,6 +105,7 @@ export function CategoryTree() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [draggedKey, setDraggedKey] = useState<TreeKey | null>(null);
   const [dropPath, setDropPath] = useState<string | null>(null);
+  const [dragged, setDragged] = useState(NO_ITEMS);
   const hoverExpandTimer = useRef<number | undefined>(undefined);
 
   const rootDroppable = useDroppable({ id: ROOT_DROP_ID, data: { targetPath: "" } satisfies DropPayload });
@@ -172,25 +170,27 @@ export function CategoryTree() {
   };
 
   const menuItems = (target: TreeNode | null): readonly TreeMenuItem[] => {
+    const items: TreeMenuItem[] = [];
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
-      const items: TreeMenuItem[] = [
+      items.push(
         { label: "새 노트", shortcut: "Ctrl N", run: () => startCreate("createNote", parentPath) },
         { label: "새 카테고리", run: () => startCreate("createCategory", parentPath) },
-      ];
-      if (target !== null) items.push({ label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) });
-      return items;
+      );
     }
+    if (target === null) return items;
 
-    const notes = selection.keys.has(keyOf(target)) ? selectedNotes(index, selection.keys) : [target];
-    return [
+    const trashed = outermostItems(index, selection.keys.has(keyOf(target)) ? selection.keys : [keyOf(target)]);
+    const count = itemCount(trashed);
+    items.push(
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
-        label: notes.length > 1 ? `노트 ${notes.length}개 휴지통으로` : "휴지통으로",
+        label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",
         shortcut: "Delete",
-        run: () => void actions.trashNotes(notes),
+        run: () => void actions.trashItems(trashed),
       },
-    ];
+    );
+    return items;
   };
 
   /** 입력 칸이 사라지면 포커스가 body 로 빠진다. 키보드 조작이 이어지도록 트리로 되돌린다. */
@@ -260,10 +260,10 @@ export function CategoryTree() {
         startRename(focusNode);
         return;
       case "Delete": {
-        const notes = selectedNotes(index, selection.keys);
-        if (notes.length === 0) return;
+        const trashed = outermostItems(index, selection.keys);
+        if (itemCount(trashed) === 0) return;
         event.preventDefault();
-        void actions.trashNotes(notes);
+        void actions.trashItems(trashed);
         return;
       }
     }
@@ -275,14 +275,21 @@ export function CategoryTree() {
   };
 
   const onDragStart = (event: DragStartEvent): void => {
+    const key = String(event.active.id);
     setMenu(null);
-    setDraggedKey(String(event.active.id));
+    setDraggedKey(key);
+    setDragged(outermostItems(index, selection.keys.has(key) ? selection.keys : [key]));
   };
 
   const onDragOver = (event: DragOverEvent): void => {
     clearHoverExpand();
     const payload = event.over?.data.current as DropPayload | undefined;
-    setDropPath(payload?.targetPath ?? null);
+    // 놓아도 옮길 것이 없는 자리(자기 자신, 지금 있는 곳)는 표시하지 않는다.
+    const movable =
+      payload !== undefined &&
+      draggedKey !== null &&
+      itemCount(itemsToMove(index, selection.keys, draggedKey, payload.targetPath)) > 0;
+    setDropPath(movable ? payload.targetPath : null);
 
     const overNode = event.over === null ? undefined : index.get(String(event.over.id));
     if (overNode?.kind === "category" && !expanded.has(overNode.path)) {
@@ -295,19 +302,20 @@ export function CategoryTree() {
     clearHoverExpand();
     setDraggedKey(null);
     setDropPath(null);
+    setDragged(NO_ITEMS);
   };
 
   const onDragEnd = (event: DragEndEvent): void => {
     const payload = event.over?.data.current as DropPayload | undefined;
     finishDrag();
     if (payload === undefined) return;
-    const notes = notesToMove(index, selection.keys, String(event.active.id), payload.targetPath);
-    void actions.moveNotes(notes, payload.targetPath);
+    const items = itemsToMove(index, selection.keys, String(event.active.id), payload.targetPath);
+    void actions.moveItems(items, payload.targetPath);
   };
 
-  const draggedCount =
-    draggedKey === null ? 0 : selection.keys.has(draggedKey) ? selectedNotes(index, selection.keys).length : 1;
+  const draggedCount = itemCount(dragged);
   const draggedTitle = draggedKey === null ? "" : (index.get(draggedKey)?.title ?? "");
+  const draggedLabel = dragged.categories.length === 0 ? `노트 ${draggedCount}개` : `항목 ${draggedCount}개`;
   const contentWidth = `max(100%, ${BASE_INDENT + deepestLevel(rows) * INDENT_PER_LEVEL + CHEVRON_SPACE + MIN_LABEL_WIDTH}px)`;
 
   const setScrollRef = (element: HTMLDivElement | null): void => {
@@ -371,7 +379,7 @@ export function CategoryTree() {
         </div>
         <DragOverlay dropAnimation={null} modifiers={[followCursor]}>
           {draggedKey !== null && (
-            <div className="tree-drag-chip">{draggedCount > 1 ? `노트 ${draggedCount}개` : draggedTitle}</div>
+            <div className="tree-drag-chip">{draggedCount > 1 ? draggedLabel : draggedTitle}</div>
           )}
         </DragOverlay>
       </DndContext>

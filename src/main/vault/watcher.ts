@@ -1,5 +1,5 @@
-import { watch, type FSWatcher } from "chokidar";
-import { relative, sep } from "node:path";
+import { existsSync, statSync, watch, type FSWatcher } from "node:fs";
+import { join, relative, sep } from "node:path";
 import type { VaultLayout } from "./layout.js";
 
 export type VaultChangeKind = "added" | "changed" | "removed";
@@ -18,10 +18,7 @@ export interface VaultWatcherOptions {
 }
 
 export interface VaultWatcher {
-  /**
-   * 초기 스캔이 끝나면 풀린다.
-   * 이 전에 생긴 변경은 감지되지 않으므로, 감시가 필요한 쪽은 기다려야 한다.
-   */
+  /** 감시가 시작되면 풀린다. 이 전에 생긴 변경은 감지되지 않는다. */
   readonly ready: Promise<void>;
   /** 앱이 곧 쓸 파일을 알린다. 그 쓰기로 생긴 이벤트는 무시된다. */
   suppress(absolutePath: string): void;
@@ -37,12 +34,26 @@ function isIgnored(absolutePath: string, layout: VaultLayout): boolean {
   if (relativePath.startsWith("..")) return true;
 
   const head = relativePath.split(sep)[0] ?? "";
-  return ".git" === head || ".index" === head || "node_modules" === head;
+  return head === ".git" || head === ".index" || head === "node_modules";
+}
+
+/** 이벤트가 가리키는 경로의 지금 상태로 종류를 정한다. 폴더 안 내용 변화는 그 안의 파일 이벤트로 온다. */
+function kindOf(eventType: string, absolutePath: string): VaultChangeKind | null {
+  if (!existsSync(absolutePath)) return "removed";
+  if (eventType === "rename") return "added";
+  try {
+    return statSync(absolutePath).isDirectory() ? null : "changed";
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Vault 를 감시해 외부 변경을 알린다.
  * AI 가 MCP 로 쓴 내용이나 사용자가 탐색기에서 옮긴 파일이 여기로 들어온다.
+ *
+ * 루트 하나만 재귀로 감시한다. 하위 폴더마다 핸들을 열면 Windows 에서 그 폴더를
+ * 옮기거나 지울 수 없게 된다(앱의 카테고리 이동도, 탐색기의 이동도 EPERM).
  */
 export function watchVault(
   layout: VaultLayout,
@@ -58,7 +69,7 @@ export function watchVault(
 
   const flush = (): void => {
     timer = null;
-    if (0 === pending.size) return;
+    if (pending.size === 0) return;
 
     const changes = [...pending].map(([path, kind]) => ({ kind, path }));
     pending.clear();
@@ -69,30 +80,27 @@ export function watchVault(
     if (isIgnored(absolutePath, layout)) return;
 
     const until = suppressedUntil.get(absolutePath);
-    if (undefined !== until) {
+    if (until !== undefined) {
       if (Date.now() < until) return;
       suppressedUntil.delete(absolutePath);
     }
 
     pending.set(toVaultPath(layout, absolutePath), kind);
-    if (null === timer) timer = setTimeout(flush, batchDelayMs);
+    if (timer === null) timer = setTimeout(flush, batchDelayMs);
   };
 
-  const watcher: FSWatcher = watch(layout.root, {
-    ignoreInitial: true,
-    ignored: (absolutePath) => isIgnored(absolutePath, layout),
-    awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 30 },
+  const watcher: FSWatcher = watch(layout.root, { recursive: true }, (eventType, fileName) => {
+    if (fileName === null) return;
+    const absolutePath = join(layout.root, fileName);
+    if (isIgnored(absolutePath, layout)) return;
+    const kind = kindOf(eventType, absolutePath);
+    if (kind !== null) record(kind, absolutePath);
   });
+  // 감시가 끊겨도 앱은 계속 쓴다. 외부 변경 알림만 멈춘다.
+  watcher.on("error", (cause) => console.error("Vault 감시 오류", cause));
 
-  const ready = new Promise<void>((resolve) => {
-    watcher.once("ready", () => resolve());
-  });
-
-  watcher.on("add", (absolutePath) => record("added", absolutePath));
-  watcher.on("change", (absolutePath) => record("changed", absolutePath));
-  watcher.on("unlink", (absolutePath) => record("removed", absolutePath));
-  watcher.on("addDir", (absolutePath) => record("added", absolutePath));
-  watcher.on("unlinkDir", (absolutePath) => record("removed", absolutePath));
+  // fs.watch 는 만들 때 바로 감시를 시작한다.
+  const ready = Promise.resolve();
 
   return {
     ready,
@@ -100,12 +108,12 @@ export function watchVault(
       suppressedUntil.set(absolutePath, Date.now() + suppressWindowMs);
     },
     async close(): Promise<void> {
-      if (null !== timer) {
+      if (timer !== null) {
         clearTimeout(timer);
         timer = null;
       }
       pending.clear();
-      await watcher.close();
+      watcher.close();
     },
   };
 }

@@ -15,6 +15,8 @@ export const VAULT_CHANNEL = {
   trashNote: "vault:trash-note",
   createCategory: "vault:create-category",
   renameCategory: "vault:rename-category",
+  moveCategory: "vault:move-category",
+  trashCategory: "vault:trash-category",
   commits: "vault:commits",
   info: "vault:info",
 } as const;
@@ -74,6 +76,23 @@ export interface CreateNoteReply {
   readonly pathReport: PathLengthReport;
 }
 
+export interface MoveNoteReply {
+  /** 옮긴 뒤 메타를 읽지 못하면 null. 파일은 이미 옮겨져 있다. */
+  readonly note: NoteSummary | null;
+  readonly pathReport: PathLengthReport;
+}
+
+export interface CreateCategoryReply {
+  readonly path: string;
+  readonly pathReport: PathLengthReport;
+}
+
+/** 옮긴 카테고리의 새 경로. 안에서 가장 긴 파일 경로로 길이를 보고한다. */
+export interface MoveCategoryReply {
+  readonly path: string;
+  readonly pathReport: PathLengthReport;
+}
+
 export interface CommitSummary {
   readonly oid: string;
   readonly message: string;
@@ -123,10 +142,13 @@ export interface DevNoteApi {
       fromCategoryPath: string,
       fileName: string,
       toCategoryPath: string,
-    ): Promise<NoteSummary | null>;
+    ): Promise<MoveNoteReply>;
     trashNote(categoryPath: string, fileName: string): Promise<void>;
-    createCategory(parentPath: string, title: string): Promise<string>;
+    createCategory(parentPath: string, title: string): Promise<CreateCategoryReply>;
     renameCategory(categoryPath: string, title: string): Promise<void>;
+    /** 자기 자신이나 하위로 옮기면 거부한다. */
+    moveCategory(categoryPath: string, toParentPath: string): Promise<MoveCategoryReply>;
+    trashCategory(categoryPath: string): Promise<void>;
     commits(limit?: number): Promise<readonly CommitSummary[]>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;

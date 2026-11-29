@@ -9,7 +9,9 @@ import {
   findNoteById,
   indexByKey,
   noteKey,
-  notesToMove,
+  itemsToMove,
+  notesUnder,
+  outermostItems,
   parentPathOf,
 } from "../../src/renderer/tree/tree-model.js";
 
@@ -56,23 +58,59 @@ describe("buildRows", () => {
   });
 });
 
-describe("notesToMove", () => {
+describe("itemsToMove", () => {
   const index = indexByKey(tree);
   const setup = noteKey("dev/wsl", "setup.html");
   const docker = noteKey("dev", "docker.html");
   const memo = noteKey("", "memo.html");
+  const ids = (items: { notes: readonly TreeNoteNode[] }) => items.notes.map((item) => item.id);
+  const paths = (items: { categories: readonly TreeCategoryNode[] }) => items.categories.map((item) => item.path);
 
-  it("끈 노트가 선택에 있으면 선택된 노트 전부를 옮긴다. 카테고리는 뺀다", () => {
-    const selected = new Set([setup, memo, categoryKey("dev")]);
-    expect(notesToMove(index, selected, setup, "dev").map((item) => item.id)).toEqual(["n1", "n3"]);
+  it("끈 항목이 선택에 있으면 선택 전부를 옮긴다", () => {
+    const selected = new Set([memo, categoryKey("dev/wsl")]);
+    const items = itemsToMove(index, selected, memo, "dev");
+    expect(ids(items)).toEqual(["n3"]);
+    expect(paths(items)).toEqual([]); // dev/wsl 은 이미 dev 바로 아래
   });
 
-  it("끈 노트가 선택 밖이면 그 노트만 옮긴다", () => {
-    expect(notesToMove(index, new Set([memo]), docker, "dev/wsl").map((item) => item.id)).toEqual(["n2"]);
+  it("끈 항목이 선택 밖이면 그 항목만 옮긴다", () => {
+    expect(ids(itemsToMove(index, new Set([memo]), docker, "dev/wsl"))).toEqual(["n2"]);
   });
 
   it("이미 대상 카테고리에 있는 노트는 뺀다", () => {
-    expect(notesToMove(index, new Set([docker]), docker, "dev")).toEqual([]);
+    expect(ids(itemsToMove(index, new Set([docker]), docker, "dev"))).toEqual([]);
+  });
+
+  it("카테고리를 자기 자신이나 하위로는 옮기지 않는다", () => {
+    const dev = categoryKey("dev");
+    expect(paths(itemsToMove(index, new Set([dev]), dev, "dev"))).toEqual([]);
+    expect(paths(itemsToMove(index, new Set([dev]), dev, "dev/wsl"))).toEqual([]);
+    expect(paths(itemsToMove(index, new Set(), categoryKey("dev/wsl"), ""))).toEqual(["dev/wsl"]);
+  });
+});
+
+describe("outermostItems", () => {
+  const index = indexByKey(tree);
+
+  it("선택된 카테고리 안에 든 항목은 뺀다", () => {
+    const items = outermostItems(index, [
+      categoryKey("dev"),
+      categoryKey("dev/wsl"),
+      noteKey("dev", "docker.html"),
+      noteKey("", "memo.html"),
+    ]);
+    expect(items.categories.map((item) => item.path)).toEqual(["dev"]);
+    expect(items.notes.map((item) => item.id)).toEqual(["n3"]);
+  });
+
+  it("루트는 항목이 아니다", () => {
+    expect(outermostItems(index, [categoryKey("")]).categories).toEqual([]);
+  });
+
+  it("카테고리 아래 노트를 하위까지 모은다", () => {
+    const dev = index.get(categoryKey("dev"));
+    if (dev?.kind !== "category") throw new Error("카테고리 아님");
+    expect(notesUnder(dev).map((item) => item.id)).toEqual(["n1", "n2"]);
   });
 });
 

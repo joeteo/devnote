@@ -46,6 +46,9 @@ const api: DevNoteApi = {
       ipcRenderer.invoke(VAULT_CHANNEL.createCategory, parentPath, title),
     renameCategory: (categoryPath, title) =>
       ipcRenderer.invoke(VAULT_CHANNEL.renameCategory, categoryPath, title),
+    moveCategory: (categoryPath, toParentPath) =>
+      ipcRenderer.invoke(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
+    trashCategory: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.trashCategory, categoryPath),
     commits: (limit) => ipcRenderer.invoke(VAULT_CHANNEL.commits, limit),
 
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void) {

@@ -4,7 +4,10 @@ import {
   VAULT_EVENT,
   type ChangeAuthor,
   type CommitSummary,
+  type CreateCategoryReply,
   type CreateNoteReply,
+  type MoveCategoryReply,
+  type MoveNoteReply,
   type NoteSummary,
   type SaveReply,
   type TreeCategoryNode,
@@ -129,9 +132,12 @@ export function registerVaultBridge(
       fromCategoryPath: string,
       fileName: string,
       toCategoryPath: string,
-    ): Promise<NoteSummary | null> => {
+    ): Promise<MoveNoteReply> => {
       const moved = await vault.moveNote(fromCategoryPath, fileName, toCategoryPath);
-      return null === moved ? null : toNoteSummary(moved);
+      return {
+        note: moved.record === null ? null : toNoteSummary(moved.record),
+        pathReport: moved.pathReport,
+      };
     },
   );
 
@@ -139,12 +145,24 @@ export function registerVaultBridge(
     vault.trashNote(categoryPath, fileName),
   );
 
-  handle(VAULT_CHANNEL.createCategory, (parentPath: string, title: string) =>
-    vault.createCategory(parentPath, title),
+  handle(
+    VAULT_CHANNEL.createCategory,
+    (parentPath: string, title: string): Promise<CreateCategoryReply> =>
+      vault.createCategory(parentPath, title),
   );
 
   handle(VAULT_CHANNEL.renameCategory, (categoryPath: string, title: string) =>
     vault.renameCategory(categoryPath, title),
+  );
+
+  handle(
+    VAULT_CHANNEL.moveCategory,
+    (categoryPath: string, toParentPath: string): Promise<MoveCategoryReply> =>
+      vault.moveCategory(categoryPath, toParentPath),
+  );
+
+  handle(VAULT_CHANNEL.trashCategory, (categoryPath: string) =>
+    vault.trashCategory(categoryPath),
   );
 
   handle(

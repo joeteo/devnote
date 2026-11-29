@@ -51,7 +51,7 @@ describe("Vault 열기", () => {
 
 describe("카테고리", () => {
   it("만들고 트리에 나타난다", async () => {
-    const path = await vault.createCategory("", "개발환경 구축");
+    const path = (await vault.createCategory("", "개발환경 구축")).path;
     expect(path).toBe("개발환경-구축");
 
     const tree = await vault.tree();
@@ -60,18 +60,91 @@ describe("카테고리", () => {
   });
 
   it("같은 이름이면 번호를 붙인다", async () => {
-    await vault.createCategory("", "중복");
-    expect(await vault.createCategory("", "중복")).toBe("중복-2");
+    (await vault.createCategory("", "중복")).path;
+    expect((await vault.createCategory("", "중복")).path).toBe("중복-2");
   });
 
   it("중첩 카테고리를 만든다", async () => {
-    const parent = await vault.createCategory("", "개발환경 구축");
-    const child = await vault.createCategory(parent, "심화");
+    const parent = (await vault.createCategory("", "개발환경 구축")).path;
+    const child = (await vault.createCategory(parent, "심화")).path;
     expect(child).toBe("개발환경-구축/심화");
   });
 
+  it("만들 때 경로 길이를 보고한다", async () => {
+    const created = await vault.createCategory("", "짧은");
+    expect(created.pathReport.status).toBe("ok");
+    expect(created.pathReport.path).toContain("_category.json");
+  });
+
+  it("옮기면 하위 카테고리와 노트가 함께 가고 ID 는 그대로다", async () => {
+    const source = (await vault.createCategory("", "출발")).path;
+    const child = (await vault.createCategory(source, "하위")).path;
+    const target = (await vault.createCategory("", "도착")).path;
+    const { outcome } = await vault.createNote(child, "따라갈 노트");
+    if (!outcome.ok) throw new Error("생성 실패");
+
+    const moved = await vault.moveCategory(source, target);
+    expect(moved.path).toBe("도착/출발");
+
+    const record = await vault.noteRecord("도착/출발/하위", outcome.record.fileName);
+    expect(record?.id).toBe(outcome.record.id);
+    const tree = await vault.tree();
+    expect(tree.children.map((node) => (node.kind === "category" ? node.path : ""))).toEqual(["도착"]);
+  });
+
+  it("옮긴 곳에 같은 폴더명이 있으면 번호를 붙이고 표시명은 유지한다", async () => {
+    const target = (await vault.createCategory("", "도착")).path;
+    await vault.createCategory(target, "겹침");
+    const source = (await vault.createCategory("", "겹침")).path;
+    await vault.renameCategory(source, "겹침 원본");
+
+    const moved = await vault.moveCategory(source, target);
+    expect(moved.path).toBe("도착/겹침-2");
+    const tree = await vault.tree();
+    const arrived = tree.children[0];
+    if (arrived?.kind !== "category") throw new Error("카테고리 아님");
+    expect(arrived.children.map((node) => node.title)).toContain("겹침 원본");
+  });
+
+  it("자기 자신이나 하위로는 옮기지 않는다", async () => {
+    const source = (await vault.createCategory("", "출발")).path;
+    const child = (await vault.createCategory(source, "하위")).path;
+    await expect(vault.moveCategory(source, source)).rejects.toThrow();
+    await expect(vault.moveCategory(source, child)).rejects.toThrow();
+  });
+
+  it("같은 부모로 옮기면 아무것도 하지 않는다", async () => {
+    const source = (await vault.createCategory("", "그대로")).path;
+    const moved = await vault.moveCategory(source, "");
+    expect(moved.path).toBe(source);
+  });
+
+  it("휴지통으로 보내면 안의 노트까지 트리에서 사라진다", async () => {
+    const source = (await vault.createCategory("", "버릴 곳")).path;
+    await vault.createNote(source, "안의 노트");
+    await vault.trashCategory(source);
+
+    const tree = await vault.tree();
+    expect(tree.children).toHaveLength(0);
+    expect(tree.noteCount).toBe(0);
+  });
+
+  it("이동과 삭제도 커밋에 남는다", async () => {
+    const source = (await vault.createCategory("", "출발")).path;
+    const target = (await vault.createCategory("", "도착")).path;
+    await vault.createNote(source, "노트");
+    await vault.flush();
+    await vault.moveCategory(source, target);
+    await vault.flush();
+    await vault.trashCategory(target);
+    await vault.flush();
+
+    const messages = (await vault.commits()).map((commit) => commit.message);
+    expect(messages.slice(0, 2)).toEqual(["편집: 도착 삭제", "편집: 출발 이동"]);
+  });
+
   it("표시명을 바꿔도 폴더는 그대로다", async () => {
-    const path = await vault.createCategory("", "옛 이름");
+    const path = (await vault.createCategory("", "옛 이름")).path;
     await vault.renameCategory(path, "새 이름");
 
     const tree = await vault.tree();
@@ -81,7 +154,7 @@ describe("카테고리", () => {
 
 describe("노트", () => {
   it("만들고 읽는다", async () => {
-    const category = await vault.createCategory("", "개발환경 구축");
+    const category = (await vault.createCategory("", "개발환경 구축")).path;
     const { outcome } = await vault.createNote(category, "WSL2 세팅");
 
     expect(outcome.ok).toBe(true);
@@ -93,7 +166,7 @@ describe("노트", () => {
   });
 
   it("스키마를 어기는 저장은 거부한다", async () => {
-    const category = await vault.createCategory("", "거부");
+    const category = (await vault.createCategory("", "거부")).path;
     const { outcome } = await vault.createNote(category, "노트");
     if (!outcome.ok) throw new Error("생성 실패");
 
@@ -106,18 +179,32 @@ describe("노트", () => {
   });
 
   it("옮기면 트리 위치가 바뀌고 ID 는 그대로다", async () => {
-    const from = await vault.createCategory("", "출발");
-    const to = await vault.createCategory("", "도착");
+    const from = (await vault.createCategory("", "출발")).path;
+    const to = (await vault.createCategory("", "도착")).path;
     const { outcome } = await vault.createNote(from, "이사 갈 노트");
     if (!outcome.ok) throw new Error("생성 실패");
 
     const moved = await vault.moveNote(from, outcome.record.fileName, to);
-    expect(moved?.id).toBe(outcome.record.id);
-    expect(moved?.categoryPath).toBe("도착");
+    expect(moved.record?.id).toBe(outcome.record.id);
+    expect(moved.record?.categoryPath).toBe("도착");
+    expect(moved.pathReport.status).toBe("ok");
+  });
+
+  it("깊은 곳으로 옮기면 경로 길이를 보고한다", async () => {
+    let deep = "";
+    for (let level = 0; level < 5; level += 1) {
+      deep = (await vault.createCategory(deep, `아주 긴 한글 카테고리 이름 ${level} 단계 `.repeat(2))).path;
+    }
+    const { outcome } = await vault.createNote("", "긴 제목의 노트 ".repeat(4));
+    if (!outcome.ok) throw new Error("생성 실패");
+
+    const moved = await vault.moveNote("", outcome.record.fileName, deep);
+    expect(moved.pathReport.status).not.toBe("ok");
+    expect(moved.pathReport.length).toBeGreaterThan(200);
   });
 
   it("휴지통으로 보내면 트리에서 사라진다", async () => {
-    const category = await vault.createCategory("", "삭제");
+    const category = (await vault.createCategory("", "삭제")).path;
     const { outcome } = await vault.createNote(category, "버릴 노트");
     if (!outcome.ok) throw new Error("생성 실패");
 
@@ -130,7 +217,7 @@ describe("노트", () => {
 
 describe("자동 커밋", () => {
   it("노트를 만들면 편집 커밋이 남는다", async () => {
-    const category = await vault.createCategory("", "커밋");
+    const category = (await vault.createCategory("", "커밋")).path;
     await vault.createNote(category, "첫 노트");
     await vault.flush();
 
@@ -140,7 +227,7 @@ describe("자동 커밋", () => {
   });
 
   it("AI 가 쓴 변경은 따로 표시된다", async () => {
-    const category = await vault.createCategory("", "작성자");
+    const category = (await vault.createCategory("", "작성자")).path;
     await vault.createNote(category, "사람 노트", "user");
     await vault.flush();
     await vault.createNote(category, "AI 노트", "ai");
@@ -179,6 +266,28 @@ describe("워처를 켠 Vault", () => {
       });
 
       expect(changes.some((change) => change.path.includes("외부.html"))).toBe(true);
+    } finally {
+      await watched.close();
+      await rm(watched.layout.root, { recursive: true, force: true });
+    }
+  }, 10000);
+
+  it("감시 중에도 하위 폴더가 있는 카테고리를 옮기고 지운다", async () => {
+    const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
+      now: () => NOW,
+      watch: true,
+    });
+
+    try {
+      const source = (await watched.createCategory("", "출발")).path;
+      const child = (await watched.createCategory(source, "하위")).path;
+      await watched.createNote(child, "노트");
+      const target = (await watched.createCategory("", "도착")).path;
+
+      const moved = await watched.moveCategory(source, target);
+      expect(moved.path).toBe("도착/출발");
+      await watched.trashCategory(target);
+      expect((await watched.tree()).children).toHaveLength(0);
     } finally {
       await watched.close();
       await rm(watched.layout.root, { recursive: true, force: true });

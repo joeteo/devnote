@@ -117,19 +117,65 @@ export function deepestLevel(rows: readonly TreeRow[]): number {
   return rows.reduce((deepest, row) => Math.max(deepest, row.level), 0);
 }
 
+/** 경로가 그 카테고리 자신이거나 그 아래에 있는가. 루트("")는 모든 경로를 품는다. */
+export function isWithin(path: string, categoryPath: string): boolean {
+  return categoryPath === "" || path === categoryPath || path.startsWith(`${categoryPath}/`);
+}
+
+/** 옮기거나 지울 항목. 카테고리를 옮기면 그 안의 것도 함께 간다. */
+export interface TreeItems {
+  readonly notes: readonly TreeNoteNode[];
+  readonly categories: readonly TreeCategoryNode[];
+}
+
+export const NO_ITEMS: TreeItems = { notes: [], categories: [] };
+
+export function itemCount(items: TreeItems): number {
+  return items.notes.length + items.categories.length;
+}
+
 /**
- * 끌어다 놓을 노트 목록. 끈 노트가 선택에 들어 있으면 선택된 노트 전부를,
- * 아니면 끈 노트 하나만 옮긴다. 이미 대상 카테고리에 있는 노트는 뺀다.
+ * 선택된 항목 중 가장 바깥 것만 남긴다. 선택된 카테고리 안에 든 노트와 하위 카테고리는
+ * 그 카테고리와 함께 움직이므로 따로 다루지 않는다. 루트는 넣지 않는다.
  */
-export function notesToMove(
+export function outermostItems(index: ReadonlyMap<TreeKey, TreeNode>, keys: Iterable<TreeKey>): TreeItems {
+  const nodes = [...new Set(keys)]
+    .map((key) => index.get(key))
+    .filter((node): node is TreeNode => node !== undefined && !(node.kind === "category" && node.path === ""));
+  const categoryPaths = nodes.filter((node) => node.kind === "category").map((node) => node.path);
+
+  const coveredBy = (path: string, self: string | null): boolean =>
+    categoryPaths.some((ancestor) => ancestor !== self && isWithin(path, ancestor));
+
+  return {
+    notes: nodes.filter((node): node is TreeNoteNode => node.kind === "note" && !coveredBy(node.categoryPath, null)),
+    categories: nodes.filter(
+      (node): node is TreeCategoryNode => node.kind === "category" && !coveredBy(node.path, node.path),
+    ),
+  };
+}
+
+/**
+ * 끌어다 놓을 항목. 끈 항목이 선택에 들어 있으면 선택 전부를, 아니면 끈 항목 하나만 옮긴다.
+ * 이미 대상 카테고리 바로 아래 있는 것과, 대상이 자기 자신이나 자기 하위인 카테고리는 뺀다.
+ */
+export function itemsToMove(
   index: ReadonlyMap<TreeKey, TreeNode>,
   selectedKeys: ReadonlySet<TreeKey>,
   draggedKey: TreeKey,
   targetPath: string,
-): readonly TreeNoteNode[] {
-  const keys = selectedKeys.has(draggedKey) ? [...selectedKeys] : [draggedKey];
-  return keys
-    .map((key) => index.get(key))
-    .filter((node): node is TreeNoteNode => node !== undefined && node.kind === "note")
-    .filter((note) => note.categoryPath !== targetPath);
+): TreeItems {
+  const keys = selectedKeys.has(draggedKey) ? selectedKeys : [draggedKey];
+  const items = outermostItems(index, keys);
+  return {
+    notes: items.notes.filter((note) => note.categoryPath !== targetPath),
+    categories: items.categories.filter(
+      (category) => parentPathOf(category.path) !== targetPath && !isWithin(targetPath, category.path),
+    ),
+  };
+}
+
+/** 카테고리 아래 모든 노트. 하위 카테고리까지 내려간다. */
+export function notesUnder(category: TreeCategoryNode): readonly TreeNoteNode[] {
+  return category.children.flatMap((child) => (child.kind === "note" ? [child] : notesUnder(child)));
 }

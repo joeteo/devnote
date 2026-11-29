@@ -64,7 +64,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   const isCategory = node.kind === "category";
   const targetPath = node.kind === "category" ? node.path : node.categoryPath;
 
-  const draggable = useDraggable({ id: nodeRow.key, disabled: isCategory || props.renaming });
+  const draggable = useDraggable({ id: nodeRow.key, disabled: props.renaming });
   const droppable = useDroppable({ id: nodeRow.key, data: { targetPath } satisfies DropPayload });
 
   const setRef = (element: HTMLDivElement | null): void => {

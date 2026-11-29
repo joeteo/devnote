@@ -1,6 +1,9 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { joinCategoryPath, splitCategoryPath, toSafeSegment } from "@shared/vault-model/index.js";
 import { CATEGORY_META_FILE, categoryDirectory, categoryMetaFile, isNoteFileName, type VaultLayout } from "./layout.js";
-import { toLongPath } from "./path-guard.js";
+import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
+import { moveToTrash } from "./trash.js";
 
 /**
  * 카테고리 폴더에 함께 두는 메타.
@@ -19,7 +22,7 @@ export interface CategoryChildren {
 }
 
 function fallbackMeta(categoryPath: string): CategoryMeta {
-  const segments = categoryPath.split("/").filter((segment) => "" !== segment);
+  const segments = categoryPath.split("/").filter((segment) => segment !== "");
   return { title: segments[segments.length - 1] ?? "", order: [] };
 }
 
@@ -30,12 +33,12 @@ export async function readCategoryMeta(
   try {
     const raw = await readFile(toLongPath(categoryMetaFile(layout, categoryPath)), "utf8");
     const parsed: unknown = JSON.parse(raw);
-    if (null === parsed || "object" !== typeof parsed) return fallbackMeta(categoryPath);
+    if (parsed === null || typeof parsed !== "object") return fallbackMeta(categoryPath);
 
     const record = parsed as Partial<Record<keyof CategoryMeta, unknown>>;
-    const title = "string" === typeof record.title ? record.title : fallbackMeta(categoryPath).title;
+    const title = typeof record.title === "string" ? record.title : fallbackMeta(categoryPath).title;
     const order = Array.isArray(record.order)
-      ? record.order.filter((entry): entry is string => "string" === typeof entry)
+      ? record.order.filter((entry): entry is string => typeof entry === "string")
       : [];
     return { title, order };
   } catch {
@@ -105,4 +108,107 @@ function sortByOrder(names: readonly string[], order: readonly string[]): readon
   known.sort((left, right) => (ranked.get(left) ?? 0) - (ranked.get(right) ?? 0));
   unknown.sort((left, right) => left.localeCompare(right, "ko"));
   return [...known, ...unknown];
+}
+
+export function parentCategoryPath(categoryPath: string): string {
+  return joinCategoryPath(splitCategoryPath(categoryPath).slice(0, -1));
+}
+
+/** 같은 부모 아래에서 겹치지 않는 폴더명을 만든다. */
+export async function uniqueCategorySegment(
+  layout: VaultLayout,
+  parentPath: string,
+  title: string,
+): Promise<string> {
+  const base = toSafeSegment(title);
+  const children = await listCategoryChildren(layout, parentPath);
+  const taken = new Set(children.categories.map((name) => name.toLowerCase()));
+
+  let candidate = base;
+  let suffix = 2;
+  while (taken.has(candidate.toLowerCase())) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+export interface CategoryEntries {
+  readonly files: readonly string[];
+  readonly directories: readonly string[];
+}
+
+/** 폴더 아래 모든 파일과 폴더(자기 자신 포함)의 절대 경로. */
+export async function entriesUnder(directory: string): Promise<CategoryEntries> {
+  const files: string[] = [];
+  const directories: string[] = [];
+
+  const walk = async (current: string): Promise<void> => {
+    directories.push(current);
+    const entries = await readdir(toLongPath(current), { withFileTypes: true });
+    for (const entry of entries) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else files.push(path);
+    }
+  };
+
+  await walk(directory);
+  return { files, directories };
+}
+
+/** 폴더 아래에서 가장 긴 파일 경로의 길이 보고. 파일이 없으면 메타 파일 자리를 본다. */
+export function longestPathReport(directory: string, files: readonly string[]): PathLengthReport {
+  const longest = files.reduce(
+    (best, path) => (path.length > best.length ? path : best),
+    join(directory, CATEGORY_META_FILE),
+  );
+  return reportPathLength(longest);
+}
+
+export interface MoveCategoryOutcome {
+  readonly path: string;
+  readonly pathReport: PathLengthReport;
+}
+
+/**
+ * 카테고리를 다른 부모 아래로 옮긴다. 하위 카테고리와 노트가 함께 간다.
+ * 자기 자신이나 자기 하위로는 옮길 수 없다.
+ */
+export async function moveCategory(
+  layout: VaultLayout,
+  categoryPath: string,
+  toParentPath: string,
+): Promise<MoveCategoryOutcome> {
+  if (toParentPath === categoryPath || toParentPath.startsWith(`${categoryPath}/`)) {
+    throw new Error("카테고리를 자기 안으로 옮길 수 없다");
+  }
+
+  const source = categoryDirectory(layout, categoryPath);
+  if (parentCategoryPath(categoryPath) === toParentPath) {
+    const { files } = await entriesUnder(source);
+    return { path: categoryPath, pathReport: longestPathReport(source, files) };
+  }
+
+  const segments = splitCategoryPath(categoryPath);
+  const name = segments[segments.length - 1] ?? "";
+  const segment = await uniqueCategorySegment(layout, toParentPath, name);
+  const path = joinCategoryPath([...splitCategoryPath(toParentPath), segment]);
+
+  const target = categoryDirectory(layout, path);
+  await mkdir(toLongPath(categoryDirectory(layout, toParentPath)), { recursive: true });
+  await rename(toLongPath(source), toLongPath(target));
+
+  const { files } = await entriesUnder(target);
+  return { path, pathReport: longestPathReport(target, files) };
+}
+
+/** 카테고리 폴더를 통째로 휴지통으로 옮긴다. 옮긴 뒤의 절대 경로를 돌려준다. */
+export async function trashCategory(
+  layout: VaultLayout,
+  categoryPath: string,
+  now: string,
+): Promise<string> {
+  if (splitCategoryPath(categoryPath).length === 0) throw new Error("루트는 지울 수 없다");
+  return moveToTrash(layout, categoryDirectory(layout, categoryPath), now);
 }

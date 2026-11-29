@@ -1,5 +1,4 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import {
   createEmptyDocument,
   normalizeDocument,
@@ -17,6 +16,7 @@ import {
   type VaultLayout,
 } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
+import { moveToTrash } from "./trash.js";
 
 export interface NoteRecord {
   readonly id: NoteId;
@@ -46,7 +46,7 @@ export async function readNoteRecord(
 ): Promise<NoteRecord | null> {
   const html = await readNoteHtml(layout, categoryPath, fileName);
   const meta = readDocumentMeta(html);
-  if (null === meta) return null;
+  if (meta === null) return null;
 
   return {
     id: meta.id as NoteId,
@@ -73,7 +73,7 @@ export async function saveNoteHtml(
   if (!normalized.ok) return { ok: false, violations: normalized.violations };
 
   const meta = readDocumentMeta(normalized.html);
-  if (null === meta) {
+  if (meta === null) {
     return {
       ok: false,
       violations: [{ kind: "invalidStructure", path: "", detail: "메타를 읽을 수 없다" }],
@@ -170,38 +170,41 @@ export async function renameNote(
   return saved;
 }
 
+export interface MoveNoteOutcome {
+  /** 옮긴 뒤 메타를 읽지 못하면 null. 파일은 이미 옮겨져 있다. */
+  readonly record: NoteRecord | null;
+  readonly fileName: string;
+  readonly pathReport: PathLengthReport;
+}
+
 /** 다른 카테고리로 옮긴다. 본문과 ID 는 건드리지 않는다. */
 export async function moveNote(
   layout: VaultLayout,
   fromCategoryPath: string,
   fileName: string,
   toCategoryPath: string,
-): Promise<NoteRecord | null> {
+): Promise<MoveNoteOutcome> {
   const target = await uniqueNoteFileName(
     layout,
     toCategoryPath,
     segmentOfNoteFileName(fileName),
   );
+  const targetFile = noteFile(layout, toCategoryPath, target);
   await mkdir(toLongPath(categoryDirectory(layout, toCategoryPath)), { recursive: true });
-  await rename(
-    toLongPath(noteFile(layout, fromCategoryPath, fileName)),
-    toLongPath(noteFile(layout, toCategoryPath, target)),
-  );
-  return readNoteRecord(layout, toCategoryPath, target);
+  await rename(toLongPath(noteFile(layout, fromCategoryPath, fileName)), toLongPath(targetFile));
+  return {
+    record: await readNoteRecord(layout, toCategoryPath, target),
+    fileName: target,
+    pathReport: reportPathLength(targetFile),
+  };
 }
 
-/** 휴지통으로 옮긴다. 바로 지우지 않는다. */
+/** 휴지통으로 옮긴다. 옮긴 뒤의 절대 경로를 돌려준다. */
 export async function trashNote(
   layout: VaultLayout,
   categoryPath: string,
   fileName: string,
   now: string,
-): Promise<void> {
-  const stamp = now.replace(/[:.]/g, "-");
-  const directory = join(layout.trash, stamp);
-  await mkdir(toLongPath(directory), { recursive: true });
-  await rename(
-    toLongPath(noteFile(layout, categoryPath, fileName)),
-    toLongPath(join(directory, fileName)),
-  );
+): Promise<string> {
+  return moveToTrash(layout, noteFile(layout, categoryPath, fileName), now);
 }

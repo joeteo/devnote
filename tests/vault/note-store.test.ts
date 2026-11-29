@@ -152,7 +152,7 @@ describe("노트 이동", () => {
 
     const moved = await moveNote(layout, "개발환경-구축", before.fileName, "펌웨어");
 
-    expect(moved?.id).toBe(before.id);
+    expect(moved.record?.id).toBe(before.id);
     expect(await readNoteHtml(layout, "펌웨어", before.fileName)).toBe(beforeHtml);
     expect((await listCategoryChildren(layout, "개발환경-구축")).notes).toEqual([]);
   });
@@ -164,7 +164,7 @@ describe("노트 이동", () => {
     const source = expectCreated(outcome);
 
     const moved = await moveNote(layout, "개발환경-구축", source.fileName, "펌웨어");
-    expect(moved?.fileName).toBe("겹침-2.html");
+    expect(moved.fileName).toBe("겹침-2.html");
   });
 });
 
@@ -177,6 +177,17 @@ describe("노트 삭제", () => {
 
     expect((await listCategoryChildren(layout, "개발환경-구축")).notes).toEqual([]);
     await expect(readNoteHtml(layout, "개발환경-구축", record.fileName)).rejects.toThrow();
+  });
+
+  it("같은 시각에 같은 이름을 버려도 둘 다 남는다", async () => {
+    await ensureCategory(layout, "펌웨어", "펌웨어");
+    const first = expectCreated((await createNote(layout, "개발환경-구축", "같은", NOW)).outcome);
+    const second = expectCreated((await createNote(layout, "펌웨어", "같은", NOW)).outcome);
+
+    const trashedFirst = await trashNote(layout, "개발환경-구축", first.fileName, NOW);
+    const trashedSecond = await trashNote(layout, "펌웨어", second.fileName, NOW);
+    expect(trashedSecond).not.toBe(trashedFirst);
+    expect(trashedSecond.endsWith("같은-2.html")).toBe(true);
   });
 });
 

@@ -1,11 +1,15 @@
 import { relative, sep } from "node:path";
-import { toSafeSegment, joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
+import { joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
 import { ensureVaultStructure, type VaultConfig } from "./config.js";
 import {
   ensureCategory,
-  listCategoryChildren,
+  entriesUnder,
+  moveCategory as moveCategoryFolder,
   readCategoryMeta,
+  trashCategory as trashCategoryFolder,
+  uniqueCategorySegment,
   writeCategoryMeta,
+  type MoveCategoryOutcome,
 } from "./category-store.js";
 import {
   createHistory,
@@ -15,7 +19,8 @@ import {
   type CommitRecord,
   type VaultHistory,
 } from "./history.js";
-import { categoryDirectory, layoutOf, noteFile, type VaultLayout } from "./layout.js";
+import { categoryDirectory, categoryMetaFile, layoutOf, noteFile, type VaultLayout } from "./layout.js";
+import { reportPathLength, type PathLengthReport } from "./path-guard.js";
 import {
   createNote as createNoteFile,
   moveNote as moveNoteFile,
@@ -25,6 +30,7 @@ import {
   saveNoteHtml,
   trashNote as trashNoteFile,
   type CreateNoteOutcome,
+  type MoveNoteOutcome,
   type NoteRecord,
   type SaveOutcome,
 } from "./note-store.js";
@@ -38,6 +44,11 @@ export interface VaultOptions {
   readonly commitDebounceMs?: number;
   /** false 면 파일 워처를 띄우지 않는다. 테스트와 MCP 단발 실행에 쓴다. */
   readonly watch?: boolean;
+}
+
+export interface CreateCategoryOutcome {
+  readonly path: string;
+  readonly pathReport: PathLengthReport;
 }
 
 export type ExternalChangeListener = (changes: readonly VaultChange[]) => void;
@@ -72,15 +83,21 @@ export interface VaultSession {
     fileName: string,
     toCategoryPath: string,
     author?: ChangeAuthor,
-  ): Promise<NoteRecord | null>;
+  ): Promise<MoveNoteOutcome>;
   trashNote(
     categoryPath: string,
     fileName: string,
     author?: ChangeAuthor,
   ): Promise<void>;
 
-  createCategory(parentPath: string, title: string): Promise<string>;
+  createCategory(parentPath: string, title: string): Promise<CreateCategoryOutcome>;
   renameCategory(categoryPath: string, title: string): Promise<void>;
+  moveCategory(
+    categoryPath: string,
+    toParentPath: string,
+    author?: ChangeAuthor,
+  ): Promise<MoveCategoryOutcome>;
+  trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<void>;
 
   commits(limit?: number): Promise<readonly CommitRecord[]>;
   /** 등록을 해제하는 함수를 돌려준다. */
@@ -107,12 +124,12 @@ export async function openVault(
 
   const history: VaultHistory = createHistory(
     layout,
-    undefined === options.commitDebounceMs ? {} : { debounceMs: options.commitDebounceMs },
+    options.commitDebounceMs === undefined ? {} : { debounceMs: options.commitDebounceMs },
   );
 
   const listeners = new Set<ExternalChangeListener>();
   const watcher: VaultWatcher | null =
-    false === options.watch
+    options.watch === false
       ? null
       : watchVault(layout, (changes) => {
           for (const listener of listeners) listener(changes);
@@ -129,6 +146,13 @@ export async function openVault(
 
   function record(summary: string, author: ChangeAuthor, paths: readonly string[]): void {
     history.record(summary, author, paths);
+  }
+
+  /** 폴더 아래 전부를 워처에 알리고, git 에 기록할 파일 경로를 돌려준다. */
+  async function claimTree(directory: string): Promise<readonly string[]> {
+    const { files, directories } = await entriesUnder(directory);
+    for (const path of directories) claim(path);
+    return files.map(claim);
   }
 
   return {
@@ -168,16 +192,15 @@ export async function openVault(
     async moveNote(fromCategoryPath, fileName, toCategoryPath, author = "user") {
       const before = claim(noteFile(layout, fromCategoryPath, fileName));
       const moved = await moveNoteFile(layout, fromCategoryPath, fileName, toCategoryPath);
-      if (null !== moved) {
-        const after = claim(noteFile(layout, toCategoryPath, moved.fileName));
-        record(`${moved.title} 이동`, author, [before, after]);
-      }
+      const after = claim(noteFile(layout, toCategoryPath, moved.fileName));
+      record(`${moved.record?.title ?? moved.fileName} 이동`, author, [before, after]);
       return moved;
     },
 
     async trashNote(categoryPath, fileName, author = "user") {
       const path = claim(noteFile(layout, categoryPath, fileName));
-      await trashNoteFile(layout, categoryPath, fileName, now());
+      const trashed = await trashNoteFile(layout, categoryPath, fileName, now());
+      claim(trashed);
       record(`${fileName} 삭제`, author, [path]);
     },
 
@@ -185,8 +208,27 @@ export async function openVault(
       const segment = await uniqueCategorySegment(layout, parentPath, title);
       const path = joinCategoryPath([...splitCategoryPath(parentPath), segment]);
       claim(categoryDirectory(layout, path));
+      claim(categoryMetaFile(layout, path));
       await ensureCategory(layout, path, title);
-      return path;
+      return { path, pathReport: reportPathLength(categoryMetaFile(layout, path)) };
+    },
+
+    async moveCategory(categoryPath, toParentPath, author = "user") {
+      const before = await claimTree(categoryDirectory(layout, categoryPath));
+      const { title } = await readCategoryMeta(layout, categoryPath);
+      const moved = await moveCategoryFolder(layout, categoryPath, toParentPath);
+      if (moved.path === categoryPath) return moved;
+      const after = await claimTree(categoryDirectory(layout, moved.path));
+      record(`${title} 이동`, author, [...before, ...after]);
+      return moved;
+    },
+
+    async trashCategory(categoryPath, author = "user") {
+      const before = await claimTree(categoryDirectory(layout, categoryPath));
+      const { title } = await readCategoryMeta(layout, categoryPath);
+      const trashed = await trashCategoryFolder(layout, categoryPath, now());
+      await claimTree(trashed);
+      record(`${title} 삭제`, author, before);
     },
 
     async renameCategory(categoryPath, title) {
@@ -212,21 +254,3 @@ export async function openVault(
   };
 }
 
-/** 같은 부모 아래에서 겹치지 않는 폴더명을 만든다. */
-async function uniqueCategorySegment(
-  layout: VaultLayout,
-  parentPath: string,
-  title: string,
-): Promise<string> {
-  const base = toSafeSegment(title);
-  const children = await listCategoryChildren(layout, parentPath);
-  const taken = new Set(children.categories.map((name) => name.toLowerCase()));
-
-  let candidate = base;
-  let suffix = 2;
-  while (taken.has(candidate.toLowerCase())) {
-    candidate = `${base}-${suffix}`;
-    suffix += 1;
-  }
-  return candidate;
-}

@@ -1,14 +1,33 @@
 import type { PathLengthReport, TreeCategoryNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
-import { categoryKey, noteKey } from "./tree-model.js";
+import { categoryKey, itemCount, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
 const vault = () => window.devnote.vault;
 const store = () => useTreeStore.getState();
+
+const SEVERITY: Record<PathLengthReport["status"], number> = { ok: 0, warn: 1, tooLong: 2 };
+
+/** 여러 보고 중 가장 심한 것. 이동 한 번에 경고는 하나만 띄운다. */
+function worstReport(reports: readonly PathLengthReport[]): PathLengthReport | null {
+  return reports.reduce<PathLengthReport | null>(
+    (worst, report) => (worst === null || SEVERITY[report.status] > SEVERITY[worst.status] ? report : worst),
+    null,
+  );
+}
+
+/** 알림에 쓸 대상 이름. 하나면 그 이름, 여럿이면 개수. */
+function subjectOf(items: TreeItems): string {
+  const count = itemCount(items);
+  if (count === 1) return items.notes[0]?.title ?? items.categories[0]?.title ?? "";
+  if (items.categories.length === 0) return `노트 ${count}개`;
+  return `항목 ${count}개`;
+}
 
 function reportPathLength(report: PathLengthReport): void {
   if (report.status === "ok") return;
@@ -41,11 +60,12 @@ export async function createNote(parentPath: string, title: string): Promise<voi
 
 export async function createCategory(parentPath: string, title: string): Promise<void> {
   try {
-    const path = await vault().createCategory(parentPath, title);
+    const reply = await vault().createCategory(parentPath, title);
     await store().reload();
     store().reveal(parentPath);
-    store().setSelection(selectOnly(categoryKey(path)));
-    reportNotice({ level: "info", text: `카테고리를 만들었다: ${title}` });
+    store().setSelection(selectOnly(categoryKey(reply.path)));
+    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `카테고리를 만들었다: ${title}` });
+    else reportPathLength(reply.pathReport);
   } catch (cause) {
     reportError("카테고리를 만들지 못했다", cause);
   }
@@ -74,38 +94,55 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
   }
 }
 
-export async function trashNotes(notes: readonly TreeNoteNode[]): Promise<void> {
-  if (notes.length === 0) return;
+/** 노트와 카테고리를 휴지통으로 옮긴다. 열린 노트가 그 안에 있으면 닫는다. */
+export async function trashItems(items: TreeItems): Promise<void> {
+  if (itemCount(items) === 0) return;
   const workspace = useWorkspaceStore.getState();
+  const trashedIds = new Set([...items.notes, ...items.categories.flatMap(notesUnder)].map((note) => note.id));
+
+  await flushAllPendingSaves();
+  if (workspace.openNoteId !== null && trashedIds.has(workspace.openNoteId)) workspace.close();
   try {
-    for (const note of notes) {
-      await vault().trashNote(note.categoryPath, note.fileName);
-      if (workspace.openNoteId === note.id) workspace.close();
-    }
+    for (const category of items.categories) await vault().trashCategory(category.path);
+    for (const note of items.notes) await vault().trashNote(note.categoryPath, note.fileName);
     await store().reload();
-    const subject = notes.length === 1 ? notes[0]?.title : `노트 ${notes.length}개`;
-    reportNotice({ level: "info", text: `휴지통으로 옮겼다: ${subject}` });
+    reportNotice({ level: "info", text: `휴지통으로 옮겼다: ${subjectOf(items)}` });
   } catch (cause) {
     await store().reload();
     reportError("휴지통으로 옮기지 못했다", cause);
   }
 }
 
-export async function moveNotes(notes: readonly TreeNoteNode[], targetPath: string): Promise<void> {
-  if (notes.length === 0) return;
+/**
+ * 노트와 카테고리를 대상 카테고리로 옮긴다. 열린 노트는 ID 로 가리키므로 따라간다.
+ * 편집 중인 내용을 먼저 저장해 옛 위치에 다시 쓰지 않게 한다.
+ */
+export async function moveItems(items: TreeItems, targetPath: string): Promise<void> {
+  if (itemCount(items) === 0) return;
   const movedKeys: string[] = [];
+  const reports: PathLengthReport[] = [];
+
+  await flushAllPendingSaves();
   try {
-    for (const note of notes) {
+    for (const category of items.categories) {
+      const moved = await vault().moveCategory(category.path, targetPath);
+      movedKeys.push(categoryKey(moved.path));
+      reports.push(moved.pathReport);
+    }
+    for (const note of items.notes) {
       const moved = await vault().moveNote(note.categoryPath, note.fileName, targetPath);
-      if (moved !== null) movedKeys.push(noteKey(moved.categoryPath, moved.fileName));
+      reports.push(moved.pathReport);
+      if (moved.note !== null) movedKeys.push(noteKey(moved.note.categoryPath, moved.note.fileName));
     }
   } catch (cause) {
-    reportError("노트를 옮기지 못했다", cause);
+    reportError("옮기지 못했다", cause);
   }
   await store().reload();
   store().reveal(targetPath);
   if (movedKeys.length === 0) return;
   store().setSelection(selectMany(movedKeys));
-  const subject = movedKeys.length === 1 ? notes[0]?.title : `노트 ${movedKeys.length}개`;
-  reportNotice({ level: "info", text: `옮겼다: ${subject}` });
+
+  const worst = worstReport(reports);
+  if (worst !== null && worst.status !== "ok") reportPathLength(worst);
+  else reportNotice({ level: "info", text: `옮겼다: ${subjectOf(items)}` });
 }
