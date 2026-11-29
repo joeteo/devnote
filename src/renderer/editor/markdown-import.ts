@@ -20,8 +20,11 @@ type Protected =
 const CALLOUT_KINDS: Readonly<Record<string, string>> = {
   NOTE: "info",
   INFO: "info",
-  IMPORTANT: "info",
+  ABSTRACT: "summary",
+  SUMMARY: "summary",
+  TLDR: "summary",
   TIP: "tip",
+  IMPORTANT: "important",
   WARNING: "warn",
   CAUTION: "danger",
   DANGER: "danger",

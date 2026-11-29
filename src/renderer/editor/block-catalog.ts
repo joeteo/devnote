@@ -31,8 +31,8 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
   {
     id: "callout",
     name: "콜아웃",
-    description: "정보·주의·경고·팁 상자로 눈에 띄게 합니다",
-    keywords: ["callout", "note", "warning", "tip", "admonition", "정보", "주의", "경고", "팁", "알림"],
+    description: "정보·요약·팁·중요·주의·경고 상자로 눈에 띄게 합니다",
+    keywords: ["callout", "note", "summary", "tip", "important", "warning", "admonition", "정보", "요약", "팁", "중요", "주의", "경고", "알림"],
     icon: Info,
     insert: (chain) => chain.setCallout().run(),
   },

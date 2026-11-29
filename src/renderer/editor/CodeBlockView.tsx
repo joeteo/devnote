@@ -35,10 +35,8 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
           searchable
           triggerClassName="code-block-language"
           menuWidth={180}
-          onChange={(next) => {
-            updateAttributes({ language: next });
-            focusEditorNow(editor);
-          }}
+          onChange={(next) => updateAttributes({ language: next })}
+          onDone={() => focusEditorNow(editor)}
         />
         <button type="button" className="code-block-copy" aria-label="코드 복사" onClick={copy}>
           {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}

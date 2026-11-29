@@ -32,6 +32,12 @@
   --callout-tip: #15803d;
   --callout-tip-bg: #effaf3;
   --callout-tip-border: #c8ead4;
+  --callout-summary: #0f766e;
+  --callout-summary-bg: #edf9f6;
+  --callout-summary-border: #c3e8df;
+  --callout-important: #7c3aed;
+  --callout-important-bg: #f6f2ff;
+  --callout-important-border: #e1d5fb;
 
   --font-body: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
   --font-code: D2Coding, monospace;
@@ -71,6 +77,12 @@
     --callout-tip: #5fd38d;
     --callout-tip-bg: #132a1d;
     --callout-tip-border: #24503a;
+    --callout-summary: #4fd1c5;
+    --callout-summary-bg: #10292a;
+    --callout-summary-border: #1f4a48;
+    --callout-important: #b197fc;
+    --callout-important-bg: #211a36;
+    --callout-important-border: #3d2f63;
   }
 }
 

@@ -54,6 +54,13 @@ describe("마크다운 붙여넣기", () => {
     expect(html).toContain('<li id="fn-1">옴의 법칙</li>');
   });
 
+  it("콜아웃 종류: IMPORTANT 는 중요, ABSTRACT·SUMMARY·TLDR 는 요약", () => {
+    expect(imported("> [!IMPORTANT]\n> 핵심")).toContain('<div data-callout="important"><p>핵심</p></div>');
+    for (const name of ["ABSTRACT", "SUMMARY", "TLDR"]) {
+      expect(imported(`> [!${name}]\n> 한 줄 요약`)).toContain('<div data-callout="summary"><p>한 줄 요약</p></div>');
+    }
+  });
+
   it("코드 안의 $ 와 == 는 그대로 둔다", () => {
     const html = imported("`a == b` 와 `$x$`");
     expect(html).toContain("<code>a == b</code>");
@@ -82,6 +89,8 @@ describe("마크다운으로 복사", () => {
         '<section data-footnotes=""><ol><li id="fn-1">출처</li></ol></section>',
     );
     expect(markdown).toContain("> [!TIP]\n> 팁");
+    expect(exported('<div data-callout="important"><p>핵심</p></div>').markdown).toContain("> [!IMPORTANT]\n> 핵심");
+    expect(exported('<div data-callout="summary"><p>요약</p></div>').markdown).toContain("> [!ABSTRACT]\n> 요약");
     expect(markdown).toContain("식 $x^2$[^1]");
     expect(markdown).toContain("$$\nE=mc^2\n$$");
     expect(markdown).toContain("[^1]: 출처");

@@ -1,6 +1,6 @@
 import type { ChildPolicy, ElementRule } from "./types.js";
 
-export const CALLOUT_KINDS = ["info", "warn", "danger", "tip"] as const;
+export const CALLOUT_KINDS = ["info", "summary", "tip", "important", "warn", "danger"] as const;
 export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "gray"] as const;
 export const ALLOWED_STYLE_PROPERTIES = [
   "color",

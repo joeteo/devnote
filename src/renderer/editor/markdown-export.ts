@@ -13,7 +13,15 @@ export interface MarkdownResult {
   readonly losses: readonly string[];
 }
 
-const GITHUB_ALERT: Readonly<Record<string, string>> = { info: "NOTE", warn: "WARNING", danger: "CAUTION", tip: "TIP" };
+/** GitHub 경고 문법. 요약은 GitHub 에 없어 Obsidian 의 ABSTRACT 로 쓴다. */
+const GITHUB_ALERT: Readonly<Record<string, string>> = {
+  info: "NOTE",
+  summary: "ABSTRACT",
+  tip: "TIP",
+  important: "IMPORTANT",
+  warn: "WARNING",
+  danger: "CAUTION",
+};
 
 class Writer {
   readonly losses = new Set<string>();

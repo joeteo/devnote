@@ -139,6 +139,26 @@ test.describe("콜아웃", () => {
     await expect.poll(() => readText(noteFile(vault, "콜아웃.html")), { timeout: 6000 }).toContain('data-callout="danger"');
   });
 
+  test("콜아웃 안에서 Ctrl+Alt+L 로 종류 목록을 열고 화살표·Enter 로 바꾸면 바로 이어 쓴다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '종류');");
+    await openNote(page, "종류");
+    await editorBody(page).click();
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("핵심");
+    await page.keyboard.press("Control+Alt+l");
+    const list = page.getByRole("listbox", { name: "콜아웃 종류" });
+    await expect(list.getByRole("option", { name: "정보" })).toBeFocused();
+    await expect(list.getByRole("option")).toHaveText(["정보", "요약", "팁", "중요", "주의", "경고"]);
+    for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(" 내용");
+    const callout = editorBody(page).locator(".callout");
+    await expect(callout).toHaveAttribute("data-callout", "important");
+    await expect(callout).toContainText("핵심 내용");
+    await expect.poll(() => readText(noteFile(vault, "종류.html")), { timeout: 6000 }).toContain('data-callout="important"');
+  });
+
   test("마지막 빈 줄에서 Enter 로 빠져나가고, 첫 줄 맨 앞 Backspace 는 풀지 않고 콜아웃을 고른다", async ({ page }) => {
     await seed(page, "await v.createNote('', '고르기');");
     await openNote(page, "고르기");

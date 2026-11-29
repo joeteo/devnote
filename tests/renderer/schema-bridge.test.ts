@@ -44,7 +44,8 @@ const CASES: Record<string, string> = {
   "인용": "<blockquote><p>첫 문단</p><p>둘째 문단</p></blockquote>",
   "구분선": "<p>위</p><hr><p>아래</p>",
   "코드블록": '<pre><code data-lang="c">int main(void)\n{\n    return a &lt; b;\n}</code></pre><pre><code data-lang="text">plain</code></pre>',
-  "콜아웃 4종": '<div data-callout="info"><p>정보</p></div><div data-callout="warn"><p>주의</p><ul><li>목록</li></ul></div><div data-callout="danger"><h3>경고</h3><pre><code data-lang="c">x</code></pre></div><div data-callout="tip"><p>팁</p></div>',
+  "콜아웃 6종": '<div data-callout="info"><p>정보</p></div><div data-callout="warn"><p>주의</p><ul><li>목록</li></ul></div><div data-callout="danger"><h3>경고</h3><pre><code data-lang="c">x</code></pre></div><div data-callout="tip"><p>팁</p></div>' +
+    '<div data-callout="summary"><p>요약</p></div><div data-callout="important"><p>중요</p></div>',
   "표 머리글 행": "<table><thead><tr><th>이름</th><th>값</th></tr></thead><tbody><tr><td>a</td><td><strong>b</strong></td></tr><tr><td></td><td>c<br>d</td></tr></tbody></table>",
   "표 병합·정렬·배경·너비": '<table><tbody><tr><td colspan="2" data-align="center" data-bg="yellow" data-colwidth="120,80">합침</td></tr><tr><td rowspan="2" data-bg="blue">세로</td><td data-align="right">a</td></tr><tr><td>b</td></tr></tbody></table>',
   "머리글 열": "<table><tbody><tr><th>행 머리</th><td>값</td></tr></tbody></table>",

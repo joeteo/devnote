@@ -59,6 +59,12 @@
   place-items: center;
 }
 
+.select-menu-icon {
+  display: grid;
+  place-items: center;
+  margin-right: 8px;
+}
+
 .select-menu-empty {
   margin: 0;
   padding: 8px 12px;

@@ -8,6 +8,8 @@ export interface SelectOption<T> {
   readonly label: string;
   /** 목록에서 이 항목을 그릴 글꼴. 글꼴 고르기에 쓴다. */
   readonly fontFamily?: string;
+  /** 이름 앞 아이콘. 콜아웃 종류에 쓴다. */
+  readonly icon?: ReactNode;
 }
 
 /** 단추 아래(모자라면 위)에 목록을 띄운다. 창 맨 위 층이라 설정 창에 잘리지 않는다. */
@@ -30,7 +32,7 @@ function useFloating(open: boolean, anchor: HTMLElement | null, menu: HTMLElemen
 /**
  * 고르기 목록. VS Code 메뉴처럼 4px 모서리·옅은 그림자, 왼쪽 체크 칸.
  * searchable 이면 위에 찾기 칸을 둔다(글꼴·코드 언어처럼 긴 목록). 위아래 화살표로 옮기고 Enter 로 고른다.
- * 설정 창과 코드블록 언어가 함께 쓴다.
+ * 설정 창·코드블록 언어·콜아웃 종류가 함께 쓴다.
  */
 export function SelectMenu<T>({
   label,
@@ -42,6 +44,9 @@ export function SelectMenu<T>({
   menuWidth,
   face,
   triggerClassName,
+  title,
+  chevron = true,
+  onDone,
 }: {
   readonly label: string;
   readonly value: T;
@@ -55,9 +60,25 @@ export function SelectMenu<T>({
   readonly triggerClassName: string;
   /** 단추에 보일 모양. 없으면 고른 항목의 이름. */
   readonly face?: ReactNode;
+  /** 단추에 마우스를 올리면 보일 설명 */
+  readonly title?: string;
+  /** 단추 오른쪽 꺾쇠. 아이콘만 보이는 단추(콜아웃)는 끈다. */
+  readonly chevron?: boolean;
+  /**
+   * 고르거나 Esc 로 닫은 뒤. 주면 단추로 초점을 돌려주지 않고 이것을 부른다.
+   * 편집기 안 목록은 여기서 편집기로 초점을 돌려준다.
+   */
+  readonly onDone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // Esc 처리(effect)도 최신 onDone 을 부르도록 ref 로 둔다
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const finish = (): void => {
+    if (doneRef.current === undefined) buttonRef.current?.focus();
+    else doneRef.current();
+  };
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<HTMLDivElement | null>(null);
@@ -77,7 +98,7 @@ export function SelectMenu<T>({
       // 설정 창까지 닫히지 않게 목록만 닫는다
       event.stopImmediatePropagation();
       setOpen(false);
-      buttonRef.current?.focus();
+      finish();
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKey, true);
@@ -99,10 +120,11 @@ export function SelectMenu<T>({
     menuRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [placed, searchable]);
 
+
   const pick = (option: SelectOption<T>): void => {
     onChange(option.value);
     setOpen(false);
-    buttonRef.current?.focus();
+    finish();
   };
 
   return (
@@ -114,12 +136,13 @@ export function SelectMenu<T>({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        title={title}
         style={{ width, fontFamily: selected?.fontFamily }}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen((current) => !current)}
       >
         <span>{face ?? selected?.label}</span>
-        <ChevronDown size={12} aria-hidden />
+        {chevron && <ChevronDown size={12} aria-hidden />}
       </button>
       {open &&
         createPortal(
@@ -175,6 +198,7 @@ export function SelectMenu<T>({
                   onClick={() => pick(option)}
                 >
                   <span className="select-menu-check">{option.value === value && <Check size={12} aria-hidden />}</span>
+                  {option.icon !== undefined && <span className="select-menu-icon">{option.icon}</span>}
                   {option.label}
                 </button>
               ))}
