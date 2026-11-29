@@ -1,4 +1,5 @@
 import { Extension, textblockTypeInputRule, type Extensions } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import Blockquote from "@tiptap/extension-blockquote";
 import Bold from "@tiptap/extension-bold";
 import Code from "@tiptap/extension-code";
@@ -250,7 +251,7 @@ const StoredCodeBlock = CodeBlock.extend({
   },
 });
 
-/** 단축키를 보이는 이름에 맞춘다. 제목 1·2·3 = Ctrl+Shift+1·2·3, 본문 = Ctrl+Shift+4(BodyParagraph). */
+/** 단축키는 BlockStyleShortcuts 가 맡는다. 기본 Ctrl+Alt+숫자는 끈다. */
 const BlogHeading = Heading.extend({
   /** 마크다운처럼 `# ` 가 가장 큰 제목이다. `#` 하나 = 제목 1(h2), 둘 = 제목 2(h3), 셋 = 제목 3(h4). */
   addInputRules() {
@@ -263,20 +264,40 @@ const BlogHeading = Heading.extend({
     );
   },
   addKeyboardShortcuts() {
-    return Object.fromEntries(
-      BLOCK_STYLES.flatMap((style, index) =>
-        style.level === null
-          ? []
-          : [[`Mod-Shift-${index + 1}`, () => this.editor.commands.setHeading({ level: style.level as 2 | 3 | 4 })]],
-      ),
-    );
+    return {};
   },
 });
 
-/** 본문 단축키 Ctrl+Shift+4. 제목 1·2·3 의 Ctrl+Shift+1·2·3 다음 자리다. */
+/** 단축키는 BlockStyleShortcuts 가 맡는다. 기본 Ctrl+Alt+0 은 끈다. */
 const BodyParagraph = Paragraph.extend({
   addKeyboardShortcuts() {
-    return { "Mod-Shift-4": () => this.editor.commands.setParagraph() };
+    return {};
+  },
+});
+
+/**
+ * 문단 스타일 단축키 Ctrl+Shift+1~4(제목 1·2·3·본문). 숫자 키는 자리로 받는다(event.code).
+ * Shift 를 누르면 key 가 "!" 처럼 바뀌고, 한글 입력기가 켜져 있으면 "Process" 로 오기도 해서 key 로는 놓친다.
+ */
+const BlockStyleShortcuts = Extension.create({
+  name: "blockStyleShortcuts",
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown(_view, event) {
+            if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return false;
+            const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+            const style = digit === undefined ? undefined : BLOCK_STYLES[Number(digit) - 1];
+            if (style === undefined) return false;
+            if (style.level === null) editor.commands.setParagraph();
+            else editor.commands.setHeading({ level: style.level });
+            return true;
+          },
+        },
+      }),
+    ];
   },
 });
 
@@ -287,6 +308,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Text,
     HardBreak,
     BlogHeading.configure({ levels: [2, 3, 4] }),
+    BlockStyleShortcuts,
     Bold,
     Italic,
     Underline,

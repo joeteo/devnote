@@ -124,13 +124,25 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         compact
         face={
           <span className="toolbar-select">
-            <span className="swatch highlight" data-color={state.highlight ?? "yellow"} />
+            {state.highlight === null ? <span className="swatch none" /> : <span className="swatch highlight" data-color={state.highlight} />}
             <ChevronDown size={11} aria-hidden />
           </span>
         }
       >
         {(close) => (
           <div className="swatch-row">
+            <button
+              type="button"
+              className={state.highlight === null ? "swatch-button active" : "swatch-button"}
+              aria-label="형광 없음"
+              title="없음"
+              onClick={() => {
+                chain().unsetHighlight().run();
+                close();
+              }}
+            >
+              <span className="swatch none" />
+            </button>
             {HIGHLIGHT_CHOICES.map((choice) => (
               <button
                 key={choice.color}
@@ -146,18 +158,6 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 <span className="swatch highlight" data-color={choice.color} />
               </button>
             ))}
-            <button
-              type="button"
-              className={state.highlight === null ? "swatch-button active" : "swatch-button"}
-              aria-label="형광 없음"
-              title="없음"
-              onClick={() => {
-                chain().unsetHighlight().run();
-                close();
-              }}
-            >
-              <span className="swatch none" />
-            </button>
           </div>
         )}
       </ToolbarPopover>

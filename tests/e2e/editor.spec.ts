@@ -28,6 +28,22 @@ test.describe("문단 스타일", () => {
     await page.keyboard.press("Control+Shift+4");
     await expect(editorBody(page).locator("p")).toHaveText("중간 제목");
   });
+
+  test("실제 키보드처럼 key 가 '!' 이거나 한글 입력기의 'Process' 여도 숫자 키 자리로 받는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '입력기');");
+    await openNote(page, "입력기");
+    await typeAtEnd(page, "제목");
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("!");
+    await page.keyboard.up("Shift");
+    await page.keyboard.up("Control");
+    await expect(editorBody(page).locator("h2")).toHaveText("제목");
+    await editorBody(page).evaluate((element) => {
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Process", code: "Digit3", keyCode: 229, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    await expect(editorBody(page).locator("h4")).toHaveText("제목");
+  });
 });
 
 test.describe("정렬·인라인 코드·붙여넣기", () => {
