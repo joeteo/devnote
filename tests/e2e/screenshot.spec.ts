@@ -195,6 +195,16 @@ test("이미지 편집 화면", async ({ page }) => {
   await page.keyboard.press("o");
   await page.keyboard.press("8");
   await drag([0.15, 0.65], [0.35, 0.9]);
+  await page.keyboard.press("t");
+  await page.getByRole("radio", { name: "채움" }).click();
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.62);
+  await page.keyboard.insertText("여기를 체크");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("n");
+  for (const x of [0.62, 0.72, 0.82]) await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.85);
+  await page.keyboard.press("t");
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.75);
+  await page.keyboard.insertText("쓰는 중");
   await page.waitForTimeout(300);
   await page.screenshot({ path: process.env["SHOTS"] + "/image-editor.png" });
   await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeVisible();

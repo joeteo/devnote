@@ -103,6 +103,57 @@ test.describe("이미지 편집", () => {
     await expect.poll(() => readText(noteFile(vault, "복사.html")), { timeout: 6000 }).toContain(`data-img="${ids[1]}"`);
   });
 
+  test("텍스트: 눌러서 쓰고 Enter 로 확정, 다시 눌러 고치고, 비우면 지워진다", async ({ page, vault }) => {
+    await pastedNote(page, "글자");
+    await editorBody(page).locator("figure img").dblclick();
+    await page.keyboard.press("t");
+    const box = await page.locator(".image-overlay").boundingBox();
+    if (box === null) throw new Error("캔버스가 없다");
+    await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.3);
+    const input = page.getByRole("textbox", { name: "글자" });
+    await expect(input).toBeFocused();
+    await page.keyboard.insertText("여기를 체크");
+    await page.keyboard.press("Enter");
+    await expect(input).toHaveCount(0);
+
+    // 같은 글자를 다시 눌러 고친다
+    await page.mouse.click(box.x + box.width * 0.22, box.y + box.height * 0.32);
+    await expect(input).toHaveValue("여기를 체크");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("두 번째");
+    await page.keyboard.press("Enter");
+
+    // 다른 곳에 하나 더 쓰고 비워서 지운다
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.7);
+    await page.keyboard.insertText("지울 글자");
+    await page.keyboard.press("Enter");
+    await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.72);
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Enter");
+
+    await page.keyboard.press("Escape");
+    const [folder = ""] = await imageFolders(vault);
+    await expect
+      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes)
+      .toEqual([expect.objectContaining({ type: "text", text: "두 번째", color: "#1c7ed6", background: null })]);
+  });
+
+  test("번호: 누를 때마다 1, 2, 3 이 차례로 찍힌다", async ({ page, vault }) => {
+    await pastedNote(page, "번호");
+    await editorBody(page).locator("figure img").dblclick();
+    await page.keyboard.press("n");
+    const box = await page.locator(".image-overlay").boundingBox();
+    if (box === null) throw new Error("캔버스가 없다");
+    for (const x of [0.2, 0.5, 0.8]) await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.5);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    const [folder = ""] = await imageFolders(vault);
+    await expect
+      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes.map((shape: { value: number }) => shape.value))
+      .toEqual([1, 2, 3]);
+  });
+
   test("이미지에 마우스를 올려 편집 버튼으로도 연다", async ({ page }) => {
     await pastedNote(page, "버튼");
     await editorBody(page).locator("figure img").hover();

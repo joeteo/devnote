@@ -1,14 +1,14 @@
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PALETTE_ROWS, type Scene } from "@shared/scene/index.js";
+import { PALETTE_ROWS, type Scene, type Shape } from "@shared/scene/index.js";
 import { assetUrl } from "@shared/ipc/contract.js";
 import { commit, redo, startHistory, undo, type SceneHistory } from "./history.js";
 import { drawScene } from "./render-scene.js";
-import { SceneCanvas } from "./SceneCanvas.js";
+import { SceneCanvas, type TextEdit } from "./SceneCanvas.js";
 import { loadToolSettings, saveToolSettings, type SettingsByTool } from "./settings-store.js";
 import { ToolPanel } from "./ToolPanel.js";
 import { ToolRail } from "./ToolRail.js";
-import { LEVEL_COUNT, applySettings, levelKindOf, settingsOfShape, toolByKey, toolOfShape, type ToolId, type ToolSettings } from "./tools.js";
+import { LEVEL_COUNT, applySettings, levelKindOf, settingsOfShape, textStyle, toolByKey, toolOfShape, type ToolId, type ToolSettings } from "./tools.js";
 import "./image-editor.css";
 
 export interface ImageEditorProps {
@@ -19,6 +19,13 @@ export interface ImageEditorProps {
   readonly onSave: (scene: Scene, compositePng: Uint8Array) => Promise<void>;
   readonly onClose: () => void;
   readonly onError: (message: string, cause: unknown) => void;
+}
+
+/** 글자 하나를 넣거나 고치거나(빈 글자면) 지운다. */
+function applyText(shapes: readonly Shape[], edit: TextEdit, text: string): readonly Shape[] {
+  if (edit.index === null) return [...shapes, { ...edit.shape, text }];
+  if (text === "") return shapes.filter((_, index) => index !== edit.index);
+  return shapes.map((shape, index) => (index === edit.index ? { ...edit.shape, text } : shape));
 }
 
 async function loadOriginal(imageId: string): Promise<ImageBitmap> {
@@ -45,6 +52,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [settings, setSettings] = useState<SettingsByTool>(loadToolSettings);
   const [selected, setSelected] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const scene = history.present;
 
@@ -65,21 +73,35 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   useEffect(() => saveToolSettings(settings), [settings]);
 
   const selectedShape = selected === null ? undefined : scene.shapes[selected];
-  /** 패널이 보일 도구. 도형을 골랐으면 그 도형의 도구. */
-  const panelTool: ToolId = selectedShape === undefined ? tool : toolOfShape(selectedShape.type);
-  const panelSettings: ToolSettings = { ...settings[panelTool], ...(selectedShape === undefined ? {} : settingsOfShape(selectedShape, scene)) };
+  /** 패널이 보일 것: 쓰고 있는 글자, 고른 도형, 아니면 지금 도구. */
+  const panelShape = textEdit?.shape ?? selectedShape;
+  const panelTool: ToolId = panelShape === undefined ? tool : toolOfShape(panelShape.type);
+  const panelSettings: ToolSettings = { ...settings[panelTool], ...(panelShape === undefined ? {} : settingsOfShape(panelShape, scene)) };
 
   const changeSettings = useCallback(
     (patch: Partial<ToolSettings>): void => {
       const next = { ...panelSettings, ...patch };
       setSettings((current) => ({ ...current, [panelTool]: next }));
+      if (textEdit !== null) {
+        const { x, y, text } = textEdit.shape;
+        setTextEdit({ ...textEdit, shape: { ...textStyle(next, scene), x, y, text } });
+        return;
+      }
       if (selected !== null && selectedShape !== undefined) {
         const shapes = scene.shapes.map((shape, index) => (index === selected ? applySettings(shape, next, scene) : shape));
         setHistory((current) => commit(current, { ...scene, shapes }));
       }
     },
-    [panelSettings, panelTool, selected, selectedShape, scene],
+    [panelSettings, panelTool, selected, selectedShape, scene, textEdit],
   );
+
+  /** 쓰던 글자를 확정한다. 비우면 그 글자를 지운다. */
+  const commitText = (edit: TextEdit, value: string): void => {
+    setTextEdit((current) => (current === edit ? null : current));
+    const text = value.replace(/\s+$/, "");
+    if (edit.index === null && text === "") return;
+    setHistory((current) => commit(current, { ...current.present, shapes: applyText(current.present.shapes, edit, text) }));
+  };
 
   const leave = useCallback(async (): Promise<void> => {
     if (saving) return;
@@ -98,6 +120,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   }, [saving, scene, initial, image, onSave, onClose, onError]);
 
   const chooseTool = (next: ToolId): void => {
+    setTextEdit(null);
     setTool(next);
     setSelected(null);
   };
@@ -184,6 +207,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             settings={settings[tool]}
             selected={selected}
             onSelect={setSelected}
+            textEdit={textEdit}
+            onTextEdit={(edit) => {
+              setTextEdit(edit);
+              if (edit === null) rootRef.current?.focus();
+            }}
+            onTextCommit={commitText}
             onCommit={(next, select) => {
               setHistory((current) => commit(current, next));
               setSelected(select);

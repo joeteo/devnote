@@ -1,4 +1,4 @@
-import { PALETTE_ROWS, type Scene, type Shape, type ShapeType } from "@shared/scene/index.js";
+import { PALETTE_ROWS, type Scene, type Shape, type ShapeType, type TextShape } from "@shared/scene/index.js";
 
 /** 이미지 편집 도구 12종(설계서 5.1). 단축키는 한 글자다. */
 export type ToolId = "select" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "crop";
@@ -19,6 +19,8 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   { id: "line", name: "선", key: "L" },
   { id: "pen", name: "자유 펜", key: "P" },
   { id: "highlight", name: "형광", key: "H" },
+  { id: "text", name: "텍스트", key: "T" },
+  { id: "counter", name: "번호", key: "N" },
   null,
   { id: "mosaic", name: "모자이크", key: "M" },
   { id: "blur", name: "블러", key: "B" },
@@ -36,6 +38,8 @@ export function toolOfShape(type: ShapeType): ToolId {
 }
 
 export type FillMode = "none" | "translucent";
+/** 텍스트 배경. 사각형 채우기와 같은 세 상태(설계서 5.4). */
+export type BackgroundMode = "none" | "solid" | "translucent";
 
 /** 도구마다 따로 기억하는 설정. 색은 팔레트 값이다. */
 export interface ToolSettings {
@@ -44,6 +48,11 @@ export interface ToolSettings {
   readonly level: number;
   /** 사각형·동그라미 */
   readonly fill: FillMode;
+  /** 텍스트 */
+  readonly background: BackgroundMode;
+  readonly backgroundColor: string;
+  /** 번호의 숫자 색 */
+  readonly numberColor: string;
 }
 
 const [TOP_ROW = [], ACCENT_ROW = []] = PALETTE_ROWS;
@@ -51,22 +60,28 @@ const RED = TOP_ROW[0]?.hex ?? "#f03e3e";
 const BLUE = TOP_ROW[4]?.hex ?? "#1c7ed6";
 const BLACK = TOP_ROW[6]?.hex ?? "#212529";
 const NEON_YELLOW = ACCENT_ROW[0]?.hex ?? "#ffe600";
+const WHITE = TOP_ROW[7]?.hex ?? "#ffffff";
+
+const BASE: Omit<ToolSettings, "color" | "level"> = { fill: "none", background: "none", backgroundColor: WHITE, numberColor: WHITE };
 
 /** 사각형·동그라미·번호는 빨강, 화살표·텍스트는 파랑, 선·자유 펜은 검정으로 시작한다(설계서 5.3). */
 export const DEFAULT_SETTINGS: Readonly<Record<ToolId, ToolSettings>> = {
-  select: { color: RED, level: 1, fill: "none" },
-  rect: { color: RED, level: 1, fill: "none" },
-  ellipse: { color: RED, level: 1, fill: "none" },
-  arrow: { color: BLUE, level: 1, fill: "none" },
-  line: { color: BLACK, level: 1, fill: "none" },
-  pen: { color: BLACK, level: 1, fill: "none" },
-  highlight: { color: NEON_YELLOW, level: 2, fill: "none" },
-  text: { color: BLUE, level: 1, fill: "none" },
-  counter: { color: RED, level: 1, fill: "none" },
-  mosaic: { color: RED, level: 2, fill: "none" },
-  blur: { color: RED, level: 2, fill: "none" },
-  crop: { color: RED, level: 0, fill: "none" },
+  select: { ...BASE, color: RED, level: 1 },
+  rect: { ...BASE, color: RED, level: 1 },
+  ellipse: { ...BASE, color: RED, level: 1 },
+  arrow: { ...BASE, color: BLUE, level: 1 },
+  line: { ...BASE, color: BLACK, level: 1 },
+  pen: { ...BASE, color: BLACK, level: 1 },
+  highlight: { ...BASE, color: NEON_YELLOW, level: 2 },
+  text: { ...BASE, color: BLUE, level: 1 },
+  counter: { ...BASE, color: RED, level: 1 },
+  mosaic: { ...BASE, color: RED, level: 2 },
+  blur: { ...BASE, color: RED, level: 2 },
+  crop: { ...BASE, color: RED, level: 0 },
 };
+
+/** 반투명 배경의 불투명도 */
+export const TRANSLUCENT_BACKGROUND = 0.6;
 
 /** 형광은 고른 색을 이 불투명도로 칠한다. 행을 고르는 것이 곧 세기를 고르는 것이다. */
 export const HIGHLIGHT_OPACITY = 0.4;
@@ -139,9 +154,14 @@ export function settingsOfShape(shape: Shape, scene: Scene): Partial<ToolSetting
     case "highlight":
       return { color: shape.fill };
     case "text":
-      return { color: shape.color, level: levelOf("textSize", shape.size, scene) };
+      return {
+        color: shape.color,
+        level: levelOf("textSize", shape.size, scene),
+        background: shape.background === null ? "none" : (shape.backgroundOpacity ?? 1) < 1 ? "translucent" : "solid",
+        ...(shape.background === null ? {} : { backgroundColor: shape.background }),
+      };
     case "counter":
-      return { color: shape.fill, level: levelOf("counterSize", shape.size, scene) };
+      return { color: shape.fill, level: levelOf("counterSize", shape.size, scene), numberColor: shape.textColor };
     case "mosaic":
       return { level: levelOf("block", shape.block, scene) };
     case "blur":
@@ -167,12 +187,25 @@ export function applySettings(shape: Shape, settings: ToolSettings, scene: Scene
     case "highlight":
       return { ...shape, fill: settings.color };
     case "text":
-      return { ...shape, color: settings.color, size: levelValue("textSize", settings.level, scene) };
+      return { ...textStyle(settings, scene), x: shape.x, y: shape.y, text: shape.text };
     case "counter":
-      return { ...shape, fill: settings.color, size: levelValue("counterSize", settings.level, scene) };
+      return { ...shape, fill: settings.color, textColor: settings.numberColor, size: levelValue("counterSize", settings.level, scene) };
     case "mosaic":
       return { ...shape, block: levelValue("block", settings.level, scene) };
     case "blur":
       return { ...shape, radius: levelValue("radius", settings.level, scene) };
   }
+}
+
+/** 텍스트 도구 설정으로 만든 글자 모양. 위치와 내용은 부르는 쪽이 채운다. */
+export function textStyle(settings: ToolSettings, scene: Scene): Omit<TextShape, "x" | "y" | "text"> {
+  const size = levelValue("textSize", settings.level, scene);
+  if (settings.background === "none") return { type: "text", size, color: settings.color, background: null };
+  return {
+    type: "text",
+    size,
+    color: settings.color,
+    background: settings.backgroundColor,
+    ...(settings.background === "translucent" ? { backgroundOpacity: TRANSLUCENT_BACKGROUND } : {}),
+  };
 }

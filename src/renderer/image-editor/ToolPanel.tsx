@@ -1,5 +1,38 @@
 import { PALETTE_ROWS, type Scene } from "@shared/scene/index.js";
-import { LEVEL_COUNT, TOOLS, levelKindOf, levelValue, type FillMode, type ToolId, type ToolSettings } from "./tools.js";
+import { LEVEL_COUNT, TOOLS, levelKindOf, levelValue, type BackgroundMode, type FillMode, type ToolId, type ToolSettings } from "./tools.js";
+
+function Palette({ label, value, onPick }: { readonly label: string; readonly value: string; readonly onPick: (hex: string) => void }) {
+  return (
+    <div className="image-palette" role="radiogroup" aria-label={label}>
+      {PALETTE_ROWS.map((row, rowIndex) =>
+        row.map((color, index) => (
+          <button
+            key={color.hex}
+            type="button"
+            role="radio"
+            aria-checked={value === color.hex}
+            aria-label={rowIndex === 0 ? `${color.name} (${index + 1})` : color.name}
+            title={rowIndex === 0 ? `${color.name} (${index + 1})` : color.name}
+            style={{ background: color.hex }}
+            onClick={() => onPick(color.hex)}
+          />
+        )),
+      )}
+    </div>
+  );
+}
+
+function Segmented<T extends string>({ label, value, options, onPick }: { readonly label: string; readonly value: T; readonly options: readonly (readonly [T, string])[]; readonly onPick: (value: T) => void }) {
+  return (
+    <div className="image-segmented" role="radiogroup" aria-label={label}>
+      {options.map(([option, name]) => (
+        <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onPick(option)}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface ToolPanelProps {
   /** 설정을 보일 도구. 도형을 골랐으면 그 도형의 도구다. */
@@ -9,6 +42,8 @@ interface ToolPanelProps {
   readonly hasSelection: boolean;
   readonly onChange: (patch: Partial<ToolSettings>) => void;
 }
+
+const COLOR_LABEL: Partial<Record<ToolId, string>> = { highlight: "색", text: "글자 색", counter: "채움 색" };
 
 const LEVEL_LABEL = { width: "굵기", textSize: "크기", counterSize: "크기", block: "블록 크기", radius: "흐림 정도" } as const;
 
@@ -30,36 +65,39 @@ export function ToolPanel({ tool, settings, scene, hasSelection, onChange }: Too
 
       {usesColor && (
         <section>
-          <span className="image-panel-label">{tool === "highlight" ? "색" : "선 색"}</span>
-          <div className="image-palette" role="radiogroup" aria-label="색">
-            {PALETTE_ROWS.map((row, rowIndex) =>
-              row.map((color, index) => (
-                <button
-                  key={color.hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.color === color.hex}
-                  aria-label={rowIndex === 0 ? `${color.name} (${index + 1})` : color.name}
-                  title={rowIndex === 0 ? `${color.name} (${index + 1})` : color.name}
-                  style={{ background: color.hex }}
-                  onClick={() => onChange({ color: color.hex })}
-                />
-              )),
-            )}
-          </div>
+          <span className="image-panel-label">{COLOR_LABEL[tool] ?? "선 색"}</span>
+          <Palette label={COLOR_LABEL[tool] ?? "선 색"} value={settings.color} onPick={(color) => onChange({ color })} />
         </section>
       )}
 
       {usesFill && (
         <section>
           <span className="image-panel-label">채우기</span>
-          <div className="image-segmented" role="radiogroup" aria-label="채우기">
-            {(["none", "translucent"] as const satisfies readonly FillMode[]).map((mode) => (
-              <button key={mode} type="button" role="radio" aria-checked={settings.fill === mode} onClick={() => onChange({ fill: mode })}>
-                {mode === "none" ? "없음" : "반투명"}
-              </button>
-            ))}
-          </div>
+          <Segmented<FillMode> label="채우기" value={settings.fill} options={[["none", "없음"], ["translucent", "반투명"]]} onPick={(fill) => onChange({ fill })} />
+        </section>
+      )}
+
+      {tool === "text" && (
+        <section>
+          <span className="image-panel-label">배경</span>
+          <Segmented<BackgroundMode>
+            label="배경"
+            value={settings.background}
+            options={[["none", "없음"], ["solid", "채움"], ["translucent", "반투명"]]}
+            onPick={(background) => onChange({ background })}
+          />
+          {settings.background !== "none" && (
+            <div className="image-panel-subsection">
+              <Palette label="배경 색" value={settings.backgroundColor} onPick={(backgroundColor) => onChange({ backgroundColor })} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {tool === "counter" && (
+        <section>
+          <span className="image-panel-label">숫자 색</span>
+          <Segmented label="숫자 색" value={settings.numberColor} options={[["#ffffff", "흰색"], ["#212529", "검정"]]} onPick={(numberColor) => onChange({ numberColor })} />
         </section>
       )}
 

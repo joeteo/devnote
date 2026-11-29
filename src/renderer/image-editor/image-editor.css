@@ -205,6 +205,25 @@
   cursor: nwse-resize;
 }
 
+/* 캔버스 위 글자 입력 칸. 그려질 글자와 같은 자리에 겹친다 */
+.image-text-input {
+  position: absolute;
+  z-index: 2;
+  min-width: 3em;
+  margin: 0;
+  border: 0;
+  outline: 1px dashed #4c8dff;
+  outline-offset: 2px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  field-sizing: content;
+}
+
+.image-text-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
 /* 도구 설정 */
 .image-tool-panel {
   flex: 0 0 260px;
@@ -263,6 +282,10 @@
 
 .image-palette button[aria-checked="true"] {
   box-shadow: 0 0 0 2px var(--image-bar), 0 0 0 4px #e4e4e7;
+}
+
+.image-panel-subsection {
+  margin-top: 10px;
 }
 
 .image-segmented {

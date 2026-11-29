@@ -1,8 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { visibleArea, type Point, type Scene, type Shape } from "@shared/scene/index.js";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { visibleArea, type Point, type Scene, type Shape, type TextShape } from "@shared/scene/index.js";
 import { boundsOf, constrain, handlesOf, resize, shapeAt, shapeFromDrag, translate, type Handle } from "./geometry.js";
 import { drawScene } from "./render-scene.js";
-import type { ToolId, ToolSettings } from "./tools.js";
+import { TextInput } from "./TextInput.js";
+import { levelValue, textStyle, type ToolId, type ToolSettings } from "./tools.js";
+
+/** 쓰고 있는 글자. index 가 null 이면 새 글자다. */
+export interface TextEdit {
+  readonly index: number | null;
+  readonly shape: TextShape;
+}
 
 type Drag =
   | { readonly kind: "draw"; readonly points: readonly Point[] }
@@ -18,6 +25,10 @@ interface SceneCanvasProps {
   readonly onSelect: (index: number | null) => void;
   /** 끌기가 끝나 장면이 바뀌었다. select 는 그 뒤 고를 도형. */
   readonly onCommit: (next: Scene, select: number | null) => void;
+  readonly textEdit: TextEdit | null;
+  readonly onTextEdit: (edit: TextEdit | null) => void;
+  /** 쓰던 글자를 확정한다. 비어 있으면 지운다. 어느 글자였는지 함께 넘긴다 — 그사이 새 글자를 시작했을 수 있다. */
+  readonly onTextCommit: (edit: TextEdit, text: string) => void;
 }
 
 /** 화면에서 이 정도 안쪽이면 잡힌다(px). */
@@ -26,7 +37,7 @@ const HANDLE_PX = 9;
 const STAGE_PADDING = 40;
 
 /** 캔버스와 그 위 SVG 층. 캔버스는 장면을 그리고, SVG 층은 마우스 입력과 고른 표시의 테두리·손잡이를 맡는다. */
-export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, onCommit }: SceneCanvasProps) {
+export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, onCommit, textEdit, onTextEdit, onTextCommit }: SceneCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<SVGSVGElement>(null);
@@ -47,7 +58,9 @@ export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, 
   }, []);
 
   /** 끌고 있는 동안 보일 장면. 확정 전이라 기록에는 없다. */
-  const shown = draftScene(scene, drag, tool, settings, shiftRef.current);
+  const drafted = draftScene(scene, drag, tool, settings, shiftRef.current);
+  // 쓰고 있는 글자는 캔버스에 그리지 않는다. 그 자리에 입력 칸이 뜬다
+  const shown = textEdit?.index == null ? drafted : { ...drafted, shapes: drafted.shapes.filter((_, index) => index !== textEdit.index) };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,8 +95,44 @@ export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, 
       if (index !== null && shape !== undefined) setDrag({ kind: "move", index, origin: point, start: shape, current: point });
       return;
     }
+    if (tool === "text") {
+      // 누른 자리로 초점이 옮겨 가면 새 입력 칸이 바로 닫힌다. 막고, 쓰던 칸은 직접 놓아 확정한다
+      event.preventDefault();
+      if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
+      const index = shapeAt(scene.shapes, point, tolerance);
+      const hit = index === null ? undefined : scene.shapes[index];
+      onSelect(null);
+      if (index !== null && hit?.type === "text") onTextEdit({ index, shape: hit });
+      else onTextEdit({ index: null, shape: { ...textStyle(settings, scene), x: point[0], y: point[1], text: "" } });
+      return;
+    }
+    if (tool === "counter") {
+      const value = Math.max(0, ...scene.shapes.map((shape) => (shape.type === "counter" ? shape.value : 0))) + 1;
+      const counter: Shape = {
+        type: "counter",
+        cx: Math.round(point[0] * 10) / 10,
+        cy: Math.round(point[1] * 10) / 10,
+        value,
+        fill: settings.color,
+        textColor: settings.numberColor,
+        size: levelValue("counterSize", settings.level, scene),
+      };
+      onCommit({ ...scene, shapes: [...scene.shapes, counter] }, scene.shapes.length);
+      return;
+    }
     onSelect(null);
     setDrag({ kind: "draw", points: [point] });
+  };
+
+  /** 선택 도구로 글자를 두 번 누르면 고친다. */
+  const onDoubleClick = (event: MouseEvent<SVGSVGElement>): void => {
+    if (tool !== "select") return;
+    const index = shapeAt(scene.shapes, toImage(event), GRAB_PX / viewScale);
+    const hit = index === null ? undefined : scene.shapes[index];
+    if (index !== null && hit?.type === "text") {
+      onSelect(null);
+      onTextEdit({ index, shape: hit });
+    }
   };
 
   const onPointerMove = (event: PointerEvent<SVGSVGElement>): void => {
@@ -110,7 +159,7 @@ export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, 
     onCommit(finished, drag.kind === "draw" ? finished.shapes.length - 1 : drag.index);
   };
 
-  const selectedShape = selected === null || drag?.kind === "draw" ? undefined : shown.shapes[selected];
+  const selectedShape = selected === null || drag?.kind === "draw" || textEdit !== null ? undefined : shown.shapes[selected];
   const box = selectedShape === undefined ? null : boundsOf(selectedShape);
   const handleSize = HANDLE_PX / viewScale;
 
@@ -126,6 +175,7 @@ export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, 
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={() => setDrag(null)}
+          onDoubleClick={onDoubleClick}
         >
           {box !== null && selectedShape !== undefined && (
             <g className="image-selection">
@@ -144,6 +194,9 @@ export function SceneCanvas({ image, scene, tool, settings, selected, onSelect, 
             </g>
           )}
         </svg>
+        {textEdit !== null && (
+          <TextInput key={textEdit.index ?? `new-${textEdit.shape.x}-${textEdit.shape.y}`} edit={textEdit} area={area} viewScale={viewScale} onCommit={(text) => onTextCommit(textEdit, text)} onCancel={() => onTextEdit(null)} />
+        )}
       </div>
     </div>
   );
