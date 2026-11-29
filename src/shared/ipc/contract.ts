@@ -22,6 +22,8 @@ export const VAULT_CHANNEL = {
   importImage: "vault:import-image",
   beginImageEdit: "vault:begin-image-edit",
   saveImageEdit: "vault:save-image-edit",
+  readScene: "vault:read-scene",
+  restoreComposite: "vault:restore-composite",
   info: "vault:info",
 } as const;
 
@@ -197,6 +199,9 @@ export interface DevNoteApi {
       referencesInNote: number,
     ): Promise<{ readonly imageId: string; readonly scene: Scene }>;
     saveImageEdit(imageId: string, scene: Scene, compositePng: Uint8Array): Promise<void>;
+    readScene(imageId: string): Promise<Scene>;
+    /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
+    restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
   };

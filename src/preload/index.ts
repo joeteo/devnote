@@ -59,6 +59,8 @@ const api: DevNoteApi = {
     importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
     beginImageEdit: (imageId, note, referencesInNote) =>
       ipcRenderer.invoke(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
+    readScene: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.readScene, imageId),
+    restoreComposite: (imageId, compositePng) => ipcRenderer.invoke(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
     saveImageEdit: (imageId, scene, compositePng) =>
       ipcRenderer.invoke(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng),
 

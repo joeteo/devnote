@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { compositeUrl, onImageVersion } from "./asset-versions.js";
+import { restoreComposite } from "./composite-restore.js";
 import { isImageFile } from "./image-file.js";
 
 /** 새 이미지 폴더에 넣은 결과. 실패하면 null(알림은 넘긴 쪽이 띄운다). */
@@ -154,6 +155,8 @@ export const Figure = Node.create<FigureOptions>({
       dom.setAttribute("data-img", node.attrs["imageId"] as string);
       const image = document.createElement("img");
       image.draggable = false;
+      // 합성 결과가 지워졌으면 원본과 장면으로 다시 만든다
+      image.addEventListener("error", () => void restoreComposite(node.attrs["imageId"] as string));
       image.alt = "";
       image.contentEditable = "false";
       const caption = document.createElement("figcaption");

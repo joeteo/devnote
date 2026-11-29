@@ -197,6 +197,12 @@ export function registerVaultBridge(
     vault.saveImageEdit(imageIdOf(imageId), scene, compositePng),
   );
 
+  handle(VAULT_CHANNEL.readScene, (imageId: string) => vault.readScene(imageIdOf(imageId)));
+
+  handle(VAULT_CHANNEL.restoreComposite, (imageId: string, compositePng: Uint8Array) =>
+    vault.restoreComposite(imageIdOf(imageId), compositePng),
+  );
+
   const unsubscribe = vault.onExternalChange((changes) => {
     windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);
   });

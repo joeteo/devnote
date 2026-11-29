@@ -1,9 +1,8 @@
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PALETTE_ROWS, type Scene, type SceneRect, type Shape } from "@shared/scene/index.js";
-import { assetUrl } from "@shared/ipc/contract.js";
 import { commit, redo, startHistory, undo, type SceneHistory } from "./history.js";
-import { drawScene } from "./render-scene.js";
+import { loadOriginal, renderComposite } from "./composite.js";
 import { SceneCanvas, type TextEdit } from "./SceneCanvas.js";
 import { loadToolSettings, saveToolSettings, type SettingsByTool } from "./settings-store.js";
 import { ToolPanel } from "./ToolPanel.js";
@@ -26,19 +25,6 @@ function applyText(shapes: readonly Shape[], edit: TextEdit, text: string): read
   if (edit.index === null) return [...shapes, { ...edit.shape, text }];
   if (text === "") return shapes.filter((_, index) => index !== edit.index);
   return shapes.map((shape, index) => (index === edit.index ? { ...edit.shape, text } : shape));
-}
-
-async function loadOriginal(imageId: string): Promise<ImageBitmap> {
-  const response = await fetch(assetUrl(imageId, "original.png"));
-  if (!response.ok) throw new Error(`원본을 읽지 못했습니다 (${response.status})`);
-  return createImageBitmap(await response.blob());
-}
-
-async function renderComposite(image: ImageBitmap, scene: Scene): Promise<Uint8Array> {
-  const canvas = new OffscreenCanvas(1, 1);
-  drawScene(canvas, image, scene);
-  const blob = await canvas.convertToBlob({ type: "image/png" });
-  return new Uint8Array(await blob.arrayBuffer());
 }
 
 /**

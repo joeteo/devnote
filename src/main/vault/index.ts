@@ -46,6 +46,7 @@ export {
   duplicateImage,
   importImage,
   readScene,
+  writeComposite,
   writeImageEdit,
   pngSize,
   COMPOSITE_FILE,

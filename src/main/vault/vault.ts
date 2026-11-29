@@ -6,6 +6,7 @@ import {
   duplicateImage,
   importImage as importImageFiles,
   readScene,
+  writeComposite,
   writeImageEdit,
   type ImportedImage,
 } from "./asset-store.js";
@@ -122,6 +123,10 @@ export interface VaultSession {
     note: { readonly categoryPath: string; readonly fileName: string },
     referencesInNote: number,
   ): Promise<{ readonly imageId: ImageId; readonly scene: Scene }>;
+  /** 합성 결과를 다시 만들 때 쓴다. 장면을 읽기만 한다. */
+  readScene(imageId: ImageId): Promise<Scene>;
+  /** 지워진 합성 결과를 되살린다. 캐시라 기록하지 않는다. */
+  restoreComposite(imageId: ImageId, compositePng: Uint8Array): Promise<void>;
   /** 편집 결과를 쓴다. 장면이 형식에 맞지 않으면 거부한다. */
   saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, author?: ChangeAuthor): Promise<void>;
 
@@ -304,6 +309,10 @@ export async function openVault(
       record("이미지 복사", "user", tracked.map((path) => vaultPathOf(layout, path)));
       return { imageId: copy.imageId, scene: await readScene(layout, copy.imageId) };
     },
+
+    readScene: (imageId) => readScene(layout, imageId),
+
+    restoreComposite: (imageId, compositePng) => writeComposite(layout, imageId, compositePng),
 
     async saveImageEdit(imageId, scene, compositePng, author = "user") {
       const checked = parseScene(serializeScene(scene));

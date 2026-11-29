@@ -100,6 +100,11 @@ async function writeAtomically(path: string, content: string | Uint8Array): Prom
   await renameWithRetry(temporary, path);
 }
 
+/** 합성 결과만 다시 쓴다. 캐시라 기록하지 않는다. 지워진 composite.png 를 되살릴 때 쓴다. */
+export async function writeComposite(layout: VaultLayout, imageId: ImageId, compositePng: Uint8Array): Promise<void> {
+  await writeAtomically(assetFile(layout, imageId, COMPOSITE_FILE), compositePng);
+}
+
 /** 이미지 폴더를 새 ID 로 복사한다. 같은 이미지를 가리키는 블록 하나를 떼어 낼 때 쓴다. */
 export async function duplicateImage(layout: VaultLayout, imageId: ImageId): Promise<ImportedImage> {
   const scene = await readScene(layout, imageId);
