@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, List, ListChecks, ListOrdered, Plus } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus } from "lucide-react";
 import { openBlockMenu } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
@@ -15,6 +15,8 @@ import { ToolbarPopover } from "./ToolbarPopover.js";
 
 interface EditorToolbarProps {
   readonly editor: Editor;
+  /** 링크 입력창(Ctrl+K)을 연다 */
+  readonly onEditLink: () => void;
 }
 
 interface ToolbarButtonProps {
@@ -49,7 +51,7 @@ const ALIGN_CHOICES: readonly { readonly name: string; readonly align: BlockAlig
 
 const Divider = () => <span className="toolbar-divider" aria-hidden />;
 
-export function EditorToolbar({ editor }: EditorToolbarProps) {
+export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -73,6 +75,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
         bulletList: current.isActive("bulletList"),
         orderedList: current.isActive("orderedList"),
         taskList: current.isActive("taskList"),
+        link: current.isActive("link"),
       };
     },
   });
@@ -292,6 +295,11 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
       </ToolbarButton>
       <ToolbarButton label="체크박스 목록" shortcut="Ctrl+Shift+9" active={state.taskList} onRun={() => chain().toggleTaskList().run()}>
         <ListChecks size={15} aria-hidden />
+      </ToolbarButton>
+      <Divider />
+
+      <ToolbarButton label="링크" shortcut="Ctrl+K" active={state.link} onRun={onEditLink}>
+        <Link2 size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 

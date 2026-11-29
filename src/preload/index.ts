@@ -31,6 +31,7 @@ const api: DevNoteApi = {
         beforeCloseListeners.delete(listener);
       };
     },
+    openExternal: (url) => ipcRenderer.invoke(APP_CHANNEL.openExternal, url),
   },
   vault: {
     info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),

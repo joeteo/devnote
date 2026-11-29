@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, app } from "electron";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
+import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { openVault, type VaultSession } from "@main/vault/index.js";
 import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
@@ -58,6 +59,7 @@ void app.whenReady().then(async () => {
   vault = await openVault(defaultVaultRoot());
   disposeBridge = registerVaultBridge(vault, () => mainWindow);
   registerCloseGuardChannel();
+  registerExternalLinkChannel();
 
   mainWindow = createMainWindow();
 

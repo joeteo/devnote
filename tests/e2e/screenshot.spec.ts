@@ -77,3 +77,33 @@ test("편집기 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/table.png" });
   expect(1).toBe(1);
 });
+
+test("링크 화면", async ({ page }) => {
+  await seed(
+    page,
+    "const c = (await v.createCategory('', '개발환경 구축')).path; await v.createNote(c, 'WSL2 GPU 가속'); await v.createNote(c, 'Docker Desktop 설치'); await v.createNote(c, 'Docker Compose 메모'); await v.createNote('', 'Docker 볼륨 권한 오류');",
+  );
+  await page.locator(".tree-row").first().click();
+  await openNote(page, "Docker Desktop 설치");
+  await typeAtEnd(page, "설치 프로그램에서 Use WSL 2 based engine 을 켭니다. 설치 후 Settings → Resources → WSL integration 에서 쓸 배포판을 고릅니다.");
+  await openNote(page, "WSL2 GPU 가속");
+  await typeAtEnd(page, "컨테이너에서 GPU 를 쓰려면 ");
+  await page.keyboard.type("[[Docker");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/link-menu.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText(" 를 먼저 끝내고, WSL 통합을 켭니다. 자세한 건 공식 문서를 봅니다.");
+  await page.locator(".note-body a").hover();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: process.env["SHOTS"] + "/link-preview.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
+  await page.mouse.move(5, 500);
+  await page.keyboard.press("End");
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Dock");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/link-popover.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
+  expect(1).toBe(1);
+});

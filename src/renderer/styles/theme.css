@@ -17,6 +17,7 @@
   --warn: #a16207;
   --error: #b91c1c;
   --ok: #16a34a;
+  --link: #2b5fd9;
 
   /* 콜아웃: 아이콘 색 · 바탕 · 테두리 */
   --callout-info: #2563eb;
@@ -53,6 +54,7 @@
     --warn: #e8b931;
     --error: #f08b8b;
     --ok: #4ade80;
+    --link: #7aa7ff;
 
     --callout-info: #6ea8fe;
     --callout-info-bg: #17213a;

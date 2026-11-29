@@ -32,6 +32,8 @@ export const APP_CHANNEL = {
   closeHold: "app:close-hold",
   /** 닫아도 되는지 답한다. false 면 닫기를 취소한다. */
   readyToClose: "app:ready-to-close",
+  /** 바깥 링크(http·https·mailto)를 기본 브라우저나 메일 앱으로 연다. */
+  openExternal: "app:open-external",
 } as const;
 
 export const APP_EVENT = {
@@ -128,6 +130,8 @@ export interface DevNoteApi {
      * 등록 해제 함수를 돌려준다.
      */
     onBeforeClose(listener: () => Promise<boolean>): () => void;
+    /** http · https · mailto 만 연다. 나머지는 거부한다. */
+    openExternal(url: string): Promise<void>;
   };
   readonly vault: {
     info(): Promise<VaultInfo>;

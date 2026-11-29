@@ -15,6 +15,9 @@ import { CodeHighlight } from "./code-highlight.js";
 import { PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
 import { SlashCommand } from "./slash-command.js";
 import { tableExtensions } from "./table.js";
+import { NoteLinks, StoredLink } from "./link.js";
+import type { NoteLinkServices } from "./note-link-services.js";
+import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
@@ -125,6 +128,8 @@ export interface EditorExtensionOptions {
   readonly placeholder?: string;
   /** 화면이 있는 편집기에서만 켜는 것: `/` 블록 메뉴, 코드블록 머리줄, 코드 색. */
   readonly interactive?: boolean;
+  /** 노트 링크 검색·열기·깨진 링크 표시. 화면이 있는 편집기만 넘긴다. */
+  readonly noteLinks?: NoteLinkServices;
 }
 
 export type BlockAlignment = "center" | "right";
@@ -272,6 +277,10 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       : StoredCodeBlock
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
+    StoredLink,
     ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
+    ...(options.noteLinks === undefined
+      ? []
+      : [NoteLinks.configure({ services: options.noteLinks }), NoteLinkSuggestion.configure({ services: options.noteLinks })]),
   ];
 }

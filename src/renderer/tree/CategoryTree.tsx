@@ -38,6 +38,7 @@ import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, 
 import { useTreeStore } from "./tree-store.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
+import { dropNotesAt } from "../editor/note-drop.js";
 
 const ROOT_DROP_ID = "tree-root";
 /** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
@@ -307,8 +308,19 @@ export function CategoryTree() {
 
   const onDragEnd = (event: DragEndEvent): void => {
     const payload = event.over?.data.current as DropPayload | undefined;
+    const draggedNotes = dragged.notes;
     finishDrag();
-    if (payload === undefined) return;
+    if (payload === undefined) {
+      // 트리 밖, 편집기 본문에 놓으면 노트 링크가 된다
+      const start = event.activatorEvent as PointerEvent | null;
+      if (start !== null && draggedNotes.length > 0 && dragged.categories.length === 0) {
+        dropNotesAt(
+          draggedNotes.map((note) => note.id),
+          { x: start.clientX + event.delta.x, y: start.clientY + event.delta.y },
+        );
+      }
+      return;
+    }
     const items = itemsToMove(index, selection.keys, String(event.active.id), payload.targetPath);
     void actions.moveItems(items, payload.targetPath);
   };

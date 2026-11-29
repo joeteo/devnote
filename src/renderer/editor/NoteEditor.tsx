@@ -16,6 +16,13 @@ import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { NoteTitle } from "./NoteTitle.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
+import { refreshNoteLinks } from "./link.js";
+import { LinkPopover } from "./LinkPopover.js";
+import { LinkPreview } from "./LinkPreview.js";
+import type { NoteLinkServices } from "./note-link-services.js";
+import { registerNoteDropTarget } from "./note-drop.js";
+import { searchNotes } from "../tree/note-search.js";
+import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
 import { registerPendingSave } from "./pending-saves.js";
 import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
@@ -94,8 +101,15 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const index = useTreeStore((state) => state.index);
   const trail = useMemo(() => categoryTrail(index, note.categoryPath), [index, note.categoryPath]);
 
+  const [linkEditing, setLinkEditing] = useState(false);
+  const [noteLinks] = useState(() => createNoteLinkServices(() => setLinkEditing(true)));
+
   const editor = useEditor({
-    extensions: editorExtensions({ placeholder: "내용을 입력하세요. / 로 블록을 넣습니다", interactive: true }),
+    extensions: editorExtensions({
+      placeholder: "내용을 입력하세요. / 로 블록을 넣습니다",
+      interactive: true,
+      noteLinks,
+    }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
     content: storedToEditorHtml(document.bodyHtml),
@@ -143,6 +157,30 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       scheduler.dispose();
     };
   }, [scheduler]);
+
+  // 트리가 바뀌면(노트를 지우거나 되살리면) 깨진 링크 표시를 다시 계산한다
+  useEffect(() => useTreeStore.subscribe((state, previous) => state.index !== previous.index && refreshNoteLinks(editor)), [editor]);
+
+  // 트리에서 노트를 끌어다 놓으면 그 자리에 노트 링크를 넣는다
+  useEffect(
+    () =>
+      registerNoteDropTarget((noteIds, point) => {
+        const hit = editor.view.dom.contains(window.document.elementFromPoint(point.x, point.y))
+          ? editor.view.posAtCoords({ left: point.x, top: point.y })
+          : null;
+        if (hit === null) return false;
+        const index = useTreeStore.getState().index;
+        const notes = noteIds.map((id) => findNoteById(index, id)).filter((found) => found !== null);
+        if (notes.length === 0) return false;
+        const content = notes.flatMap((found, position) => [
+          ...(position > 0 ? [{ type: "text", text: ", " }] : []),
+          { type: "text", text: found.title, marks: [{ type: "link", attrs: { href: buildNoteLink(found.id as NoteId) } }] },
+        ]);
+        editor.chain().focus().setTextSelection(hit.pos).insertContent(content).run();
+        return true;
+      }),
+    [editor],
+  );
 
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
@@ -214,7 +252,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
 
   return (
     <div className="editor-pane">
-      <EditorToolbar editor={editor} />
+      <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} />
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
@@ -234,10 +272,34 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           />
         </article>
       </div>
+      <LinkPreview editor={editor} />
+      {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
       )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
   );
+}
+
+/** 편집기 확장이 쓰는 노트 링크 기능. 트리·작업 공간 스토어를 그때그때 읽는다. */
+function createNoteLinkServices(editLink: () => void): NoteLinkServices {
+  return {
+    search: (query) =>
+      searchNotes(useTreeStore.getState().index, query).map(({ note, trail }) => ({ id: note.id, title: note.title, trail })),
+    exists: (noteId) => findNoteById(useTreeStore.getState().index, noteId) !== null,
+    open: (href) => {
+      const noteId = parseNoteLink(href);
+      if (noteId === null) {
+        void window.devnote.app.openExternal(href).catch((cause: unknown) => reportError("링크를 열지 못했습니다", cause));
+        return;
+      }
+      if (findNoteById(useTreeStore.getState().index, noteId) === null) {
+        reportNotice({ level: "info", text: "가리키는 노트가 없습니다" });
+        return;
+      }
+      useWorkspaceStore.getState().open(noteId);
+    },
+    editLink,
+  };
 }

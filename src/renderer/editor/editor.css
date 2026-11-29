@@ -1014,3 +1014,193 @@ mark {
   outline: 2px solid var(--text-soft);
   outline-offset: 1px;
 }
+
+/* 링크: 본문색보다 조금 파랗게, 밑줄은 옅게. 깨진 노트 링크는 취소선 */
+.note-body a[href] {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: text;
+}
+
+.note-body a[href]:hover {
+  text-decoration-color: var(--link);
+}
+
+.note-body .note-link.broken,
+.note-body .note-link.broken a {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* [[ 노트 검색 · Ctrl+K 입력창 */
+.link-menu,
+.link-popover {
+  width: 380px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+}
+
+.link-popover {
+  position: fixed;
+  z-index: 30;
+}
+
+.link-menu-title {
+  padding: 4px 8px 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.link-menu-empty {
+  padding: 6px 10px;
+  color: var(--muted);
+}
+
+.link-menu-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.link-menu-item.active {
+  background: var(--selected);
+}
+
+.link-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-menu-name strong {
+  font-weight: 700;
+}
+
+.link-menu-trail {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.link-menu-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.link-popover-input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--control);
+  font-size: 13px;
+  outline: none;
+}
+
+.link-popover-input:focus {
+  border-color: var(--border-strong);
+}
+
+.link-popover-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.link-popover-globe {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--muted);
+}
+
+.link-popover-footer {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.link-popover-footer button {
+  height: 28px;
+  width: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link-popover-footer button:hover {
+  background: var(--hover);
+}
+
+/* 링크 미리보기 */
+.link-preview {
+  position: fixed;
+  z-index: 25;
+  width: 340px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+.link-preview-trail {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.link-preview-title {
+  margin: 1px 0 4px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.link-preview-text,
+.link-preview-missing {
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.link-preview-text.muted {
+  color: var(--muted);
+}
+
+.link-preview-url {
+  overflow-wrap: anywhere;
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.link-preview-hint {
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 11px;
+}

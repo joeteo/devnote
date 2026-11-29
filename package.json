@@ -29,6 +29,7 @@
     "@tiptap/extension-highlight": "3.35.1",
     "@tiptap/extension-horizontal-rule": "3.35.1",
     "@tiptap/extension-italic": "3.35.1",
+    "@tiptap/extension-link": "3.35.1",
     "@tiptap/extension-list": "3.35.1",
     "@tiptap/extension-paragraph": "3.35.1",
     "@tiptap/extension-strike": "3.35.1",
