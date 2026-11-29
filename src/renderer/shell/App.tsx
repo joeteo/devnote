@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NoteEditor } from "../editor/NoteEditor.js";
-import { flushAllPendingSaves } from "../editor/pending-saves.js";
+import { prepareAllToClose } from "../editor/pending-saves.js";
 import { CategoryTree } from "../tree/CategoryTree.js";
 import { SidePanel } from "./SidePanel.js";
 import { StatusBar } from "./StatusBar.js";
@@ -18,7 +18,7 @@ export function App() {
 
   useEffect(() => {
     void window.devnote.vault.info().then((info) => setVaultName(lastSegmentOf(info.root)));
-    return window.devnote.app.onBeforeClose(flushAllPendingSaves);
+    return window.devnote.app.onBeforeClose(prepareAllToClose);
   }, []);
 
   return (

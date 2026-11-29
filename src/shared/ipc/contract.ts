@@ -28,6 +28,9 @@ export const VAULT_EVENT = {
 
 /** 창 수명 주기. 닫기 전에 renderer 가 미저장 변경을 흘려보낼 기회를 준다. */
 export const APP_CHANNEL = {
+  /** renderer 가 닫기 요청을 받았다. 이후로는 시간 제한 없이 답을 기다린다(사용자에게 묻는 중일 수 있다). */
+  closeHold: "app:close-hold",
+  /** 닫아도 되는지 답한다. false 면 닫기를 취소한다. */
   readyToClose: "app:ready-to-close",
 } as const;
 
@@ -120,8 +123,11 @@ export interface ExternalChange {
 export interface DevNoteApi {
   readonly version: string;
   readonly app: {
-    /** 창이 닫히기 직전에 불린다. 돌려준 Promise 가 끝나야 창이 닫힌다. 등록 해제 함수를 돌려준다. */
-    onBeforeClose(listener: () => Promise<void>): () => void;
+    /**
+     * 창이 닫히기 직전에 불린다. 돌려준 Promise 가 끝나야 창이 닫히고, false 로 끝나면 닫지 않는다.
+     * 등록 해제 함수를 돌려준다.
+     */
+    onBeforeClose(listener: () => Promise<boolean>): () => void;
   };
   readonly vault: {
     info(): Promise<VaultInfo>;

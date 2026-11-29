@@ -1,0 +1,106 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { _electron as electron, test as base, type ElectronApplication, type Locator, type Page } from "@playwright/test";
+
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+interface AppFixtures {
+  /** 시험마다 새로 만드는 빈 Vault. */
+  readonly vault: string;
+  readonly app: ElectronApplication;
+  readonly page: Page;
+}
+
+export const test = base.extend<AppFixtures>({
+  vault: async ({}, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
+    await use(directory);
+    await rm(directory, { recursive: true, force: true });
+  },
+  app: async ({ vault }, use) => {
+    // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined,
+      ),
+    );
+    const app = await electron.launch({
+      cwd: PROJECT_ROOT,
+      // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.
+      args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
+      env: { ...env, DEVNOTE_VAULT: vault },
+    });
+    await use(app);
+    if (app.windows().length > 0) await app.close().catch(() => undefined);
+  },
+  page: async ({ app }, use) => {
+    const page = await app.firstWindow();
+    await page.locator(".tree-panel").waitFor();
+    await use(page);
+  },
+});
+
+export { expect } from "@playwright/test";
+
+/** 트리에서 이름이 정확히 같은 행. */
+export function treeRow(page: Page, label: string): Locator {
+  return page.locator(".tree-row").filter({ has: page.locator(".tree-label").getByText(label, { exact: true }) });
+}
+
+export function statusBar(page: Page): Locator {
+  return page.locator(".status-bar");
+}
+
+export function editorBody(page: Page): Locator {
+  return page.locator(".note-body .ProseMirror");
+}
+
+/** 트리 행을 다른 행 위로 끌어다 놓는다. dnd-kit 는 5px 이상 움직여야 끌기를 시작한다. */
+export async function dragRow(page: Page, from: string, to: string): Promise<void> {
+  const source = await treeRow(page, from).boundingBox();
+  const target = await treeRow(page, to).boundingBox();
+  if (source === null || target === null) throw new Error(`행을 찾지 못했다: ${from} → ${to}`);
+  await page.mouse.move(source.x + 40, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 50, source.y + source.height / 2 + 10, { steps: 4 });
+  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** 앱의 IPC 로 Vault 를 꾸린다. 준비 단계라 화면 조작을 거치지 않는다. */
+export async function seed(page: Page, build: string): Promise<void> {
+  await page.evaluate(`(async () => { const v = window.devnote.vault; ${build} })()`);
+  await page.evaluate("location.reload()");
+  await page.locator(".tree-panel").waitFor();
+}
+
+export async function openNote(page: Page, title: string): Promise<void> {
+  await treeRow(page, title).click();
+  await editorBody(page).waitFor();
+}
+
+/** 본문 끝에 글을 덧붙인다. */
+export async function typeAtEnd(page: Page, text: string): Promise<void> {
+  await editorBody(page).click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText(text);
+}
+
+export function noteFile(vault: string, ...segments: string[]): string {
+  return join(vault, "notes", ...segments);
+}
+
+export const readText = (path: string): Promise<string> => readFile(path, "utf8");
+
+/** 노트 파일의 첫 문단을 바꿔 쓴다(없으면 넣는다). 다른 프로그램이 고친 것처럼. */
+export async function rewriteFirstParagraph(path: string, text: string): Promise<void> {
+  const html = await readFile(path, "utf8");
+  const paragraph = `<p>${text}</p>`;
+  const next = /<p>[\s\S]*?<\/p>/.test(html)
+    ? html.replace(/<p>[\s\S]*?<\/p>/, paragraph)
+    : html.replace("</article>", `  ${paragraph}\n</article>`);
+  if (next === html) throw new Error("노트 파일을 바꾸지 못했다");
+  await writeFile(path, next, "utf8");
+}

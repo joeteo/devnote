@@ -8,6 +8,7 @@ import { categoryTrail, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { AutosaveScheduler } from "./autosave.js";
 import { Breadcrumb } from "./Breadcrumb.js";
+import { CloseConflictDialog, type CloseConflictChoice } from "./CloseConflictDialog.js";
 import { EditorToolbar } from "./EditorToolbar.js";
 import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { useExternalNoteChange } from "./external-change.js";
@@ -87,6 +88,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const knownHtml = useRef(fileHtml);
   const [conflict, setConflict] = useState<NoteDocument | null>(null);
   const conflicted = useRef(false);
+  const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
   const trail = useMemo(() => categoryTrail(index, note.categoryPath), [index, note.categoryPath]);
 
@@ -121,9 +123,15 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     [editor],
   );
 
+  /** 창을 닫기 전. 바깥 변경과 부딪힌 상태면 사용자에게 묻는다. 최신 상태를 보도록 ref 로 둔다. */
+  const prepareToClose = useRef<() => Promise<boolean>>(async () => true);
+
   useEffect(() => {
     useSaveStatusStore.getState().reset();
-    const unregister = registerPendingSave(() => scheduler.flush());
+    const unregister = registerPendingSave({
+      flush: () => scheduler.flush(),
+      prepareToClose: () => prepareToClose.current(),
+    });
     return () => {
       // 노트를 바꾸거나 닫을 때 기다리지 않고 바로 저장한다. 내용은 호출 순간 떠 간다.
       void scheduler.flush();
@@ -165,6 +173,21 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     void scheduler.flush();
   };
 
+  prepareToClose.current = async () => {
+    if (!conflicted.current) {
+      await scheduler.flush();
+      return true;
+    }
+    const choice = await new Promise<CloseConflictChoice>((resolve) => setAskClose(() => resolve));
+    setAskClose(null);
+    if (choice === "cancel") return false;
+    if (choice === "keepMine") {
+      resolveConflict("mine");
+      await scheduler.flush();
+    }
+    return true;
+  };
+
   const rename = async (title: string): Promise<void> => {
     if (renaming.current) return;
     renaming.current = true;
@@ -198,6 +221,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           <EditorContent editor={editor} className="note-body" />
         </article>
       </div>
+      {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
   );
 }

@@ -9,12 +9,17 @@ import {
   type ExternalChange,
 } from "@shared/ipc/contract.js";
 
-const beforeCloseListeners = new Set<() => Promise<void>>();
+const beforeCloseListeners = new Set<() => Promise<boolean>>();
+
+/** 듣는 쪽 하나라도 false 면 닫지 않는다. 오류는 닫기를 막지 않는다. */
+async function askListeners(): Promise<boolean> {
+  const answers = await Promise.allSettled([...beforeCloseListeners].map((listener) => listener()));
+  return answers.every((answer) => answer.status === "rejected" || answer.value);
+}
 
 ipcRenderer.on(APP_EVENT.beforeClose, () => {
-  void Promise.allSettled([...beforeCloseListeners].map((listener) => listener())).then(() =>
-    ipcRenderer.invoke(APP_CHANNEL.readyToClose),
-  );
+  void ipcRenderer.invoke(APP_CHANNEL.closeHold);
+  void askListeners().then((proceed) => ipcRenderer.invoke(APP_CHANNEL.readyToClose, proceed));
 });
 
 const api: DevNoteApi = {
