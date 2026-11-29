@@ -1,6 +1,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, app } from "electron";
+import { mkdir, rename } from "node:fs/promises";
+import { basename } from "node:path";
+import { BrowserWindow, app, shell } from "electron";
 import { registerAssetScheme, serveAssets } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
@@ -67,8 +69,18 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
+/**
+ * 지운 것은 Windows 휴지통으로 보낸다. E2E 는 DEVNOTE_TRASH 폴더로 옮겨 실제 휴지통을 채우지 않는다.
+ */
+async function trashItem(absolutePath: string): Promise<void> {
+  const testTrash = process.env["DEVNOTE_TRASH"];
+  if (testTrash === undefined) return shell.trashItem(absolutePath);
+  await mkdir(testTrash, { recursive: true });
+  await rename(absolutePath, join(testTrash, `${Date.now()}-${basename(absolutePath)}`));
+}
+
 void app.whenReady().then(async () => {
-  vault = await openVault(defaultVaultRoot());
+  vault = await openVault(defaultVaultRoot(), { trash: trashItem });
   disposeBridge = registerVaultBridge(vault, () => mainWindow);
   disposeAssets = serveAssets(vault.layout);
   registerCloseGuardChannel();

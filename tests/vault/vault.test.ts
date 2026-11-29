@@ -7,6 +7,9 @@ import { validateDocument } from "@shared/schema/index.js";
 
 const NOW = "2026-11-28T10:00:00.000Z";
 
+/** 시험에서는 휴지통 대신 바로 지운다. */
+const TEST_TRASH = (path: string): Promise<void> => rm(path, { recursive: true, force: true });
+
 let root: string;
 let vault: VaultSession;
 
@@ -16,6 +19,7 @@ beforeEach(async () => {
     now: () => NOW,
     commitDebounceMs: 5,
     watch: false,
+    trash: TEST_TRASH,
   });
 });
 
@@ -45,7 +49,7 @@ describe("Vault 열기", () => {
     });
     expect(reopened.config.createdAt).toBe(NOW);
     await reopened.close();
-    vault = await openVault(root, { now: () => NOW, watch: false });
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
   });
 });
 
@@ -271,6 +275,7 @@ describe("워처를 켠 Vault", () => {
     const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
       now: () => NOW,
       watch: true,
+      trash: TEST_TRASH,
     });
 
     try {
@@ -294,6 +299,7 @@ describe("워처를 켠 Vault", () => {
     const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
       now: () => NOW,
       watch: true,
+      trash: TEST_TRASH,
     });
 
     try {
@@ -324,6 +330,7 @@ describe("워처를 켠 Vault", () => {
     const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
       now: () => NOW,
       watch: true,
+      trash: TEST_TRASH,
     });
 
     try {

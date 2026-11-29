@@ -38,7 +38,7 @@ export {
   type MoveCategoryOutcome,
 } from "./category-store.js";
 
-export { moveToTrash } from "./trash.js";
+export { refuseTrash, type TrashItem } from "./trash.js";
 
 export {
   assetFile,

@@ -47,6 +47,7 @@ import {
   type NoteRecord,
   type SaveOutcome,
 } from "./note-store.js";
+import { refuseTrash, type TrashItem } from "./trash.js";
 import { buildTree, type TreeCategory } from "./tree.js";
 import { watchVault, type VaultChange, type VaultWatcher } from "./watcher.js";
 
@@ -57,6 +58,8 @@ export interface VaultOptions {
   readonly commitDebounceMs?: number;
   /** false 면 파일 워처를 띄우지 않는다. 테스트와 MCP 단발 실행에 쓴다. */
   readonly watch?: boolean;
+  /** 지운 노트·카테고리를 보낼 곳. 앱은 Windows 휴지통을 넘긴다. 없으면 지우기를 거부한다. */
+  readonly trash?: TrashItem;
 }
 
 export interface CreateCategoryOutcome {
@@ -148,6 +151,7 @@ export async function openVault(
   options: VaultOptions = {},
 ): Promise<VaultSession> {
   const now = options.now ?? (() => new Date().toISOString());
+  const trash = options.trash ?? refuseTrash;
   const layout = layoutOf(root);
 
   const config = await ensureVaultStructure(layout, now());
@@ -246,8 +250,7 @@ export async function openVault(
 
     async trashNote(categoryPath, fileName, author = "user") {
       const path = claim(noteFile(layout, categoryPath, fileName));
-      const trashed = await trashNoteFile(layout, categoryPath, fileName, now());
-      claim(trashed);
+      await trashNoteFile(layout, categoryPath, fileName, trash);
       record(`${fileName} 삭제`, author, [path]);
     },
 
@@ -282,8 +285,7 @@ export async function openVault(
       await history.flush();
       const before = await claimTree(categoryDirectory(layout, categoryPath));
       const { title } = await readCategoryMeta(layout, categoryPath);
-      const trashed = await trashCategoryFolder(layout, categoryPath, now());
-      await claimTree(trashed);
+      await trashCategoryFolder(layout, categoryPath, trash);
       record(`${title} 삭제`, author, before);
     },
 

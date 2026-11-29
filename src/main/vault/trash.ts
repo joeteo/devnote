@@ -1,35 +1,9 @@
-import { mkdir, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { renameWithRetry } from "./fs-retry.js";
-import type { VaultLayout } from "./layout.js";
-import { toLongPath } from "./path-guard.js";
-
 /**
- * 파일이나 폴더를 휴지통의 시각 폴더로 옮긴다. 바로 지우지 않는다.
- * 같은 시각에 같은 이름이 겹치면 번호를 붙인다. 옮긴 뒤의 절대 경로를 돌려준다.
+ * 파일이나 폴더를 휴지통으로 보낸다. 앱은 Windows 휴지통(shell.trashItem)을 넘긴다.
+ * 복원은 OS 휴지통의 "복원" 으로 하고, 제자리로 돌아오면 워처가 트리에 다시 올린다.
+ * 휴지통을 비운 뒤에도 내용은 되돌리기 기록에 남는다.
  */
-export async function moveToTrash(
-  layout: VaultLayout,
-  absolutePath: string,
-  now: string,
-): Promise<string> {
-  const directory = join(layout.trash, now.replace(/[:.]/g, "-"));
-  await mkdir(toLongPath(directory), { recursive: true });
+export type TrashItem = (absolutePath: string) => Promise<void>;
 
-  const taken = new Set((await readdir(toLongPath(directory))).map((name) => name.toLowerCase()));
-  const name = basename(absolutePath);
-  const dot = name.lastIndexOf(".");
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const extension = dot > 0 ? name.slice(dot) : "";
-
-  let candidate = name;
-  let suffix = 2;
-  while (taken.has(candidate.toLowerCase())) {
-    candidate = `${stem}-${suffix}${extension}`;
-    suffix += 1;
-  }
-
-  const target = join(directory, candidate);
-  await renameWithRetry(absolutePath, target);
-  return target;
-}
+/** 휴지통을 넘기지 않은 Vault. 지우기를 거부해 실수로 영구 삭제되는 일을 막는다. */
+export const refuseTrash: TrashItem = () => Promise.reject(new Error("휴지통이 연결되지 않았다"));

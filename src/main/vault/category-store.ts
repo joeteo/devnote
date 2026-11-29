@@ -4,7 +4,7 @@ import { joinCategoryPath, splitCategoryPath, toSafeSegment } from "@shared/vaul
 import { CATEGORY_META_FILE, categoryDirectory, categoryMetaFile, isNoteFileName, type VaultLayout } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
-import { moveToTrash } from "./trash.js";
+import type { TrashItem } from "./trash.js";
 
 /**
  * 카테고리 폴더에 함께 두는 메타.
@@ -204,12 +204,8 @@ export async function moveCategory(
   return { path, pathReport: longestPathReport(target, files) };
 }
 
-/** 카테고리 폴더를 통째로 휴지통으로 옮긴다. 옮긴 뒤의 절대 경로를 돌려준다. */
-export async function trashCategory(
-  layout: VaultLayout,
-  categoryPath: string,
-  now: string,
-): Promise<string> {
+/** 카테고리 폴더를 통째로 휴지통으로 보낸다. */
+export async function trashCategory(layout: VaultLayout, categoryPath: string, trash: TrashItem): Promise<void> {
   if (splitCategoryPath(categoryPath).length === 0) throw new Error("최상위는 지울 수 없습니다");
-  return moveToTrash(layout, categoryDirectory(layout, categoryPath), now);
+  await trash(toLongPath(categoryDirectory(layout, categoryPath)));
 }

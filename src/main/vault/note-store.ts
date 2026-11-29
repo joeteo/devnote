@@ -17,7 +17,7 @@ import {
 } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
-import { moveToTrash } from "./trash.js";
+import type { TrashItem } from "./trash.js";
 
 export interface NoteRecord {
   readonly id: NoteId;
@@ -221,12 +221,7 @@ export async function retargetNoteImages(
   return normalized.html;
 }
 
-/** 휴지통으로 옮긴다. 옮긴 뒤의 절대 경로를 돌려준다. */
-export async function trashNote(
-  layout: VaultLayout,
-  categoryPath: string,
-  fileName: string,
-  now: string,
-): Promise<string> {
-  return moveToTrash(layout, noteFile(layout, categoryPath, fileName), now);
+/** 휴지통으로 보낸다. */
+export async function trashNote(layout: VaultLayout, categoryPath: string, fileName: string, trash: TrashItem): Promise<void> {
+  await trash(toLongPath(noteFile(layout, categoryPath, fileName)));
 }

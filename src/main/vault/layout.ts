@@ -10,7 +10,6 @@ export interface VaultLayout {
   readonly root: string;
   readonly notes: string;
   readonly assets: string;
-  readonly trash: string;
   readonly index: string;
   /** 되돌리기 기록. git 형식이지만 이름이 .git 이 아니다. */
   readonly history: string;
@@ -22,7 +21,6 @@ export function layoutOf(root: string): VaultLayout {
     root,
     notes: join(root, NOTES_FOLDER),
     assets: join(root, "assets"),
-    trash: join(root, ".trash"),
     index: join(root, ".index"),
     history: join(root, ".devnote", "history"),
     configFile: join(root, VAULT_CONFIG_FILE),

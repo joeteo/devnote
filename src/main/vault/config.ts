@@ -41,7 +41,7 @@ export async function ensureVaultStructure(
   layout: VaultLayout,
   now: string,
 ): Promise<VaultConfig> {
-  for (const directory of [layout.root, layout.notes, layout.assets, layout.trash, layout.index]) {
+  for (const directory of [layout.root, layout.notes, layout.assets, layout.index]) {
     await mkdir(toLongPath(directory), { recursive: true });
   }
 

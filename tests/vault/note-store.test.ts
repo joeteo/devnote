@@ -11,6 +11,7 @@ import {
   noteFile,
   readNoteHtml,
   readNoteRecord,
+  refuseTrash,
   renameNote,
   saveNoteHtml,
   trashNote,
@@ -169,25 +170,25 @@ describe("노트 이동", () => {
 });
 
 describe("노트 삭제", () => {
-  it("휴지통으로 옮기고 원래 자리에서 사라진다", async () => {
+  it("받은 휴지통으로 보내고 원래 자리에서 사라진다", async () => {
     const { outcome } = await createNote(layout, "개발환경-구축", "버릴 노트", NOW);
     const record = expectCreated(outcome);
+    const sent: string[] = [];
 
-    await trashNote(layout, "개발환경-구축", record.fileName, NOW);
+    await trashNote(layout, "개발환경-구축", record.fileName, async (path) => {
+      sent.push(path);
+      await rm(path);
+    });
 
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.endsWith("버릴-노트.html")).toBe(true);
     expect((await listCategoryChildren(layout, "개발환경-구축")).notes).toEqual([]);
-    await expect(readNoteHtml(layout, "개발환경-구축", record.fileName)).rejects.toThrow();
   });
 
-  it("같은 시각에 같은 이름을 버려도 둘 다 남는다", async () => {
-    await ensureCategory(layout, "펌웨어", "펌웨어");
-    const first = expectCreated((await createNote(layout, "개발환경-구축", "같은", NOW)).outcome);
-    const second = expectCreated((await createNote(layout, "펌웨어", "같은", NOW)).outcome);
-
-    const trashedFirst = await trashNote(layout, "개발환경-구축", first.fileName, NOW);
-    const trashedSecond = await trashNote(layout, "펌웨어", second.fileName, NOW);
-    expect(trashedSecond).not.toBe(trashedFirst);
-    expect(trashedSecond.endsWith("같은-2.html")).toBe(true);
+  it("휴지통이 없으면 지우지 않는다", async () => {
+    const record = expectCreated((await createNote(layout, "개발환경-구축", "남을 노트", NOW)).outcome);
+    await expect(trashNote(layout, "개발환경-구축", record.fileName, refuseTrash)).rejects.toThrow();
+    await expect(readNoteHtml(layout, "개발환경-구축", record.fileName)).resolves.toContain("남을 노트");
   });
 });
 
