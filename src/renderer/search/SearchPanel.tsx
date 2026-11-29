@@ -1,5 +1,5 @@
-import { ArrowLeft, Search } from "lucide-react";
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { SearchField, SearchFieldFilter, SearchHit, SearchLine, SearchSnippet } from "@shared/search.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
@@ -73,22 +73,33 @@ function needlesOf(query: string): readonly string[] {
   return terms.length > 1 ? [terms.join(" "), ...terms] : terms;
 }
 
-/** 결과를 연다. line 을 주면 노트에서 그 줄로 간다(없으면 첫 결과) */
-function openHit(hit: SearchHit, query: string, line: SearchLine | null): void {
+/** 결과를 연다. line 을 주면 노트에서 그 줄로 간다(없으면 첫 결과). occurrence 는 같은 내용 줄 중 몇 번째인가 */
+function openHit(hit: SearchHit, query: string, line: SearchLine | null, occurrence: number): void {
   const tree = useTreeStore.getState();
   const node = tree.index.get(noteKey(hit.categoryPath, hit.fileName));
   const note = node?.kind === "note" ? node : hit.id === null ? null : findNoteById(tree.index, hit.id);
-  if (note !== null) revealAndOpenNote(note, { needles: needlesOf(query), line: line?.text ?? null });
+  if (note !== null) revealAndOpenNote(note, { needles: needlesOf(query), line: line?.text ?? null, occurrence });
 }
 
-/** 결과 목록의 한 줄: 노트 제목 줄, 또는 그 노트에서 찾은 줄 */
+/** 결과 목록의 한 줄: 노트 머리 줄, 또는 그 노트에서 찾은 줄 */
 interface ResultRow {
   readonly hit: SearchHit;
+  readonly key: string;
   readonly line: SearchLine | null;
+  /** 같은 노트 안에서 내용이 같은 앞선 줄 수 */
+  readonly occurrence: number;
 }
 
-function rowsOf(results: readonly SearchHit[]): readonly ResultRow[] {
-  return results.flatMap((hit) => [{ hit, line: null }, ...hit.lines.map((line) => ({ hit, line }))]);
+const keyOfHit = (hit: SearchHit): string => `${hit.categoryPath}/${hit.fileName}`;
+
+/** 접힌 노트는 머리 줄만 */
+function rowsOf(results: readonly SearchHit[], collapsed: ReadonlySet<string>): readonly ResultRow[] {
+  return results.flatMap((hit) => {
+    const key = keyOfHit(hit);
+    const head: ResultRow = { hit, key, line: null, occurrence: 0 };
+    if (collapsed.has(key)) return [head];
+    return [head, ...hit.lines.map((line, index) => ({ hit, key, line, occurrence: hit.lines.slice(0, index).filter((other) => other.text === line.text).length }))];
+  });
 }
 
 function Highlighted({ snippet, source }: { readonly snippet: SearchSnippet; readonly source: string | undefined }) {
@@ -110,16 +121,17 @@ function Highlighted({ snippet, source }: { readonly snippet: SearchSnippet; rea
   );
 }
 
-/** 왼쪽 패널의 검색 화면. Esc·뒤로 단추로 트리에 돌아간다. */
+/** 왼쪽 패널의 검색 화면. Esc·뒤로 단추로 트리에 돌아간다. 결과는 VS Code 처럼 노트별로 묶고 접고 펼친다. */
 export function SearchPanel() {
   const { query, scope, scopePath, field, results, searchedQuery, active, focusRequest } = useSearchStore();
   const store = useSearchStore.getState;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // 열린 노트·트리가 바뀌면 "현재 카테고리" 칩을 다시 그린다
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // 열린 노트·트리가 바뀌면 "현재 폴더" 칩을 다시 그린다
   useWorkspaceStore((state) => state.openNoteId);
   useTreeStore((state) => state.selection);
-  const index = useTreeStore((state) => state.index);
+  useTreeStore((state) => state.index);
   const category = currentCategory();
 
   useEffect(() => {
@@ -132,6 +144,9 @@ export function SearchPanel() {
     return () => window.clearTimeout(timer);
   }, [query, store]);
 
+  // 새 검색어면 모두 펼친다
+  useEffect(() => setCollapsed(new Set()), [searchedQuery]);
+
   // "현재 폴더" 는 트리에서 지금 고른 폴더를 따라간다. 고른 폴더가 없어지면 전체로 돌아간다
   useEffect(() => {
     if (scope !== "category") return;
@@ -142,13 +157,22 @@ export function SearchPanel() {
   // 노트를 저장하거나 밖에서 바뀌면 결과를 새로 묻는다
   useEffect(() => window.devnote.search.onUpdated(() => void store().run()), [store]);
 
-  const rows = rowsOf(results);
-  // 결과가 줄어 고른 줄이 없어졌으면 첫 줄
+  const rows = rowsOf(results, collapsed);
+  // 결과가 줄거나 접혀 고른 줄이 없어졌으면 첫 줄
   const current = active < rows.length ? active : 0;
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [active, results]);
+  }, [current, results]);
+
+  const setOpen = (key: string, open: boolean): void => {
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (open) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const move = (delta: number): void => {
     if (rows.length === 0) return;
@@ -157,21 +181,30 @@ export function SearchPanel() {
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.nativeEvent.isComposing) return;
+    const row = rows[current];
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       move(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const row = rows[current];
-      if (row !== undefined) openHit(row.hit, searchedQuery, row.line);
+      if (row !== undefined) openHit(row.hit, searchedQuery, row.line, row.occurrence);
     } else if (event.key === "Escape") {
       event.preventDefault();
       store().closePanel();
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && row !== undefined && (event.target as HTMLElement).tagName !== "INPUT") {
+      // 결과 목록에 초점이 있을 때만: ← 접고 머리 줄로, → 펼친다
+      event.preventDefault();
+      if (event.key === "ArrowLeft") {
+        setOpen(row.key, false);
+        store().setActive(rows.findIndex((other) => other.key === row.key && other.line === null));
+      } else setOpen(row.key, true);
     }
   };
 
   const typing = query.trim() !== "" && query !== searchedQuery;
   const terms = termsOf(searchedQuery);
+  const totalLines = results.reduce((sum, hit) => sum + hit.lines.length + hit.moreLines, 0);
+  const allCollapsed = results.length > 0 && results.every((hit) => collapsed.has(keyOfHit(hit)));
 
   return (
     <div className="search-panel" role="search" onKeyDown={onKeyDown}>
@@ -216,7 +249,24 @@ export function SearchPanel() {
         ))}
       </div>
 
-      <div className="search-results" ref={listRef} role="listbox" aria-label="검색 결과">
+      {results.length > 0 && (
+        <div className="search-summary">
+          <span>
+            노트 {results.length}개 · {totalLines}곳
+          </span>
+          <button
+            type="button"
+            className="search-collapse-all"
+            aria-label={allCollapsed ? "모두 펼치기" : "모두 접기"}
+            title={allCollapsed ? "모두 펼치기" : "모두 접기"}
+            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(results.map(keyOfHit)))}
+          >
+            {allCollapsed ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
+          </button>
+        </div>
+      )}
+
+      <div className="search-results" ref={listRef} role="listbox" aria-label="검색 결과" tabIndex={-1}>
         {query.trim() === "" ? (
           <div className="search-help">
             <p>낱말 일부만 넣어도 찾습니다.</p>
@@ -226,38 +276,59 @@ export function SearchPanel() {
           <p className="search-empty">‘{searchedQuery.trim()}’에 맞는 노트가 없습니다.</p>
         ) : (
           results.map((hit) => {
-            const titleRow = rows.findIndex((row) => row.hit === hit && row.line === null);
-            const option = (position: number, line: SearchLine | null, content: ReactNode, className: string) => (
-              <div
-                key={position}
-                role="option"
-                aria-selected={position === current}
-                className={position === current ? `${className} active` : className}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  store().setActive(position);
-                  openHit(hit, searchedQuery, line);
-                }}
-              >
-                {content}
-              </div>
-            );
+            const key = keyOfHit(hit);
+            const open = !collapsed.has(key);
+            const count = hit.lines.length + hit.moreLines;
+            const option = (row: ResultRow, content: ReactNode, className: string) => {
+              const position = rows.indexOf(row);
+              return (
+                <div
+                  key={row.line === null ? "head" : position}
+                  role="option"
+                  aria-selected={position === current}
+                  className={position === current ? `${className} active` : className}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    store().setActive(position);
+                    openHit(hit, searchedQuery, row.line, row.occurrence);
+                  }}
+                >
+                  {content}
+                </div>
+              );
+            };
+            const ownRows = rows.filter((row) => row.key === key);
+            const headRow = ownRows[0];
+            if (headRow === undefined) return null;
             return (
-              <div key={`${hit.categoryPath}/${hit.fileName}`} className="search-hit">
+              <div key={key} className="search-hit">
                 {option(
-                  titleRow,
-                  null,
+                  headRow,
                   <>
-                    <div className="search-hit-title">{marked(hit.title, terms)}</div>
-                    {hit.categoryTitles !== "" && <p className="search-hit-path">{hit.categoryTitles}</p>}
-                    {hit.lead !== null && <Highlighted snippet={hit.lead} source={undefined} />}
+                    <button
+                      type="button"
+                      className="search-toggle"
+                      aria-label={open ? "접기" : "펼치기"}
+                      aria-expanded={open}
+                      disabled={count === 0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setOpen(key, !open);
+                      }}
+                    >
+                      {count === 0 ? null : open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                    </button>
+                    <span className="search-hit-title">{marked(hit.title, terms)}</span>
+                    {hit.categoryTitles !== "" && <span className="search-hit-path">{hit.categoryTitles}</span>}
+                    {count > 0 && <span className="search-count">{count}</span>}
                   </>,
                   "search-hit-head",
                 )}
-                {hit.lines.map((line, lineIndex) =>
-                  option(titleRow + 1 + lineIndex, line, <Highlighted snippet={line.snippet} source={SOURCE_NAMES[line.field]} />, "search-line"),
+                {open && hit.lead !== null && <div className="search-lead"><Highlighted snippet={hit.lead} source={undefined} /></div>}
+                {ownRows.slice(1).map((row) =>
+                  row.line === null ? null : option(row, <Highlighted snippet={row.line.snippet} source={SOURCE_NAMES[row.line.field]} />, "search-line"),
                 )}
-                {hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 Ctrl+F 로 모두 봅니다</p>}
+                {open && hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 Ctrl+F 로 모두 봅니다</p>}
               </div>
             );
           })

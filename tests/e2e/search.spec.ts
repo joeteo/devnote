@@ -130,4 +130,27 @@ test.describe("모든 노트에서 찾기", () => {
     await editorBody(page).locator("p").first().click();
     await expect(editorBody(page).locator(".find-match")).toHaveCount(0);
   });
+
+  test("같은 내용의 줄이 여럿이면 누른 그 줄로 가고, 노트별로 접고 펼친다", async ({ page }) => {
+    await seed(page, `const r = await v.createNote('', '같은 줄'); const n = r.result.note; const html = await v.readNote('', n.fileName);
+      await v.saveNote('', n.fileName, html.replace('</h1>', '</h1><p>노트 앱</p><p>사이</p><p>노트 앱</p>'));`);
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("노트 앱");
+    const lines = page.locator(".search-results .search-line");
+    await expect(lines).toHaveCount(2);
+    await lines.nth(1).click();
+    const current = editorBody(page).locator("p", { has: page.locator(".find-match.current") });
+    await expect(current).toHaveText("노트 앱");
+    expect(await current.evaluate((p) => [...p.parentElement!.children].indexOf(p))).toBe(2);
+    await lines.nth(0).click();
+    expect(await current.evaluate((p) => [...p.parentElement!.children].indexOf(p))).toBe(0);
+
+    await expect(page.locator(".search-count")).toHaveText("2");
+    await page.getByRole("button", { name: "접기", exact: true }).click();
+    await expect(lines).toHaveCount(0);
+    await page.getByRole("button", { name: "펼치기", exact: true }).click();
+    await expect(lines).toHaveCount(2);
+    await page.getByRole("button", { name: "모두 접기" }).click();
+    await expect(lines).toHaveCount(0);
+  });
 });

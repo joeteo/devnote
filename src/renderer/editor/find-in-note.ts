@@ -33,8 +33,11 @@ declare module "@tiptap/core" {
       replaceFindResult: (replacement: string) => ReturnType;
       /** 맞는 곳을 모두 바꾼다. 되돌리기 한 번으로 모두 돌아온다 */
       replaceAllFindResults: (replacement: string) => ReturnType;
-      /** 모든 노트 검색 결과로 열었다. 낱말들을 칠하고, line 이 든 블록의 결과를 가리킨다(찾기 줄 없이) */
-      revealMatches: (needles: readonly string[], line: string | null) => ReturnType;
+      /**
+       * 모든 노트 검색 결과로 열었다. 낱말들을 칠하고, line 이 든 블록의 결과를 가리킨다(찾기 줄 없이).
+       * 같은 내용의 블록이 여럿이면 occurrence 번째(0부터) 블록이다
+       */
+      revealMatches: (needles: readonly string[], line: string | null, occurrence: number) => ReturnType;
     };
   }
 }
@@ -117,12 +120,22 @@ export const FindInNote = Extension.create({
           return true;
         },
       revealMatches:
-        (needles, line) =>
+        (needles, line, occurrence) =>
         ({ state, dispatch }) => {
           const matches = findAllMatches(state.doc, needles);
           const target = line === null ? "" : squeeze(line);
-          const inLine = target === "" ? -1 : matches.findIndex((match) => squeeze(state.doc.resolve(match.from).parent.textContent).includes(target));
-          const current = matches.length === 0 ? -1 : Math.max(inLine, 0);
+          // 그 줄을 담은 블록들(문서 순서)의 첫 결과. 같은 내용 블록이 여럿이면 occurrence 번째
+          const firsts: number[] = [];
+          let lastBlock = -1;
+          matches.forEach((match, index) => {
+            const $pos = state.doc.resolve(match.from);
+            const block = $pos.before();
+            if (block === lastBlock || target === "" || !squeeze($pos.parent.textContent).includes(target)) return;
+            lastBlock = block;
+            firsts.push(index);
+          });
+          const chosen = firsts[Math.min(occurrence, firsts.length - 1)];
+          const current = matches.length === 0 ? -1 : (chosen ?? 0);
           dispatch?.(state.tr.setMeta(findInNoteKey, { query: needles.join(" "), matches, current, transient: true }));
           return true;
         },

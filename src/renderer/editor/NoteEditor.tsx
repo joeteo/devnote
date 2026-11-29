@@ -205,7 +205,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     const reveal = useWorkspaceStore.getState().takeReveal(noteId);
     if (reveal === null) return;
     setFind(null);
-    editor.commands.revealMatches(reveal.needles, reveal.line);
+    editor.commands.revealMatches(reveal.needles, reveal.line, reveal.occurrence);
     requestAnimationFrame(() => editor.view.dom.querySelector(".find-match.current")?.scrollIntoView({ block: "center" }));
   }, [editor, noteId, revealRequest]);
   useEffect(() => {

@@ -7,6 +7,8 @@ export interface NoteReveal {
   readonly needles: readonly string[];
   /** 찾아갈 줄. 없으면 첫 결과 */
   readonly line: string | null;
+  /** 같은 내용의 줄이 여럿일 때 그중 몇 번째인가(0부터) */
+  readonly occurrence: number;
 }
 
 interface WorkspaceState {
@@ -59,7 +61,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     const pending = get().reveal;
     if (pending === null || pending.noteId !== noteId) return null;
     set({ reveal: null });
-    return { needles: pending.needles, line: pending.line };
+    return { needles: pending.needles, line: pending.line, occurrence: pending.occurrence };
   },
   titled: () => set({ untitledNoteId: null }),
   close: () => set({ openNoteId: null, untitledNoteId: null }),
