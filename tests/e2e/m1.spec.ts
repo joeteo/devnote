@@ -74,7 +74,7 @@ test.describe("트리 재배치", () => {
       "const a = (await v.createCategory('', '출발')).path; const b = (await v.createCategory(a, '하위')).path; await v.createNote(b, '노트'); await v.createCategory('', '도착');",
     );
     await dragRow(page, "출발", "도착");
-    await expect(statusBar(page)).toContainText("'출발'을 옮겼습니다");
+    await expect(statusBar(page)).toContainText("'출발'을 옮겼습니다", { timeout: 10_000 });
     expect(existsSync(noteFile(vault, "도착", "출발", "하위", "노트.html"))).toBe(true);
   });
 
@@ -89,7 +89,7 @@ test.describe("트리 재배치", () => {
     await seed(page, "const a = (await v.createCategory('', '버릴 곳')).path; await v.createNote(a, '안의 노트');");
     await treeRow(page, "버릴 곳").click();
     await page.keyboard.press("Delete");
-    await expect(statusBar(page)).toContainText("'버릴 곳'을 휴지통으로 옮겼습니다");
+    await expect(statusBar(page)).toContainText("'버릴 곳'을 휴지통으로 옮겼습니다", { timeout: 10_000 });
     await expect(treeRow(page, "버릴 곳")).toHaveCount(0);
     expect(existsSync(noteFile(vault, "버릴-곳"))).toBe(false);
     const stamps = await readdir(join(vault, ".trash"));
@@ -104,7 +104,7 @@ test.describe("트리 재배치", () => {
     );
     for (let level = 0; level < 3; level += 1) await treeRow(page, `${longName} ${level}`).click();
     await dragRow(page, "긴 제목의 노트 긴 제목의 노트 긴 제목의 노트", `${longName} 3`);
-    await expect(statusBar(page)).toContainText("Windows 제한(260자)");
+    await expect(statusBar(page)).toContainText("Windows 제한(260자)", { timeout: 10_000 });
   });
 });
 

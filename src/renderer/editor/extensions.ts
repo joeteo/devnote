@@ -1,5 +1,6 @@
 import { Extension, type Extensions } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
+import Code from "@tiptap/extension-code";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
@@ -113,6 +114,56 @@ export interface EditorExtensionOptions {
   readonly placeholder?: string;
 }
 
+export type BlockAlignment = "center" | "right";
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    blockAlign: {
+      /** null 이면 왼쪽(기본). */
+      setBlockAlign: (align: BlockAlignment | null) => ReturnType;
+    };
+  }
+}
+
+/** 문단·제목 정렬. 저장 형식은 data-align(center|right), 왼쪽은 속성 없음. 목록 안 문단은 저장 형식에 자리가 없어 정렬하지 않는다. */
+const BlockAlign = Extension.create({
+  name: "blockAlign",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph", "heading"],
+        attributes: {
+          align: {
+            default: null,
+            parseHTML: (element) => {
+              const value = element.getAttribute("data-align");
+              return value === "center" || value === "right" ? value : null;
+            },
+            renderHTML: (attributes) => (attributes["align"] ? { "data-align": attributes["align"] as string } : {}),
+          },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    return {
+      setBlockAlign:
+        (align) =>
+        ({ commands, editor }) => {
+          if (editor.isActive("listItem") || editor.isActive("taskItem")) return false;
+          return ["paragraph", "heading"].map((type) => commands.updateAttributes(type, { align })).some(Boolean);
+        },
+    };
+  },
+  addKeyboardShortcuts() {
+    return {
+      "Mod-Shift-l": () => this.editor.commands.setBlockAlign(null),
+      "Mod-Shift-e": () => this.editor.commands.setBlockAlign("center"),
+      "Mod-Shift-r": () => this.editor.commands.setBlockAlign("right"),
+    };
+  },
+});
+
 /** 단축키를 보이는 이름에 맞춘다. 제목 1(h2) = Ctrl+Alt+1. 본문은 Paragraph 기본값 Ctrl+Alt+0. */
 const BlogHeading = Heading.extend({
   addKeyboardShortcuts() {
@@ -137,6 +188,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Italic,
     Underline,
     Strike,
+    Code,
     NamedHighlight,
     TextStyle,
     TextFormat,
@@ -149,6 +201,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       a11y: { checkboxLabel: (node, checked) => `${checked ? "완료" : "할 일"}: ${node.textContent}` },
     }),
     ListKeymap,
+    BlockAlign,
     UndoRedo,
     Dropcursor,
     Gapcursor,

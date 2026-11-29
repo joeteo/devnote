@@ -5,10 +5,12 @@ interface ToolbarPopoverProps {
   readonly title: string;
   readonly face: ReactNode;
   readonly children: (close: () => void) => ReactNode;
+  /** 내용 폭에 맞춘다. 아이콘 몇 개만 담는 선택판에 쓴다. */
+  readonly compact?: boolean;
 }
 
 /** 툴바 버튼 + 아래로 펼치는 선택판. 편집기 선택 영역을 잃지 않도록 mousedown 을 막는다. */
-export function ToolbarPopover({ label, title, face, children }: ToolbarPopoverProps) {
+export function ToolbarPopover({ label, title, face, children, compact = false }: ToolbarPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +45,7 @@ export function ToolbarPopover({ label, title, face, children }: ToolbarPopoverP
         {face}
       </button>
       {open && (
-        <div className="toolbar-panel" onMouseDown={(event) => event.preventDefault()}>
+        <div className={compact ? "toolbar-panel compact" : "toolbar-panel"} onMouseDown={(event) => event.preventDefault()}>
           {children(() => setOpen(false))}
         </div>
       )}

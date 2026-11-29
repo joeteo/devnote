@@ -333,42 +333,63 @@ mark {
   pointer-events: none;
 }
 
-.block-style-face {
-  min-width: 64px;
-  justify-content: space-between;
-}
-
-/* 선택판에서 각 스타일을 실제 모습으로 보인다 */
-.block-style-option {
-  min-width: 190px;
-  height: auto;
-  min-height: 30px;
+/* 문단 스타일: 펼쳐 둔 버튼 넷. 지금 줄의 스타일이 눌려 보인다 */
+.block-style-group {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--hover);
 }
 
-.block-style-option kbd {
-  color: var(--faint);
-  font-weight: 400;
+.block-style-button {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.block-style-option[data-level="2"] > span {
-  font-size: 20px;
-  font-weight: 700;
+.block-style-button:hover {
+  color: var(--text);
 }
 
-.block-style-option[data-level="3"] > span {
-  font-size: 17px;
-  font-weight: 650;
+.block-style-button.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border);
 }
 
-.block-style-option[data-level="4"] > span {
-  font-size: 15px;
-  font-weight: 650;
+.toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
-.block-style-option[data-level="body"] > span {
-  font-size: 13.5px;
+/* 정렬 */
+.note-body [data-align="center"] {
+  text-align: center;
+}
+
+.note-body [data-align="right"] {
+  text-align: right;
+}
+
+/* 인라인 코드 */
+.note-body code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: #be185d;
+  font-family: var(--font-code);
+  font-size: 0.88em;
+}
+
+.toolbar-panel.compact {
+  min-width: 0;
 }

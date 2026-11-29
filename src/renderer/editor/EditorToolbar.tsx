@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { ChevronDown, List, ListChecks, ListOrdered } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, List, ListChecks, ListOrdered } from "lucide-react";
+import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
 import {
   BLOCK_STYLES,
@@ -39,6 +40,12 @@ function ToolbarButton({ label, shortcut, active, onRun, children }: ToolbarButt
   );
 }
 
+const ALIGN_CHOICES: readonly { readonly name: string; readonly align: BlockAlignment | null; readonly shortcut: string; readonly icon: ReactNode }[] = [
+  { name: "왼쪽 정렬", align: null, shortcut: "Ctrl+Shift+L", icon: <AlignLeft size={15} aria-hidden /> },
+  { name: "가운데 정렬", align: "center", shortcut: "Ctrl+Shift+E", icon: <AlignCenter size={15} aria-hidden /> },
+  { name: "오른쪽 정렬", align: "right", shortcut: "Ctrl+Shift+R", icon: <AlignRight size={15} aria-hidden /> },
+];
+
 const Divider = () => <span className="toolbar-divider" aria-hidden />;
 
 export function EditorToolbar({ editor }: EditorToolbarProps) {
@@ -53,6 +60,9 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
         italic: current.isActive("italic"),
         underline: current.isActive("underline"),
         strike: current.isActive("strike"),
+        code: current.isActive("code"),
+        align: ((current.getAttributes("paragraph")["align"] ?? current.getAttributes("heading")["align"]) as BlockAlignment | null | undefined) ?? null,
+        inList: current.isActive("listItem") || current.isActive("taskItem"),
         highlight: current.isActive("highlight") ? (highlight["color"] as string | undefined) ?? "yellow" : null,
         color: (textStyle["color"] as string | null | undefined) ?? null,
         fontFamily: (textStyle["fontFamily"] as string | null | undefined) ?? null,
@@ -71,32 +81,25 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="서식">
-      <ToolbarPopover
-        label="문단 스타일"
-        title="문단 스타일"
-        face={<span className="toolbar-select block-style-face">{blockStyle?.name}<ChevronDown size={11} aria-hidden /></span>}
-      >
-        {(close) =>
-          BLOCK_STYLES.map((style) => (
-            <button
-              key={style.name}
-              type="button"
-              role="menuitemradio"
-              aria-checked={style === blockStyle}
-              className={style === blockStyle ? "panel-option block-style-option active" : "panel-option block-style-option"}
-              data-level={style.level ?? "body"}
-              onClick={() => {
-                if (style.level === null) chain().setParagraph().run();
-                else chain().setHeading({ level: style.level }).run();
-                close();
-              }}
-            >
-              <span>{style.name}</span>
-              <kbd>{style.shortcut}</kbd>
-            </button>
-          ))
-        }
-      </ToolbarPopover>
+      <div className="block-style-group" role="radiogroup" aria-label="문단 스타일">
+        {BLOCK_STYLES.map((style) => (
+          <button
+            key={style.name}
+            type="button"
+            role="radio"
+            aria-checked={style === blockStyle}
+            className={style === blockStyle ? "block-style-button active" : "block-style-button"}
+            title={`${style.name} (${style.shortcut})`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (style.level === null) chain().setParagraph().run();
+              else chain().setHeading({ level: style.level }).run();
+            }}
+          >
+            {style.name}
+          </button>
+        ))}
+      </div>
       <Divider />
 
       <ToolbarPopover
@@ -156,11 +159,15 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
       <ToolbarButton label="취소선" shortcut="Ctrl+Shift+S" active={state.strike} onRun={() => chain().toggleStrike().run()}>
         <s>S</s>
       </ToolbarButton>
+      <ToolbarButton label="인라인 코드" shortcut="Ctrl+E" active={state.code} onRun={() => chain().toggleCode().run()}>
+        <Code size={15} aria-hidden />
+      </ToolbarButton>
       <Divider />
 
       <ToolbarPopover
         label="형광"
         title="형광 (Ctrl+Shift+H)"
+        compact
         face={
           <span className="toolbar-select">
             <span className="swatch highlight" data-color={state.highlight ?? "yellow"} />
@@ -233,6 +240,40 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
                 }}
               >
                 <span className="swatch" style={{ background: choice.value }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </ToolbarPopover>
+      <Divider />
+
+      <ToolbarPopover
+        label="정렬"
+        title="정렬"
+        compact
+        face={
+          <span className="toolbar-select">
+            {(ALIGN_CHOICES.find((choice) => choice.align === state.align) ?? ALIGN_CHOICES[0])?.icon}
+            <ChevronDown size={11} aria-hidden />
+          </span>
+        }
+      >
+        {(close) => (
+          <div className="swatch-row">
+            {ALIGN_CHOICES.map((choice) => (
+              <button
+                key={choice.name}
+                type="button"
+                className={choice.align === state.align ? "toolbar-button active" : "toolbar-button"}
+                aria-label={choice.name}
+                title={state.inList ? "목록 안에서는 정렬할 수 없습니다" : `${choice.name} (${choice.shortcut})`}
+                disabled={state.inList}
+                onClick={() => {
+                  chain().setBlockAlign(choice.align).run();
+                  close();
+                }}
+              >
+                {choice.icon}
               </button>
             ))}
           </div>

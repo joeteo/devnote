@@ -13,6 +13,8 @@ export const NOTE_ID_PATTERN = /^n_[0-9a-f]{12}$/;
 export const IMAGE_ID_PATTERN = /^img_[0-9a-f]{12}$/;
 export const CODE_LANGUAGE_PATTERN = /^[a-z0-9+#.-]{1,24}$/;
 export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
+/** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
+export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 
 /** 인라인 요소 키 */
 export const INLINE_KEYS = [
@@ -44,10 +46,10 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   },
 
   h1: { attributes: [], children: inline, block: true },
-  h2: { attributes: [], children: inline, block: true },
-  h3: { attributes: [], children: inline, block: true },
-  h4: { attributes: [], children: inline, block: true },
-  p: { attributes: [], children: inline, block: true },
+  h2: { attributes: ["data-align"], children: inline, block: true },
+  h3: { attributes: ["data-align"], children: inline, block: true },
+  h4: { attributes: ["data-align"], children: inline, block: true },
+  p: { attributes: ["data-align"], children: inline, block: true },
   hr: { attributes: [], children: empty, block: true },
 
   ul: { attributes: [], children: { kind: "elements", allowed: ["li"] }, block: true },

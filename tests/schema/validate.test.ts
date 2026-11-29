@@ -292,3 +292,19 @@ describe("각주 짝 검증", () => {
     );
   });
 });
+
+describe("문단 정렬", () => {
+  it("문단과 제목에 가운데·오른쪽 정렬을 허용한다", () => {
+    expectAccepted('<p data-align="center">가운데</p>');
+    expectAccepted('<h2 data-align="right">오른쪽 제목</h2>');
+  });
+
+  it("왼쪽은 기본이라 저장하지 않고, 정해진 값 밖은 거부한다", () => {
+    expectRejected('<p data-align="left">왼쪽</p>', "invalidAttributeValue");
+    expectRejected('<p data-align="justify">양쪽</p>', "invalidAttributeValue");
+  });
+
+  it("목록 항목에는 정렬을 둘 수 없다", () => {
+    expectRejected('<ul><li data-align="center">항목</li></ul>', "disallowedAttribute");
+  });
+});

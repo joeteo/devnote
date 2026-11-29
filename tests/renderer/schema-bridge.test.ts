@@ -35,6 +35,8 @@ const CASES: Record<string, string> = {
   "번호 목록": "<ol><li>첫째</li><li>둘째</li></ol>",
   "체크박스 목록": '<ul><li data-checked="true">끝남</li><li data-checked="false">남음</li></ul>',
   "줄바꿈": "<p>첫 줄<br>둘째 줄</p>",
+  "정렬": '<h2 data-align="center">가운데 제목</h2><p data-align="right">오른쪽</p><p>왼쪽</p>',
+  "인라인 코드": "<p>먼저 <code>wsl --install</code> 을 실행합니다</p>",
 };
 
 describe("저장 형식 왕복", () => {

@@ -1,6 +1,7 @@
 import { parseStyleAttribute } from "./style.js";
 import type { ViolationKind } from "./types.js";
 import {
+  BLOCK_ALIGNMENTS,
   CALLOUT_KINDS,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
@@ -101,6 +102,11 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
   "code.data-lang": (value) => matching(value, CODE_LANGUAGE_PATTERN, "언어 식별자"),
   "li.data-checked": (value) => oneOf(value, ["true", "false"]),
+
+  "h2.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
+  "h3.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
+  "h4.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
+  "p.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
 
   "div[data-figgroup].data-figgroup": (value) => oneOf(value, FIGURE_GROUP_SIZES),
   "div[data-callout].data-callout": (value) => oneOf(value, CALLOUT_KINDS),

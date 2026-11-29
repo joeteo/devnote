@@ -94,6 +94,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
 
   const editor = useEditor({
     extensions: editorExtensions({ placeholder: "내용을 입력하세요" }),
+    // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
+    editorProps: { attributes: { spellcheck: "false" } },
     content: storedToEditorHtml(document.bodyHtml),
     onUpdate: () => scheduler.markDirty(),
   });
