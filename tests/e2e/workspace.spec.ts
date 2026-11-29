@@ -17,11 +17,18 @@ test.describe("작업 공간", () => {
     await expect(page.getByText("트리에서 노트를 선택하거나 새 노트를 만드세요.")).toBeVisible();
   });
 
-  test("노트 우클릭 '복제' 로 같은 폴더에 사본을 만들어 연다", async ({ page }) => {
-    await seed(page, "await v.createNote('', '원본 노트');");
-    await treeRow(page, "원본 노트").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "복제" }).click();
-    await expect(treeRow(page, "원본 노트 (사본)")).toHaveClass(/selected/);
+  test("트리에서 Ctrl+C·Ctrl+V 로 노트를 복사한다: 같은 폴더면 '(사본)', 다른 폴더면 원래 제목", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '보관'); await v.createNote('', '원본 노트');");
+    await treeRow(page, "원본 노트").click();
+    await page.locator(".tree").press("Control+c");
+    await page.locator(".tree").press("Control+v");
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("원본 노트 (사본)");
+    await expect(treeRow(page, "원본 노트 (사본)")).toHaveClass(/selected/);
+
+    await treeRow(page, "보관").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "붙여넣기" }).click();
+    await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("원본 노트");
+    await expect(page.locator(".tree-row.selected")).toHaveCount(1);
+    await expect(treeRow(page, "원본 노트")).toHaveCount(2);
   });
 });

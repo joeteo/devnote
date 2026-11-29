@@ -5,6 +5,7 @@ import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
+import { useNoteClipboard } from "./note-clipboard.js";
 import { categoryKey, itemCount, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
@@ -75,23 +76,36 @@ export async function createNote(parentPath: string): Promise<void> {
   }
 }
 
-/** 같은 카테고리에 사본을 만들어 연다 */
-export async function duplicateNote(note: TreeNoteNode): Promise<void> {
+/** 노트를 복사해 둔다(Ctrl+C). 붙여넣기 전까지는 아무것도 바뀌지 않는다 */
+export function copyNotes(notes: readonly TreeNoteNode[]): void {
+  if (notes.length === 0) return;
+  useNoteClipboard.getState().copy(notes);
+  reportNotice({ level: "info", text: notes.length === 1 ? `'${notes[0]?.title ?? ""}' 노트를 복사했습니다` : `노트 ${notes.length}개를 복사했습니다` });
+}
+
+/** 복사해 둔 노트를 그 폴더에 붙인다(Ctrl+V). 같은 폴더면 "(사본)". 하나면 붙인 노트를 연다 */
+export async function pasteNotes(categoryPath: string): Promise<void> {
+  const copied = useNoteClipboard.getState().notes;
+  if (copied.length === 0) return;
   try {
     // 편집 중인 내용까지 사본에 들어가게 먼저 저장한다
     await flushAllPendingSaves();
-    const reply = await vault().duplicateNote(note.categoryPath, note.fileName);
-    await store().reload();
-    if (!reply.result.ok) {
-      reportNotice({ level: "error", text: `노트를 복제하지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
-      return;
+    const pasted: string[] = [];
+    for (const note of copied) {
+      const reply = await vault().copyNote(note.categoryPath, note.fileName, categoryPath);
+      if (!reply.result.ok) {
+        reportNotice({ level: "error", text: `노트를 붙여 넣지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+        continue;
+      }
+      pasted.push(noteKey(reply.result.note.categoryPath, reply.result.note.fileName));
+      if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
+      if (copied.length === 1) useWorkspaceStore.getState().open(reply.result.note.id);
     }
-    const copy = reply.result.note;
-    store().setSelection(selectOnly(noteKey(copy.categoryPath, copy.fileName)));
-    useWorkspaceStore.getState().open(copy.id);
-    if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
+    await store().reload();
+    store().reveal(categoryPath);
+    if (pasted.length > 0) store().setSelection(selectMany(pasted));
   } catch (cause) {
-    reportError("노트를 복제하지 못했습니다", cause);
+    reportError("노트를 붙여 넣지 못했습니다", cause);
   }
 }
 

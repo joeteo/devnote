@@ -49,7 +49,7 @@ const api: DevNoteApi = {
       ipcRenderer.invoke(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
     createNote: (categoryPath, title, author: ChangeAuthor = "user") =>
       ipcRenderer.invoke(VAULT_CHANNEL.createNote, categoryPath, title, author),
-    duplicateNote: (categoryPath, fileName) => ipcRenderer.invoke(VAULT_CHANNEL.duplicateNote, categoryPath, fileName),
+    copyNote: (fromCategoryPath, fileName, toCategoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.copyNote, fromCategoryPath, fileName, toCategoryPath),
     renameNote: (categoryPath, fileName, title) =>
       ipcRenderer.invoke(VAULT_CHANNEL.renameNote, categoryPath, fileName, title),
     moveNote: (fromCategoryPath, fileName, toCategoryPath) =>

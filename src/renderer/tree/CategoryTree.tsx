@@ -16,7 +16,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { FolderPlus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { TreeNode } from "@shared/ipc/contract.js";
+import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { selectOnly, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
 import { TreeContextMenu, type TreeMenuItem } from "./TreeContextMenu.js";
@@ -37,6 +37,7 @@ import {
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
 import { useTreeStore } from "./tree-store.js";
 import { registerCommand } from "../shell/commands.js";
+import { useNoteClipboard } from "./note-clipboard.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
@@ -138,21 +139,38 @@ export function CategoryTree() {
     store().beginEdit({ kind: "rename", key: keyOf(node) });
   };
 
+  /** 복사할 노트: 고른 것 중 노트들. 고른 게 없으면 그 노트 하나 */
+  const selectedNotes = (fallback: TreeNode | null): readonly TreeNoteNode[] => {
+    const picked = [...selection.keys].map((key) => index.get(key)).filter((node): node is TreeNoteNode => node?.kind === "note");
+    if (picked.length > 0) return picked;
+    return fallback?.kind === "note" ? [fallback] : [];
+  };
+
+  /** 붙일 폴더: 폴더면 그 안, 노트면 그 노트의 폴더, 없으면 맨 위 */
+  const pasteTarget = (target: TreeNode | null): string => (target === null ? "" : target.kind === "category" ? target.path : target.categoryPath);
+
   // 명령 팔레트에서도 부를 수 있게 트리 명령을 등록한다. 렌더마다 바뀌는 함수는 ref 로 최신 것을 쓴다
-  const latest = useRef({ startCreateCategory, startRename, focusNode, selection, index });
-  latest.current = { startCreateCategory, startRename, focusNode, selection, index };
+  const latest = useRef({ startCreateCategory, startRename, focusNode, selection, index, selectedNotes, pasteTarget });
+  latest.current = { startCreateCategory, startRename, focusNode, selection, index, selectedNotes, pasteTarget };
   useEffect(() => {
     const unregister = [
       registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
       registerCommand({ id: "category.new", title: "새 폴더", run: () => latest.current.startCreateCategory() }),
       registerCommand({
-        id: "note.duplicate",
-        title: "노트 복제",
-        available: () => latest.current.focusNode?.kind === "note",
-        run: () => {
-          const node = latest.current.focusNode;
-          if (node?.kind === "note") void actions.duplicateNote(node);
-        },
+        id: "note.copy",
+        title: "트리에서 고른 노트 복사",
+        shortcut: "Ctrl+C",
+        handledElsewhere: true,
+        available: () => latest.current.selectedNotes(latest.current.focusNode).length > 0,
+        run: () => actions.copyNotes(latest.current.selectedNotes(latest.current.focusNode)),
+      }),
+      registerCommand({
+        id: "note.paste",
+        title: "복사한 노트 붙여넣기",
+        shortcut: "Ctrl+V",
+        handledElsewhere: true,
+        available: () => useNoteClipboard.getState().notes.length > 0,
+        run: () => void actions.pasteNotes(latest.current.pasteTarget(latest.current.focusNode)),
       }),
       registerCommand({
         id: "tree.rename",
@@ -222,11 +240,18 @@ export function CategoryTree() {
         { label: "새 폴더", run: () => startCreateCategory(parentPath) },
       );
     }
+    const copiedCount = useNoteClipboard.getState().notes.length;
+    if (target !== null && target.kind === "note") {
+      const notes = selectedNotes(target);
+      items.push({ label: notes.length > 1 ? `노트 ${notes.length}개 복사` : "복사", shortcut: "Ctrl C", run: () => actions.copyNotes(notes) });
+    }
+    if (copiedCount > 0) {
+      items.push({ label: copiedCount > 1 ? `노트 ${copiedCount}개 붙여넣기` : "붙여넣기", shortcut: "Ctrl V", run: () => void actions.pasteNotes(pasteTarget(target)) });
+    }
     if (target === null) return items;
 
     const trashed = outermostItems(index, selection.keys.has(keyOf(target)) ? selection.keys : [keyOf(target)]);
     const count = itemCount(trashed);
-    if (target.kind === "note") items.push({ label: "복제", run: () => void actions.duplicateNote(target) });
     items.push(
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
@@ -256,8 +281,16 @@ export function CategoryTree() {
   };
 
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    // Alt·Ctrl 이 붙은 키는 앱 명령(Alt+← 뒤로 등)이다. 트리 이동으로 가져가지 않는다
-    if (editing !== null || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (editing !== null) return;
+    // 트리에 초점이 있을 때 Ctrl+C·Ctrl+V 는 노트 복사·붙여넣기(키 자리로 받는다)
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")) {
+      event.preventDefault();
+      if (event.code === "KeyC") actions.copyNotes(selectedNotes(focusNode));
+      else void actions.pasteNotes(pasteTarget(focusNode));
+      return;
+    }
+    // Alt·Ctrl 이 붙은 다른 키는 앱 명령(Alt+← 뒤로 등)이다. 트리 이동으로 가져가지 않는다
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const position = selection.focus === null ? -1 : (rowIndexByKey.get(selection.focus) ?? -1);
     const current = rows[position];
 

@@ -156,20 +156,25 @@ export function copyTitleOf(title: string): string {
   return `${title} (사본)`;
 }
 
-/** 같은 카테고리에 내용이 같은 새 노트를 만든다. 새 ID·만든 시각, 제목은 "(사본)". 이미지는 같은 폴더를 가리킨다(편집하면 그때 갈라진다). */
-export async function duplicateNote(
+/**
+ * 노트를 다른(또는 같은) 카테고리에 복사한다. 새 ID·만든 시각. 같은 카테고리면 제목에 "(사본)" 을 붙인다.
+ * 이미지는 같은 폴더를 가리킨다(편집하면 그때 갈라진다). 이미지 src 는 저장할 때 새 위치에 맞게 다시 계산된다.
+ */
+export async function copyNote(
   layout: VaultLayout,
-  categoryPath: string,
+  fromCategoryPath: string,
   fileName: string,
+  toCategoryPath: string,
   now: string,
 ): Promise<CreateNoteOutcome> {
-  const html = await readNoteHtml(layout, categoryPath, fileName);
-  const title = copyTitleOf(readDocumentMeta(html)?.title ?? segmentOfNoteFileName(fileName));
-  const copyFileName = await uniqueNoteFileName(layout, categoryPath, title);
-  const pathReport = reportPathLength(noteFile(layout, categoryPath, copyFileName));
+  const html = await readNoteHtml(layout, fromCategoryPath, fileName);
+  const original = readDocumentMeta(html)?.title ?? segmentOfNoteFileName(fileName);
+  const title = fromCategoryPath === toCategoryPath ? copyTitleOf(original) : original;
+  const copyFileName = await uniqueNoteFileName(layout, toCategoryPath, title);
+  const pathReport = reportPathLength(noteFile(layout, toCategoryPath, copyFileName));
   const document = asNewDocument(html, createNoteId(), title, now);
   if (!document.ok) return { outcome: { ok: false, violations: document.violations }, pathReport };
-  return { outcome: await saveNoteHtml(layout, categoryPath, copyFileName, document.html, now), pathReport };
+  return { outcome: await saveNoteHtml(layout, toCategoryPath, copyFileName, document.html, now), pathReport };
 }
 
 /** 제목과 파일명을 함께 바꾼다. 노트 ID 는 그대로 둔다. */
