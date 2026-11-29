@@ -1,19 +1,26 @@
-import { Check, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BODY_FONT_SIZES, type ThemeChoice } from "@shared/app-settings.js";
+import { prepareAllToClose } from "../editor/pending-saves.js";
+import { reportError } from "./notice-store.js";
+import { SettingsSelect, type SelectOption } from "./SettingsSelect.js";
 import { useSettingsStore } from "./settings-store.js";
 
-const THEMES: readonly (readonly [ThemeChoice, string])[] = [
-  ["system", "시스템 설정"],
-  ["light", "라이트"],
-  ["dark", "다크"],
+/** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(AI 연동은 M6, 정보는 M8). */
+type Section = "general" | "appearance";
+
+const SECTIONS: readonly (readonly [Section, string])[] = [
+  ["general", "일반"],
+  ["appearance", "모양"],
 ];
 
-/** 앱에 든 글꼴. 맨 위에 둔다. */
-const BUNDLED_FONTS: readonly (readonly [string | null, string])[] = [
-  [null, "Pretendard (기본)"],
-  ["Noto Serif KR", "Noto Serif KR"],
+const THEMES: readonly SelectOption<ThemeChoice>[] = [
+  { value: "system", label: "시스템 설정" },
+  { value: "light", label: "라이트" },
+  { value: "dark", label: "다크" },
 ];
+
+const SIZES: readonly SelectOption<number>[] = BODY_FONT_SIZES.map((size) => ({ value: size, label: String(size) }));
 
 interface LocalFontData {
   readonly family: string;
@@ -31,16 +38,96 @@ async function installedFamilies(): Promise<readonly string[]> {
   }
 }
 
-/** 설정 창. 테마와 본문 글꼴·크기. 이 PC 에서 보는 모습만 바꾸고 노트 파일은 건드리지 않는다. */
-export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
-  const settings = useSettingsStore((state) => state.settings);
-  const update = useSettingsStore((state) => state.update);
-  const [families, setFamilies] = useState<readonly string[] | null>(null);
-  const [query, setQuery] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
+/** 한 줄: 왼쪽에 이름과 설명, 오른쪽에 조작. */
+function Row({ name, description, children }: { readonly name: string; readonly description: string; readonly children: ReactNode }) {
+  return (
+    <div className="settings-item">
+      <div className="settings-item-text">
+        <div className="settings-item-name">{name}</div>
+        <div className="settings-item-description">{description}</div>
+      </div>
+      <div className="settings-item-control">{children}</div>
+    </div>
+  );
+}
+
+function GeneralSection() {
+  const [root, setRoot] = useState("");
+  useEffect(() => {
+    void window.devnote.vault.info().then((info) => setRoot(info.root));
+  }, []);
+
+  const switchVault = async (): Promise<void> => {
+    try {
+      const folder = await window.devnote.app.pickVaultFolder();
+      if (folder === null) return;
+      // 열린 노트의 저장할 것을 먼저 흘려보낸다
+      if (!(await prepareAllToClose())) return;
+      await window.devnote.app.switchVault(folder);
+    } catch (cause) {
+      reportError("Vault를 열지 못했습니다", cause);
+    }
+  };
+
+  return (
+    <>
+      <Row name="Vault 위치" description="노트와 이미지가 저장되는 폴더입니다.">
+        <span className="settings-path" title={root}>
+          {root}
+        </span>
+      </Row>
+      <div className="settings-item-actions">
+        <button type="button" className="settings-button" onClick={() => void window.devnote.app.revealVault()}>
+          탐색기에서 보기
+        </button>
+        <button type="button" className="settings-button" onClick={() => void switchVault()}>
+          다른 폴더 열기…
+        </button>
+      </div>
+    </>
+  );
+}
+
+function AppearanceSection() {
+  const app = useSettingsStore((state) => state.app);
+  const appearance = useSettingsStore((state) => state.appearance);
+  const { updateApp, updateAppearance } = useSettingsStore.getState();
+  const [families, setFamilies] = useState<readonly string[]>([]);
 
   useEffect(() => {
     void installedFamilies().then(setFamilies);
+  }, []);
+
+  const fonts = useMemo<readonly SelectOption<string | null>[]>(
+    () => [
+      { value: null, label: "Pretendard (기본)", fontFamily: "var(--font-body)" },
+      { value: "Noto Serif KR", label: "Noto Serif KR", fontFamily: '"Noto Serif KR"' },
+      ...families.filter((family) => family !== "Noto Serif KR").map((family) => ({ value: family, label: family, fontFamily: `"${family}"` })),
+    ],
+    [families],
+  );
+
+  return (
+    <>
+      <Row name="테마" description="앱 전체의 밝기입니다. 이 PC에만 적용됩니다.">
+        <SettingsSelect label="테마" value={app.theme} options={THEMES} onChange={(theme) => void updateApp({ theme })} width={160} />
+      </Row>
+      <Row name="본문 글꼴" description="노트 본문과 제목에 씁니다. 그 글꼴이 없는 PC에서는 Pretendard로 보입니다.">
+        <SettingsSelect label="본문 글꼴" value={appearance.bodyFont} options={fonts} onChange={(bodyFont) => void updateAppearance({ bodyFont })} searchable width={220} />
+      </Row>
+      <Row name="본문 글자 크기" description="제목 1·2·3도 같은 비율로 바뀝니다.">
+        <SettingsSelect label="본문 글자 크기" value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
+      </Row>
+    </>
+  );
+}
+
+/** 설정 창. 왼쪽에 분류, 오른쪽에 그 분류의 항목. */
+export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
+  const [section, setSection] = useState<Section>("general");
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
     dialogRef.current?.focus();
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === "Escape") onClose();
@@ -49,11 +136,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const fonts = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const all: (readonly [string | null, string])[] = [...BUNDLED_FONTS, ...(families ?? []).filter((family) => !BUNDLED_FONTS.some(([name]) => name === family)).map((family) => [family, family] as const)];
-    return needle === "" ? all : all.filter(([, label]) => label.toLowerCase().includes(needle));
-  }, [families, query]);
+  const title = SECTIONS.find(([id]) => id === section)?.[1] ?? "";
 
   return (
     <div className="settings-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -61,64 +144,22 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
         <header className="settings-header">
           <h2>설정</h2>
           <button type="button" className="settings-close" aria-label="닫기" title="닫기 (Esc)" onClick={onClose}>
-            <X size={16} aria-hidden />
+            <X size={15} aria-hidden />
           </button>
         </header>
-
-        <section className="settings-row">
-          <span className="settings-label">테마</span>
-          <div className="settings-segmented" role="radiogroup" aria-label="테마">
-            {THEMES.map(([theme, label]) => (
-              <button key={theme} type="button" role="radio" aria-checked={settings.theme === theme} onClick={() => void update({ theme })}>
-                {label}
+        <div className="settings-body">
+          <nav className="settings-nav" aria-label="설정 분류">
+            {SECTIONS.map(([id, name]) => (
+              <button key={id} type="button" aria-current={id === section ? "page" : undefined} onClick={() => setSection(id)}>
+                {name}
               </button>
             ))}
-          </div>
-        </section>
-
-        <section className="settings-row">
-          <span className="settings-label">본문 글자 크기</span>
-          <div className="settings-segmented" role="radiogroup" aria-label="본문 글자 크기">
-            {BODY_FONT_SIZES.map((size) => (
-              <button key={size} type="button" role="radio" aria-checked={settings.bodyFontSize === size} onClick={() => void update({ bodyFontSize: size })}>
-                {size}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="settings-block">
-          <span className="settings-label">본문 글꼴</span>
-          <input
-            className="settings-search"
-            type="search"
-            aria-label="글꼴 찾기"
-            placeholder="글꼴 이름으로 찾기"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <div className="settings-fonts" role="listbox" aria-label="본문 글꼴">
-            {fonts.map(([family, label]) => {
-              const selected = settings.bodyFont === family;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  style={{ fontFamily: family === null ? "var(--font-body)" : `"${family}"` }}
-                  onClick={() => void update({ bodyFont: family })}
-                >
-                  <span className="settings-check">{selected && <Check size={13} aria-hidden />}</span>
-                  {label}
-                </button>
-              );
-            })}
-            {families === null && <p className="settings-empty">설치된 글꼴을 읽는 중입니다…</p>}
-            {families !== null && fonts.length === 0 && <p className="settings-empty">맞는 글꼴이 없습니다.</p>}
-          </div>
-          <p className="settings-hint">이 PC에서 보는 모습만 바뀝니다. 노트 파일과 내보내기에는 기본 글꼴을 씁니다. 코드는 늘 D2Coding으로 보입니다.</p>
-        </section>
+          </nav>
+          <main className="settings-content">
+            <h3>{title}</h3>
+            {section === "general" ? <GeneralSection /> : <AppearanceSection />}
+          </main>
+        </div>
       </div>
     </div>
   );

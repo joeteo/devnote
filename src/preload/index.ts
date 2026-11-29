@@ -34,6 +34,9 @@ const api: DevNoteApi = {
     openExternal: (url) => ipcRenderer.invoke(APP_CHANNEL.openExternal, url),
     settings: () => ipcRenderer.invoke(APP_CHANNEL.settings),
     updateSettings: (patch) => ipcRenderer.invoke(APP_CHANNEL.updateSettings, patch),
+    revealVault: () => ipcRenderer.invoke(APP_CHANNEL.revealVault),
+    pickVaultFolder: () => ipcRenderer.invoke(APP_CHANNEL.pickVaultFolder),
+    switchVault: (folder) => ipcRenderer.invoke(APP_CHANNEL.switchVault, folder),
   },
   vault: {
     info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),
@@ -61,6 +64,8 @@ const api: DevNoteApi = {
     importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
     beginImageEdit: (imageId, note, referencesInNote) =>
       ipcRenderer.invoke(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
+    appearance: () => ipcRenderer.invoke(VAULT_CHANNEL.appearance),
+    updateAppearance: (patch) => ipcRenderer.invoke(VAULT_CHANNEL.updateAppearance, patch),
     readScene: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.readScene, imageId),
     restoreComposite: (imageId, compositePng) => ipcRenderer.invoke(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
     saveImageEdit: (imageId, scene, compositePng) =>

@@ -1,10 +1,20 @@
-/** 이 PC 에서만 쓰는 보기 설정. 노트 파일에는 적지 않는다(설계서 9.2). */
+/**
+ * 설정. 이 PC 에만 해당하는 것(테마, 연 Vault)은 앱 설정 파일에,
+ * 노트의 모습에 해당하는 것(본문 글꼴·크기)은 Vault 의 vault.json 에 둔다 — Vault 를 옮기면 따라간다.
+ */
 
 export type ThemeChoice = "system" | "light" | "dark";
 
+/** 이 PC 의 설정. 사용자 프로필 폴더의 settings.json. */
 export interface AppSettings {
   readonly theme: ThemeChoice;
-  /** 본문 글꼴 이름. null 이면 번들 Pretendard. */
+  /** 연 Vault 폴더. null 이면 기본 위치. */
+  readonly vaultPath: string | null;
+}
+
+/** Vault 의 보기 설정. vault.json 의 appearance. */
+export interface VaultAppearance {
+  /** 본문 글꼴 이름. null 이면 Pretendard. 그 글꼴이 없는 PC 에서는 Pretendard 로 보인다. */
   readonly bodyFont: string | null;
   /** 본문 글자 크기(px). 제목도 같은 비율로 따라간다. */
   readonly bodyFontSize: number;
@@ -12,15 +22,24 @@ export interface AppSettings {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", bodyFont: null, bodyFontSize: 15 };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null };
+export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15 };
+
+const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
 /** 파일에서 읽은 값이 틀렸으면 그 항목만 기본값으로 둔다. */
 export function normalizeAppSettings(value: unknown): AppSettings {
-  const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const record = asRecord(value);
   const theme = record["theme"] === "light" || record["theme"] === "dark" ? record["theme"] : "system";
+  const path = record["vaultPath"];
+  return { theme, vaultPath: typeof path === "string" && path.trim() !== "" ? path : null };
+}
+
+export function normalizeAppearance(value: unknown): VaultAppearance {
+  const record = asRecord(value);
   const font = record["bodyFont"];
   const bodyFont = typeof font === "string" && font.trim() !== "" && font.length <= 120 ? font : null;
   const size = record["bodyFontSize"];
-  const bodyFontSize = (BODY_FONT_SIZES as readonly unknown[]).includes(size) ? (size as number) : DEFAULT_APP_SETTINGS.bodyFontSize;
-  return { theme, bodyFont, bodyFontSize };
+  const bodyFontSize = (BODY_FONT_SIZES as readonly unknown[]).includes(size) ? (size as number) : DEFAULT_APPEARANCE.bodyFontSize;
+  return { bodyFont, bodyFontSize };
 }

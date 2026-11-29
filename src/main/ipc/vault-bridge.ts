@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from "electron";
 import type { Scene } from "@shared/scene/index.js";
+import type { VaultAppearance } from "@shared/app-settings.js";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 import {
@@ -196,6 +197,9 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array) =>
     vault.saveImageEdit(imageIdOf(imageId), scene, compositePng),
   );
+
+  handle(VAULT_CHANNEL.appearance, () => vault.config.appearance);
+  handle(VAULT_CHANNEL.updateAppearance, (patch: Partial<VaultAppearance>) => vault.updateAppearance(patch));
 
   handle(VAULT_CHANNEL.readScene, (imageId: string) => vault.readScene(imageIdOf(imageId)));
 

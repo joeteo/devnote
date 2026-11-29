@@ -1,0 +1,72 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { APP_CHANNEL } from "@shared/ipc/contract.js";
+import { serveAssets } from "@main/ipc/asset-protocol.js";
+import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
+import { openVault, VAULT_CONFIG_FILE, type TrashItem, type VaultSession } from "@main/vault/index.js";
+import { updateAppSettings } from "@main/app-settings.js";
+
+/**
+ * 지금 연 Vault 하나를 맡는다. 열기·닫기와, 다른 폴더로 바꿔 열기.
+ * 바꿔 열면 IPC·이미지 주소를 새 Vault 로 다시 잇고 창을 새로 읽는다.
+ */
+export class VaultHost {
+  private session: VaultSession | null = null;
+  private dispose: (() => void)[] = [];
+
+  constructor(
+    private readonly trash: TrashItem,
+    private readonly windowOf: () => BrowserWindow | null,
+  ) {}
+
+  get current(): VaultSession | null {
+    return this.session;
+  }
+
+  async open(root: string): Promise<void> {
+    const session = await openVault(root, { trash: this.trash });
+    this.session = session;
+    this.dispose = [registerVaultBridge(session, this.windowOf), serveAssets(session.layout)];
+  }
+
+  /** 대기 중인 기록을 흘려보내고 워처를 닫는다. */
+  async close(): Promise<void> {
+    const closing = this.session;
+    this.session = null;
+    for (const dispose of this.dispose) dispose();
+    this.dispose = [];
+    await closing?.close();
+  }
+
+  /** 설정 창 "일반" 의 Vault 위치. */
+  registerChannels(): () => void {
+    ipcMain.handle(APP_CHANNEL.revealVault, async () => {
+      if (this.session !== null) await shell.openPath(this.session.layout.root);
+    });
+    ipcMain.handle(APP_CHANNEL.pickVaultFolder, async (): Promise<string | null> => {
+      const window = this.windowOf();
+      const options = { title: "Vault로 쓸 폴더", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+      const picked = window === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options);
+      const folder = picked.canceled ? undefined : picked.filePaths[0];
+      if (folder === undefined) return null;
+      // DevNote Vault 가 아닌 폴더면 그 안에 새로 만든다는 것을 알린다
+      if (!existsSync(join(folder, VAULT_CONFIG_FILE))) {
+        const message = { type: "question" as const, buttons: ["새 Vault 만들기", "취소"], defaultId: 0, cancelId: 1, message: "이 폴더에 새 Vault를 만듭니다", detail: folder };
+        const answer = window === null ? await dialog.showMessageBox(message) : await dialog.showMessageBox(window, message);
+        if (answer.response !== 0) return null;
+      }
+      return folder;
+    });
+    ipcMain.handle(APP_CHANNEL.switchVault, async (_event, folder: unknown) => {
+      if (typeof folder !== "string" || folder.trim() === "") throw new Error("폴더가 아니다");
+      await this.close();
+      await this.open(folder);
+      await updateAppSettings({ vaultPath: folder });
+      this.windowOf()?.webContents.reload();
+    });
+    return () => {
+      for (const channel of [APP_CHANNEL.revealVault, APP_CHANNEL.pickVaultFolder, APP_CHANNEL.switchVault]) ipcMain.removeHandler(channel);
+    };
+  }
+}

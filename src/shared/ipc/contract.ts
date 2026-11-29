@@ -1,6 +1,6 @@
 import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
-import type { AppSettings } from "../app-settings.js";
+import type { AppSettings, VaultAppearance } from "../app-settings.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -25,6 +25,8 @@ export const VAULT_CHANNEL = {
   saveImageEdit: "vault:save-image-edit",
   readScene: "vault:read-scene",
   restoreComposite: "vault:restore-composite",
+  appearance: "vault:appearance",
+  updateAppearance: "vault:update-appearance",
   info: "vault:info",
 } as const;
 
@@ -43,6 +45,9 @@ export const APP_CHANNEL = {
   openExternal: "app:open-external",
   settings: "app:settings",
   updateSettings: "app:update-settings",
+  revealVault: "app:reveal-vault",
+  pickVaultFolder: "app:pick-vault-folder",
+  switchVault: "app:switch-vault",
 } as const;
 
 /**
@@ -160,6 +165,12 @@ export interface DevNoteApi {
     settings(): Promise<AppSettings>;
     /** 바꾼 항목만 넘긴다. 저장한 뒤의 전체 설정을 돌려준다. */
     updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
+    /** 지금 Vault 폴더를 탐색기로 연다. */
+    revealVault(): Promise<void>;
+    /** 폴더 고르기 창. DevNote Vault 가 아니면 새로 만들지 묻는다. 그만두면 null. */
+    pickVaultFolder(): Promise<string | null>;
+    /** 그 폴더를 Vault 로 열고 창을 새로 읽는다. 먼저 저장할 것을 흘려보내고 부른다. */
+    switchVault(folder: string): Promise<void>;
   };
   readonly vault: {
     info(): Promise<VaultInfo>;
@@ -208,6 +219,8 @@ export interface DevNoteApi {
     readScene(imageId: string): Promise<Scene>;
     /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
     restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;
+    appearance(): Promise<VaultAppearance>;
+    updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
   };

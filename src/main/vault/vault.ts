@@ -12,7 +12,8 @@ import {
 } from "./asset-store.js";
 import { parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
-import { ensureVaultStructure, type VaultConfig } from "./config.js";
+import { ensureVaultStructure, writeVaultConfig, type VaultConfig } from "./config.js";
+import { normalizeAppearance, type VaultAppearance } from "@shared/app-settings.js";
 import {
   ensureCategory,
   entriesUnder,
@@ -72,6 +73,8 @@ export type ExternalChangeListener = (changes: readonly VaultChange[]) => void;
 export interface VaultSession {
   readonly layout: VaultLayout;
   readonly config: VaultConfig;
+  /** 본문 글꼴·크기. 바꾼 항목만 받아 vault.json 에 쓰고 전체를 돌려준다. */
+  updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
 
   tree(): Promise<TreeCategory>;
   readNote(categoryPath: string, fileName: string): Promise<string>;
@@ -154,7 +157,7 @@ export async function openVault(
   const trash = options.trash ?? refuseTrash;
   const layout = layoutOf(root);
 
-  const config = await ensureVaultStructure(layout, now());
+  let config = await ensureVaultStructure(layout, now());
   await ensureRepository(layout);
 
   const history: VaultHistory = createHistory(
@@ -204,7 +207,15 @@ export async function openVault(
 
   return {
     layout,
-    config,
+    get config() {
+      return config;
+    },
+
+    async updateAppearance(patch) {
+      config = { ...config, appearance: normalizeAppearance({ ...config.appearance, ...patch }) };
+      remember(layout.configFile, await writeVaultConfig(layout, config));
+      return config.appearance;
+    },
 
     tree: () => buildTree(layout),
     readNote: (categoryPath, fileName) => readNoteHtml(layout, categoryPath, fileName),
