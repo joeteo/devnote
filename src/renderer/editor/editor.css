@@ -261,6 +261,8 @@ mark {
 
 .note-body .ProseMirror {
   min-height: 300px;
+  /* 글 끝 아래를 눌러 이어 쓸 자리 */
+  padding-bottom: 30vh;
   font-size: 15px;
   line-height: 1.75;
   outline: none;
@@ -565,6 +567,12 @@ mark {
   width: 100%;
 }
 
+/* 통째로 고른 상자(콜아웃·코드블록). 한 번 더 Backspace·Delete 하면 지워진다 */
+.note-body .ProseMirror-selectednode > .callout,
+.note-body .ProseMirror-selectednode > .code-block {
+  box-shadow: 0 0 0 2px var(--link);
+}
+
 .figure-group-dragging .prosemirror-dropcursor-block {
   display: none;
 }
@@ -842,17 +850,6 @@ mark {
 .callout-menu [data-callout="warn"] svg { color: var(--callout-warn); }
 .callout-menu [data-callout="danger"] svg { color: var(--callout-danger); }
 .callout-menu [data-callout="tip"] svg { color: var(--callout-tip); }
-
-.callout-menu-divider {
-  height: 1px;
-  margin: 4px 2px;
-  background: var(--border);
-}
-
-.callout-menu .callout-unwrap {
-  width: 100%;
-  color: var(--text-soft);
-}
 
 /* 표: 얇은 테두리, 머리글은 옅은 바탕. 기본은 본문 폭에 맞추고 열 너비를 끌면 그 값으로 고정한다 */
 .note-body .table-block {

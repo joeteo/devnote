@@ -1,10 +1,9 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
-import { liftCalloutAt } from "./callout.js";
 import { CALLOUT_STYLES, calloutStyleOf } from "./callout-kinds.js";
 
-/** 콜아웃: 왼쪽 아이콘을 누르면 종류를 바꾸거나 풀 수 있다. 본문은 ProseMirror 가 편집한다. */
-export function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+/** 콜아웃: 왼쪽 아이콘을 누르면 종류를 바꾼다. 본문은 ProseMirror 가 편집한다. */
+export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
   const current = calloutStyleOf(node.attrs["kind"]);
   const [open, setOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -18,16 +17,6 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
     return () => window.removeEventListener("pointerdown", onPointerDown, true);
   }, [open]);
 
-  const unwrap = (): void => {
-    setOpen(false);
-    const pos = getPos();
-    if (typeof pos !== "number") return;
-    editor
-      .chain()
-      .focus()
-      .command(({ tr }) => liftCalloutAt(tr, pos))
-      .run();
-  };
 
   const Icon = current.icon;
   return (
@@ -75,10 +64,6 @@ export function CalloutView({ node, updateAttributes, editor, getPos }: NodeView
                 );
               })}
             </div>
-            <div className="callout-menu-divider" />
-            <button type="button" className="callout-unwrap" onClick={unwrap}>
-              콜아웃 풀기
-            </button>
           </div>
         )}
       </div>

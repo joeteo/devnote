@@ -136,9 +136,9 @@ test.describe("콜아웃", () => {
     await expect.poll(() => readText(noteFile(vault, "콜아웃.html")), { timeout: 6000 }).toContain('data-callout="danger"');
   });
 
-  test("마지막 빈 줄에서 Enter 로 빠져나가고, 첫 줄 맨 앞 Backspace 로 풀린다", async ({ page }) => {
-    await seed(page, "await v.createNote('', '풀기');");
-    await openNote(page, "풀기");
+  test("마지막 빈 줄에서 Enter 로 빠져나가고, 첫 줄 맨 앞 Backspace 는 풀지 않고 콜아웃을 고른다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '고르기');");
+    await openNote(page, "고르기");
     await editorBody(page).click();
     await page.keyboard.type("/콜아웃");
     await page.keyboard.press("Enter");
@@ -156,21 +156,79 @@ test.describe("콜아웃", () => {
     await callout.locator("p").first().click();
     await page.keyboard.press("Home");
     await page.keyboard.press("Backspace");
+    await expect(editorBody(page).locator(".node-callout")).toHaveClass(/ProseMirror-selectednode/);
+    await expect(callout.locator("p")).toHaveCount(2);
+    await page.keyboard.press("Backspace");
     await expect(editorBody(page).locator(".callout")).toHaveCount(0);
-    await expect(editorBody(page).locator(":scope > p")).toHaveText(["첫 줄", "둘째 줄", "밖"]);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText(["밖"]);
   });
 
-  test("종류 메뉴의 콜아웃 풀기", async ({ page }) => {
-    await seed(page, "await v.createNote('', '메뉴 풀기');");
-    await openNote(page, "메뉴 풀기");
+  test("콜아웃 바로 아래 줄 맨 앞 Backspace, 바로 윗줄 끝 Delete 로 콜아웃을 지운다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '앞뒤');");
+    await openNote(page, "앞뒤");
+    await editorBody(page).click();
+    await page.keyboard.type("위");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("상자");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("아래");
+    const callout = editorBody(page).locator(".callout");
+
+    // 아래 줄 맨 앞 Backspace: 글이 상자로 빨려 들어가지 않고 상자가 골라진다
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    await expect(editorBody(page).locator(".node-callout")).toHaveClass(/ProseMirror-selectednode/);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText(["위", "아래"]);
+    await page.keyboard.press("Escape");
+
+    // 윗줄 끝 Delete
+    await editorBody(page).locator(":scope > p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Delete");
+    await expect(editorBody(page).locator(".node-callout")).toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press("Delete");
+    await expect(editorBody(page).locator(".callout")).toHaveCount(0);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText(["위", "아래"]);
+  });
+
+  test("글 끝이 콜아웃이어도 그 아래를 눌러 이어 쓴다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '끝 상자');");
+    await openNote(page, "끝 상자");
     await editorBody(page).click();
     await page.keyboard.type("/콜아웃");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("남는 글");
-    await editorBody(page).getByRole("button", { name: "콜아웃 종류" }).click();
-    await page.getByRole("button", { name: "콜아웃 풀기" }).click();
+    await page.keyboard.type("상자 안");
+    const callout = editorBody(page).locator(".callout");
+    const box = await callout.boundingBox();
+    if (box === null) throw new Error("콜아웃이 없다");
+    await page.mouse.click(box.x + 40, box.y + box.height + 20);
+    await page.keyboard.insertText("이어 쓴 글");
+    await expect(callout).toHaveText(/상자 안/);
+    await expect(callout).not.toContainText("이어 쓴 글");
+    await expect.poll(() => readText(noteFile(vault, "끝-상자.html")), { timeout: 6000 }).toMatch(/<\/div>\s*<p>이어 쓴 글<\/p>/);
+  });
+
+  test("콜아웃을 걸쳐 고른 범위를 지우면 콜아웃도 함께 지워진다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '걸쳐');");
+    await openNote(page, "걸쳐");
+    await editorBody(page).click();
+    await page.keyboard.type("앞 글");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("상자");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("뒤 글");
+    await editorBody(page).locator(":scope > p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Control+Shift+End");
+    await page.keyboard.press("Backspace");
     await expect(editorBody(page).locator(".callout")).toHaveCount(0);
-    await expect(editorBody(page).locator(":scope > p")).toHaveText("남는 글");
+    await expect(editorBody(page).locator(":scope > p").first()).toHaveText("앞 글");
   });
 });
 

@@ -35,6 +35,7 @@ import Text from "@tiptap/extension-text";
 import { TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from "@tiptap/extensions";
+import { BoxBlocks } from "./box-blocks.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
 
@@ -289,6 +290,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     UndoRedo,
     Dropcursor,
     Gapcursor,
+    BoxBlocks,
     Placeholder.configure({ placeholder: options.placeholder ?? "" }),
     (options.interactive === true
       ? StoredCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) })
