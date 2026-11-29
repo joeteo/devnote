@@ -53,6 +53,7 @@ const CASES: Record<string, string> = {
   "수식": '<p>전류는 <span data-math="I = V/R"></span> 로 구한다.</p><div data-math="P_{avg} = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',
   "이미지와 캡션": '<figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>기능 체크 <strong>화면</strong></figcaption></figure>',
   "캡션 없는 이미지": '<p>위</p><figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="10" height="20"></figure><p>아래</p>',
+  "나란히 놓은 이미지": '<div data-figgroup="2"><figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>수정 전</figcaption></figure><figure data-img="img_0123456789cd"><img src="../../assets/img_0123456789cd/composite.png" width="820" height="460"><figcaption>수정 후</figcaption></figure></div>',
   "목록에 없는 언어는 그대로": '<pre><code data-lang="zig">const x = 1;</code></pre>',
 };
 

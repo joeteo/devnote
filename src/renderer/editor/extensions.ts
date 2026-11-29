@@ -19,6 +19,7 @@ import { NoteLinks, StoredLink } from "./link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { Figure, type ImportImage } from "./figure.js";
+import { FigureGroup } from "./figure-group.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
@@ -295,6 +296,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     StoredLink,
     Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),
+    FigureGroup,
     Footnote.configure({ onEdit: options.editFootnote ?? null }),
     MathInline.configure({ onEdit: options.editMath ?? null }),
     MathBlock.configure({ onEdit: options.editMath ?? null }),

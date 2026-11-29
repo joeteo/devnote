@@ -547,6 +547,37 @@ mark {
   border-top-color: var(--text-soft);
 }
 
+/* 나란히 놓은 이미지 — 균등 폭, 위쪽 정렬. 세로 비율이 달라도 억지로 높이를 맞추지 않는다 */
+.note-body div[data-figgroup] {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 1.4em 0;
+}
+
+.note-body div[data-figgroup] > figure[data-img] {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.note-body div[data-figgroup] > figure[data-img] img {
+  width: 100%;
+}
+
+.figure-group-dragging .prosemirror-dropcursor-block {
+  display: none;
+}
+
+.figure-group-indicator {
+  position: fixed;
+  z-index: 30;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--link);
+  pointer-events: none;
+}
+
 /* 이미지 — 가운데 두고 캡션은 아래 작게. 빈 캡션은 이미지를 고르거나 커서가 들 때만 보인다. */
 .note-body figure[data-img] {
   margin: 1.4em 0;

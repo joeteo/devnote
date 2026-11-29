@@ -30,6 +30,14 @@ declare module "@tiptap/core" {
   }
 }
 
+/** 이미지 블록 바로 뒤 자리. 나란히 놓은 묶음 안이면 묶음 뒤다. */
+function afterFigure(doc: ProseMirrorNode, figurePos: number): number {
+  const $pos = doc.resolve(figurePos);
+  const figure = doc.nodeAt(figurePos);
+  if ($pos.parent.type.name === "figureGroup") return $pos.after();
+  return figurePos + (figure?.nodeSize ?? 0);
+}
+
 function figureContent(image: ImportedImage) {
   return { type: "figure", attrs: { imageId: image.imageId, width: image.width, height: image.height } };
 }
@@ -45,7 +53,7 @@ async function insertImageFiles(editor: Editor, importImage: ImportImage, files:
   const content = images.map(figureContent);
   // 캡션 안에서 넣으면 캡션을 쪼개지 않고 그 이미지 아래에 둔다
   const { $from } = editor.state.selection;
-  const at = pos ?? ($from.parent.type.name === "figure" ? $from.after() : undefined);
+  const at = pos ?? ($from.parent.type.name === "figure" ? afterFigure(editor.state.doc, $from.before()) : undefined);
   const chain = editor.chain().focus();
   const last = images[images.length - 1]?.imageId ?? "";
   (at === undefined ? chain.insertContent(content) : chain.insertContentAt(at, content)).command(({ tr }) => moveBelowFigure(tr, last)).run();
@@ -56,7 +64,7 @@ function moveBelowFigure(tr: Transaction, imageId: string): boolean {
   let after: number | null = null;
   tr.doc.descendants((node, nodePos) => {
     if (after !== null) return false;
-    if (node.type.name === "figure" && node.attrs["imageId"] === imageId) after = nodePos + node.nodeSize;
+    if (node.type.name === "figure" && node.attrs["imageId"] === imageId) after = afterFigure(tr.doc, nodePos);
     return true;
   });
   if (after === null) return false;
@@ -206,7 +214,7 @@ export const Figure = Node.create<FigureOptions>({
           return this.editor.commands.setTextSelection(selection.from + selection.node.nodeSize - 1);
         }
         if (!inCaption()) return false;
-        const after = selection.$from.after();
+        const after = afterFigure(this.editor.state.doc, selection.$from.before());
         return this.editor.chain().insertContentAt(after, { type: "paragraph" }).setTextSelection(after + 1).run();
       },
       // 캡션 맨 앞 Backspace: 글을 앞 블록에 붙이지 않고 이미지를 고른다

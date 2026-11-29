@@ -120,6 +120,8 @@ class Writer {
         return this.list(node);
       case "table":
         return this.table(node);
+      case "figureGroup":
+        return this.blocks(node);
       case "figure":
         this.lose("이미지");
         return `![${node.textContent}](assets/${node.attrs["imageId"] as string}/composite.png)`;
