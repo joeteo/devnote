@@ -1,23 +1,51 @@
 import { create } from "zustand";
 
+/** 뒤로·앞으로 기록의 최대 길이 */
+const HISTORY_LIMIT = 100;
+
 interface WorkspaceState {
   /** 편집기에 열린 노트. 이동해도 바뀌지 않도록 ID 로 가리킨다. */
   readonly openNoteId: string | null;
   /** 방금 만들어 아직 제목을 받지 않은 노트. 편집기 제목 칸이 비어 있고 커서가 거기 있다. */
   readonly untitledNoteId: string | null;
+  /** 열었던 노트 ID 차례. Alt+←·Alt+→ 로 오간다 */
+  readonly history: readonly string[];
+  /** history 에서 지금 노트의 자리 */
+  readonly historyIndex: number;
   open(noteId: string): void;
   /** 새 노트를 열고 제목을 받는다. */
   openUntitled(noteId: string): void;
   /** 제목을 받았거나 그냥 떠났다. */
   titled(): void;
   close(): void;
+  /** 뒤로(-1)·앞으로(1). exists 가 false 인 노트(지워진 것)는 건너뛴다. 옮겼으면 true */
+  step(direction: -1 | 1, exists: (noteId: string) => boolean): boolean;
 }
 
-export const useWorkspaceStore = create<WorkspaceState>()((set) => ({
+/** 새로 열면 앞으로 기록은 버리고 뒤에 붙인다. 지금 노트를 다시 열면 그대로 둔다. */
+function pushed(state: WorkspaceState, noteId: string): Pick<WorkspaceState, "history" | "historyIndex"> {
+  if (state.history[state.historyIndex] === noteId) return { history: state.history, historyIndex: state.historyIndex };
+  const history = [...state.history.slice(0, state.historyIndex + 1), noteId].slice(-HISTORY_LIMIT);
+  return { history, historyIndex: history.length - 1 };
+}
+
+export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   openNoteId: null,
   untitledNoteId: null,
-  open: (noteId) => set({ openNoteId: noteId, untitledNoteId: null }),
-  openUntitled: (noteId) => set({ openNoteId: noteId, untitledNoteId: noteId }),
+  history: [],
+  historyIndex: -1,
+  open: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: null, ...pushed(state, noteId) })),
+  openUntitled: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: noteId, ...pushed(state, noteId) })),
   titled: () => set({ untitledNoteId: null }),
   close: () => set({ openNoteId: null, untitledNoteId: null }),
+  step(direction, exists) {
+    const { history, historyIndex } = get();
+    for (let index = historyIndex + direction; index >= 0 && index < history.length; index += direction) {
+      const noteId = history[index];
+      if (noteId === undefined || !exists(noteId)) continue;
+      set({ openNoteId: noteId, untitledNoteId: null, historyIndex: index });
+      return true;
+    }
+    return false;
+  },
 }));

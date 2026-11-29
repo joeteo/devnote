@@ -24,6 +24,8 @@ import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
 import { useEditorCommands } from "./editor-commands.js";
+import { FindBar } from "./FindBar.js";
+import { registerCommand } from "../shell/commands.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import { withTopicParticle } from "../shell/korean.js";
 import "katex/dist/katex.min.css";
@@ -194,6 +196,24 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const editLink = useCallback(() => setLinkEditing(true), []);
   useEditorCommands(editor, { editLink });
 
+  /** 노트 안 찾기. 열 때 고른 글자(한 줄)로 채운다 */
+  const [find, setFind] = useState<{ readonly initial: string; readonly request: number } | null>(null);
+  useEffect(
+    () =>
+      registerCommand({
+        id: "note.find",
+        title: "이 노트에서 찾기",
+        shortcut: "Ctrl+F",
+        run: () => {
+          const { from, to } = editor.state.selection;
+          const picked = editor.state.doc.textBetween(from, to, " ");
+          const initial = picked.includes("\n") || picked.length > 100 ? "" : picked;
+          setFind((current) => ({ initial, request: (current?.request ?? 0) + 1 }));
+        },
+      }),
+    [editor],
+  );
+
   const imageEditing = useImageEditing(editor, noteId);
   editImageRef.current = (pos) => {
     setViewing(null);
@@ -295,6 +315,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   return (
     <div className="editor-pane">
       <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} />
+      {find !== null && <FindBar editor={editor} initial={find.initial} focusRequest={find.request} onClose={() => setFind(null)} />}
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}

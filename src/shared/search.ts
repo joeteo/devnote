@@ -31,8 +31,13 @@ export interface LinkedNote {
   readonly fileName: string;
 }
 
+/** 찾을 곳을 한 칸으로 좁힌다 */
+export type SearchFieldFilter = "title" | "body" | "code" | "captions";
+
 export interface SearchOptions {
   /** 이 카테고리 아래만. 빈 문자열이나 없으면 전체. */
   readonly scope?: string;
+  /** 이 칸에서만. 없으면 모든 칸 */
+  readonly field?: SearchFieldFilter;
   readonly limit?: number;
 }

@@ -246,7 +246,8 @@ export function CategoryTree() {
   };
 
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (editing !== null) return;
+    // Alt·Ctrl 이 붙은 키는 앱 명령(Alt+← 뒤로 등)이다. 트리 이동으로 가져가지 않는다
+    if (editing !== null || event.altKey || event.ctrlKey || event.metaKey) return;
     const position = selection.focus === null ? -1 : (rowIndexByKey.get(selection.focus) ?? -1);
     const current = rows[position];
 

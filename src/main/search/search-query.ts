@@ -1,5 +1,7 @@
-/** 접두사로 좁힐 수 있는 필드(설계서 6.3절). 제목으로 찾는 일은 빠른 열기가 맡지만 접두사도 둔다. */
-export type PrefixField = "title" | "code" | "captions";
+import type { SearchFieldFilter } from "@shared/search.js";
+
+/** 찾을 곳. 검색 화면의 칩으로 고르고, 검색어 앞 접두사(제목:·본문:·코드:·캡션:)로도 쓸 수 있다 */
+export type PrefixField = SearchFieldFilter;
 
 export interface SearchTerm {
   readonly text: string;
@@ -13,7 +15,7 @@ export interface SearchQuery {
   readonly field: PrefixField | null;
 }
 
-const PREFIXES: Readonly<Record<string, PrefixField>> = { "제목": "title", "코드": "code", "캡션": "captions" };
+const PREFIXES: Readonly<Record<string, PrefixField>> = { "제목": "title", "본문": "body", "코드": "code", "캡션": "captions" };
 
 /**
  * 검색어를 낱말로 나눈다. 모든 낱말이 들어 있는 노트만 찾는다(AND).
@@ -22,7 +24,7 @@ const PREFIXES: Readonly<Record<string, PrefixField>> = { "제목": "title", "�
 export function parseSearchQuery(input: string): SearchQuery {
   let rest = input.trim();
   let field: PrefixField | null = null;
-  const prefix = /^(제목|코드|캡션)\s*:\s*/.exec(rest);
+  const prefix = /^(제목|본문|코드|캡션)\s*:\s*/.exec(rest);
   if (prefix !== null) {
     field = PREFIXES[prefix[1] ?? ""] ?? null;
     rest = rest.slice(prefix[0].length);

@@ -1,6 +1,6 @@
 import { ArrowLeft, Search } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { SearchField, SearchHit, SearchSnippet } from "@shared/search.js";
+import type { SearchField, SearchFieldFilter, SearchHit, SearchSnippet } from "@shared/search.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById, noteKey } from "../tree/tree-model.js";
@@ -18,6 +18,15 @@ const FIELD_NAMES: Readonly<Record<SearchField, string>> = {
   body: "본문",
   code: "코드",
 };
+
+/** 찾을 곳 칩. null 은 모든 칸 */
+const FIELD_CHOICES: readonly { readonly field: SearchFieldFilter | null; readonly name: string }[] = [
+  { field: null, name: "모두" },
+  { field: "title", name: "제목" },
+  { field: "body", name: "본문" },
+  { field: "code", name: "코드" },
+  { field: "captions", name: "캡션" },
+];
 
 /** 지금 보고 있는 노트의 카테고리. 없으면 트리에서 고른 카테고리. */
 function currentCategory(): { readonly path: string; readonly title: string } | null {
@@ -60,7 +69,7 @@ function Highlighted({ snippet }: { readonly snippet: SearchSnippet }) {
 
 /** 왼쪽 패널의 검색 화면. Esc·뒤로 단추로 트리에 돌아간다. */
 export function SearchPanel() {
-  const { query, scope, scopePath, results, searchedQuery, active, focusRequest } = useSearchStore();
+  const { query, scope, scopePath, field, results, searchedQuery, active, focusRequest } = useSearchStore();
   const store = useSearchStore.getState;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -128,7 +137,8 @@ export function SearchPanel() {
         </label>
       </div>
 
-      <div className="search-scope" role="radiogroup" aria-label="찾을 범위">
+      <div className="search-filter" role="radiogroup" aria-label="찾을 범위">
+        <span className="search-filter-label">범위</span>
         <button type="button" role="radio" aria-checked={scope === "all"} onClick={() => store().setScope("all", "")}>
           전체
         </button>
@@ -143,16 +153,21 @@ export function SearchPanel() {
           {scope === "category" ? (categoryTrail(index, scopePath).at(-1)?.title ?? "현재 카테고리") : category?.title ?? "현재 카테고리"}
         </button>
       </div>
+      <div className="search-filter" role="radiogroup" aria-label="찾을 곳">
+        <span className="search-filter-label">찾을 곳</span>
+        {FIELD_CHOICES.map((choice) => (
+          <button key={choice.name} type="button" role="radio" aria-checked={field === choice.field} onClick={() => store().setField(choice.field)}>
+            {choice.name}
+          </button>
+        ))}
+      </div>
 
       <div className="search-results" ref={listRef} role="listbox" aria-label="검색 결과">
         {query.trim() === "" ? (
           <div className="search-help">
             <p>낱말 일부만 넣어도 찾습니다.</p>
             <p>
-              <code>"클럭 스트레칭"</code> 처럼 따옴표로 묶으면 이어진 문구만 찾습니다.
-            </p>
-            <p>
-              <code>제목:</code> <code>코드:</code> <code>캡션:</code> 을 앞에 붙이면 그 칸에서만 찾습니다.
+              <code>"빌드 오류"</code>처럼 따옴표로 묶으면 이어진 문구만 찾습니다.
             </p>
           </div>
         ) : results.length === 0 && !typing ? (

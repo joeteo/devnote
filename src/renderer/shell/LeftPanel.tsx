@@ -25,7 +25,7 @@ export function LeftPanel() {
       {searching ? (
         <SearchPanel />
       ) : (
-        <button type="button" className="left-search-entry" onClick={() => useSearchStore.getState().openPanel()}>
+        <button type="button" className="left-search-entry" title="모든 노트에서 찾기 (Ctrl+Shift+F)" onClick={() => useSearchStore.getState().openPanel()}>
           <Search size={13} aria-hidden />
           <span>모든 노트에서 찾기</span>
           <kbd>Ctrl Shift F</kbd>

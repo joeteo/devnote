@@ -13,11 +13,12 @@ describe("검색어 해석", () => {
     });
   });
 
-  it("맨 앞 제목:·코드:·캡션: 은 필드를 정한다", () => {
+  it("맨 앞 제목:·본문:·코드:·캡션: 은 필드를 정한다", () => {
     expect(parseSearchQuery("제목: 클럭").field).toBe("title");
     expect(parseSearchQuery("코드:i2c_write").terms).toEqual([{ text: "i2c_write", phrase: false }]);
     expect(parseSearchQuery("캡션 : 파형").field).toBe("captions");
-    expect(parseSearchQuery("본문: 클럭").field).toBeNull();
+    expect(parseSearchQuery("본문: 클럭").field).toBe("body");
+    expect(parseSearchQuery("설명: 클럭").field).toBeNull();
   });
 
   it("세 글자부터 trigram, 그보다 짧으면 LIKE", () => {

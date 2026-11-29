@@ -41,10 +41,15 @@ export function openNote(note: TreeNoteNode): void {
   useWorkspaceStore.getState().open(note.id);
 }
 
-/** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. */
-export function revealAndOpenNote(note: TreeNoteNode): void {
+/** 트리에서 그 노트가 보이게 펼치고 골라 둔다. */
+export function revealNote(note: TreeNoteNode): void {
   store().reveal(note.categoryPath);
   store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
+}
+
+/** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. */
+export function revealAndOpenNote(note: TreeNoteNode): void {
+  revealNote(note);
   useWorkspaceStore.getState().open(note.id);
 }
 

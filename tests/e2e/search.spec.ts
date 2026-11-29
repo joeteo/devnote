@@ -34,17 +34,23 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(treeRow(page, "슬레이브 메모")).toHaveClass(/selected/);
   });
 
-  test("캡션·코드 접두사와 현재 카테고리 범위, 결과가 없으면 안내한다", async ({ page }) => {
+  test("찾을 곳 칩(캡션·코드)과 현재 카테고리 범위, 결과가 없으면 안내한다", async ({ page }) => {
     await seed(page, SEED);
     await page.locator(".left-search-entry").click();
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
     const results = page.getByRole("listbox", { name: "검색 결과" }).getByRole("option");
-    await input.fill("캡션: 파형");
+    const where = page.getByRole("radiogroup", { name: "찾을 곳" });
+    await input.fill("파형");
+    await where.getByRole("radio", { name: "캡션" }).click();
     await expect(results).toHaveCount(1);
     await expect(results.first().locator(".search-field")).toHaveText(["캡션"]);
-    await input.fill("코드: timing");
+    await input.fill("timing");
+    await where.getByRole("radio", { name: "코드" }).click();
     await expect(results).toHaveText([/타이밍 정리/]);
+    await where.getByRole("radio", { name: "본문" }).click();
+    await expect(results).toHaveCount(0);
 
+    await where.getByRole("radio", { name: "모두" }).click();
     await input.fill("타이밍");
     await results.nth(1).click();
     await page.getByRole("radio", { name: "펌웨어" }).click();

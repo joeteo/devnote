@@ -4,10 +4,12 @@ import { prepareAllToClose } from "../editor/pending-saves.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { registerCommand, useCommandShortcuts } from "./commands.js";
 import { CommandPalette } from "./CommandPalette.js";
+import { ShortcutSheet } from "./ShortcutSheet.js";
 import { reportError, reportNotice } from "./notice-store.js";
 import { usePaletteStore } from "./palette-store.js";
 import { followLastNote } from "./last-note.js";
 import { LeftPanel } from "./LeftPanel.js";
+import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
 import { StatusBar } from "./StatusBar.js";
@@ -23,7 +25,9 @@ export function App() {
   const [vaultName, setVaultName] = useState("");
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useCommandShortcuts();
+  useNoteNavigation();
   const paletteOpen = usePaletteStore((state) => state.open);
 
   useEffect(() => {
@@ -31,6 +35,7 @@ export function App() {
       registerCommand({ id: "palette.notes", title: "빠른 열기", shortcut: "Ctrl+P", run: () => usePaletteStore.getState().show("notes") }),
       registerCommand({ id: "palette.commands", title: "명령 팔레트", shortcut: "Ctrl+Shift+P", run: () => usePaletteStore.getState().show("commands") }),
       registerCommand({ id: "app.settings", title: "설정", shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
+      registerCommand({ id: "app.shortcuts", title: "단축키 목록", shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
       registerCommand({ id: "app.toggleOutline", title: "목차 패널 접기·펼치기", run: () => setSidePanelOpen((open) => !open) }),
       registerCommand({
         id: "search.rebuild",
@@ -78,6 +83,7 @@ export function App() {
       </div>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette />}
+      {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
     </div>
   );
 }

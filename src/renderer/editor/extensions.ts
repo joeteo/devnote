@@ -38,6 +38,7 @@ import Underline from "@tiptap/extension-underline";
 import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from "@tiptap/extensions";
 import { BoxBlocks } from "./box-blocks.js";
 import { MarginDragSelection } from "./margin-drag-selection.js";
+import { FindInNote } from "./find-in-note.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
 
@@ -349,7 +350,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     MathBlock.configure({ onEdit: options.editMath ?? null }),
     InlineAtomCaret,
     MarkdownClipboard.configure({ onCopy: options.copyMarkdown ?? null }),
-    ...(options.interactive === true ? [SlashCommand, CodeHighlight, MarginDragSelection] : []),
+    ...(options.interactive === true ? [SlashCommand, CodeHighlight, MarginDragSelection, FindInNote] : []),
     ...(options.noteLinks === undefined
       ? []
       : [NoteLinks.configure({ services: options.noteLinks }), NoteLinkSuggestion.configure({ services: options.noteLinks })]),

@@ -157,7 +157,10 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
 
     // 읽기는 줄을 서지 않는다. SQLite 는 동기라 쓰기 묶음(transaction) 사이에만 끼어들고,
     // 다시 열 때 파일을 확인하는 몇 초 동안에도 지금 색인으로 바로 답한다
-    search: async (input, searchOptions) => index.search(parseSearchQuery(input), searchOptions),
+    search: async (input, searchOptions) => {
+      const query = parseSearchQuery(input);
+      return index.search(searchOptions?.field === undefined ? query : { ...query, field: searchOptions.field }, searchOptions);
+    },
 
     backlinks: async (noteId) => index.backlinks(noteId),
 
