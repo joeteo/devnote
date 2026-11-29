@@ -148,13 +148,15 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             ))}
             <button
               type="button"
-              className="panel-option compact"
+              className={state.highlight === null ? "swatch-button active" : "swatch-button"}
+              aria-label="형광 없음"
+              title="없음"
               onClick={() => {
                 chain().unsetHighlight().run();
                 close();
               }}
             >
-              없음
+              <span className="swatch none" />
             </button>
           </div>
         )}
@@ -173,13 +175,15 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
           <div className="color-grid">
             <button
               type="button"
-              className="panel-option compact wide"
+              className={state.color === null ? "swatch-button active" : "swatch-button"}
+              aria-label="기본색"
+              title="기본색"
               onClick={() => {
                 chain().setTextColor(null).run();
                 close();
               }}
             >
-              기본색
+              <span className="swatch none" />
             </button>
             {TEXT_COLOR_ROWS.flat().map((choice) => (
               <button

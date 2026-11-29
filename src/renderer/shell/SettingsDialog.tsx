@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BODY_FONT_SIZES, type ThemeChoice } from "@shared/app-settings.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { reportError } from "./notice-store.js";
-import { SettingsSelect, type SelectOption } from "./SettingsSelect.js";
+import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { useSettingsStore } from "./settings-store.js";
 
 /** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(AI 연동은 M6, 정보는 M8). */
@@ -110,13 +110,13 @@ function AppearanceSection() {
   return (
     <>
       <Row name="테마" description="앱 전체의 밝기입니다. 이 PC에만 적용됩니다.">
-        <SettingsSelect label="테마" value={app.theme} options={THEMES} onChange={(theme) => void updateApp({ theme })} width={160} />
+        <SelectMenu triggerClassName="settings-select" label="테마" value={app.theme} options={THEMES} onChange={(theme) => void updateApp({ theme })} width={160} />
       </Row>
       <Row name="본문 글꼴" description="노트 본문과 제목에 씁니다. 그 글꼴이 없는 PC에서는 Pretendard로 보입니다.">
-        <SettingsSelect label="본문 글꼴" value={appearance.bodyFont} options={fonts} onChange={(bodyFont) => void updateAppearance({ bodyFont })} searchable width={220} />
+        <SelectMenu triggerClassName="settings-select" label="본문 글꼴" value={appearance.bodyFont} options={fonts} onChange={(bodyFont) => void updateAppearance({ bodyFont })} searchable width={220} />
       </Row>
       <Row name="본문 글자 크기" description="제목 1·2·3도 같은 비율로 바뀝니다.">
-        <SettingsSelect label="본문 글자 크기" value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
+        <SelectMenu triggerClassName="settings-select" label="본문 글자 크기" value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
       </Row>
     </>
   );

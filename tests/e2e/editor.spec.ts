@@ -17,15 +17,15 @@ test.describe("문단 스타일", () => {
     await expect.poll(() => readText(noteFile(vault, "스타일.html")), { timeout: 6000 }).toContain("<p>큰 제목</p>");
   });
 
-  test("단축키는 보이는 이름을 따른다 — Ctrl+Alt+2 는 제목 2", async ({ page }) => {
+  test("단축키는 보이는 이름을 따른다 — Ctrl+Shift+2 는 제목 2, Ctrl+Shift+4 는 본문", async ({ page }) => {
     await seed(page, "await v.createNote('', '단축키');");
     await openNote(page, "단축키");
     await typeAtEnd(page, "중간 제목");
-    await page.keyboard.press("Control+Alt+2");
+    await page.keyboard.press("Control+Shift+2");
     await expect(editorBody(page).locator("h3")).toHaveText("중간 제목");
     const styles = page.getByRole("radiogroup", { name: "문단 스타일" });
     await expect(styles.getByRole("radio", { checked: true })).toHaveText("제목 2");
-    await page.keyboard.press("Control+Alt+0");
+    await page.keyboard.press("Control+Shift+4");
     await expect(editorBody(page).locator("p")).toHaveText("중간 제목");
   });
 });
@@ -69,5 +69,19 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await page.keyboard.press("Control+V");
     await expect(editorBody(page).locator("strong")).toHaveText("굵은");
     await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<p>굵은 글</p>");
+  });
+});
+
+test.describe("색 고르기", () => {
+  test("형광의 없음과 글자색의 기본색은 다른 색 칸과 같은 크기의 빗금 칸이다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '색');");
+    await openNote(page, "색");
+    await page.getByRole("button", { name: "형광" }).click();
+    const none = page.getByRole("button", { name: "형광 없음" });
+    await expect(none).toBeVisible();
+    await expect(none).toHaveText("");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "글자색" }).click();
+    await expect(page.getByRole("button", { name: "기본색" })).toHaveText("");
   });
 });

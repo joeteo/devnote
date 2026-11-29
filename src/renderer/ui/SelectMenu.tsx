@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import "./select-menu.css";
 
 export interface SelectOption<T> {
   readonly value: T;
@@ -10,31 +11,37 @@ export interface SelectOption<T> {
 }
 
 /** 단추 아래(모자라면 위)에 목록을 띄운다. 창 맨 위 층이라 설정 창에 잘리지 않는다. */
-function useFloating(open: boolean, anchor: HTMLElement | null, menu: HTMLElement | null): CSSProperties {
+function useFloating(open: boolean, anchor: HTMLElement | null, menu: HTMLElement | null, menuWidth: number | undefined): CSSProperties {
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
   useLayoutEffect(() => {
+    if (!open) setStyle({ visibility: "hidden" });
     if (!open || anchor === null || menu === null) return;
     const rect = anchor.getBoundingClientRect();
     const height = menu.offsetHeight;
     const below = window.innerHeight - rect.bottom - 8 >= height;
-    const width = Math.max(rect.width, menu.offsetWidth);
-    setStyle({ top: below ? rect.bottom + 4 : rect.top - height - 4, left: Math.min(rect.right - width, window.innerWidth - width - 8), minWidth: rect.width });
-  }, [open, anchor, menu]);
+    const minWidth = Math.max(rect.width, menuWidth ?? 0);
+    const width = Math.max(minWidth, menu.offsetWidth);
+    // 단추 왼쪽 끝에 맞추고, 창 오른쪽을 넘으면 안으로 당긴다
+    setStyle({ top: below ? rect.bottom + 4 : rect.top - height - 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)), minWidth });
+  }, [open, anchor, menu, menuWidth]);
   return style;
 }
 
 /**
- * 설정 창의 드롭다운. VS Code 메뉴처럼 4px 모서리·옅은 그림자, 왼쪽 체크 칸.
- * searchable 이면 위에 찾기 칸을 둔다(글꼴처럼 긴 목록).
+ * 고르기 목록. VS Code 메뉴처럼 4px 모서리·옅은 그림자, 왼쪽 체크 칸.
+ * searchable 이면 위에 찾기 칸을 둔다(글꼴·코드 언어처럼 긴 목록). 위아래 화살표로 옮기고 Enter 로 고른다.
+ * 설정 창과 코드블록 언어가 함께 쓴다.
  */
-export function SettingsSelect<T>({
+export function SelectMenu<T>({
   label,
   value,
   options,
   onChange,
   searchable = false,
-  width = 180,
+  width,
+  menuWidth,
   face,
+  triggerClassName,
 }: {
   readonly label: string;
   readonly value: T;
@@ -42,6 +49,10 @@ export function SettingsSelect<T>({
   readonly onChange: (value: T) => void;
   readonly searchable?: boolean;
   readonly width?: number;
+  /** 목록의 가장 좁은 폭. 없으면 단추 폭. 작은 단추(코드블록 머리줄)에서 목록을 넓힐 때 쓴다. */
+  readonly menuWidth?: number;
+  /** 단추 모양. 쓰는 곳마다 다르다(설정 창 상자, 코드블록 머리줄 글자). */
+  readonly triggerClassName: string;
   /** 단추에 보일 모양. 없으면 고른 항목의 이름. */
   readonly face?: ReactNode;
 }) {
@@ -50,7 +61,7 @@ export function SettingsSelect<T>({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<HTMLDivElement | null>(null);
-  const style = useFloating(open, buttonRef.current, menu);
+  const style = useFloating(open, buttonRef.current, menu, menuWidth);
   const selected = options.find((option) => option.value === value);
   const needle = query.trim().toLowerCase();
   const shown = needle === "" ? options : options.filter((option) => option.label.toLowerCase().includes(needle));
@@ -77,11 +88,16 @@ export function SettingsSelect<T>({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    setQuery("");
+    if (open) setQuery("");
+  }, [open]);
+
+  // 자리를 잡아 보이게 된 뒤에 초점을 준다. 숨은 동안에는 초점이 들어가지 않는다
+  const placed = open && style.visibility !== "hidden";
+  useEffect(() => {
+    if (!placed) return;
     menuRef.current?.querySelector<HTMLElement>(searchable ? "input" : '[aria-selected="true"]')?.focus();
     menuRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [open, searchable]);
+  }, [placed, searchable]);
 
   const pick = (option: SelectOption<T>): void => {
     onChange(option.value);
@@ -94,11 +110,12 @@ export function SettingsSelect<T>({
       <button
         ref={buttonRef}
         type="button"
-        className="settings-select"
+        className={triggerClassName}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         style={{ width, fontFamily: selected?.fontFamily }}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen((current) => !current)}
       >
         <span>{face ?? selected?.label}</span>
@@ -111,18 +128,23 @@ export function SettingsSelect<T>({
               menuRef.current = element;
               setMenu(element);
             }}
-            className="settings-menu"
+            className="select-menu"
             style={style}
           >
             {searchable && (
               <input
-                className="settings-menu-search"
+                className="select-menu-search"
                 type="search"
                 aria-label={`${label} 찾기`}
                 placeholder="찾기"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    menuRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
+                    return;
+                  }
                   const first = shown[0];
                   if (event.key !== "Enter" || first === undefined) return;
                   // 막지 않으면 초점이 단추로 옮겨 간 뒤 같은 Enter 가 단추를 눌러 목록이 다시 열린다
@@ -131,7 +153,18 @@ export function SettingsSelect<T>({
                 }}
               />
             )}
-            <div className="settings-menu-list" role="listbox" aria-label={label}>
+            <div
+              className="select-menu-list"
+              role="listbox"
+              aria-label={label}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
+                const index = items.indexOf(document.activeElement as HTMLElement);
+                items[Math.max(0, Math.min(items.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))]?.focus();
+              }}
+            >
               {shown.map((option) => (
                 <button
                   key={option.label}
@@ -141,11 +174,11 @@ export function SettingsSelect<T>({
                   style={{ fontFamily: option.fontFamily }}
                   onClick={() => pick(option)}
                 >
-                  <span className="settings-menu-check">{option.value === value && <Check size={12} aria-hidden />}</span>
+                  <span className="select-menu-check">{option.value === value && <Check size={12} aria-hidden />}</span>
                   {option.label}
                 </button>
               ))}
-              {shown.length === 0 && <p className="settings-menu-empty">맞는 항목이 없습니다.</p>}
+              {shown.length === 0 && <p className="select-menu-empty">맞는 항목이 없습니다.</p>}
             </div>
           </div>,
           document.body,

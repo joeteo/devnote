@@ -8,7 +8,7 @@ test("편집기 화면", async ({ page }) => {
   await page.locator(".tree-row").first().click();
   await openNote(page, "WSL2 세팅");
   await typeAtEnd(page, "사전 조건");
-  await page.keyboard.press("Control+Alt+1");
+  await page.keyboard.press("Control+Shift+1");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("먼저 wsl --install 을 실행합니다.");
   await page.waitForTimeout(2500);

@@ -11,6 +11,9 @@ test.describe("블록 삽입", () => {
     const menu = page.getByRole("listbox", { name: "삽입" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("option")).toHaveCount(9);
+    // 자주 쓰는 것부터. 이미지는 거의 Ctrl+V 로 넣으므로 맨 뒤
+    await expect(menu.getByRole("option").first()).toContainText("코드블록");
+    await expect(menu.getByRole("option").last()).toContainText("이미지");
     await page.keyboard.type("구분");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");
@@ -360,7 +363,7 @@ test.describe("코드블록 언어", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("ls");
     await page.getByRole("button", { name: "코드 언어" }).click();
-    const list = page.getByRole("listbox", { name: "코드 언어 목록" });
+    const list = page.getByRole("listbox", { name: "코드 언어" });
     await expect(list).toBeVisible();
     const box = await list.boundingBox();
     const viewport = page.viewportSize() ?? (await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
@@ -368,5 +371,20 @@ test.describe("코드블록 언어", () => {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport.height);
     await list.getByRole("option", { name: "Python" }).click();
     await expect(page.getByRole("button", { name: "코드 언어" })).toHaveText("Python");
+  });
+
+  test("코드블록 안에서 Ctrl+Alt+L 로 언어 목록을 열고, 찾기 칸에 치고 Enter 로 바꾼다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '언어 단축키');");
+    await openNote(page, "언어 단축키");
+    await editorBody(page).click();
+    await page.keyboard.type("/코드");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("print(1)");
+    await page.keyboard.press("Control+Alt+l");
+    await expect(page.getByRole("searchbox", { name: "코드 언어 찾기" })).toBeFocused();
+    await page.keyboard.type("pyth");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "코드 언어" })).toHaveText("Python");
+    await expect.poll(() => readText(noteFile(vault, "언어-단축키.html")), { timeout: 6000 }).toContain('<code data-lang="python">print(1)</code>');
   });
 });

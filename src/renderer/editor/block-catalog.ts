@@ -4,7 +4,7 @@ import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table } fr
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 연다.
- * 블록을 새로 만들면 여기에 한 줄 더한다.
+ * 블록을 새로 만들면 여기에 한 줄 더한다. 자주 쓰는 것부터 둔다 — 이미지는 거의 Ctrl+V 로 넣으므로 맨 뒤다.
  */
 export interface BlockCatalogItem {
   readonly id: string;
@@ -19,15 +19,6 @@ export interface BlockCatalogItem {
 }
 
 export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
-  {
-    id: "image",
-    name: "이미지",
-    description: "파일에서 고릅니다. 캡처는 Ctrl+V 로 바로 붙입니다",
-    keywords: ["image", "picture", "img", "사진", "그림", "캡처", "스크린샷"],
-    hint: "Ctrl+V",
-    icon: Image,
-    insert: (chain) => chain.pickImage().run(),
-  },
   {
     id: "code",
     name: "코드블록",
@@ -97,6 +88,15 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     hint: "---",
     icon: Minus,
     insert: (chain) => chain.setHorizontalRule().run(),
+  },
+  {
+    id: "image",
+    name: "이미지",
+    description: "파일에서 고릅니다. 캡처는 Ctrl+V 로 바로 붙입니다",
+    keywords: ["image", "picture", "img", "사진", "그림", "캡처", "스크린샷"],
+    hint: "Ctrl+V",
+    icon: Image,
+    insert: (chain) => chain.pickImage().run(),
   },
 ];
 

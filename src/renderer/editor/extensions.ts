@@ -225,6 +225,20 @@ const StoredCodeBlock = CodeBlock.extend({
   renderHTML({ node }) {
     return ["pre", ["code", { "data-lang": (node.attrs["language"] as string | null) ?? PLAIN_TEXT }, 0]];
   },
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      // 코드블록 안에서 언어 목록을 연다(L = Language). 찾기 칸에 몇 글자 치고 Enter
+      "Mod-Alt-l": () => {
+        const { $from } = this.editor.state.selection;
+        if ($from.parent.type.name !== this.name) return false;
+        const dom = this.editor.view.nodeDOM($from.before());
+        const trigger = dom instanceof HTMLElement ? dom.querySelector<HTMLButtonElement>(".code-block-language") : null;
+        trigger?.click();
+        return trigger != null;
+      },
+    };
+  },
   addInputRules() {
     return [
       textblockTypeInputRule({
@@ -236,7 +250,7 @@ const StoredCodeBlock = CodeBlock.extend({
   },
 });
 
-/** 단축키를 보이는 이름에 맞춘다. 제목 1(h2) = Ctrl+Alt+1. 본문은 Paragraph 기본값 Ctrl+Alt+0. */
+/** 단축키를 보이는 이름에 맞춘다. 제목 1·2·3 = Ctrl+Shift+1·2·3, 본문 = Ctrl+Shift+4(BodyParagraph). */
 const BlogHeading = Heading.extend({
   /** 마크다운처럼 `# ` 가 가장 큰 제목이다. `#` 하나 = 제목 1(h2), 둘 = 제목 2(h3), 셋 = 제목 3(h4). */
   addInputRules() {
@@ -253,16 +267,23 @@ const BlogHeading = Heading.extend({
       BLOCK_STYLES.flatMap((style, index) =>
         style.level === null
           ? []
-          : [[`Mod-Alt-${index + 1}`, () => this.editor.commands.toggleHeading({ level: style.level as 2 | 3 | 4 })]],
+          : [[`Mod-Shift-${index + 1}`, () => this.editor.commands.setHeading({ level: style.level as 2 | 3 | 4 })]],
       ),
     );
+  },
+});
+
+/** 본문 단축키 Ctrl+Shift+4. 제목 1·2·3 의 Ctrl+Shift+1·2·3 다음 자리다. */
+const BodyParagraph = Paragraph.extend({
+  addKeyboardShortcuts() {
+    return { "Mod-Shift-4": () => this.editor.commands.setParagraph() };
   },
 });
 
 export function editorExtensions(options: EditorExtensionOptions = {}): Extensions {
   return [
     Document,
-    Paragraph,
+    BodyParagraph,
     Text,
     HardBreak,
     BlogHeading.configure({ levels: [2, 3, 4] }),

@@ -1,0 +1,67 @@
+/* 고르기 목록. VS Code 메뉴처럼 4px 모서리·옅은 그림자 */
+.select-menu {
+  position: fixed;
+  z-index: 80;
+  max-width: 320px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.select-menu-search {
+  display: block;
+  width: calc(100% - 12px);
+  height: 26px;
+  margin: 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--link);
+  border-radius: 3px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.select-menu-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.select-menu-list button {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.select-menu-list button:hover,
+.select-menu-list button:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.select-menu-check {
+  width: 20px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.select-menu-empty {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}

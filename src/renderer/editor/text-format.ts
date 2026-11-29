@@ -63,8 +63,8 @@ export interface BlockStyleChoice {
 }
 
 export const BLOCK_STYLES: readonly BlockStyleChoice[] = [
-  { name: "제목 1", level: 2, shortcut: "Ctrl+Alt+1" },
-  { name: "제목 2", level: 3, shortcut: "Ctrl+Alt+2" },
-  { name: "제목 3", level: 4, shortcut: "Ctrl+Alt+3" },
-  { name: "본문", level: null, shortcut: "Ctrl+Alt+0" },
+  { name: "제목 1", level: 2, shortcut: "Ctrl+Shift+1" },
+  { name: "제목 2", level: 3, shortcut: "Ctrl+Shift+2" },
+  { name: "제목 3", level: 4, shortcut: "Ctrl+Shift+3" },
+  { name: "본문", level: null, shortcut: "Ctrl+Shift+4" },
 ];
