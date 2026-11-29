@@ -184,22 +184,6 @@
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-/* 형광 버튼 얼굴: 지금 형광색 상자 위의 A. 형광이 없으면 테두리만 */
-.highlight-face {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.highlight-face[data-color] {
-  color: #18181b;
-  box-shadow: none;
-}
-
 /* 글자색의 기본색. 테마의 글자색으로 칠한다(라이트에서 검정) */
 .swatch.default-text {
   background: var(--text);
@@ -212,19 +196,14 @@
 
 /* 형광 5색. 저장은 이름만, 색은 여기서 정한다. */
 .swatch.highlight[data-color="yellow"],
-.highlight-face[data-color="yellow"],
 mark[data-color="yellow"] { background: #fff3a3; }
 .swatch.highlight[data-color="green"],
-.highlight-face[data-color="green"],
 mark[data-color="green"] { background: #d3f9d8; }
 .swatch.highlight[data-color="blue"],
-.highlight-face[data-color="blue"],
 mark[data-color="blue"] { background: #d0ebff; }
 .swatch.highlight[data-color="pink"],
-.highlight-face[data-color="pink"],
 mark[data-color="pink"] { background: #ffdeeb; }
 .swatch.highlight[data-color="gray"],
-.highlight-face[data-color="gray"],
 mark[data-color="gray"] { background: #e9ecef; }
 
 mark {
