@@ -210,3 +210,48 @@
 .dialog-button.primary:hover {
   opacity: 0.88;
 }
+
+/* 목차: 이어진 세로 줄에서 지금 구간만 진해진다 */
+.outline {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.outline-item {
+  display: block;
+  width: 100%;
+  padding: 5px 4px 5px 12px;
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.outline-item[data-level="2"] {
+  padding-left: 24px;
+  font-size: 12.5px;
+}
+
+.outline-item[data-level="3"] {
+  padding-left: 36px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.outline-item:hover {
+  color: var(--text);
+}
+
+.outline-item.active {
+  border-left-color: var(--text-soft);
+  color: var(--text);
+  font-weight: 500;
+}

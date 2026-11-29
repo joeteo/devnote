@@ -21,6 +21,7 @@ import { LinkPopover } from "./LinkPopover.js";
 import { FootnoteList } from "./FootnoteList.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
+import { useOutline } from "./useOutline.js";
 import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
@@ -111,6 +112,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const [footnoteAt, setFootnoteAt] = useState<number | null>(null);
   /** 고치고 있는 수식의 위치 */
   const [mathAt, setMathAt] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const editor = useEditor({
     extensions: editorExtensions({
@@ -167,6 +169,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       scheduler.dispose();
     };
   }, [scheduler]);
+
+  useOutline(editor, scrollRef);
 
   // 트리가 바뀌면(노트를 지우거나 되살리면) 깨진 링크 표시를 다시 계산한다
   useEffect(() => useTreeStore.subscribe((state, previous) => state.index !== previous.index && refreshNoteLinks(editor)), [editor]);
@@ -266,7 +270,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
-      <div className="editor-scroll">
+      <div className="editor-scroll" ref={scrollRef}>
         <article className="note-sheet">
           <Breadcrumb trail={trail} />
           <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
