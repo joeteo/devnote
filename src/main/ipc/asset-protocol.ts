@@ -11,7 +11,7 @@ const SERVED_FILES = new Set<string>([COMPOSITE_FILE, ORIGINAL_FILE]);
 /** app ready 전에 불러야 한다. fetch·canvas 에서 쓸 수 있는 안전한 주소로 등록한다. */
 export function registerAssetScheme(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: ASSET_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    { scheme: ASSET_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   ]);
 }
 
@@ -19,14 +19,19 @@ const notFound = (): Response => new Response(null, { status: 404 });
 
 /** `devnote-asset://<이미지 ID>/<파일>` 을 Vault 의 이미지 폴더에서 읽어 준다. 그 밖의 경로는 거부한다. */
 export function serveAssets(layout: VaultLayout): () => void {
-  protocol.handle(ASSET_SCHEME, (request) => {
+  protocol.handle(ASSET_SCHEME, async (request) => {
     const url = new URL(request.url);
     const imageId = url.hostname;
     const fileName = url.pathname.slice(1);
     if (!IMAGE_ID_PATTERN.test(imageId) || !SERVED_FILES.has(fileName)) return notFound();
     const path = assetFile(layout, imageId as ImageId, fileName as typeof COMPOSITE_FILE);
     if (!existsSync(toLongPath(path))) return notFound();
-    return net.fetch(pathToFileURL(path).href);
+    const response = await net.fetch(pathToFileURL(path).href);
+    // 편집기가 원본을 캔버스에 그리려면 CORS 가 열려 있어야 한다. 편집하면 바뀌므로 캐시하지 않는다.
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "content-type": "image/png", "access-control-allow-origin": "*", "cache-control": "no-cache" },
+    });
   });
   return () => protocol.unhandle(ASSET_SCHEME);
 }

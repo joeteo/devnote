@@ -1,4 +1,7 @@
 import { ipcMain, type BrowserWindow } from "electron";
+import type { Scene } from "@shared/scene/index.js";
+import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
+import type { ImageId } from "@shared/vault-model/index.js";
 import {
   VAULT_CHANNEL,
   VAULT_EVENT,
@@ -22,6 +25,12 @@ import type {
   TreeEntry,
   VaultSession,
 } from "@main/vault/index.js";
+
+/** renderer 가 보낸 이미지 ID. 형식이 틀리면 경로로 쓰기 전에 거부한다. */
+function imageIdOf(value: string): ImageId {
+  if (!IMAGE_ID_PATTERN.test(value)) throw new Error(`이미지 ID 가 아니다: ${value}`);
+  return value as ImageId;
+}
 
 function toNoteSummary(record: NoteRecord): NoteSummary {
   return {
@@ -177,6 +186,16 @@ export function registerVaultBridge(
     const { imageId, width, height } = await vault.importImage(png);
     return { imageId, width, height };
   });
+
+  handle(
+    VAULT_CHANNEL.beginImageEdit,
+    (imageId: string, note: { readonly categoryPath: string; readonly fileName: string }, referencesInNote: number) =>
+      vault.beginImageEdit(imageIdOf(imageId), note, referencesInNote),
+  );
+
+  handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array) =>
+    vault.saveImageEdit(imageIdOf(imageId), scene, compositePng),
+  );
 
   const unsubscribe = vault.onExternalChange((changes) => {
     windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);

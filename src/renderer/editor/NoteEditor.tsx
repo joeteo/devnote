@@ -37,6 +37,8 @@ import type { ImportedImage } from "./figure.js";
 import { toPngBytes } from "./image-file.js";
 import { ImageHoverActions, type FigureTarget } from "./ImageHoverActions.js";
 import { ImageViewer } from "./ImageViewer.js";
+import { ImageEditor } from "../image-editor/ImageEditor.js";
+import { useImageEditing } from "./useImageEditing.js";
 import "./editor.css";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
@@ -122,6 +124,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const sheetRef = useRef<HTMLElement>(null);
   /** 확대 뷰로 보고 있는 이미지 */
   const [viewing, setViewing] = useState<FigureTarget | null>(null);
+  /** 편집기 확장이 더블클릭에서 부른다. 편집기가 생긴 뒤에 채운다. */
+  const editImageRef = useRef<(pos: number) => void>(() => undefined);
 
   const editor = useEditor({
     extensions: editorExtensions({
@@ -132,6 +136,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       editMath: setMathAt,
       copyMarkdown,
       importImage: importImageFile,
+      editImage: (pos) => editImageRef.current(pos),
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
@@ -182,6 +187,12 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   }, [scheduler]);
 
   useOutline(editor, scrollRef);
+
+  const imageEditing = useImageEditing(editor, noteId);
+  editImageRef.current = (pos) => {
+    setViewing(null);
+    void imageEditing.begin(pos);
+  };
 
   // 트리가 바뀌면(노트를 지우거나 되살리면) 깨진 링크 표시를 다시 계산한다
   useEffect(() => useTreeStore.subscribe((state, previous) => state.index !== previous.index && refreshNoteLinks(editor)), [editor]);
@@ -283,7 +294,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       )}
       <div className="editor-scroll" ref={scrollRef}>
         <article className="note-sheet" ref={sheetRef}>
-          <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} />
+          <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <Breadcrumb trail={trail} />
           <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
           <EditorContent
@@ -306,7 +317,18 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
       )}
-      {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} />}
+      {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} onEdit={(pos) => editImageRef.current(pos)} />}
+      {imageEditing.session !== null && (
+        <ImageEditor
+          key={imageEditing.session.imageId}
+          imageId={imageEditing.session.imageId}
+          caption={imageEditing.session.caption}
+          scene={imageEditing.session.scene}
+          onSave={imageEditing.save}
+          onClose={imageEditing.close}
+          onError={reportError}
+        />
+      )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
   );

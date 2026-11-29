@@ -1,6 +1,16 @@
 import { relative, sep } from "node:path";
 import { NOTES_FOLDER, joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
-import { COMPOSITE_FILE, importImage as importImageFiles, type ImportedImage } from "./asset-store.js";
+import {
+  COMPOSITE_FILE,
+  countImageReferences,
+  duplicateImage,
+  importImage as importImageFiles,
+  readScene,
+  writeImageEdit,
+  type ImportedImage,
+} from "./asset-store.js";
+import { parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import type { ImageId } from "@shared/vault-model/index.js";
 import { ensureVaultStructure, type VaultConfig } from "./config.js";
 import {
   ensureCategory,
@@ -103,6 +113,17 @@ export interface VaultSession {
 
   /** PNG 를 새 이미지 폴더에 넣는다. */
   importImage(png: Uint8Array, author?: ChangeAuthor): Promise<ImportedImage>;
+  /**
+   * 이미지 편집을 시작한다. 이 노트 안(referencesInNote)과 다른 노트를 합쳐 이 이미지를 가리키는 블록이
+   * 둘 이상이면 폴더를 새 ID 로 복사해 그 사본을 편집한다. 표시는 이미지마다 따로다.
+   */
+  beginImageEdit(
+    imageId: ImageId,
+    note: { readonly categoryPath: string; readonly fileName: string },
+    referencesInNote: number,
+  ): Promise<{ readonly imageId: ImageId; readonly scene: Scene }>;
+  /** 편집 결과를 쓴다. 장면이 형식에 맞지 않으면 거부한다. */
+  saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, author?: ChangeAuthor): Promise<void>;
 
   commits(limit?: number): Promise<readonly CommitRecord[]>;
   /** 등록을 해제하는 함수를 돌려준다. */
@@ -273,6 +294,22 @@ export async function openVault(
       const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
       record("이미지 추가", author, tracked.map((path) => vaultPathOf(layout, path)));
       return imported;
+    },
+
+    async beginImageEdit(imageId, note, referencesInNote) {
+      const others = await countImageReferences(layout, imageId, noteFile(layout, note.categoryPath, note.fileName));
+      if (referencesInNote + others <= 1) return { imageId, scene: await readScene(layout, imageId) };
+      const copy = await duplicateImage(layout, imageId);
+      const tracked = copy.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
+      record("이미지 복사", "user", tracked.map((path) => vaultPathOf(layout, path)));
+      return { imageId: copy.imageId, scene: await readScene(layout, copy.imageId) };
+    },
+
+    async saveImageEdit(imageId, scene, compositePng, author = "user") {
+      const checked = parseScene(serializeScene(scene));
+      if (!checked.ok) throw new Error(`장면이 형식에 맞지 않는다: ${checked.reason}`);
+      const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng);
+      if (sceneFile !== undefined) record("이미지 편집", author, [vaultPathOf(layout, sceneFile)]);
     },
 
     commits: (limit) => listCommits(layout, limit),

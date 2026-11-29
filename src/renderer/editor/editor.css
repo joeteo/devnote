@@ -1576,6 +1576,29 @@ mark {
   cursor: pointer;
 }
 
+.image-viewer-edit {
+  position: fixed;
+  top: calc(env(titlebar-area-height, 38px) + 12px);
+  right: 60px;
+  z-index: 51;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.image-viewer-edit:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .image-viewer-close:hover {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;

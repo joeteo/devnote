@@ -142,6 +142,8 @@ export interface EditorExtensionOptions {
   readonly editMath?: (pos: number) => void;
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage?: ImportImage;
+  /** 이미지를 더블클릭하면 편집을 연다. 화면이 있는 편집기만 넘긴다. */
+  readonly editImage?: (pos: number) => void;
   /** Ctrl+Shift+C 결과를 받는다. 화면이 있는 편집기만 넘긴다. */
   readonly copyMarkdown?: (result: MarkdownResult) => void;
 }
@@ -292,7 +294,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     StoredLink,
-    Figure.configure({ importImage: options.importImage ?? null }),
+    Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),
     Footnote.configure({ onEdit: options.editFootnote ?? null }),
     MathInline.configure({ onEdit: options.editMath ?? null }),
     MathBlock.configure({ onEdit: options.editMath ?? null }),

@@ -42,7 +42,11 @@ export { moveToTrash } from "./trash.js";
 
 export {
   assetFile,
+  countImageReferences,
+  duplicateImage,
   importImage,
+  readScene,
+  writeImageEdit,
   pngSize,
   COMPOSITE_FILE,
   ORIGINAL_FILE,

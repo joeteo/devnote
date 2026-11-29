@@ -1,0 +1,323 @@
+/* 이미지 편집 화면. 캡처가 돋보이게 늘 어두운 바탕이다. 앱 상단 바는 가리지 않는다 */
+.image-editor {
+  --image-bg: #1b1c20;
+  --image-bar: #22242a;
+  --image-line: #2e3036;
+  --image-control: #2b2e35;
+  --image-control-line: #3a3d45;
+  --image-text: #f4f4f5;
+  --image-soft: #a1a4ac;
+  --image-faint: #70737b;
+
+  position: fixed;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--image-bg);
+  color: var(--image-text);
+  font-size: 13px;
+  outline: none;
+}
+
+.image-editor kbd {
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  color: var(--image-soft);
+}
+
+.image-editor-bar {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--image-line);
+  background: var(--image-bar);
+}
+
+.image-editor-back {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 6px;
+  background: var(--image-control);
+  color: #e4e4e7;
+  font: inherit;
+  cursor: pointer;
+}
+
+.image-editor-back:hover {
+  background: #33363e;
+}
+
+.image-editor-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.image-editor-title > span:first-child {
+  font-weight: 600;
+}
+
+.image-editor-caption {
+  margin-left: 8px;
+  color: #8b8e96;
+  font-size: 12.5px;
+}
+
+.image-editor-size {
+  color: #8b8e96;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.image-editor-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--image-control-line);
+  border-radius: 6px;
+  background: var(--image-control);
+  color: #d4d4d8;
+  cursor: pointer;
+}
+
+.image-editor-icon:disabled {
+  color: #5a5d65;
+  cursor: default;
+}
+
+.image-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* 도구 막대 */
+.image-tool-rail {
+  flex: 0 0 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  border-right: 1px solid var(--image-line);
+  background: var(--image-bar);
+}
+
+.image-tool-rail button {
+  position: relative;
+  width: 44px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--image-soft);
+  cursor: pointer;
+}
+
+.image-tool-rail button:hover {
+  background: #2b2e35;
+}
+
+.image-tool-rail button[aria-pressed="true"] {
+  background: var(--image-control-line);
+  color: #ffffff;
+}
+
+.image-tool-key {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-family: var(--font-code);
+  font-size: 8.5px;
+  color: var(--image-faint);
+}
+
+.image-tool-rail button[aria-pressed="true"] .image-tool-key {
+  color: #d4d4d8;
+}
+
+.image-tool-gap {
+  width: 26px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--image-line);
+}
+
+/* 캔버스 */
+.image-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 40%, #202227 0, #17181c 70%);
+}
+
+.image-stage-frame {
+  position: relative;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.image-stage-frame canvas {
+  display: block;
+}
+
+.image-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.image-overlay.tool-select {
+  cursor: default;
+}
+
+.image-selection rect {
+  fill: none;
+  stroke: #4c8dff;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.image-selection .image-handle {
+  fill: #ffffff;
+  stroke: #4c8dff;
+  stroke-dasharray: none;
+  cursor: nwse-resize;
+}
+
+/* 도구 설정 */
+.image-tool-panel {
+  flex: 0 0 260px;
+  overflow-y: auto;
+  padding: 16px;
+  border-left: 1px solid var(--image-line);
+  background: var(--image-bar);
+}
+
+.image-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.image-panel-title h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.image-tool-panel section {
+  margin-bottom: 18px;
+}
+
+.image-panel-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--image-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.image-panel-hint {
+  margin: 6px 0 0;
+  color: var(--image-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.image-palette {
+  display: grid;
+  grid-template-columns: repeat(8, 22px);
+  gap: 6px;
+}
+
+.image-palette button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.image-palette button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--image-bar), 0 0 0 4px #e4e4e7;
+}
+
+.image-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--image-bg);
+}
+
+.image-segmented button {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--image-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.image-segmented button[aria-checked="true"] {
+  background: var(--image-control-line);
+  color: #ffffff;
+}
+
+.image-level-preview {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: var(--image-bg);
+}
+
+.image-tool-panel input[type="range"] {
+  width: 100%;
+  accent-color: #e4e4e7;
+}
+
+.image-panel-keys dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.image-panel-keys dt {
+  font-family: var(--font-code);
+  font-size: 11px;
+  color: #d4d4d8;
+}
+
+.image-panel-keys dd {
+  margin: 0;
+  color: var(--image-soft);
+}

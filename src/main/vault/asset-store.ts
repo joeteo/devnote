@@ -1,8 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { emptyScene, serializeScene } from "@shared/scene/index.js";
+import { emptyScene, parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
 import { createImageId, type ImageId } from "@shared/vault-model/index.js";
 import { assetDirectory, type VaultLayout } from "./layout.js";
+import { renameWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
 
 export const ORIGINAL_FILE = "original.png";
@@ -69,4 +70,57 @@ export async function importImage(layout: VaultLayout, png: Uint8Array): Promise
   await writeFile(toLongPath(files[1]), serializeScene(emptyScene(size.width, size.height)), "utf8");
   await writeFile(toLongPath(files[2]), png);
   return { imageId, ...size, files };
+}
+
+/** 장면을 읽는다. 파일이 깨졌으면 이유와 함께 거부한다. */
+export async function readScene(layout: VaultLayout, imageId: ImageId): Promise<Scene> {
+  const parsed = parseScene(await readFile(toLongPath(assetFile(layout, imageId, SCENE_FILE)), "utf8"));
+  if (!parsed.ok) throw new Error(`scene.json 을 읽을 수 없다: ${parsed.reason}`);
+  return parsed.scene;
+}
+
+/** 편집 결과를 쓴다. 합성 결과는 renderer 가 장면대로 그린 PNG 다. */
+export async function writeImageEdit(
+  layout: VaultLayout,
+  imageId: ImageId,
+  scene: Scene,
+  compositePng: Uint8Array,
+): Promise<readonly string[]> {
+  const sceneFile = assetFile(layout, imageId, SCENE_FILE);
+  const compositeFile = assetFile(layout, imageId, COMPOSITE_FILE);
+  // 임시 파일에 쓰고 바꿔 끼운다. 쓰는 도중에 읽는 쪽(다른 프로그램, MCP)이 빈 파일을 보지 않는다.
+  await writeAtomically(sceneFile, serializeScene(scene));
+  await writeAtomically(compositeFile, compositePng);
+  return [sceneFile, compositeFile];
+}
+
+async function writeAtomically(path: string, content: string | Uint8Array): Promise<void> {
+  const temporary = `${path}.tmp`;
+  await writeFile(toLongPath(temporary), content);
+  await renameWithRetry(temporary, path);
+}
+
+/** 이미지 폴더를 새 ID 로 복사한다. 같은 이미지를 가리키는 블록 하나를 떼어 낼 때 쓴다. */
+export async function duplicateImage(layout: VaultLayout, imageId: ImageId): Promise<ImportedImage> {
+  const scene = await readScene(layout, imageId);
+  const copyId = await claimImageDirectory(layout);
+  const names = [ORIGINAL_FILE, SCENE_FILE, COMPOSITE_FILE] as const;
+  for (const name of names) await cp(toLongPath(assetFile(layout, imageId, name)), toLongPath(assetFile(layout, copyId, name)));
+  const files = names.map((name) => assetFile(layout, copyId, name));
+  return { imageId: copyId, width: scene.base.w, height: scene.base.h, files };
+}
+
+/** notes/ 아래 노트 파일들에서 이 이미지를 가리키는 블록 수. except 로 준 노트 파일은 세지 않는다. */
+export async function countImageReferences(layout: VaultLayout, imageId: ImageId, except: string | null): Promise<number> {
+  const needle = `data-img="${imageId}"`;
+  let count = 0;
+  const walk = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(toLongPath(directory), { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (entry.name.endsWith(".html") && path !== except) count += (await readFile(toLongPath(path), "utf8")).split(needle).length - 1;
+    }
+  };
+  await walk(layout.notes);
+  return count;
 }

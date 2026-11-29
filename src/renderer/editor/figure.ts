@@ -2,7 +2,7 @@ import { Node, type Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { assetUrl } from "@shared/ipc/contract.js";
+import { compositeUrl, onImageVersion } from "./asset-versions.js";
 import { isImageFile } from "./image-file.js";
 
 /** 새 이미지 폴더에 넣은 결과. 실패하면 null(알림은 넘긴 쪽이 띄운다). */
@@ -17,6 +17,8 @@ export type ImportImage = (file: File) => Promise<ImportedImage | null>;
 export interface FigureOptions {
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage: ImportImage | null;
+  /** 더블클릭하면 이미지 편집을 연다. 화면이 있는 편집기만 넘긴다. */
+  readonly onEdit: ((pos: number) => void) | null;
 }
 
 declare module "@tiptap/core" {
@@ -78,7 +80,7 @@ function pastedImages(data: DataTransfer | null): File[] {
 
 function setImageSource(image: HTMLImageElement, node: ProseMirrorNode): void {
   const imageId = node.attrs["imageId"] as string;
-  const source = assetUrl(imageId, "composite.png");
+  const source = compositeUrl(imageId);
   if (image.getAttribute("src") !== source) image.src = source;
   image.width = node.attrs["width"] as number;
   image.height = node.attrs["height"] as number;
@@ -98,7 +100,7 @@ export const Figure = Node.create<FigureOptions>({
   defining: true,
 
   addOptions() {
-    return { importImage: null };
+    return { importImage: null, onEdit: null };
   },
 
   addAttributes() {
@@ -134,7 +136,7 @@ export const Figure = Node.create<FigureOptions>({
     const size = Object.fromEntries(
       (["width", "height"] as const).flatMap((name) => (node.attrs[name] === null ? [] : [[name, String(node.attrs[name])]])),
     );
-    return ["figure", HTMLAttributes, ["img", { src: assetUrl(node.attrs["imageId"] as string, "composite.png"), ...size }], ["figcaption", 0]];
+    return ["figure", HTMLAttributes, ["img", { src: compositeUrl(node.attrs["imageId"] as string), ...size }], ["figcaption", 0]];
   },
 
   addNodeView() {
@@ -153,9 +155,14 @@ export const Figure = Node.create<FigureOptions>({
         dom.classList.toggle("has-caption", node.content.size > 0);
       };
       refresh();
+      // 편집해 합성 결과가 바뀌면 다시 읽는다
+      const stopWatching = onImageVersion((imageId) => {
+        if (imageId === node.attrs["imageId"]) setImageSource(image, node);
+      });
       return {
         dom,
         contentDOM: caption,
+        destroy: stopWatching,
         update: (next) => {
           if (next.type !== node.type) return false;
           node = next;
@@ -213,6 +220,7 @@ export const Figure = Node.create<FigureOptions>({
 
   addProseMirrorPlugins() {
     const importImage = this.options.importImage;
+    const onEdit = this.options.onEdit;
     const editor = this.editor;
     const name = this.name;
     return [
@@ -240,6 +248,11 @@ export const Figure = Node.create<FigureOptions>({
             return true;
           },
           // 이미지를 누르면 블록을 고른다. 캡션 안을 누르면 글 커서.
+          handleDoubleClickOn: (_view, _pos, node, nodePos, event) => {
+            if (onEdit === null || node.type.name !== name || !(event.target instanceof HTMLImageElement)) return false;
+            onEdit(nodePos);
+            return true;
+          },
           handleClickOn: (view, _pos, node, nodePos, event) => {
             if (node.type.name !== name || !(event.target instanceof HTMLImageElement)) return false;
             view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));

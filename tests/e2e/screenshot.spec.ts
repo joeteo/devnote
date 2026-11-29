@@ -168,3 +168,34 @@ test("이미지 화면", async ({ page }) => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: process.env["SHOTS"] + "/image-viewer.png" });
 });
+
+test("이미지 편집 화면", async ({ page }) => {
+  await seed(page, "await v.createNote('', '편집 화면');");
+  await openNote(page, "편집 화면");
+  await editorBody(page).click();
+  await pasteImage(page, 1200, 700);
+  await editorBody(page).locator("figure img").dblclick();
+  const overlay = page.locator(".image-overlay");
+  await overlay.waitFor();
+  const box = await overlay.boundingBox();
+  if (box === null) throw new Error("캔버스 없음");
+  const drag = async (from: [number, number], to: [number, number]): Promise<void> => {
+    await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag([0.1, 0.1], [0.4, 0.3]);
+  await page.keyboard.press("h");
+  await drag([0.1, 0.45], [0.6, 0.52]);
+  await page.keyboard.press("a");
+  await drag([0.8, 0.8], [0.45, 0.35]);
+  await page.keyboard.press("m");
+  await drag([0.65, 0.1], [0.9, 0.25]);
+  await page.keyboard.press("o");
+  await page.keyboard.press("8");
+  await drag([0.15, 0.65], [0.35, 0.9]);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/image-editor.png" });
+  await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeVisible();
+});

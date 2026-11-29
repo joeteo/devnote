@@ -1,4 +1,5 @@
 import type { Violation } from "../schema/index.js";
+import type { Scene } from "../scene/index.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -19,6 +20,8 @@ export const VAULT_CHANNEL = {
   trashCategory: "vault:trash-category",
   commits: "vault:commits",
   importImage: "vault:import-image",
+  beginImageEdit: "vault:begin-image-edit",
+  saveImageEdit: "vault:save-image-edit",
   info: "vault:info",
 } as const;
 
@@ -184,6 +187,16 @@ export interface DevNoteApi {
     commits(limit?: number): Promise<readonly CommitSummary[]>;
     /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
     importImage(png: Uint8Array): Promise<ImportImageReply>;
+    /**
+     * 이미지 편집을 시작한다. 같은 이미지를 가리키는 블록이 따로 있으면 사본의 ID 를 돌려준다.
+     * referencesInNote 는 지금 편집기 문서 안에서 이 이미지를 가리키는 블록 수다(저장 전일 수 있다).
+     */
+    beginImageEdit(
+      imageId: string,
+      note: { readonly categoryPath: string; readonly fileName: string },
+      referencesInNote: number,
+    ): Promise<{ readonly imageId: string; readonly scene: Scene }>;
+    saveImageEdit(imageId: string, scene: Scene, compositePng: Uint8Array): Promise<void>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
   };

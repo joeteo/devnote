@@ -1,8 +1,10 @@
 import type { Editor } from "@tiptap/core";
-import { Maximize2 } from "lucide-react";
+import { Maximize2, PenLine } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 
 export interface FigureTarget {
+  /** 이미지 블록의 위치 */
+  readonly pos: number;
   readonly imageId: string;
   readonly caption: string;
 }
@@ -18,10 +20,12 @@ function spotOf(editor: Editor, sheet: HTMLElement, figure: HTMLElement): Spot |
   const image = figure.querySelector("img");
   const imageId = figure.getAttribute("data-img");
   if (image === null || imageId === null) return null;
-  const node = editor.state.doc.nodeAt(editor.view.posAtDOM(figure, 0) - 1);
+  const pos = editor.view.posAtDOM(figure, 0) - 1;
+  const node = editor.state.doc.nodeAt(pos);
   const imageRect = image.getBoundingClientRect();
   const sheetRect = sheet.getBoundingClientRect();
   return {
+    pos,
     imageId,
     caption: node?.type.name === "figure" ? node.textContent : "",
     top: imageRect.top - sheetRect.top,
@@ -34,10 +38,12 @@ export function ImageHoverActions({
   editor,
   sheetRef,
   onZoom,
+  onEdit,
 }: {
   readonly editor: Editor;
   readonly sheetRef: RefObject<HTMLElement | null>;
   readonly onZoom: (target: FigureTarget) => void;
+  readonly onEdit: (pos: number) => void;
 }) {
   const [spot, setSpot] = useState<Spot | null>(null);
 
@@ -73,6 +79,18 @@ export function ImageHoverActions({
         }}
       >
         <Maximize2 size={15} aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label="편집"
+        title="편집 (더블클릭)"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          onEdit(spot.pos);
+          setSpot(null);
+        }}
+      >
+        <PenLine size={15} aria-hidden />
       </button>
     </div>
   );

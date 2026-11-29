@@ -17,6 +17,10 @@ let disposeAssets: (() => void) | null = null;
 
 registerAssetScheme();
 
+// 시험마다 깨끗한 프로필(도구 설정 같은 localStorage)로 띄운다. app ready 전에 정해야 한다.
+const userDataOverride = process.env["DEVNOTE_USER_DATA"];
+if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
+
 /**
  * M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다.
  * 개발 중에는 DEVNOTE_VAULT 로 시험용 Vault 를 가리킨다.
