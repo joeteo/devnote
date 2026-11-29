@@ -1,9 +1,12 @@
-import { Extension, type Extensions } from "@tiptap/core";
+import { Extension, textblockTypeInputRule, type Extensions } from "@tiptap/core";
+import Blockquote from "@tiptap/extension-blockquote";
 import Bold from "@tiptap/extension-bold";
 import Code from "@tiptap/extension-code";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
+import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import { SlashCommand } from "./slash-command.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
@@ -112,6 +115,8 @@ const NamedHighlight = Highlight.extend({
 
 export interface EditorExtensionOptions {
   readonly placeholder?: string;
+  /** `/` 블록 메뉴. 화면이 있는 편집기에서만 켠다. */
+  readonly slashMenu?: boolean;
 }
 
 export type BlockAlignment = "center" | "right";
@@ -166,6 +171,16 @@ const BlockAlign = Extension.create({
 
 /** 단축키를 보이는 이름에 맞춘다. 제목 1(h2) = Ctrl+Alt+1. 본문은 Paragraph 기본값 Ctrl+Alt+0. */
 const BlogHeading = Heading.extend({
+  /** 마크다운처럼 `# ` 가 가장 큰 제목이다. `#` 하나 = 제목 1(h2), 둘 = 제목 2(h3), 셋 = 제목 3(h4). */
+  addInputRules() {
+    return [1, 2, 3].map((hashes) =>
+      textblockTypeInputRule({
+        find: new RegExp(`^(#{${hashes}})\\s$`),
+        type: this.type,
+        getAttributes: { level: hashes + 1 },
+      }),
+    );
+  },
   addKeyboardShortcuts() {
     return Object.fromEntries(
       BLOCK_STYLES.flatMap((style, index) =>
@@ -189,6 +204,8 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Underline,
     Strike,
     Code,
+    Blockquote,
+    HorizontalRule,
     NamedHighlight,
     TextStyle,
     TextFormat,
@@ -206,5 +223,6 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Dropcursor,
     Gapcursor,
     Placeholder.configure({ placeholder: options.placeholder ?? "" }),
+    ...(options.slashMenu === true ? [SlashCommand] : []),
   ];
 }

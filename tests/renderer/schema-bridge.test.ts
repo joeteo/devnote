@@ -37,6 +37,8 @@ const CASES: Record<string, string> = {
   "줄바꿈": "<p>첫 줄<br>둘째 줄</p>",
   "정렬": '<h2 data-align="center">가운데 제목</h2><p data-align="right">오른쪽</p><p>왼쪽</p>',
   "인라인 코드": "<p>먼저 <code>wsl --install</code> 을 실행합니다</p>",
+  "인용": "<blockquote><p>첫 문단</p><p>둘째 문단</p></blockquote>",
+  "구분선": "<p>위</p><hr><p>아래</p>",
 };
 
 describe("저장 형식 왕복", () => {

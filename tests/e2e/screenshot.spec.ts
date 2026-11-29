@@ -15,5 +15,15 @@ test("편집기 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/editor.png" });
   await page.getByRole("button", { name: "정렬" }).click();
   await page.screenshot({ path: process.env["SHOTS"] + "/align.png", clip: { x: 260, y: 30, width: 950, height: 200 } });
+  await page.keyboard.press("Escape");
+  await page.locator(".note-body .ProseMirror").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("> 인용한 문장입니다");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/slash.png", clip: { x: 260, y: 30, width: 950, height: 600 } });
   expect(1).toBe(1);
 });

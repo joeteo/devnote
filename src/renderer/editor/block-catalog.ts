@@ -1,0 +1,49 @@
+import type { ChainedCommands } from "@tiptap/core";
+import type { LucideIcon } from "lucide-react";
+import { Minus, Quote } from "lucide-react";
+
+/**
+ * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
+ * 블록을 새로 만들면 여기에 한 줄 더한다.
+ */
+export interface BlockCatalogItem {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  /** 거를 때 이름 말고도 맞춰 볼 낱말. 영어 이름과 마크다운 문법을 넣는다. */
+  readonly keywords: readonly string[];
+  /** 메뉴 없이 넣는 방법. 오른쪽에 작게 보인다. */
+  readonly hint?: string;
+  readonly icon: LucideIcon;
+  readonly insert: (chain: ChainedCommands) => void;
+}
+
+export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
+  {
+    id: "quote",
+    name: "인용",
+    description: "다른 글이나 출처를 옮겨 적습니다",
+    keywords: ["quote", "blockquote", "인용구"],
+    hint: ">",
+    icon: Quote,
+    insert: (chain) => chain.setBlockquote().run(),
+  },
+  {
+    id: "divider",
+    name: "구분선",
+    description: "가로줄로 단락을 나눕니다",
+    keywords: ["divider", "hr", "line", "선", "가로줄"],
+    hint: "---",
+    icon: Minus,
+    insert: (chain) => chain.setHorizontalRule().run(),
+  },
+];
+
+/** 이름·설명·낱말 중 하나라도 검색어를 품으면 남긴다. 대소문자와 앞뒤 공백은 무시한다. */
+export function filterCatalog(items: readonly BlockCatalogItem[], query: string): readonly BlockCatalogItem[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return items;
+  return items.filter((item) =>
+    [item.name, item.description, ...item.keywords].some((text) => text.toLowerCase().includes(needle)),
+  );
+}

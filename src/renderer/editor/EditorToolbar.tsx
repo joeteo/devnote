@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, List, ListChecks, ListOrdered } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, List, ListChecks, ListOrdered, Plus } from "lucide-react";
+import { openBlockMenu } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
 import {
@@ -290,6 +291,18 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
       <ToolbarButton label="체크박스 목록" shortcut="Ctrl+Shift+9" active={state.taskList} onRun={() => chain().toggleTaskList().run()}>
         <ListChecks size={15} aria-hidden />
       </ToolbarButton>
+      <Divider />
+
+      <button
+        type="button"
+        className="toolbar-insert"
+        title="블록 삽입 (/)"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => openBlockMenu(editor)}
+      >
+        <Plus size={14} aria-hidden />
+        삽입
+      </button>
     </div>
   );
 }
