@@ -541,3 +541,109 @@ mark {
 .note-body hr.ProseMirror-selectednode {
   border-top-color: var(--text-soft);
 }
+
+/* 코드블록: 라이트·다크 모두 어두운 바탕(one-dark-pro). 머리줄은 마우스를 올리거나 커서가 있을 때 진해진다 */
+.note-body .code-block {
+  margin: 1em 0;
+  border-radius: 6px;
+  background: #282c34;
+  color: #abb2bf;
+  overflow: hidden;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 6px 0 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  user-select: none;
+}
+
+.code-block-header button {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8b929e;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.code-block-header button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d7dae0;
+}
+
+.code-block-copy {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.code-block:hover .code-block-copy,
+.code-block-copy:focus-visible {
+  opacity: 1;
+}
+
+.code-block-picker {
+  position: relative;
+}
+
+.code-block-languages {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  z-index: 20;
+  width: 168px;
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.code-block-languages button {
+  height: 26px;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.code-block-languages button:hover,
+.code-block-languages button.active {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.code-block-languages button.active {
+  font-weight: 600;
+}
+
+.note-body .code-block pre {
+  margin: 0;
+  padding: 10px 14px 12px;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 4;
+}
+
+.note-body .code-block pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre;
+}

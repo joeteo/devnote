@@ -10,7 +10,7 @@ test.describe("블록 삽입", () => {
 
     const menu = page.getByRole("listbox", { name: "블록 삽입" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("option")).toHaveCount(2);
+    await expect(menu.getByRole("option")).toHaveCount(3);
     await page.keyboard.type("구분");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");
@@ -63,5 +63,54 @@ test.describe("입력 편의", () => {
     await expect(editorBody(page).locator("h3")).toHaveText("중간 제목");
     await expect(editorBody(page).locator("blockquote")).toHaveText("인용문");
     await expect(editorBody(page).locator("hr")).toHaveCount(1);
+  });
+});
+
+test.describe("코드블록", () => {
+  test("```c 로 만들고, 색이 입혀지고, data-lang 으로 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '코드');");
+    await openNote(page, "코드");
+    await editorBody(page).click();
+    await page.keyboard.type("```c ");
+    await page.keyboard.type("int main(void)");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("return 0;");
+
+    const block = editorBody(page).locator(".code-block");
+    await expect(block.getByRole("button", { name: "코드 언어" })).toHaveText("C");
+    await expect(block.locator("code span[style*='color']").first()).toBeVisible();
+    await expect.poll(() => readText(noteFile(vault, "코드.html")), { timeout: 6000 }).toContain(
+      '<pre><code data-lang="c">int main(void)\nreturn 0;</code></pre>',
+    );
+  });
+
+  test("언어를 바꾸고 복사 버튼으로 코드를 복사한다", async ({ app, page, vault }) => {
+    await seed(page, "await v.createNote('', '언어');");
+    await openNote(page, "언어");
+    await editorBody(page).click();
+    await page.keyboard.type("/코드");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("print('hi')");
+
+    const block = editorBody(page).locator(".code-block");
+    await block.getByRole("button", { name: "코드 언어" }).click();
+    await page.getByRole("option", { name: "Python" }).click();
+    await expect(block.getByRole("button", { name: "코드 언어" })).toHaveText("Python");
+    await expect.poll(() => readText(noteFile(vault, "언어.html")), { timeout: 6000 }).toContain('data-lang="python"');
+
+    await block.hover();
+    await block.getByRole("button", { name: "코드 복사" }).click();
+    await expect(block.getByRole("button", { name: "코드 복사" })).toHaveText("복사됨");
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("print('hi')");
+  });
+
+  test("코드블록 안에서 Tab 은 4칸 들여쓴다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '탭');");
+    await openNote(page, "탭");
+    await editorBody(page).click();
+    await page.keyboard.type("``` ");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("x");
+    await expect(editorBody(page).locator(".code-block code")).toHaveText("    x");
   });
 });

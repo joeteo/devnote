@@ -39,6 +39,8 @@ const CASES: Record<string, string> = {
   "인라인 코드": "<p>먼저 <code>wsl --install</code> 을 실행합니다</p>",
   "인용": "<blockquote><p>첫 문단</p><p>둘째 문단</p></blockquote>",
   "구분선": "<p>위</p><hr><p>아래</p>",
+  "코드블록": '<pre><code data-lang="c">int main(void)\n{\n    return a &lt; b;\n}</code></pre><pre><code data-lang="text">plain</code></pre>',
+  "목록에 없는 언어는 그대로": '<pre><code data-lang="zig">const x = 1;</code></pre>',
 };
 
 describe("저장 형식 왕복", () => {

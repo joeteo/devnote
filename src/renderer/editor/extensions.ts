@@ -2,10 +2,15 @@ import { Extension, textblockTypeInputRule, type Extensions } from "@tiptap/core
 import Blockquote from "@tiptap/extension-blockquote";
 import Bold from "@tiptap/extension-bold";
 import Code from "@tiptap/extension-code";
+import CodeBlock from "@tiptap/extension-code-block";
+import { ReactNodeViewRenderer } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import { CodeBlockView } from "./CodeBlockView.js";
+import { CodeHighlight } from "./code-highlight.js";
+import { PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
 import { SlashCommand } from "./slash-command.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
@@ -115,8 +120,8 @@ const NamedHighlight = Highlight.extend({
 
 export interface EditorExtensionOptions {
   readonly placeholder?: string;
-  /** `/` 블록 메뉴. 화면이 있는 편집기에서만 켠다. */
-  readonly slashMenu?: boolean;
+  /** 화면이 있는 편집기에서만 켜는 것: `/` 블록 메뉴, 코드블록 머리줄, 코드 색. */
+  readonly interactive?: boolean;
 }
 
 export type BlockAlignment = "center" | "right";
@@ -166,6 +171,37 @@ const BlockAlign = Extension.create({
       "Mod-Shift-e": () => this.editor.commands.setBlockAlign("center"),
       "Mod-Shift-r": () => this.editor.commands.setBlockAlign("right"),
     };
+  },
+});
+
+/**
+ * 코드블록. 저장 형식 `<pre><code data-lang="c">` 를 그대로 읽고 쓴다.
+ * 언어 이름은 흔한 다른 이름(js, sh)을 목록 이름으로 바꾸고, 모르는 이름은 그대로 둔다.
+ */
+const StoredCodeBlock = CodeBlock.extend({
+  addAttributes() {
+    return {
+      language: {
+        default: PLAIN_TEXT,
+        parseHTML: (element) => resolveCodeLanguage(element.querySelector("code")?.getAttribute("data-lang")),
+        rendered: false,
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "pre", preserveWhitespace: "full" }];
+  },
+  renderHTML({ node }) {
+    return ["pre", ["code", { "data-lang": (node.attrs["language"] as string | null) ?? PLAIN_TEXT }, 0]];
+  },
+  addInputRules() {
+    return [
+      textblockTypeInputRule({
+        find: /^```([A-Za-z0-9+#.-]*)[\s\n]$/,
+        type: this.type,
+        getAttributes: (match) => ({ language: resolveCodeLanguage(match[1]) }),
+      }),
+    ];
   },
 });
 
@@ -223,6 +259,10 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Dropcursor,
     Gapcursor,
     Placeholder.configure({ placeholder: options.placeholder ?? "" }),
-    ...(options.slashMenu === true ? [SlashCommand] : []),
+    (options.interactive === true
+      ? StoredCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) })
+      : StoredCodeBlock
+    ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
+    ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
   ];
 }

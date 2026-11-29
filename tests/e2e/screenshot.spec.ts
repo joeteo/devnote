@@ -25,5 +25,15 @@ test("편집기 화면", async ({ page }) => {
   await page.keyboard.type("/");
   await page.waitForTimeout(300);
   await page.screenshot({ path: process.env["SHOTS"] + "/slash.png", clip: { x: 260, y: 30, width: 950, height: 600 } });
+  await page.keyboard.type("코드");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("## PowerShell (관리자)");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("wsl --install -d Ubuntu-24.04");
+  await page.locator(".code-block-language").click();
+  await page.getByRole("option", { name: "PowerShell" }).click();
+  await page.waitForTimeout(800);
+  await page.locator(".code-block").hover();
+  await page.screenshot({ path: process.env["SHOTS"] + "/code.png", clip: { x: 260, y: 30, width: 950, height: 700 } });
   expect(1).toBe(1);
 });
