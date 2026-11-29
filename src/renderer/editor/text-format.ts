@@ -7,6 +7,9 @@ export interface ColorChoice {
   readonly value: string;
 }
 
+/** 글자색 목록. 기본색(색 없음)이 검정 자리를 맡으므로 팔레트의 검정은 뺀다. 24칸 = 기본색 + 23색. */
+export const TEXT_COLOR_NAME_FOR_DEFAULT = "검정";
+
 /** 설계서 5.3절 팔레트. 표시 도구와 글자색이 같은 24색을 쓴다. */
 export const TEXT_COLOR_ROWS: readonly (readonly ColorChoice[])[] = [
   [
@@ -63,8 +66,8 @@ export interface BlockStyleChoice {
 }
 
 export const BLOCK_STYLES: readonly BlockStyleChoice[] = [
-  { name: "제목 1", level: 2, shortcut: "Ctrl+Shift+1" },
-  { name: "제목 2", level: 3, shortcut: "Ctrl+Shift+2" },
-  { name: "제목 3", level: 4, shortcut: "Ctrl+Shift+3" },
-  { name: "본문", level: null, shortcut: "Ctrl+Shift+4" },
+  { name: "제목 1", level: 2, shortcut: "Ctrl+Alt+1" },
+  { name: "제목 2", level: 3, shortcut: "Ctrl+Alt+2" },
+  { name: "제목 3", level: 4, shortcut: "Ctrl+Alt+3" },
+  { name: "본문", level: null, shortcut: "Ctrl+Alt+4" },
 ];

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import {
   BLOCK_STYLES,
   HIGHLIGHT_CHOICES,
+  TEXT_COLOR_NAME_FOR_DEFAULT,
   TEXT_COLOR_ROWS,
 } from "./text-format.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
@@ -45,6 +46,13 @@ const ALIGN_CHOICES: readonly { readonly name: string; readonly align: BlockAlig
   { name: "가운데 정렬", align: "center", shortcut: "Ctrl+Shift+E", icon: <AlignCenter size={15} aria-hidden /> },
   { name: "오른쪽 정렬", align: "right", shortcut: "Ctrl+Shift+R", icon: <AlignRight size={15} aria-hidden /> },
 ];
+
+/** 형광 버튼 상자 안의 A. 글꼴 글자는 배율에 따라 상자 가운데에서 밀려서, 굵은 글꼴 A 모양을 면으로 그린다. */
+const LetterA = ({ size }: { readonly size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path fillRule="evenodd" d="M9.7 3.5h4.6l6.2 17h-3.9l-1.3-3.7H8.7l-1.3 3.7H3.5zm.1 10.1h4.4L12 7.2z" />
+  </svg>
+);
 
 const Divider = () => <span className="toolbar-divider" aria-hidden />;
 
@@ -124,7 +132,9 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         compact
         face={
           <span className="toolbar-select">
-            {state.highlight === null ? <span className="swatch none" /> : <span className="swatch highlight" data-color={state.highlight} />}
+            <span className="highlight-face" data-color={state.highlight ?? undefined}>
+              <LetterA size={13} />
+            </span>
             <ChevronDown size={11} aria-hidden />
           </span>
         }
@@ -183,9 +193,11 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 close();
               }}
             >
-              <span className="swatch none" />
+              <span className="swatch default-text" />
             </button>
-            {TEXT_COLOR_ROWS.flat().map((choice) => (
+            {TEXT_COLOR_ROWS.flat()
+              .filter((choice) => choice.name !== TEXT_COLOR_NAME_FOR_DEFAULT)
+              .map((choice) => (
               <button
                 key={choice.value}
                 type="button"

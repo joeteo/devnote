@@ -17,30 +17,24 @@ test.describe("문단 스타일", () => {
     await expect.poll(() => readText(noteFile(vault, "스타일.html")), { timeout: 6000 }).toContain("<p>큰 제목</p>");
   });
 
-  test("단축키는 보이는 이름을 따른다 — Ctrl+Shift+2 는 제목 2, Ctrl+Shift+4 는 본문", async ({ page }) => {
+  test("단축키는 보이는 이름을 따른다 — Ctrl+Alt+2 는 제목 2, Ctrl+Alt+4 는 본문", async ({ page }) => {
     await seed(page, "await v.createNote('', '단축키');");
     await openNote(page, "단축키");
     await typeAtEnd(page, "중간 제목");
-    await page.keyboard.press("Control+Shift+2");
+    await page.keyboard.press("Control+Alt+2");
     await expect(editorBody(page).locator("h3")).toHaveText("중간 제목");
     const styles = page.getByRole("radiogroup", { name: "문단 스타일" });
     await expect(styles.getByRole("radio", { checked: true })).toHaveText("제목 2");
-    await page.keyboard.press("Control+Shift+4");
+    await page.keyboard.press("Control+Alt+4");
     await expect(editorBody(page).locator("p")).toHaveText("중간 제목");
   });
 
-  test("실제 키보드처럼 key 가 '!' 이거나 한글 입력기의 'Process' 여도 숫자 키 자리로 받는다", async ({ page }) => {
+  test("한글 입력기가 key 를 'Process' 로 보내도 숫자 키 자리로 받는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '입력기');");
     await openNote(page, "입력기");
     await typeAtEnd(page, "제목");
-    await page.keyboard.down("Control");
-    await page.keyboard.down("Shift");
-    await page.keyboard.press("!");
-    await page.keyboard.up("Shift");
-    await page.keyboard.up("Control");
-    await expect(editorBody(page).locator("h2")).toHaveText("제목");
     await editorBody(page).evaluate((element) => {
-      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Process", code: "Digit3", keyCode: 229, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Process", code: "Digit3", keyCode: 229, ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
     });
     await expect(editorBody(page).locator("h4")).toHaveText("제목");
   });
@@ -99,5 +93,37 @@ test.describe("색 고르기", () => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "글자색" }).click();
     await expect(page.getByRole("button", { name: "기본색" })).toHaveText("");
+  });
+});
+
+test.describe("끌어서 고르기", () => {
+  test("글 왼쪽 밖·트리까지 끌어도 줄 첫 글자부터, 오른쪽 밖은 줄 끝까지 고른다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '고르기');");
+    await openNote(page, "고르기");
+    await typeAtEnd(page, "첫째 줄 문장");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("둘째 줄 가나다라마바사아자차");
+    const line = (await editorBody(page).locator("p").nth(1).boundingBox())!;
+    const y = line.y + line.height / 2;
+    const selected = () => page.evaluate(() => getSelection()?.toString() ?? "");
+    // 고른 글자 위에서 누르면 글자를 끌어 옮기기 시작하므로, 매번 키로 선택을 푼다
+    const collapse = async () => {
+      await page.keyboard.press("End");
+      await page.waitForTimeout(600);
+    };
+    for (const endX of [line.x - 3, line.x - 66, line.x - 160, 5]) {
+      await collapse();
+      await page.mouse.move(line.x + 120, y);
+      await page.mouse.down();
+      await page.mouse.move(endX, y, { steps: 12 });
+      await page.mouse.up();
+      await expect.poll(selected).toMatch(/^둘째 줄 /);
+    }
+    await collapse();
+    await page.mouse.move(line.x + 30, y);
+    await page.mouse.down();
+    await page.mouse.move(line.x + line.width + 200, y, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(selected).toMatch(/아자차$/);
   });
 });

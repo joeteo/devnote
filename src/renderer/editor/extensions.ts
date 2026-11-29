@@ -37,6 +37,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from "@tiptap/extensions";
 import { BoxBlocks } from "./box-blocks.js";
+import { MarginDragSelection } from "./margin-drag-selection.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
 
@@ -251,7 +252,7 @@ const StoredCodeBlock = CodeBlock.extend({
   },
 });
 
-/** 단축키는 BlockStyleShortcuts 가 맡는다. 기본 Ctrl+Alt+숫자는 끈다. */
+/** 단축키는 BlockStyleShortcuts 가 맡는다. */
 const BlogHeading = Heading.extend({
   /** 마크다운처럼 `# ` 가 가장 큰 제목이다. `#` 하나 = 제목 1(h2), 둘 = 제목 2(h3), 셋 = 제목 3(h4). */
   addInputRules() {
@@ -276,8 +277,8 @@ const BodyParagraph = Paragraph.extend({
 });
 
 /**
- * 문단 스타일 단축키 Ctrl+Shift+1~4(제목 1·2·3·본문). 숫자 키는 자리로 받는다(event.code).
- * Shift 를 누르면 key 가 "!" 처럼 바뀌고, 한글 입력기가 켜져 있으면 "Process" 로 오기도 해서 key 로는 놓친다.
+ * 문단 스타일 단축키 Ctrl+Alt+1~4(제목 1·2·3·본문). 숫자 키는 자리로 받는다(event.code).
+ * 한글 입력기가 켜져 있으면 key 가 "Process" 로 오기도 하고, Windows 의 Ctrl+Alt 는 AltGr 로 읽혀 keymap 이 건너뛴다.
  */
 const BlockStyleShortcuts = Extension.create({
   name: "blockStyleShortcuts",
@@ -287,7 +288,7 @@ const BlockStyleShortcuts = Extension.create({
       new Plugin({
         props: {
           handleKeyDown(_view, event) {
-            if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return false;
+            if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey) return false;
             const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
             const style = digit === undefined ? undefined : BLOCK_STYLES[Number(digit) - 1];
             if (style === undefined) return false;
@@ -348,7 +349,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     MathBlock.configure({ onEdit: options.editMath ?? null }),
     InlineAtomCaret,
     MarkdownClipboard.configure({ onCopy: options.copyMarkdown ?? null }),
-    ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
+    ...(options.interactive === true ? [SlashCommand, CodeHighlight, MarginDragSelection] : []),
     ...(options.noteLinks === undefined
       ? []
       : [NoteLinks.configure({ services: options.noteLinks }), NoteLinkSuggestion.configure({ services: options.noteLinks })]),

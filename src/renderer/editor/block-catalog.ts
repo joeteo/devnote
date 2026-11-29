@@ -29,20 +29,20 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     insert: (chain) => chain.setCodeBlock().run(),
   },
   {
-    id: "table",
-    name: "표",
-    description: "행·열을 늘리고 셀을 합치거나 색을 입힙니다",
-    keywords: ["table", "grid", "테이블", "도표"],
-    icon: Table,
-    insert: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
     id: "callout",
     name: "콜아웃",
     description: "정보·주의·경고·팁 상자로 눈에 띄게 합니다",
     keywords: ["callout", "note", "warning", "tip", "admonition", "정보", "주의", "경고", "팁", "알림"],
     icon: Info,
     insert: (chain) => chain.setCallout().run(),
+  },
+  {
+    id: "table",
+    name: "표",
+    description: "행·열을 늘리고 셀을 합치거나 색을 입힙니다",
+    keywords: ["table", "grid", "테이블", "도표"],
+    icon: Table,
+    insert: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   },
   {
     id: "note-link",
