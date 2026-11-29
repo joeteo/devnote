@@ -206,6 +206,7 @@ mark {
 }
 
 .note-sheet {
+  position: relative;
   max-width: 720px;
   margin: 0 auto;
 }
@@ -1444,4 +1445,44 @@ mark {
 .math-popover-footer button:hover {
   background: var(--hover);
   color: var(--error);
+}
+
+/* 블록 왼쪽 손잡이 */
+.block-handle {
+  position: absolute;
+  left: -50px;
+  z-index: 5;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0.35;
+  transition: opacity 120ms;
+}
+
+.block-handle.hovered {
+  opacity: 1;
+}
+
+.block-handle button {
+  width: 22px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.block-handle button[draggable="true"] {
+  width: 18px;
+  cursor: grab;
+}
+
+.block-handle button:hover {
+  background: var(--hover);
+  color: var(--text-soft);
 }
