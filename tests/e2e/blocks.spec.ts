@@ -8,7 +8,7 @@ test.describe("블록 삽입", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
 
-    const menu = page.getByRole("listbox", { name: "블록 삽입" });
+    const menu = page.getByRole("listbox", { name: "삽입" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("option")).toHaveCount(9);
     await page.keyboard.type("구분");
@@ -24,9 +24,9 @@ test.describe("블록 삽입", () => {
     await seed(page, "await v.createNote('', '닫기');");
     await openNote(page, "닫기");
     await typeAtEnd(page, "/인");
-    await expect(page.getByRole("listbox", { name: "블록 삽입" })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "삽입" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox", { name: "블록 삽입" })).toHaveCount(0);
+    await expect(page.getByRole("listbox", { name: "삽입" })).toHaveCount(0);
     await expect(editorBody(page)).toHaveText("/인");
   });
 
@@ -36,7 +36,7 @@ test.describe("블록 삽입", () => {
     await typeAtEnd(page, "앞 문단");
     await page.getByRole("button", { name: "삽입" }).click();
 
-    const menu = page.getByRole("listbox", { name: "블록 삽입" });
+    const menu = page.getByRole("listbox", { name: "삽입" });
     await menu.getByRole("option", { name: /인용/ }).click();
     await page.keyboard.insertText("옮겨 온 문장");
     await expect.poll(() => readText(noteFile(vault, "삽입.html")), { timeout: 6000 }).toContain(

@@ -22,7 +22,6 @@ import { FootnoteList } from "./FootnoteList.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
-import { BlockHandle } from "./BlockHandle.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import { withTopicParticle } from "../shell/korean.js";
 import "katex/dist/katex.min.css";
@@ -118,11 +117,10 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   /** 고치고 있는 수식의 위치 */
   const [mathAt, setMathAt] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const sheetRef = useRef<HTMLElement>(null);
 
   const editor = useEditor({
     extensions: editorExtensions({
-      placeholder: "내용을 입력하세요. / 로 블록을 넣습니다",
+      placeholder: "내용을 입력하세요. / 로 표·코드·이미지를 넣습니다",
       interactive: true,
       noteLinks,
       editFootnote: setFootnoteAt,
@@ -279,8 +277,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
       <div className="editor-scroll" ref={scrollRef}>
-        <article className="note-sheet" ref={sheetRef}>
-          <BlockHandle editor={editor} sheetRef={sheetRef} />
+        <article className="note-sheet">
           <Breadcrumb trail={trail} />
           <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
           <EditorContent

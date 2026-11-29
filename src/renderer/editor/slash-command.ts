@@ -7,7 +7,7 @@ import { SlashMenu, type SlashMenuHandle, type SlashMenuProps } from "./SlashMen
 
 const slashMenuKey = new PluginKey("slashMenu");
 
-/** `/` 를 치면 블록 삽입 메뉴가 뜬다. 문단 안에서만 열린다. */
+/** `/` 를 치면 삽입 메뉴가 뜬다. 문단 안에서만 열린다. */
 export const SlashCommand = Extension.create({
   name: "slashCommand",
 
@@ -50,24 +50,6 @@ export const SlashCommand = Extension.create({
  * 툴바 `+ 삽입`. 커서 줄이 비어 있으면 그 자리에, 아니면 아래에 빈 줄을 만들고 `/` 메뉴를 연다.
  * 메뉴는 하나라서 고르는 경험이 `/` 와 같다.
  */
-/** 블록 왼쪽 `+`. 그 블록이 빈 문단이면 그 자리에서, 아니면 바로 아래 새 줄에서 같은 메뉴를 연다. */
-export function openBlockMenuAfter(editor: Editor, blockPos: number): void {
-  const block = editor.state.doc.nodeAt(blockPos);
-  if (block === null) return;
-  if (block.type.name === "paragraph" && block.content.size === 0) {
-    editor.chain().focus().setTextSelection(blockPos + 1).insertContent("/").run();
-    return;
-  }
-  const after = blockPos + block.nodeSize;
-  editor
-    .chain()
-    .focus()
-    .insertContentAt(after, { type: "paragraph" })
-    .setTextSelection(after + 1)
-    .insertContent("/")
-    .run();
-}
-
 export function openBlockMenu(editor: Editor): void {
   const { $from } = editor.state.selection;
   const chain = editor.chain().focus();

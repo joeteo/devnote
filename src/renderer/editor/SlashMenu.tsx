@@ -11,7 +11,7 @@ export interface SlashMenuHandle {
   onKeyDown(event: KeyboardEvent): boolean;
 }
 
-/** 블록 삽입 메뉴. 편집기 포커스를 그대로 둔 채 키보드로 고른다. */
+/** 삽입 메뉴. 편집기 포커스를 그대로 둔 채 키보드로 고른다. */
 export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function SlashMenu({ items, command }, ref) {
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -42,9 +42,9 @@ export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function Sl
   }));
 
   return (
-    <div className="slash-menu" role="listbox" aria-label="블록 삽입" ref={listRef} onMouseDown={(event) => event.preventDefault()}>
-      <div className="slash-menu-title">블록 삽입</div>
-      {items.length === 0 && <div className="slash-menu-empty">맞는 블록이 없습니다</div>}
+    <div className="slash-menu" role="listbox" aria-label="삽입" ref={listRef} onMouseDown={(event) => event.preventDefault()}>
+      <div className="slash-menu-title">삽입</div>
+      {items.length === 0 && <div className="slash-menu-empty">맞는 항목이 없습니다</div>}
       {items.map((item, index) => {
         const Icon = item.icon;
         return (

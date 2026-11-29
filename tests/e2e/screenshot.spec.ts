@@ -141,21 +141,6 @@ test("수식 화면", async ({ page }) => {
   expect(1).toBe(1);
 });
 
-test("블록 손잡이 화면", async ({ page }) => {
-  await seed(page, "await v.createNote('', 'WSL2 세팅');");
-  await openNote(page, "WSL2 세팅");
-  await typeAtEnd(page, "사전 조건");
-  await page.keyboard.press("Control+Alt+1");
-  await page.keyboard.press("Enter");
-  await page.keyboard.insertText("Windows 11 22H2 이상이 필요합니다.");
-  await page.keyboard.press("Enter");
-  await page.keyboard.insertText("BIOS 에서 가상화를 켭니다.");
-  await page.locator(".note-body p").first().hover();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: process.env["SHOTS"] + "/handle.png", clip: { x: 260, y: 30, width: 950, height: 350 } });
-  expect(1).toBe(1);
-});
-
 test("이미지 화면", async ({ page }) => {
   await seed(page, "await v.createNote('', '이미지');");
   await openNote(page, "이미지");

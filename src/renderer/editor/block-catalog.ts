@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table } from "lucide-react";
 
 /**
- * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
+ * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 연다.
  * 블록을 새로 만들면 여기에 한 줄 더한다.
  */
 export interface BlockCatalogItem {
@@ -74,7 +74,7 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
   {
     id: "math",
     name: "수식",
-    description: "LaTeX 수식 블록. 문장 안에서는 $…$ 로 씁니다",
+    description: "LaTeX 수식을 한 줄 따로 씁니다. 문장 안에서는 $…$ 로 씁니다",
     keywords: ["math", "latex", "equation", "katex", "공식"],
     hint: "$$",
     icon: Sigma,

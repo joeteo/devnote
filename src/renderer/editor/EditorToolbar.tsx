@@ -309,7 +309,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       <button
         type="button"
         className="toolbar-insert"
-        title="블록 삽입 (/)"
+        title="삽입 (/)"
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => openBlockMenu(editor)}
       >
