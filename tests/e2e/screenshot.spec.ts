@@ -126,3 +126,17 @@ test("각주 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/footnote.png", clip: { x: 260, y: 30, width: 950, height: 450 } });
   expect(1).toBe(1);
 });
+
+test("수식 화면", async ({ page }) => {
+  await seed(page, "await v.createNote('', '전력 계산');");
+  await openNote(page, "전력 계산");
+  await typeAtEnd(page, "전류는 ");
+  await page.keyboard.type("$I = V/R$");
+  await page.keyboard.insertText(" 로 구하고, 평균 전력은 다음과 같다.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("$$P_{avg} = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt$$");
+  await page.locator(".math-block").click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/math.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
+  expect(1).toBe(1);
+});

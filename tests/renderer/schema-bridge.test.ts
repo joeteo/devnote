@@ -46,6 +46,7 @@ const CASES: Record<string, string> = {
   "머리글 열": "<table><tbody><tr><th>행 머리</th><td>값</td></tr></tbody></table>",
   "링크": '<p><a href="note://n_0123456789ab">다른 노트</a> 와 <a href="https://example.com/a?b=1">바깥</a>, <a href="mailto:a@b.co">메일</a></p>',
   "각주": '<p>가<sup data-fn="1">1</sup> 나<sup data-fn="2">2</sup></p><section data-footnotes=""><ol><li id="fn-1">첫째 <strong>굵게</strong></li><li id="fn-2">둘째</li></ol></section>',
+  "수식": '<p>전류는 <span data-math="I = V/R"></span> 로 구한다.</p><div data-math="P_{avg} = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',
   "목록에 없는 언어는 그대로": '<pre><code data-lang="zig">const x = 1;</code></pre>',
 };
 

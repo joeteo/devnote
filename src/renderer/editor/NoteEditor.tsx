@@ -20,6 +20,8 @@ import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { FootnoteList } from "./FootnoteList.js";
 import { FootnotePopover } from "./FootnotePopover.js";
+import { MathPopover } from "./MathPopover.js";
+import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { registerNoteDropTarget } from "./note-drop.js";
@@ -107,6 +109,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const [noteLinks] = useState(() => createNoteLinkServices(() => setLinkEditing(true)));
   /** 고치고 있는 각주 참조의 위치 */
   const [footnoteAt, setFootnoteAt] = useState<number | null>(null);
+  /** 고치고 있는 수식의 위치 */
+  const [mathAt, setMathAt] = useState<number | null>(null);
 
   const editor = useEditor({
     extensions: editorExtensions({
@@ -114,6 +118,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       interactive: true,
       noteLinks,
       editFootnote: setFootnoteAt,
+      editMath: setMathAt,
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
@@ -279,6 +284,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         </article>
       </div>
       <LinkPreview editor={editor} />
+      {mathAt !== null && <MathPopover key={mathAt} editor={editor} pos={mathAt} onClose={() => setMathAt(null)} />}
       {footnoteAt !== null && <FootnotePopover key={footnoteAt} editor={editor} pos={footnoteAt} onClose={() => setFootnoteAt(null)} />}
       {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
       {tableMenu !== null && (

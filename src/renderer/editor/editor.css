@@ -1337,3 +1337,111 @@ mark {
   background: var(--hover);
   color: var(--error);
 }
+
+/* 수식: 누르면 고친다. 비어 있으면 자리만 흐리게 */
+.note-body .math-inline {
+  padding: 0 2px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.note-body .math-block {
+  margin: 1em 0;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border-radius: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.note-body .math-block .katex-display {
+  margin: 0;
+}
+
+.note-body .math-inline:hover,
+.note-body .math-block:hover,
+.note-body .math-inline.ProseMirror-selectednode,
+.note-body .math-block.ProseMirror-selectednode {
+  background: var(--hover);
+  outline: none;
+}
+
+.note-body .math-empty,
+.math-popover-preview.math-empty {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.note-body .katex-error,
+.math-popover-preview .katex-error {
+  color: var(--error) !important;
+  font-family: var(--font-code);
+  font-size: 13px;
+}
+
+.math-popover {
+  position: fixed;
+  z-index: 30;
+  width: 420px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.math-popover-input {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.55;
+  resize: none;
+  outline: none;
+}
+
+.math-popover-input:focus {
+  border-color: var(--border-strong);
+}
+
+.math-popover-preview {
+  min-height: 34px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px 6px 6px;
+  text-align: center;
+}
+
+.math-popover-preview .katex-display {
+  margin: 0;
+}
+
+.math-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.math-popover-footer button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.math-popover-footer button:hover {
+  background: var(--hover);
+  color: var(--error);
+}

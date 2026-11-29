@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Info, Link2, Minus, Quote, Superscript, Table } from "lucide-react";
+import { Code2, Info, Link2, Minus, Quote, Sigma, Superscript, Table } from "lucide-react";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
@@ -61,6 +61,15 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     hint: "Ctrl+Alt+F",
     icon: Superscript,
     insert: (chain) => chain.insertFootnote().run(),
+  },
+  {
+    id: "math",
+    name: "수식",
+    description: "LaTeX 수식 블록. 문장 안에서는 $…$ 로 씁니다",
+    keywords: ["math", "latex", "equation", "katex", "공식"],
+    hint: "$$",
+    icon: Sigma,
+    insert: (chain) => chain.insertMathBlock().run(),
   },
   {
     id: "quote",

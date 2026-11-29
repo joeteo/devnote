@@ -1,6 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { Plugin } from "@tiptap/pm/state";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 /** 각주 참조 화면에 문서 순서 번호를 쓴다. */
@@ -18,7 +18,7 @@ function numberFootnotes(view: EditorView): void {
  * 각주 참조. 저장 형식은 본문의 sup[data-fn] 과 문서 끝 section[data-footnotes] 의 항목이지만,
  * 편집기에서는 참조가 내용을 품는다(content: 인라인 HTML). 번호는 화면을 고칠 때마다 문서 순서로 다시 쓰고,
  * 저장할 때 schema-bridge 가 문서 끝 목록을 만든다.
- * 번호를 CSS 로만 그리면 빈 요소가 되어 Chromium 에서 그 줄의 Home·End 가 움직이지 않는다. 글자로 넣는다.
+ * 번호는 CSS 가 아니라 글자로 넣는다. 빈 요소는 Chromium 에서 그 줄의 커서 이동을 망가뜨린다.
  */
 
 declare module "@tiptap/core" {
@@ -40,38 +40,6 @@ export function footnoteText(content: string): string {
   const holder = document.createElement("template");
   holder.innerHTML = content;
   return (holder.content.textContent ?? "").replace(/\s+/g, " ").trim();
-}
-
-/**
- * 같은 화면 줄의 끝까지 간 위치. Chromium 은 편집 못 하는 인라인 요소가 있는 줄에서
- * Home·End 로 커서를 옮기지 못하므로, 각주가 든 문단에서는 직접 옮긴다.
- */
-function lineBoundary(view: EditorView, direction: -1 | 1): number | null {
-  const { $head } = view.state.selection;
-  if (!$head.parent.isTextblock) return null;
-  let hasFootnote = false;
-  $head.parent.forEach((child) => {
-    if (child.type.name === "footnote") hasFootnote = true;
-  });
-  if (!hasFootnote) return null;
-
-  const limit = direction < 0 ? $head.start() : $head.end();
-  const lineTop = view.coordsAtPos($head.pos, direction).top;
-  let pos = $head.pos;
-  while (pos !== limit) {
-    const next = pos + direction;
-    if (Math.abs(view.coordsAtPos(next, -direction).top - lineTop) > 2) break;
-    pos = next;
-  }
-  return pos;
-}
-
-function moveToLineBoundary(view: EditorView, direction: -1 | 1, extend: boolean): boolean {
-  const target = lineBoundary(view, direction);
-  if (target === null) return false;
-  const { anchor } = view.state.selection;
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, extend ? anchor : target, target)).scrollIntoView());
-  return true;
 }
 
 class FootnoteView implements NodeView {
@@ -175,12 +143,6 @@ export const Footnote = Node.create<FootnoteOptions>({
   },
 
   addKeyboardShortcuts() {
-    return {
-      "Mod-Alt-f": () => this.editor.commands.insertFootnote(),
-      Home: () => moveToLineBoundary(this.editor.view, -1, false),
-      End: () => moveToLineBoundary(this.editor.view, 1, false),
-      "Shift-Home": () => moveToLineBoundary(this.editor.view, -1, true),
-      "Shift-End": () => moveToLineBoundary(this.editor.view, 1, true),
-    };
+    return { "Mod-Alt-f": () => this.editor.commands.insertFootnote() };
   },
 });
