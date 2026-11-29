@@ -18,6 +18,7 @@ import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
+import { Figure, type ImportImage } from "./figure.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
@@ -139,6 +140,8 @@ export interface EditorExtensionOptions {
   readonly editFootnote?: (pos: number) => void;
   /** 수식 입력창을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editMath?: (pos: number) => void;
+  /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
+  readonly importImage?: ImportImage;
   /** Ctrl+Shift+C 결과를 받는다. 화면이 있는 편집기만 넘긴다. */
   readonly copyMarkdown?: (result: MarkdownResult) => void;
 }
@@ -289,6 +292,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     StoredLink,
+    Figure.configure({ importImage: options.importImage ?? null }),
     Footnote.configure({ onEdit: options.editFootnote ?? null }),
     MathInline.configure({ onEdit: options.editMath ?? null }),
     MathBlock.configure({ onEdit: options.editMath ?? null }),

@@ -1,0 +1,106 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test, typeAtEnd } from "./app.js";
+
+const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const assetFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
+
+test.describe("이미지", () => {
+  test("캡처를 붙여넣으면 이미지 블록이 되고, 원본은 assets 에, 노트에는 상대 경로로 저장된다", async ({ page, vault }) => {
+    await seed(page, "const c = (await v.createCategory('', '보드')).path; await v.createNote(c, '캡처');");
+    await page.locator(".tree-row").first().click();
+    await openNote(page, "캡처");
+    await typeAtEnd(page, "아래는 화면입니다");
+    await pasteImage(page, 320, 180);
+
+    const image = editorBody(page).locator("figure[data-img] img");
+    await expect(image).toHaveCount(1);
+    // devnote-asset 주소로 실제 파일을 읽어 그렸다
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(320);
+
+    const [folder] = await assetFolders(vault);
+    expect(folder).toMatch(/^img_[0-9a-f]{12}$/);
+    const scene = JSON.parse(await readFile(join(vault, "assets", folder ?? "", "scene.json"), "utf8"));
+    expect(scene.base).toEqual({ w: 320, h: 180 });
+    await expect.poll(() => readText(noteFile(vault, "보드", "캡처.html")), { timeout: 6000 }).toContain(
+      `<img src="../../assets/${folder}/composite.png" width="320" height="180">`,
+    );
+  });
+
+  test("캡션을 달면 figcaption 으로 저장되고, 다시 열어도 이미지와 캡션이 그대로다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '캡션');");
+    await openNote(page, "캡션");
+    await editorBody(page).click();
+    await pasteImage(page, 200, 100);
+    const figure = editorBody(page).locator("figure[data-img]");
+    await figure.locator("img").click();
+    await expect(figure).toHaveClass(/ProseMirror-selectednode/);
+    await expect(figure.locator("figcaption")).toBeVisible();
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("기능 체크 화면");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("이미지 아래 문단");
+    await expect.poll(() => readText(noteFile(vault, "캡션.html")), { timeout: 6000 }).toMatch(
+      /<figcaption>기능 체크 화면<\/figcaption>\s*<\/figure>\s*<p>이미지 아래 문단<\/p>/,
+    );
+
+    await page.evaluate("location.reload()");
+    await openNote(page, "캡션");
+    await expect(figure.locator("figcaption")).toHaveText("기능 체크 화면");
+    await expect.poll(() => figure.locator("img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(200);
+  });
+
+  test("캡션이 빈 이미지는 고르지 않으면 캡션 자리를 비워 둔다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '빈 캡션');");
+    await openNote(page, "빈 캡션");
+    await typeAtEnd(page, "위");
+    await pasteImage(page, 120, 60);
+    await typeAtEnd(page, "아래");
+    await expect(editorBody(page).locator("figure figcaption")).toBeHidden();
+  });
+
+  test("같은 캡처를 두 번 붙여도 이미지마다 폴더가 따로다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '두 장');");
+    await openNote(page, "두 장");
+    await editorBody(page).click();
+    await pasteImage(page, 64, 64);
+    await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(1);
+    await pasteImage(page, 64, 64);
+    await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(2);
+    const ids = await editorBody(page).locator("figure[data-img]").evaluateAll((figures) => figures.map((figure) => figure.getAttribute("data-img")));
+    expect(new Set(ids).size).toBe(2);
+    expect(await assetFolders(vault)).toHaveLength(2);
+  });
+
+  test("캡션을 쓰다가 붙여넣으면 그 이미지 아래에 들어가고 이어 쓰는 글은 문단이 된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '이어 붙이기');");
+    await openNote(page, "이어 붙이기");
+    await editorBody(page).click();
+    await pasteImage(page, 80, 40);
+    await editorBody(page).locator("figure img").click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("첫 캡션");
+    await pasteImage(page, 80, 40);
+    await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(2);
+    await page.keyboard.insertText("뒤 문단");
+    await expect.poll(() => readText(noteFile(vault, "이어-붙이기.html")), { timeout: 6000 }).toMatch(
+      /<figcaption>첫 캡션<\/figcaption>\s*<\/figure>\s*<figure[^>]*>\s*<img[^>]*>\s*<\/figure>\s*<p>뒤 문단<\/p>/,
+    );
+  });
+
+  test("/ 메뉴의 이미지로 파일을 고르면 그 자리에 들어간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '파일');");
+    await openNote(page, "파일");
+    await editorBody(page).click();
+    await page.keyboard.type("/이미지");
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "dot.png", mimeType: "image/png", buffer: PIXEL_PNG });
+    await expect(editorBody(page).locator("figure[data-img] img")).toHaveAttribute("width", "1");
+  });
+});

@@ -58,6 +58,12 @@ export function isContainedPath(path: string): boolean {
 /** Vault 안에서 노트를 담는 폴더. */
 export const NOTES_FOLDER = "notes";
 
+/** 노트 파일에서 본 합성 이미지의 상대 경로. notes/ 와 카테고리 깊이만큼 올라간 뒤 assets/ 로 내려간다. */
+export function imageSourceOf(categoryPath: string, imageId: string): string {
+  const up = "../".repeat(1 + splitCategoryPath(categoryPath).length);
+  return `${up}assets/${imageId}/composite.png`;
+}
+
 /** Vault 루트 기준 노트 경로. 외부 변경 알림의 path 와 같은 형식이다. */
 export function noteVaultPath(categoryPath: string, fileName: string): string {
   return [NOTES_FOLDER, ...splitCategoryPath(categoryPath), fileName].join("/");

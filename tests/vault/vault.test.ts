@@ -190,6 +190,24 @@ describe("노트", () => {
     expect(moved.pathReport.status).toBe("ok");
   });
 
+  it("이미지 src 를 노트 위치에 맞춰 쓰고, 옮기면 다시 쓴다", async () => {
+    const from = (await vault.createCategory("", "출발")).path;
+    const parent = (await vault.createCategory("", "도착")).path;
+    const to = (await vault.createCategory(parent, "안쪽")).path;
+    const { outcome } = await vault.createNote(from, "그림 노트");
+    if (!outcome.ok) throw new Error("생성 실패");
+    const figure = '<figure data-img="img_0123456789ab"><img src="devnote-asset://img_0123456789ab/composite.png"></figure>';
+    const saved = await vault.saveNote(from, outcome.record.fileName, outcome.html.replace("</h1>", `</h1>${figure}`));
+    expect(saved.ok && saved.html).toContain('src="../../assets/img_0123456789ab/composite.png"');
+
+    const moved = await vault.moveNote(from, outcome.record.fileName, to);
+    const html = await vault.readNote(to, moved.fileName);
+    expect(html).toContain('src="../../../assets/img_0123456789ab/composite.png"');
+
+    const lifted = await vault.moveCategory(to, "");
+    expect(await vault.readNote(lifted.path, moved.fileName)).toContain('src="../../assets/img_0123456789ab/composite.png"');
+  });
+
   it("깊은 곳으로 옮기면 경로 길이를 보고한다", async () => {
     let deep = "";
     for (let level = 0; level < 5; level += 1) {

@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, app } from "electron";
+import { registerAssetScheme, serveAssets } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
@@ -12,6 +13,9 @@ const currentDirectory = dirname(fileURLToPath(import.meta.url));
 let mainWindow: BrowserWindow | null = null;
 let vault: VaultSession | null = null;
 let disposeBridge: (() => void) | null = null;
+let disposeAssets: (() => void) | null = null;
+
+registerAssetScheme();
 
 /**
  * M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다.
@@ -58,6 +62,7 @@ function createMainWindow(): BrowserWindow {
 void app.whenReady().then(async () => {
   vault = await openVault(defaultVaultRoot());
   disposeBridge = registerVaultBridge(vault, () => mainWindow);
+  disposeAssets = serveAssets(vault.layout);
   registerCloseGuardChannel();
   registerExternalLinkChannel();
 
@@ -82,6 +87,8 @@ app.on("before-quit", (event) => {
 
   disposeBridge?.();
   disposeBridge = null;
+  disposeAssets?.();
+  disposeAssets = null;
 
   void closing.close().finally(() => app.quit());
 });

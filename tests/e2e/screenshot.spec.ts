@@ -1,4 +1,4 @@
-import { expect, openNote, seed, test, typeAtEnd } from "./app.js";
+import { editorBody, expect, openNote, pasteImage, seed, test, typeAtEnd } from "./app.js";
 
 // 눈으로 확인할 화면을 남긴다. SHOTS 환경 변수가 있을 때만 돈다.
 test.skip(!process.env["SHOTS"], "SHOTS 가 없으면 건너뛴다");
@@ -154,4 +154,26 @@ test("블록 손잡이 화면", async ({ page }) => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: process.env["SHOTS"] + "/handle.png", clip: { x: 260, y: 30, width: 950, height: 350 } });
   expect(1).toBe(1);
+});
+
+test("이미지 화면", async ({ page }) => {
+  await seed(page, "await v.createNote('', '이미지');");
+  await openNote(page, "이미지");
+  await typeAtEnd(page, "Windows 기능 켜기에서 두 항목을 체크합니다.");
+  await page.keyboard.press("Enter");
+  await pasteImage(page, 820, 460);
+  await editorBody(page).locator("figure img").first().click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("기능 체크 화면");
+  await pasteImage(page, 600, 300);
+  await expect(editorBody(page).locator("figure")).toHaveCount(2);
+  await page.keyboard.insertText("두 번째 이미지 아래 문단입니다.");
+  await editorBody(page).locator("figure img").nth(1).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/image.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/image-dark.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(editorBody(page).locator("figure")).toHaveCount(2);
 });

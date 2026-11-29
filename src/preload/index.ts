@@ -56,6 +56,7 @@ const api: DevNoteApi = {
       ipcRenderer.invoke(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
     trashCategory: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.trashCategory, categoryPath),
     commits: (limit) => ipcRenderer.invoke(VAULT_CHANNEL.commits, limit),
+    importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
 
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void) {
       const handler = (_event: unknown, changes: readonly ExternalChange[]): void => {

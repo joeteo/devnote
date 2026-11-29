@@ -37,13 +37,13 @@ const DEFAULT_BATCH_DELAY_MS = 150;
  */
 const DEFAULT_SUPPRESS_WINDOW_MS = 300;
 
-/** 감시하지 않는 폴더. 전부 파생물이거나 앱이 직접 만드는 것이다. */
+/** 감시하지 않는 폴더. 전부 파생물이거나 앱이 직접 만드는 것이다. 이미지는 노트가 가리킬 때만 의미가 있어 노트 변경으로 충분하다. */
 function isIgnored(absolutePath: string, layout: VaultLayout): boolean {
   const relativePath = relative(layout.root, absolutePath);
   if (relativePath.startsWith("..")) return true;
 
   const head = relativePath.split(sep)[0] ?? "";
-  return head === ".git" || head === ".index" || head === "node_modules";
+  return head === ".git" || head === ".index" || head === "assets" || head === "node_modules";
 }
 
 /** 이벤트가 가리키는 경로의 지금 상태로 종류를 정한다. 폴더 안 내용 변화는 그 안의 파일 이벤트로 온다. */

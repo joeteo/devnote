@@ -543,6 +543,47 @@ mark {
   border-top-color: var(--text-soft);
 }
 
+/* 이미지 — 가운데 두고 캡션은 아래 작게. 빈 캡션은 이미지를 고르거나 커서가 들 때만 보인다. */
+.note-body figure[data-img] {
+  margin: 1.4em 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.note-body figure[data-img] img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.note-body figure[data-img].ProseMirror-selectednode img {
+  box-shadow: 0 0 0 2px var(--link);
+}
+
+.note-body figure[data-img] figcaption {
+  position: relative;
+  margin-top: 8px;
+  min-width: 12em;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+
+.note-body figure[data-img]:not(.has-caption):not(.ProseMirror-selectednode):not(.is-editing) figcaption {
+  display: none;
+}
+
+.note-body figure[data-img]:not(.has-caption) figcaption::before {
+  content: "캡션을 입력하세요";
+  position: absolute;
+  inset: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
 /* 코드블록: 라이트·다크 모두 어두운 바탕(one-dark-pro). 머리줄은 마우스를 올리거나 커서가 있을 때 진해진다 */
 .note-body .code-block {
   margin: 1em 0;

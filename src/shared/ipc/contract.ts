@@ -18,6 +18,7 @@ export const VAULT_CHANNEL = {
   moveCategory: "vault:move-category",
   trashCategory: "vault:trash-category",
   commits: "vault:commits",
+  importImage: "vault:import-image",
   info: "vault:info",
 } as const;
 
@@ -35,6 +36,16 @@ export const APP_CHANNEL = {
   /** 바깥 링크(http·https·mailto)를 기본 브라우저나 메일 앱으로 연다. */
   openExternal: "app:open-external",
 } as const;
+
+/**
+ * 편집기가 이미지 파일을 읽는 주소. `devnote-asset://<이미지 ID>/composite.png`.
+ * 노트 파일의 상대 경로 src 는 노트 위치에 따라 달라서 화면에는 쓰지 않는다.
+ */
+export const ASSET_SCHEME = "devnote-asset";
+
+export function assetUrl(imageId: string, fileName: "composite.png" | "original.png"): string {
+  return `${ASSET_SCHEME}://${imageId}/${fileName}`;
+}
 
 export const APP_EVENT = {
   beforeClose: "app:before-close",
@@ -110,6 +121,12 @@ export interface CommitSummary {
   readonly author: ChangeAuthor;
 }
 
+export interface ImportImageReply {
+  readonly imageId: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface VaultInfo {
   readonly root: string;
   readonly schemaVersion: number;
@@ -165,6 +182,8 @@ export interface DevNoteApi {
     moveCategory(categoryPath: string, toParentPath: string): Promise<MoveCategoryReply>;
     trashCategory(categoryPath: string): Promise<void>;
     commits(limit?: number): Promise<readonly CommitSummary[]>;
+    /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
+    importImage(png: Uint8Array): Promise<ImportImageReply>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
   };

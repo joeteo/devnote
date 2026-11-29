@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Info, Link2, Minus, Quote, Sigma, Superscript, Table } from "lucide-react";
+import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table } from "lucide-react";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
@@ -19,6 +19,15 @@ export interface BlockCatalogItem {
 }
 
 export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
+  {
+    id: "image",
+    name: "이미지",
+    description: "파일에서 고릅니다. 캡처는 Ctrl+V 로 바로 붙입니다",
+    keywords: ["image", "picture", "img", "사진", "그림", "캡처", "스크린샷"],
+    hint: "Ctrl+V",
+    icon: Image,
+    insert: (chain) => chain.pickImage().run(),
+  },
   {
     id: "code",
     name: "코드블록",

@@ -2,6 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { normalizeDocument } from "@shared/schema/index.js";
+import { imageSourceOf } from "@shared/vault-model/index.js";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { composeNoteDocument, parseNoteDocument } from "../../src/renderer/editor/note-document.js";
 import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
@@ -9,7 +10,10 @@ import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/edito
 const ARTICLE = '<article data-id="n_0123456789ab" data-created="2026-11-28T00:00:00.000Z" data-updated="2026-11-28T00:00:00.000Z">';
 
 function normalized(body: string): string {
-  const result = normalizeDocument(`${ARTICLE}<h1>제목</h1>${body}</article>`);
+  // 저장할 때 main 이 하는 대로 이미지 src 를 노트 위치에서 계산한다
+  const result = normalizeDocument(`${ARTICLE}<h1>제목</h1>${body}</article>`, {
+    imageSource: (imageId) => imageSourceOf("개발환경", imageId),
+  });
   if (!result.ok) throw new Error(JSON.stringify(result.violations));
   return result.html;
 }
@@ -47,6 +51,8 @@ const CASES: Record<string, string> = {
   "링크": '<p><a href="note://n_0123456789ab">다른 노트</a> 와 <a href="https://example.com/a?b=1">바깥</a>, <a href="mailto:a@b.co">메일</a></p>',
   "각주": '<p>가<sup data-fn="1">1</sup> 나<sup data-fn="2">2</sup></p><section data-footnotes=""><ol><li id="fn-1">첫째 <strong>굵게</strong></li><li id="fn-2">둘째</li></ol></section>',
   "수식": '<p>전류는 <span data-math="I = V/R"></span> 로 구한다.</p><div data-math="P_{avg} = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',
+  "이미지와 캡션": '<figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>기능 체크 <strong>화면</strong></figcaption></figure>',
+  "캡션 없는 이미지": '<p>위</p><figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="10" height="20"></figure><p>아래</p>',
   "목록에 없는 언어는 그대로": '<pre><code data-lang="zig">const x = 1;</code></pre>',
 };
 

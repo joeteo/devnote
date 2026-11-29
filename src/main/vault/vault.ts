@@ -1,5 +1,6 @@
 import { relative, sep } from "node:path";
-import { joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
+import { NOTES_FOLDER, joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
+import { COMPOSITE_FILE, importImage as importImageFiles, type ImportedImage } from "./asset-store.js";
 import { ensureVaultStructure, type VaultConfig } from "./config.js";
 import {
   ensureCategory,
@@ -19,7 +20,7 @@ import {
   type CommitRecord,
   type VaultHistory,
 } from "./history.js";
-import { categoryDirectory, categoryMetaFile, layoutOf, noteFile, type VaultLayout } from "./layout.js";
+import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile, type VaultLayout } from "./layout.js";
 import { reportPathLength, type PathLengthReport } from "./path-guard.js";
 import {
   createNote as createNoteFile,
@@ -27,6 +28,7 @@ import {
   readNoteHtml,
   readNoteRecord,
   renameNote as renameNoteFile,
+  retargetNoteImages,
   saveNoteHtml,
   trashNote as trashNoteFile,
   type CreateNoteOutcome,
@@ -99,6 +101,9 @@ export interface VaultSession {
   ): Promise<MoveCategoryOutcome>;
   trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<void>;
 
+  /** PNG 를 새 이미지 폴더에 넣는다. */
+  importImage(png: Uint8Array, author?: ChangeAuthor): Promise<ImportedImage>;
+
   commits(limit?: number): Promise<readonly CommitRecord[]>;
   /** 등록을 해제하는 함수를 돌려준다. */
   onExternalChange(listener: ExternalChangeListener): () => void;
@@ -154,6 +159,12 @@ export async function openVault(
     return vaultPathOf(layout, absolutePath);
   }
 
+  /** 옮긴 노트의 이미지 src 를 고쳐 쓰고, 그 쓰기를 워처에 알린다. */
+  async function retargetImages(categoryPath: string, fileName: string): Promise<void> {
+    const html = await retargetNoteImages(layout, categoryPath, fileName);
+    if (html !== null) remember(noteFile(layout, categoryPath, fileName), html);
+  }
+
   /** 폴더 아래 전부를 워처에 알리고, git 에 기록할 파일 경로를 돌려준다. */
   async function claimTree(directory: string): Promise<readonly string[]> {
     const { files, directories } = await entriesUnder(directory);
@@ -202,6 +213,7 @@ export async function openVault(
       const before = claim(noteFile(layout, fromCategoryPath, fileName));
       const moved = await moveNoteFile(layout, fromCategoryPath, fileName, toCategoryPath);
       const after = claim(noteFile(layout, toCategoryPath, moved.fileName));
+      await retargetImages(toCategoryPath, moved.fileName);
       record(`${moved.record?.title ?? moved.fileName} 이동`, author, [before, after]);
       return moved;
     },
@@ -230,6 +242,12 @@ export async function openVault(
       const moved = await moveCategoryFolder(layout, categoryPath, toParentPath);
       if (moved.path === categoryPath) return moved;
       const after = await claimTree(categoryDirectory(layout, moved.path));
+      for (const path of after) {
+        const segments = path.split("/");
+        const fileName = segments.pop() ?? "";
+        if (segments[0] !== NOTES_FOLDER || !isNoteFileName(fileName)) continue;
+        await retargetImages(joinCategoryPath(segments.slice(1)), fileName);
+      }
       record(`${title} 이동`, author, [...before, ...after]);
       return moved;
     },
@@ -247,6 +265,14 @@ export async function openVault(
       const meta = await readCategoryMeta(layout, categoryPath);
       claim(categoryDirectory(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, title });
+    },
+
+    async importImage(png, author = "user") {
+      const imported = await importImageFiles(layout, png);
+      // 합성 결과는 캐시라 기록하지 않는다(.gitignore).
+      const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
+      record("이미지 추가", author, tracked.map((path) => vaultPathOf(layout, path)));
+      return imported;
     },
 
     commits: (limit) => listCommits(layout, limit),

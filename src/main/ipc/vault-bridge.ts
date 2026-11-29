@@ -6,6 +6,7 @@ import {
   type CommitSummary,
   type CreateCategoryReply,
   type CreateNoteReply,
+  type ImportImageReply,
   type MoveCategoryReply,
   type MoveNoteReply,
   type NoteSummary,
@@ -171,6 +172,11 @@ export function registerVaultBridge(
     async (limit?: number): Promise<readonly CommitSummary[]> =>
       (await vault.commits(limit)).map((commit) => ({ ...commit })),
   );
+
+  handle(VAULT_CHANNEL.importImage, async (png: Uint8Array): Promise<ImportImageReply> => {
+    const { imageId, width, height } = await vault.importImage(png);
+    return { imageId, width, height };
+  });
 
   const unsubscribe = vault.onExternalChange((changes) => {
     windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);

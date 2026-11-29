@@ -10,7 +10,7 @@ test.describe("블록 삽입", () => {
 
     const menu = page.getByRole("listbox", { name: "블록 삽입" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("option")).toHaveCount(8);
+    await expect(menu.getByRole("option")).toHaveCount(9);
     await page.keyboard.type("구분");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");

@@ -41,6 +41,17 @@ export {
 export { moveToTrash } from "./trash.js";
 
 export {
+  assetFile,
+  importImage,
+  pngSize,
+  COMPOSITE_FILE,
+  ORIGINAL_FILE,
+  SCENE_FILE,
+  type AssetFileName,
+  type ImportedImage,
+} from "./asset-store.js";
+
+export {
   openVault,
   type CreateCategoryOutcome,
   type ExternalChangeListener,
@@ -90,6 +101,7 @@ export {
   readNoteHtml,
   readNoteRecord,
   renameNote,
+  retargetNoteImages,
   saveNoteHtml,
   trashNote,
   uniqueNoteFileName,

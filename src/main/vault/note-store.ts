@@ -6,7 +6,7 @@ import {
   withTitle,
   type Violation,
 } from "@shared/schema/index.js";
-import { createNoteId, toSafeSegment, type NoteId } from "@shared/vault-model/index.js";
+import { createNoteId, imageSourceOf, toSafeSegment, type NoteId } from "@shared/vault-model/index.js";
 import {
   categoryDirectory,
   isNoteFileName,
@@ -70,7 +70,10 @@ export async function saveNoteHtml(
   html: string,
   now: string,
 ): Promise<SaveOutcome> {
-  const normalized = normalizeDocument(html, { updatedAt: now });
+  const normalized = normalizeDocument(html, {
+    updatedAt: now,
+    imageSource: (imageId) => imageSourceOf(categoryPath, imageId),
+  });
   if (!normalized.ok) return { ok: false, violations: normalized.violations };
 
   const meta = readDocumentMeta(normalized.html);
@@ -199,6 +202,23 @@ export async function moveNote(
     fileName: target,
     pathReport: reportPathLength(targetFile),
   };
+}
+
+/**
+ * 옮긴 노트의 이미지 src 를 새 깊이에 맞춰 다시 쓴다. 고쳐 쓴 내용을 돌려주고, 고칠 것이 없으면 null.
+ * 내용이 바뀐 것은 아니므로 수정 시각은 그대로 둔다.
+ */
+export async function retargetNoteImages(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+): Promise<string | null> {
+  const html = await readNoteHtml(layout, categoryPath, fileName);
+  if (!html.includes("data-img")) return null;
+  const normalized = normalizeDocument(html, { imageSource: (imageId) => imageSourceOf(categoryPath, imageId) });
+  if (!normalized.ok || normalized.html === html) return null;
+  await writeFile(toLongPath(noteFile(layout, categoryPath, fileName)), normalized.html, "utf8");
+  return normalized.html;
 }
 
 /** 휴지통으로 옮긴다. 옮긴 뒤의 절대 경로를 돌려준다. */

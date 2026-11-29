@@ -104,3 +104,24 @@ export async function rewriteFirstParagraph(path: string, text: string): Promise
   if (next === html) throw new Error("노트 파일을 바꾸지 못했다");
   await writeFile(path, next, "utf8");
 }
+
+/** 캔버스로 그린 PNG 를 클립보드 붙여넣기처럼 본문에 보낸다. 캡처 도구가 넣는 것과 같은 image/png 하나다. */
+export async function pasteImage(page: Page, width: number, height: number): Promise<void> {
+  await editorBody(page).evaluate(
+    async (target, size) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("canvas 없음");
+      context.fillStyle = "#1c7ed6";
+      context.fillRect(0, 0, size.width, size.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (blob === null) throw new Error("PNG 를 만들지 못했다");
+      const data = new DataTransfer();
+      data.items.add(new File([blob], "capture.png", { type: "image/png" }));
+      target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    },
+    { width, height },
+  );
+}

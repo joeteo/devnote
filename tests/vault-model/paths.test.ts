@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  imageSourceOf,
   isContainedPath,
   splitCategoryPath,
   toSafeCategoryPath,
@@ -56,6 +57,13 @@ describe("폴더명 정규화", () => {
       const once = toSafeSegment(name);
       expect(toSafeSegment(once), `멱등하지 않다: ${name}`).toBe(once);
     }
+  });
+});
+
+describe("이미지 src", () => {
+  it("노트 깊이만큼 올라가 assets 로 내려간다", () => {
+    expect(imageSourceOf("", "img_0123456789ab")).toBe("../assets/img_0123456789ab/composite.png");
+    expect(imageSourceOf("a/b", "img_0123456789ab")).toBe("../../../assets/img_0123456789ab/composite.png");
   });
 });
 

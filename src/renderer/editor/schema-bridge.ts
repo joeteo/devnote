@@ -154,8 +154,23 @@ function restoreStoredTable(table: Element): void {
   table.appendChild(body);
 }
 
+const STORED_IMAGE_ATTRIBUTES = new Set(["src", "width", "height", "alt"]);
+
+/** 편집기 이미지 블록을 저장 형식으로. 빈 캡션은 뺀다. src 는 main 이 저장할 때 노트 위치에 맞춰 다시 쓴다. */
+function restoreStoredFigure(figure: Element): void {
+  for (const image of directChildren(figure, "IMG")) {
+    for (const attribute of Array.from(image.attributes)) {
+      if (!STORED_IMAGE_ATTRIBUTES.has(attribute.name)) image.removeAttribute(attribute.name);
+    }
+  }
+  for (const caption of directChildren(figure, "FIGCAPTION")) {
+    if (caption.innerHTML.trim() === "") caption.remove();
+  }
+}
+
 export function editorToStoredHtml(editorHtml: string): string {
   const root = containerOf(editorHtml).content;
+  for (const figure of Array.from(root.querySelectorAll("figure[data-img]"))) restoreStoredFigure(figure);
 
   for (const element of Array.from(root.querySelectorAll("[style]"))) restorePaletteColors(element);
 

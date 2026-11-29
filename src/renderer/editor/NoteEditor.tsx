@@ -34,6 +34,8 @@ import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/i
 import { registerPendingSave } from "./pending-saves.js";
 import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
+import type { ImportedImage } from "./figure.js";
+import { toPngBytes } from "./image-file.js";
 import "./editor.css";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
@@ -126,6 +128,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       editFootnote: setFootnoteAt,
       editMath: setMathAt,
       copyMarkdown,
+      importImage: importImageFile,
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
@@ -325,6 +328,16 @@ function createNoteLinkServices(editLink: () => void): NoteLinkServices {
     },
     editLink,
   };
+}
+
+/** 붙여넣거나 고른 이미지 파일을 Vault 에 넣는다. 실패하면 알리고 그 파일만 건너뛴다. */
+async function importImageFile(file: File): Promise<ImportedImage | null> {
+  try {
+    return await window.devnote.vault.importImage(await toPngBytes(file));
+  } catch (cause) {
+    reportError("이미지를 넣지 못했습니다", cause);
+    return null;
+  }
 }
 
 /** Ctrl+Shift+C. 마크다운을 클립보드에 쓰고, 담지 못한 것이 있으면 알린다. */

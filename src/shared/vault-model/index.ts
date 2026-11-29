@@ -7,6 +7,7 @@ export {
   type NoteId,
 } from "./ids.js";
 export {
+  imageSourceOf,
   isContainedPath,
   joinCategoryPath,
   noteVaultPath,
