@@ -250,5 +250,6 @@ export async function retargetNoteImages(
 
 /** 휴지통으로 보낸다. */
 export async function trashNote(layout: VaultLayout, categoryPath: string, fileName: string, trash: TrashItem): Promise<void> {
-  await trash(toLongPath(noteFile(layout, categoryPath, fileName)));
+  // 휴지통은 OS 셸이 받는다. 셸(Electron 45 의 shell.trashItem)은 \\?\ 긴 경로를 읽지 못하므로 보통 경로를 넘긴다
+  await trash(noteFile(layout, categoryPath, fileName));
 }
