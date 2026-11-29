@@ -70,7 +70,8 @@ export const useSearchStore = create<SearchState>()((set, get) => ({
       });
       if (request !== latestRequest) return;
       const sameQuery = get().searchedQuery === query;
-      set({ results, searchedQuery: query, active: sameQuery ? Math.min(get().active, Math.max(0, results.length - 1)) : 0 });
+      // 같은 검색어를 다시 물었으면(저장·색인 갱신) 고른 줄을 지킨다. 줄 수에 맞춰 자르는 것은 화면이 한다
+      set({ results, searchedQuery: query, active: sameQuery ? get().active : 0 });
     } catch (cause) {
       if (request === latestRequest) reportError("검색하지 못했습니다", cause);
     }

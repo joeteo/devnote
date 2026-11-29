@@ -19,12 +19,12 @@ test.describe("모든 노트에서 찾기", () => {
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
     await expect(input).toBeFocused();
     await input.fill("타이밍");
-    const results = page.getByRole("listbox", { name: "검색 결과" }).getByRole("option");
+    const results = page.locator(".search-results .search-hit");
     await expect(results).toHaveCount(2);
     await expect(results.first()).toContainText("타이밍 정리");
     await expect(results.nth(1)).toContainText("슬레이브 메모");
     await expect(results.first().locator(".search-hit-title em")).toHaveText("타이밍");
-    await expect(results.nth(1).locator(".search-snippet em")).toHaveText("타이밍");
+    await expect(results.nth(1).locator(".search-line .search-snippet em")).toHaveText("타이밍");
     await expect(results.nth(1).locator(".search-source")).toHaveCount(0);
 
     await input.press("ArrowDown");
@@ -39,7 +39,7 @@ test.describe("모든 노트에서 찾기", () => {
     await seed(page, SEED);
     await page.locator(".left-search-entry").click();
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
-    const results = page.getByRole("listbox", { name: "검색 결과" }).getByRole("option");
+    const results = page.locator(".search-results .search-hit");
     const where = page.getByRole("radiogroup", { name: "찾을 곳" });
     await input.fill("파형");
     await where.getByRole("radio", { name: "캡션" }).click();
@@ -70,7 +70,7 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
     await page.keyboard.press("Control+Shift+F");
     await page.keyboard.type("레지스터");
-    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/새 메모/]);
+    await expect(page.locator(".search-results .search-hit")).toHaveText([/새 메모/]);
     await page.keyboard.press("Escape");
     await expect(treeRow(page, "새 메모")).toBeVisible();
     await expect(page.locator(".left-search-entry")).toBeVisible();
@@ -83,7 +83,7 @@ test.describe("모든 노트에서 찾기", () => {
     await writeFile(file, (await readFile(file, "utf8")).replace("</h1>", "</h1><p>외부편집기에서추가한문장</p>"), "utf8");
     await page.keyboard.press("Control+Shift+F");
     await page.keyboard.type("외부편집기");
-    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
+    await expect(page.locator(".search-results .search-hit")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
   });
 
   test("현재 폴더는 트리에서 지금 고른 폴더를 따라간다", async ({ page }) => {
@@ -96,14 +96,14 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(scope).toHaveText("현재 폴더 (B)");
     await scope.click();
     await page.keyboard.type("안 노트");
-    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/B 안 노트/]);
+    await expect(page.locator(".search-results .search-hit")).toHaveText([/B 안 노트/]);
 
     // 트리로 돌아가 D 를 고르고 다시 열면 D 안에서 찾는다
     await page.keyboard.press("Escape");
     await treeRow(page, "D").click();
     await page.keyboard.press("Control+Shift+F");
     await expect(scope).toHaveText("현재 폴더 (D)");
-    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/D 안 노트/]);
+    await expect(page.locator(".search-results .search-hit")).toHaveText([/D 안 노트/]);
   });
 
   test("결과를 열면 노트에서 그 말이 있는 곳으로 가서 칠해 보이고, 초점은 결과 목록에 남는다", async ({ page }) => {
@@ -113,10 +113,21 @@ test.describe("모든 노트에서 찾기", () => {
     await page.keyboard.press("Control+Shift+F");
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
     await input.fill("레지스터맵");
-    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveCount(1);
+    const found = page.locator(".search-results .search-line");
+    await expect(found).toHaveCount(2);
+    // 두 번째 줄을 고르면 노트의 두 번째 자리로 간다. 찾기 줄은 뜨지 않는다
+    await input.press("ArrowDown");
+    await input.press("ArrowDown");
     await input.press("Enter");
-    await expect(page.locator(".find-count")).toHaveText("1/2");
+    await expect(editorBody(page).locator(".find-match")).toHaveCount(2);
+    await expect(editorBody(page).locator(".find-match.current")).toHaveText("레지스터맵");
     await expect(editorBody(page).locator(".find-match.current")).toBeInViewport();
+    await expect(editorBody(page).locator("p", { has: page.locator(".find-match.current") })).toHaveText("두 번째 레지스터맵");
+    await expect(page.locator(".find-bar")).toHaveCount(0);
+    await expect(found.nth(1)).toHaveAttribute("aria-selected", "true");
     await expect(input).toBeFocused();
+    // 편집기를 누르면 칠한 것이 사라진다
+    await editorBody(page).locator("p").first().click();
+    await expect(editorBody(page).locator(".find-match")).toHaveCount(0);
   });
 });

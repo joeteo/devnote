@@ -1,6 +1,6 @@
 import { ArrowLeft, Search } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { SearchField, SearchFieldFilter, SearchHit, SearchSnippet } from "@shared/search.js";
+import type { SearchField, SearchFieldFilter, SearchHit, SearchLine, SearchSnippet } from "@shared/search.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById, noteKey } from "../tree/tree-model.js";
@@ -67,16 +67,28 @@ function currentCategory(): { readonly path: string; readonly title: string } | 
   return { path, title: trail[trail.length - 1]?.title ?? path };
 }
 
-/** 노트 안에서 찾아 보일 말: 검색어 낱말 중 가장 긴 것 */
-function revealTermOf(query: string): string {
-  return [...termsOf(query)].sort((a, b) => b.length - a.length)[0] ?? "";
+/** 노트에서 칠할 말: 낱말이 여럿이면 이어 쓴 문구를 먼저(있으면 그것이 칠해진다), 그다음 낱말 하나하나 */
+function needlesOf(query: string): readonly string[] {
+  const terms = termsOf(query);
+  return terms.length > 1 ? [terms.join(" "), ...terms] : terms;
 }
 
-function openHit(hit: SearchHit, query: string): void {
+/** 결과를 연다. line 을 주면 노트에서 그 줄로 간다(없으면 첫 결과) */
+function openHit(hit: SearchHit, query: string, line: SearchLine | null): void {
   const tree = useTreeStore.getState();
   const node = tree.index.get(noteKey(hit.categoryPath, hit.fileName));
   const note = node?.kind === "note" ? node : hit.id === null ? null : findNoteById(tree.index, hit.id);
-  if (note !== null) revealAndOpenNote(note, revealTermOf(query));
+  if (note !== null) revealAndOpenNote(note, { needles: needlesOf(query), line: line?.text ?? null });
+}
+
+/** 결과 목록의 한 줄: 노트 제목 줄, 또는 그 노트에서 찾은 줄 */
+interface ResultRow {
+  readonly hit: SearchHit;
+  readonly line: SearchLine | null;
+}
+
+function rowsOf(results: readonly SearchHit[]): readonly ResultRow[] {
+  return results.flatMap((hit) => [{ hit, line: null }, ...hit.lines.map((line) => ({ hit, line }))]);
 }
 
 function Highlighted({ snippet, source }: { readonly snippet: SearchSnippet; readonly source: string | undefined }) {
@@ -130,13 +142,17 @@ export function SearchPanel() {
   // 노트를 저장하거나 밖에서 바뀌면 결과를 새로 묻는다
   useEffect(() => window.devnote.search.onUpdated(() => void store().run()), [store]);
 
+  const rows = rowsOf(results);
+  // 결과가 줄어 고른 줄이 없어졌으면 첫 줄
+  const current = active < rows.length ? active : 0;
+
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active, results]);
 
   const move = (delta: number): void => {
-    if (results.length === 0) return;
-    store().setActive((active + delta + results.length) % results.length);
+    if (rows.length === 0) return;
+    store().setActive((current + delta + rows.length) % rows.length);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
@@ -146,8 +162,8 @@ export function SearchPanel() {
       move(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const hit = results[active];
-      if (hit !== undefined) openHit(hit, searchedQuery);
+      const row = rows[current];
+      if (row !== undefined) openHit(row.hit, searchedQuery, row.line);
     } else if (event.key === "Escape") {
       event.preventDefault();
       store().closePanel();
@@ -209,23 +225,42 @@ export function SearchPanel() {
         ) : results.length === 0 && !typing ? (
           <p className="search-empty">‘{searchedQuery.trim()}’에 맞는 노트가 없습니다.</p>
         ) : (
-          results.map((hit, index) => (
-            <div
-              key={`${hit.categoryPath}/${hit.fileName}`}
-              role="option"
-              aria-selected={index === active}
-              className={index === active ? "search-hit active" : "search-hit"}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                store().setActive(index);
-                openHit(hit, searchedQuery);
-              }}
-            >
-              <div className="search-hit-title">{marked(hit.title, terms)}</div>
-              {hit.snippet !== null && <Highlighted snippet={hit.snippet} source={hit.snippetField === null ? undefined : SOURCE_NAMES[hit.snippetField]} />}
-              {hit.categoryTitles !== "" && <p className="search-hit-path">{hit.categoryTitles}</p>}
-            </div>
-          ))
+          results.map((hit) => {
+            const titleRow = rows.findIndex((row) => row.hit === hit && row.line === null);
+            const option = (position: number, line: SearchLine | null, content: ReactNode, className: string) => (
+              <div
+                key={position}
+                role="option"
+                aria-selected={position === current}
+                className={position === current ? `${className} active` : className}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  store().setActive(position);
+                  openHit(hit, searchedQuery, line);
+                }}
+              >
+                {content}
+              </div>
+            );
+            return (
+              <div key={`${hit.categoryPath}/${hit.fileName}`} className="search-hit">
+                {option(
+                  titleRow,
+                  null,
+                  <>
+                    <div className="search-hit-title">{marked(hit.title, terms)}</div>
+                    {hit.categoryTitles !== "" && <p className="search-hit-path">{hit.categoryTitles}</p>}
+                    {hit.lead !== null && <Highlighted snippet={hit.lead} source={undefined} />}
+                  </>,
+                  "search-hit-head",
+                )}
+                {hit.lines.map((line, lineIndex) =>
+                  option(titleRow + 1 + lineIndex, line, <Highlighted snippet={line.snippet} source={SOURCE_NAMES[line.field]} />, "search-line"),
+                )}
+                {hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 Ctrl+F 로 모두 봅니다</p>}
+              </div>
+            );
+          })
         )}
       </div>
     </div>

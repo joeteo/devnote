@@ -111,16 +111,39 @@
 }
 
 .search-hit {
-  padding: 7px 12px 8px;
+  padding: 2px 0 4px;
+}
+
+.search-hit-head,
+.search-line {
+  padding: 5px 12px;
   cursor: pointer;
 }
 
-.search-hit:hover {
+.search-line {
+  padding: 3px 12px 3px 24px;
+}
+
+.search-hit-head:hover,
+.search-line:hover {
   background: var(--hover);
 }
 
-.search-hit.active {
+.search-hit-head.active,
+.search-line.active {
   background: var(--selected);
+}
+
+.search-line .search-snippet {
+  margin: 0;
+  -webkit-line-clamp: 1;
+}
+
+.search-more {
+  margin: 2px 0 0;
+  padding: 0 12px 0 24px;
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 .search-hit-title {
@@ -160,7 +183,7 @@
 }
 
 .search-hit-path {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--muted);
   font-size: 11.5px;
   white-space: nowrap;

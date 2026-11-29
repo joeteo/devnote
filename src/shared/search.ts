@@ -21,9 +21,21 @@ export interface SearchHit {
   readonly categoryTitles: string;
   /** 어느 칸에서 찾았는가 */
   readonly fields: readonly SearchField[];
-  readonly snippet: SearchSnippet | null;
-  /** 미리보기를 어느 칸에서 잘랐나. 본문이 아니면 결과에 작게 밝힌다 */
-  readonly snippetField: SearchField | null;
+  /** 찾은 줄들(노트마다 몇 줄까지). 누르면 노트에서 그 줄로 간다 */
+  readonly lines: readonly SearchLine[];
+  /** 보이지 않은 나머지 찾은 줄 수 */
+  readonly moreLines: number;
+  /** 제목·폴더 이름에서만 찾았을 때 보일 본문 첫 줄 */
+  readonly lead: SearchSnippet | null;
+}
+
+/** 노트 안에서 찾은 한 줄 */
+export interface SearchLine {
+  /** 어느 칸의 줄인가. 본문이 아니면 결과에 작게 밝힌다 */
+  readonly field: SearchField;
+  readonly snippet: SearchSnippet;
+  /** 줄 전체. 노트를 열어 이 줄을 찾아간다 */
+  readonly text: string;
 }
 
 export interface LinkedNote {

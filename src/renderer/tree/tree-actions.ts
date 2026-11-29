@@ -2,7 +2,7 @@ import type { PathLengthReport, TreeCategoryNode, TreeNoteNode } from "@shared/i
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { withObjectParticle } from "../shell/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
-import { useWorkspaceStore } from "../shell/workspace-store.js";
+import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
@@ -48,11 +48,11 @@ export function revealNote(note: TreeNoteNode): void {
   store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
 }
 
-/** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. text 를 주면 그 말이 있는 곳으로 간다 */
-export function revealAndOpenNote(note: TreeNoteNode, text?: string): void {
+/** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. reveal 을 주면 그 낱말을 칠해 그 줄로 간다 */
+export function revealAndOpenNote(note: TreeNoteNode, reveal?: NoteReveal): void {
   revealNote(note);
-  if (text === undefined || text === "") useWorkspaceStore.getState().open(note.id);
-  else useWorkspaceStore.getState().openAt(note.id, text);
+  if (reveal === undefined || reveal.needles.length === 0) useWorkspaceStore.getState().open(note.id);
+  else useWorkspaceStore.getState().openAt(note.id, reveal);
 }
 
 /** 제목을 받기 전 새 노트의 이름. 편집기 제목 칸은 비어 있고 "제목을 입력하세요" 가 보인다. */

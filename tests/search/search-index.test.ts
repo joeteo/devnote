@@ -63,10 +63,15 @@ describe("검색 색인", () => {
     expect(index.search(parseSearchQuery("화면"))[0]?.fields).toEqual(["captions"]);
   });
 
-  it("미리보기는 찾은 줄에서 잘라 찾은 부분을 표시한다", () => {
+  it("찾은 줄을 모두 보이고(노트마다 5줄까지), 줄 안에서 찾은 부분을 표시한다", () => {
     const [hit] = index.search(parseSearchQuery("타이밍문제"));
-    expect(hit?.snippet?.text).toBe("클럭타이밍문제가 있었다");
-    expect(hit?.snippet?.ranges).toEqual([[2, 7]]);
+    expect(hit?.lines.map((line) => line.snippet.text)).toEqual(["클럭타이밍문제가 있었다"]);
+    expect(hit?.lines[0]?.snippet.ranges).toEqual([[2, 7]]);
+    put("notes/many.html", "", "", { title: "여러 줄", body: Array.from({ length: 7 }, (_, i) => "레지스터 " + i).join("\n") });
+    const [many] = index.search(parseSearchQuery("레지스터"));
+    expect(many?.lines).toHaveLength(5);
+    expect(many?.moreLines).toBe(2);
+    expect(many?.lines[1]?.text).toBe("레지스터 1");
     expect(snippetAround("앞".repeat(40) + "찾을말", ["찾을말"])?.cutBefore).toBe(true);
   });
 

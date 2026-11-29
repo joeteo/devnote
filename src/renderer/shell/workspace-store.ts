@@ -3,6 +3,12 @@ import { create } from "zustand";
 /** 뒤로·앞으로 기록의 최대 길이 */
 const HISTORY_LIMIT = 100;
 
+export interface NoteReveal {
+  readonly needles: readonly string[];
+  /** 찾아갈 줄. 없으면 첫 결과 */
+  readonly line: string | null;
+}
+
 interface WorkspaceState {
   /** 편집기에 열린 노트. 이동해도 바뀌지 않도록 ID 로 가리킨다. */
   readonly openNoteId: string | null;
@@ -12,11 +18,11 @@ interface WorkspaceState {
   readonly history: readonly string[];
   /** history 에서 지금 노트의 자리 */
   readonly historyIndex: number;
-  /** 검색 결과로 연 노트에서 찾아 보일 말. 편집기가 받아 칠하고 그 자리로 옮긴 뒤 비운다 */
-  readonly revealText: { readonly noteId: string; readonly text: string; readonly request: number } | null;
-  /** 노트를 열고 그 안에서 text 가 있는 곳으로 간다 */
-  openAt(noteId: string, text: string): void;
-  takeRevealText(noteId: string): string | null;
+  /** 검색 결과로 연 노트에서 칠해 보일 낱말과 찾아갈 줄. 편집기가 받아 칠하고 그 자리로 옮긴 뒤 비운다 */
+  readonly reveal: (NoteReveal & { readonly noteId: string; readonly request: number }) | null;
+  /** 노트를 열고 그 안에서 낱말을 칠해 line 이 있는 곳으로 간다 */
+  openAt(noteId: string, reveal: NoteReveal): void;
+  takeReveal(noteId: string): NoteReveal | null;
   open(noteId: string): void;
   /** 새 노트를 열고 제목을 받는다. */
   openUntitled(noteId: string): void;
@@ -39,21 +45,21 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   untitledNoteId: null,
   history: [],
   historyIndex: -1,
-  revealText: null,
+  reveal: null,
   open: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: null, ...pushed(state, noteId) })),
   openUntitled: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: noteId, ...pushed(state, noteId) })),
-  openAt: (noteId, text) =>
+  openAt: (noteId, reveal) =>
     set((state) => ({
       openNoteId: noteId,
       untitledNoteId: null,
-      revealText: { noteId, text, request: (state.revealText?.request ?? 0) + 1 },
+      reveal: { ...reveal, noteId, request: (state.reveal?.request ?? 0) + 1 },
       ...pushed(state, noteId),
     })),
-  takeRevealText(noteId) {
-    const pending = get().revealText;
+  takeReveal(noteId) {
+    const pending = get().reveal;
     if (pending === null || pending.noteId !== noteId) return null;
-    set({ revealText: null });
-    return pending.text;
+    set({ reveal: null });
+    return { needles: pending.needles, line: pending.line };
   },
   titled: () => set({ untitledNoteId: null }),
   close: () => set({ openNoteId: null, untitledNoteId: null }),

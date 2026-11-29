@@ -12,13 +12,11 @@ interface FindBarProps {
   readonly focusRequest: number;
   /** Ctrl+H 로 열었다. 바꾸기 줄을 펼친다 */
   readonly replacing: boolean;
-  /** 찾기 칸에 초점을 준다. 검색 결과로 열 때는 주지 않는다 */
-  readonly takeFocus: boolean;
   readonly onClose: () => void;
 }
 
 /** 편집 화면 오른쪽 위의 찾기 줄. Enter 다음, Shift+Enter 이전, Esc 닫기(지금 결과를 고른다). */
-export function FindBar({ editor, initial, focusRequest, replacing, takeFocus, onClose }: FindBarProps) {
+export function FindBar({ editor, initial, focusRequest, replacing, onClose }: FindBarProps) {
   const [query, setQuery] = useState(initial);
   const [replaceOpen, setReplaceOpen] = useState(replacing);
   const [replacement, setReplacement] = useState("");
@@ -29,13 +27,12 @@ export function FindBar({ editor, initial, focusRequest, replacing, takeFocus, o
   useEffect(() => {
     if (initial !== "") setQuery(initial);
     if (replacing) setReplaceOpen(true);
-    if (!takeFocus) return;
     // 바꾸기로 열었고 찾을 말이 이미 있으면 바꿀 말 칸으로
     const target = replacing && (initial !== "" || query !== "") ? replaceRef.current : inputRef.current;
     target?.focus();
     target?.select();
     // query 는 열 때의 값만 본다
-  }, [focusRequest, initial, replacing, takeFocus]);
+  }, [focusRequest, initial, replacing]);
 
   useEffect(() => {
     editor.commands.setFindQuery(query);

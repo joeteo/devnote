@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "./sqlite.js";
 import type { NoteText } from "./note-text.js";
 import { usesTrigram, type SearchQuery, type SearchTerm } from "./search-query.js";
-import type { LinkedNote, SearchField, SearchHit, SearchOptions, SearchSnippet as Snippet } from "@shared/search.js";
+import type { LinkedNote, SearchField, SearchHit, SearchLine, SearchOptions, SearchSnippet as Snippet } from "@shared/search.js";
 
 export type { LinkedNote, SearchField, SearchHit, SearchOptions };
 
@@ -14,8 +14,10 @@ const SCHEMA_VERSION = "1";
 const COLUMNS: readonly SearchField[] = ["title", "category", "captions", "body", "code"];
 /** 설계서 6.2절: 제목 10 · 카테고리 경로 6 · 캡션 5 · 본문 3 · 코드 1 */
 const WEIGHTS: Readonly<Record<SearchField, number>> = { title: 10, category: 6, captions: 5, body: 3, code: 1 };
-/** 미리보기 글을 고르는 순서. 제목은 결과에 따로 보이므로 뺀다. */
-const SNIPPET_ORDER: readonly SearchField[] = ["body", "captions", "code", "category"];
+/** 찾은 줄을 보이는 순서. 제목은 결과에 따로 보이므로 뺀다. */
+const LINE_FIELDS: readonly SearchField[] = ["body", "captions", "code", "category"];
+/** 노트마다 보이는 찾은 줄 수 */
+const LINES_PER_HIT = 5;
 
 export interface IndexedNote {
   /** Vault 루트 기준 경로(notes/…/x.html). 색인의 열쇠다. */
@@ -232,9 +234,16 @@ function toHit(row: HitRow, terms: readonly SearchTerm[], columns: readonly Sear
     body: row.body,
     code: row.code,
   };
-  const needles = terms.map((term) => term.text.toLowerCase());
+  const needles = terms.map((term) => term.text.toLowerCase()).filter((needle) => needle !== "");
   const fields = columns.filter((column) => needles.some((needle) => texts[column].toLowerCase().includes(needle)));
-  const snippetField = SNIPPET_ORDER.find((field) => fields.includes(field));
+  const lines: SearchLine[] = [];
+  for (const field of LINE_FIELDS) {
+    if (!fields.includes(field)) continue;
+    for (const line of texts[field].split("\n")) {
+      const snippet = snippetAround(line, needles);
+      if (snippet !== null) lines.push({ field, snippet, text: line });
+    }
+  }
   return {
     id: row.id,
     title: row.title,
@@ -242,8 +251,9 @@ function toHit(row: HitRow, terms: readonly SearchTerm[], columns: readonly Sear
     fileName: row.file_name,
     categoryTitles: row.category,
     fields,
-    snippet: snippetField === undefined ? leadSnippet(row.body) : snippetAround(texts[snippetField], needles),
-    snippetField: snippetField ?? (row.body === "" ? null : "body"),
+    lines: lines.slice(0, LINES_PER_HIT),
+    moreLines: Math.max(0, lines.length - LINES_PER_HIT),
+    lead: lines.length === 0 ? leadSnippet(row.body) : null,
   };
 }
 

@@ -9,11 +9,13 @@ export interface FindState {
   readonly matches: readonly { readonly from: number; readonly to: number }[];
   /** 지금 가리키는 결과. 결과가 없으면 -1 */
   readonly current: number;
+  /** 검색 결과로 연 노트의 일시 표시. 편집기를 누르거나 글을 고치면 사라진다(찾기 줄 없음) */
+  readonly transient: boolean;
 }
 
 export const findInNoteKey = new PluginKey<FindState>("findInNote");
 
-const EMPTY: FindState = { query: "", matches: [], current: -1 };
+const EMPTY: FindState = { query: "", matches: [], current: -1, transient: false };
 
 /** 각주·수식처럼 글자가 아닌 인라인 요소 자리. 앞뒤 글자가 붙어 없는 낱말이 생기지 않게 막는다 */
 const NOT_TEXT = String.fromCharCode(0xfffc);
@@ -31,6 +33,8 @@ declare module "@tiptap/core" {
       replaceFindResult: (replacement: string) => ReturnType;
       /** 맞는 곳을 모두 바꾼다. 되돌리기 한 번으로 모두 돌아온다 */
       replaceAllFindResults: (replacement: string) => ReturnType;
+      /** 모든 노트 검색 결과로 열었다. 낱말들을 칠하고, line 이 든 블록의 결과를 가리킨다(찾기 줄 없이) */
+      revealMatches: (needles: readonly string[], line: string | null) => ReturnType;
     };
   }
 }
@@ -78,6 +82,20 @@ function replaced(state: EditorState, matches: FindState["matches"], replacement
   return tr;
 }
 
+/** 여러 낱말의 결과를 문서 순서로 합친다. 겹치면 앞의 것을 남긴다 */
+function findAllMatches(doc: ProseMirrorNode, needles: readonly string[]): FindState["matches"] {
+  const all = needles.flatMap((needle) => findMatches(doc, needle)).sort((a, b) => a.from - b.from || b.to - a.to);
+  const merged: { from: number; to: number }[] = [];
+  for (const match of all) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && match.from < last.to) continue;
+    merged.push(match);
+  }
+  return merged;
+}
+
+const squeeze = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
+
 /** 커서 뒤에서 가장 가까운 결과부터 가리킨다 */
 function nearest(state: EditorState, matches: FindState["matches"]): number {
   if (matches.length === 0) return -1;
@@ -95,7 +113,17 @@ export const FindInNote = Extension.create({
         (query) =>
         ({ state, dispatch }) => {
           const matches = findMatches(state.doc, query);
-          dispatch?.(state.tr.setMeta(findInNoteKey, { query, matches, current: nearest(state, matches) }));
+          dispatch?.(state.tr.setMeta(findInNoteKey, { query, matches, current: nearest(state, matches), transient: false }));
+          return true;
+        },
+      revealMatches:
+        (needles, line) =>
+        ({ state, dispatch }) => {
+          const matches = findAllMatches(state.doc, needles);
+          const target = line === null ? "" : squeeze(line);
+          const inLine = target === "" ? -1 : matches.findIndex((match) => squeeze(state.doc.resolve(match.from).parent.textContent).includes(target));
+          const current = matches.length === 0 ? -1 : Math.max(inLine, 0);
+          dispatch?.(state.tr.setMeta(findInNoteKey, { query: needles.join(" "), matches, current, transient: true }));
           return true;
         },
       moveFindResult:
@@ -148,12 +176,21 @@ export const FindInNote = Extension.create({
             const meta = tr.getMeta(findInNoteKey) as FindState | undefined;
             if (meta !== undefined) return meta;
             if (!tr.docChanged || value.query === "") return value;
+            // 검색 결과 표시는 글을 고치면 사라진다
+            if (value.transient) return EMPTY;
             // 찾는 중에 글을 고치면 결과를 다시 찾되 가리키던 순번은 되도록 지킨다
             const matches = findMatches(state.doc, value.query);
-            return { query: value.query, matches, current: matches.length === 0 ? -1 : Math.min(Math.max(value.current, 0), matches.length - 1) };
+            return { query: value.query, matches, current: matches.length === 0 ? -1 : Math.min(Math.max(value.current, 0), matches.length - 1), transient: false };
           },
         },
         props: {
+          // 검색 결과 표시는 편집기를 누르면 사라진다
+          handleDOMEvents: {
+            mousedown(view) {
+              if (findInNoteKey.getState(view.state)?.transient === true) view.dispatch(view.state.tr.setMeta(findInNoteKey, EMPTY));
+              return false;
+            },
+          },
           decorations(state) {
             const find = findInNoteKey.getState(state);
             if (find === undefined || find.matches.length === 0) return DecorationSet.empty;
