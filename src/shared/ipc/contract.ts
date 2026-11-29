@@ -13,6 +13,7 @@ export const VAULT_CHANNEL = {
   readNote: "vault:read-note",
   saveNote: "vault:save-note",
   createNote: "vault:create-note",
+  duplicateNote: "vault:duplicate-note",
   renameNote: "vault:rename-note",
   moveNote: "vault:move-note",
   trashNote: "vault:trash-note",
@@ -200,6 +201,8 @@ export interface DevNoteApi {
       title: string,
       author?: ChangeAuthor,
     ): Promise<CreateNoteReply>;
+    /** 같은 카테고리에 "(사본)" 을 만든다 */
+    duplicateNote(categoryPath: string, fileName: string): Promise<CreateNoteReply>;
     renameNote(
       categoryPath: string,
       fileName: string,

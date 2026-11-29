@@ -36,6 +36,7 @@ import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile
 import { reportPathLength, type PathLengthReport } from "./path-guard.js";
 import {
   createNote as createNoteFile,
+  duplicateNote as duplicateNoteFile,
   moveNote as moveNoteFile,
   readNoteHtml,
   readNoteRecord,
@@ -100,6 +101,8 @@ export interface VaultSession {
     title: string,
     author?: ChangeAuthor,
   ): Promise<SaveOutcome>;
+  /** 같은 카테고리에 "(사본)" 을 만든다 */
+  duplicateNote(categoryPath: string, fileName: string, author?: ChangeAuthor): Promise<CreateNoteOutcome>;
   moveNote(
     fromCategoryPath: string,
     fileName: string,
@@ -245,6 +248,15 @@ export async function openVault(
       if (result.outcome.ok) {
         const file = noteFile(layout, categoryPath, result.outcome.record.fileName);
         record(title, author, [remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath))]);
+      }
+      return result;
+    },
+
+    async duplicateNote(categoryPath, fileName, author = "user") {
+      const result = await duplicateNoteFile(layout, categoryPath, fileName, now());
+      if (result.outcome.ok) {
+        const file = noteFile(layout, categoryPath, result.outcome.record.fileName);
+        record(result.outcome.record.title, author, [remember(file, result.outcome.html)]);
       }
       return result;
     },

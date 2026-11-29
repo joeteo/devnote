@@ -9,6 +9,7 @@ import {
   isTextNode,
   parseDocumentFragment,
   replaceChildren,
+  setAttributeValue,
   type ParsedElement,
 } from "./parse.js";
 import type { NormalizeResult } from "./types.js";
@@ -100,4 +101,21 @@ export function withTitle(
 
   replaceChildren(heading, [createTextNode(title, heading)]);
   return normalizeFragment(fragment, undefined === updatedAt ? {} : { updatedAt });
+}
+
+/** 같은 내용의 새 노트로 바꾼다(복제). ID·만든 시각·제목을 새로 준다. */
+export function asNewDocument(html: string, id: string, title: string, createdAt: string): NormalizeResult {
+  const fragment = parseDocumentFragment(html);
+  const article = findArticle(fragment);
+  if (null === article) {
+    return { ok: false, violations: [{ kind: "invalidStructure", path: "", detail: "article 요소가 없다" }] };
+  }
+  const heading = headingOf(article);
+  if (null === heading) {
+    return { ok: false, violations: [{ kind: "invalidStructure", path: "article", detail: "h1 이 없다" }] };
+  }
+  setAttributeValue(article, "data-id", id);
+  setAttributeValue(article, "data-created", createdAt);
+  replaceChildren(heading, [createTextNode(title, heading)]);
+  return normalizeFragment(fragment, { updatedAt: createdAt });
 }

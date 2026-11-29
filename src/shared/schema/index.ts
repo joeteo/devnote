@@ -4,6 +4,7 @@ export {
   type NormalizeOptions,
 } from "./normalize.js";
 export {
+  asNewDocument,
   createEmptyDocument,
   readDocumentMeta,
   withTitle,

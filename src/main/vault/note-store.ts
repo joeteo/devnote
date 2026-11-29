@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import {
+  asNewDocument,
   createEmptyDocument,
   normalizeDocument,
   readDocumentMeta,
@@ -148,6 +149,27 @@ export async function createNote(
   }
   const outcome = await saveNoteHtml(layout, categoryPath, fileName, document.html, now);
   return { outcome, pathReport };
+}
+
+/** 복제본의 제목. "원래 제목 (사본)" */
+export function copyTitleOf(title: string): string {
+  return `${title} (사본)`;
+}
+
+/** 같은 카테고리에 내용이 같은 새 노트를 만든다. 새 ID·만든 시각, 제목은 "(사본)". 이미지는 같은 폴더를 가리킨다(편집하면 그때 갈라진다). */
+export async function duplicateNote(
+  layout: VaultLayout,
+  categoryPath: string,
+  fileName: string,
+  now: string,
+): Promise<CreateNoteOutcome> {
+  const html = await readNoteHtml(layout, categoryPath, fileName);
+  const title = copyTitleOf(readDocumentMeta(html)?.title ?? segmentOfNoteFileName(fileName));
+  const copyFileName = await uniqueNoteFileName(layout, categoryPath, title);
+  const pathReport = reportPathLength(noteFile(layout, categoryPath, copyFileName));
+  const document = asNewDocument(html, createNoteId(), title, now);
+  if (!document.ok) return { outcome: { ok: false, violations: document.violations }, pathReport };
+  return { outcome: await saveNoteHtml(layout, categoryPath, copyFileName, document.html, now), pathReport };
 }
 
 /** 제목과 파일명을 함께 바꾼다. 노트 ID 는 그대로 둔다. */

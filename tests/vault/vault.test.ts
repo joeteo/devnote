@@ -349,3 +349,21 @@ describe("워처를 켠 Vault", () => {
     }
   }, 10000);
 });
+
+describe("노트 복제", () => {
+  it("같은 카테고리에 새 ID·'(사본)' 제목으로 내용이 같은 노트를 만든다", async () => {
+    const created = await vault.createNote("", "원본");
+    if (!created.outcome.ok) throw new Error("실패");
+    const original = created.outcome.record;
+    const html = await vault.readNote("", original.fileName);
+    await vault.saveNote("", original.fileName, html.replace("</h1>", "</h1><p>본문 내용</p>"));
+    const copy = await vault.duplicateNote("", original.fileName);
+    if (!copy.outcome.ok) throw new Error("복제 실패");
+    expect(copy.outcome.record.title).toBe("원본 (사본)");
+    expect(copy.outcome.record.id).not.toBe(original.id);
+    expect(await vault.readNote("", copy.outcome.record.fileName)).toContain("<p>본문 내용</p>");
+    const again = await vault.duplicateNote("", original.fileName);
+    if (!again.outcome.ok) throw new Error("복제 실패");
+    expect(again.outcome.record.fileName).not.toBe(copy.outcome.record.fileName);
+  });
+});

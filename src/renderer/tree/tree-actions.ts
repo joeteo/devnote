@@ -75,6 +75,26 @@ export async function createNote(parentPath: string): Promise<void> {
   }
 }
 
+/** 같은 카테고리에 사본을 만들어 연다 */
+export async function duplicateNote(note: TreeNoteNode): Promise<void> {
+  try {
+    // 편집 중인 내용까지 사본에 들어가게 먼저 저장한다
+    await flushAllPendingSaves();
+    const reply = await vault().duplicateNote(note.categoryPath, note.fileName);
+    await store().reload();
+    if (!reply.result.ok) {
+      reportNotice({ level: "error", text: `노트를 복제하지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+      return;
+    }
+    const copy = reply.result.note;
+    store().setSelection(selectOnly(noteKey(copy.categoryPath, copy.fileName)));
+    useWorkspaceStore.getState().open(copy.id);
+    if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
+  } catch (cause) {
+    reportError("노트를 복제하지 못했습니다", cause);
+  }
+}
+
 export async function createCategory(parentPath: string, title: string): Promise<void> {
   try {
     const reply = await vault().createCategory(parentPath, title);

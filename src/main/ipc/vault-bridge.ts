@@ -128,6 +128,14 @@ export function registerVaultBridge(
     },
   );
 
+  handle(VAULT_CHANNEL.duplicateNote, async (categoryPath: string, fileName: string): Promise<CreateNoteReply> => {
+    const created = await vault.duplicateNote(categoryPath, fileName);
+    const result: SaveReply = created.outcome.ok
+      ? { ok: true, note: toNoteSummary(created.outcome.record) }
+      : { ok: false, violations: created.outcome.violations };
+    return { result, pathReport: created.pathReport };
+  });
+
   handle(
     VAULT_CHANNEL.renameNote,
     async (categoryPath: string, fileName: string, title: string): Promise<SaveReply> => {

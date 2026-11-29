@@ -146,6 +146,15 @@ export function CategoryTree() {
       registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
       registerCommand({ id: "category.new", title: "새 카테고리", run: () => latest.current.startCreateCategory() }),
       registerCommand({
+        id: "note.duplicate",
+        title: "노트 복제",
+        available: () => latest.current.focusNode?.kind === "note",
+        run: () => {
+          const node = latest.current.focusNode;
+          if (node?.kind === "note") void actions.duplicateNote(node);
+        },
+      }),
+      registerCommand({
         id: "tree.rename",
         title: "트리에서 고른 항목 이름 바꾸기",
         shortcut: "F2",
@@ -217,6 +226,7 @@ export function CategoryTree() {
 
     const trashed = outermostItems(index, selection.keys.has(keyOf(target)) ? selection.keys : [keyOf(target)]);
     const count = itemCount(trashed);
+    if (target.kind === "note") items.push({ label: "복제", run: () => void actions.duplicateNote(target) });
     items.push(
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {

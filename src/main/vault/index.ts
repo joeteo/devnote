@@ -103,6 +103,8 @@ export {
 
 export {
   createNote,
+  duplicateNote,
+  copyTitleOf,
   moveNote,
   readNoteHtml,
   readNoteRecord,
