@@ -31,4 +31,20 @@ test.describe("작업 공간", () => {
     await expect(page.locator(".tree-row.selected")).toHaveCount(1);
     await expect(treeRow(page, "원본 노트")).toHaveCount(2);
   });
+
+  test("왼쪽 패널 경계를 끌어 폭을 바꾸고, 다시 열어도 남으며, 두 번 누르면 기본 폭", async ({ page }) => {
+    const panel = page.locator(".left-panel");
+    const handle = page.locator(".left-resizer");
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + 3, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 103, box.y + 300, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(360);
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(360);
+    await handle.dblclick();
+    await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(260);
+  });
 });

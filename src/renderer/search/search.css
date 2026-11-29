@@ -137,13 +137,14 @@
   cursor: pointer;
 }
 
+/* 자리가 모자라면 폴더 경로가 먼저 줄고, 제목은 마지막에 준다 */
 .search-hit-head .search-hit-title {
   flex: 0 1 auto;
   min-width: 0;
 }
 
 .search-hit-head .search-hit-path {
-  flex: 1 1 auto;
+  flex: 0 10000 auto;
   min-width: 0;
   margin: 0 0 0 4px;
 }

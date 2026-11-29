@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { NoteEditor } from "../editor/NoteEditor.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { SettingsDialog } from "./SettingsDialog.js";
@@ -9,6 +9,7 @@ import { reportError, reportNotice } from "./notice-store.js";
 import { usePaletteStore } from "./palette-store.js";
 import { followLastNote } from "./last-note.js";
 import { LeftPanel } from "./LeftPanel.js";
+import { loadLeftWidth } from "./left-width.js";
 import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
@@ -26,6 +27,7 @@ export function App() {
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [leftWidth, setLeftWidth] = useState(loadLeftWidth);
   useCommandShortcuts();
   useNoteNavigation();
   const paletteOpen = usePaletteStore((state) => state.open);
@@ -73,8 +75,8 @@ export function App() {
   return (
     <div className="shell">
       <TopBar vaultName={vaultName} onOpenSettings={() => setSettingsOpen(true)} />
-      <div className={sidePanelOpen ? "shell-body" : "shell-body side-collapsed"}>
-        <LeftPanel />
+      <div className={sidePanelOpen ? "shell-body" : "shell-body side-collapsed"} style={{ "--left-width": `${leftWidth}px` } as CSSProperties}>
+        <LeftPanel width={leftWidth} onResize={setLeftWidth} />
         <main className="shell-center">
           <NoteEditor />
           <StatusBar />
