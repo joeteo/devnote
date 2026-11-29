@@ -23,8 +23,9 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(results).toHaveCount(2);
     await expect(results.first()).toContainText("타이밍 정리");
     await expect(results.nth(1)).toContainText("슬레이브 메모");
-    await expect(results.nth(1).locator(".search-field")).toHaveText(["본문"]);
+    await expect(results.first().locator(".search-hit-title em")).toHaveText("타이밍");
     await expect(results.nth(1).locator(".search-snippet em")).toHaveText("타이밍");
+    await expect(results.nth(1).locator(".search-source")).toHaveCount(0);
 
     await input.press("ArrowDown");
     await input.press("Enter");
@@ -43,11 +44,11 @@ test.describe("모든 노트에서 찾기", () => {
     await input.fill("파형");
     await where.getByRole("radio", { name: "캡션" }).click();
     await expect(results).toHaveCount(1);
-    await expect(results.first().locator(".search-field")).toHaveText(["캡션"]);
+    await expect(results.first().locator(".search-source")).toHaveText("캡션");
     await input.fill("timing");
     await where.getByRole("radio", { name: "코드" }).click();
     await expect(results).toHaveText([/타이밍 정리/]);
-    await where.getByRole("radio", { name: "본문" }).click();
+    await where.getByRole("radio", { name: "제목" }).click();
     await expect(results).toHaveCount(0);
 
     await where.getByRole("radio", { name: "모두" }).click();
@@ -73,5 +74,15 @@ test.describe("모든 노트에서 찾기", () => {
     await page.keyboard.press("Escape");
     await expect(treeRow(page, "새 메모")).toBeVisible();
     await expect(page.locator(".left-search-entry")).toBeVisible();
+  });
+
+  test("밖에서 노트 파일을 고치면 다시 색인되어 바로 찾아진다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '밖에서 고칠 노트');");
+    const { readFile, writeFile } = await import("node:fs/promises");
+    const file = vault + "/notes/밖에서-고칠-노트.html";
+    await writeFile(file, (await readFile(file, "utf8")).replace("</h1>", "</h1><p>외부편집기에서추가한문장</p>"), "utf8");
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("외부편집기");
+    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
   });
 });

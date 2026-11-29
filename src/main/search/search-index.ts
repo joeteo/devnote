@@ -243,6 +243,7 @@ function toHit(row: HitRow, terms: readonly SearchTerm[], columns: readonly Sear
     categoryTitles: row.category,
     fields,
     snippet: snippetField === undefined ? leadSnippet(row.body) : snippetAround(texts[snippetField], needles),
+    snippetField: snippetField ?? (row.body === "" ? null : "body"),
   };
 }
 

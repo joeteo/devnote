@@ -22,6 +22,8 @@ export interface SearchHit {
   /** 어느 칸에서 찾았는가 */
   readonly fields: readonly SearchField[];
   readonly snippet: SearchSnippet | null;
+  /** 미리보기를 어느 칸에서 잘랐나. 본문이 아니면 결과에 작게 밝힌다 */
+  readonly snippetField: SearchField | null;
 }
 
 export interface LinkedNote {

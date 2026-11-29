@@ -28,6 +28,25 @@ test.describe("노트 안 찾기", () => {
   });
 });
 
+test.describe("노트 안 바꾸기", () => {
+  test("Ctrl+H 로 바꾸기 줄을 열고, 하나 바꾸기·모두 바꾸기, 모두 바꾸기는 Ctrl+Z 한 번에 돌아온다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '바꾸기');");
+    await openNote(page, "바꾸기");
+    await typeAtEnd(page, "foo 하나 foo 둘 foo 셋");
+    await page.keyboard.press("Control+h");
+    await page.getByRole("textbox", { name: "이 노트에서 찾을 말" }).fill("foo");
+    const replacement = page.getByRole("textbox", { name: "바꿀 말" });
+    await replacement.fill("bar");
+    await replacement.press("Enter");
+    await expect(editorBody(page)).toContainText("bar 하나 foo 둘 foo 셋");
+    await page.getByRole("button", { name: "모두 바꾸기" }).click();
+    await expect(editorBody(page)).toContainText("bar 하나 bar 둘 bar 셋");
+    await page.getByRole("button", { name: "찾기 닫기" }).click();
+    await page.keyboard.press("Control+z");
+    await expect(editorBody(page)).toContainText("bar 하나 foo 둘 foo 셋");
+  });
+});
+
 test.describe("뒤로·앞으로", () => {
   test("Alt+← 로 앞서 본 노트로, Alt+→ 로 다시 돌아온다", async ({ page }) => {
     await seed(page, "await v.createNote('', '첫째'); await v.createNote('', '둘째'); await v.createNote('', '셋째');");

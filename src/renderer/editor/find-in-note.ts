@@ -27,6 +27,10 @@ declare module "@tiptap/core" {
       moveFindResult: (delta: 1 | -1) => ReturnType;
       /** 찾기를 닫으며 지금 결과를 고른다 */
       closeFind: () => ReturnType;
+      /** 지금 결과를 바꾸고 다음 결과를 가리킨다 */
+      replaceFindResult: (replacement: string) => ReturnType;
+      /** 맞는 곳을 모두 바꾼다. 되돌리기 한 번으로 모두 돌아온다 */
+      replaceAllFindResults: (replacement: string) => ReturnType;
     };
   }
 }
@@ -64,6 +68,16 @@ export function findMatches(doc: ProseMirrorNode, query: string): FindState["mat
   return matches;
 }
 
+/** 뒤에서부터 바꿔 앞 위치가 밀리지 않게 한다. 바꾼 글은 그 자리 첫 글자의 서식을 따른다 */
+function replaced(state: EditorState, matches: FindState["matches"], replacement: string) {
+  const tr = state.tr;
+  for (const match of [...matches].reverse()) {
+    if (replacement === "") tr.delete(match.from, match.to);
+    else tr.insertText(replacement, match.from, match.to);
+  }
+  return tr;
+}
+
 /** 커서 뒤에서 가장 가까운 결과부터 가리킨다 */
 function nearest(state: EditorState, matches: FindState["matches"]): number {
   if (matches.length === 0) return -1;
@@ -91,6 +105,24 @@ export const FindInNote = Extension.create({
           if (find.matches.length === 0) return false;
           const current = (find.current + delta + find.matches.length) % find.matches.length;
           dispatch?.(state.tr.setMeta(findInNoteKey, { ...find, current }));
+          return true;
+        },
+      replaceFindResult:
+        (replacement) =>
+        ({ state, dispatch }) => {
+          const find = findInNoteKey.getState(state) ?? EMPTY;
+          const match = find.matches[find.current];
+          if (match === undefined) return false;
+          // 바뀐 글에서 다시 찾으면 같은 순번이 곧 다음 결과다
+          dispatch?.(replaced(state, [match], replacement));
+          return true;
+        },
+      replaceAllFindResults:
+        (replacement) =>
+        ({ state, dispatch }) => {
+          const find = findInNoteKey.getState(state) ?? EMPTY;
+          if (find.matches.length === 0) return false;
+          dispatch?.(replaced(state, find.matches, replacement));
           return true;
         },
       closeFind:

@@ -11,19 +11,43 @@ import "./search.css";
 /** 설계서 6.3절: 타이핑하면서 결과가 바뀐다 */
 const DEBOUNCE_MS = 120;
 
-const FIELD_NAMES: Readonly<Record<SearchField, string>> = {
-  title: "제목",
+/** 미리보기가 본문이 아닌 곳에서 왔을 때 앞에 작게 밝힌다 */
+const SOURCE_NAMES: Readonly<Partial<Record<SearchField, string>>> = {
   category: "카테고리",
   captions: "캡션",
-  body: "본문",
   code: "코드",
 };
 
-/** 찾을 곳 칩. null 은 모든 칸 */
+/** 검색어의 낱말들(따옴표·찾을 곳 접두사를 걷는다). 제목에서 맞는 곳을 칠하는 데 쓴다 */
+function termsOf(query: string): readonly string[] {
+  const rest = query.replace(/^(제목|본문|코드|캡션)\s*:\s*/, "");
+  return [...rest.matchAll(/"([^"]*)"?|(\S+)/g)].map((match) => (match[1] ?? match[2] ?? "").trim().toLowerCase()).filter((term) => term !== "");
+}
+
+/** 글에서 낱말이 든 곳을 칠한다 */
+function marked(text: string, terms: readonly string[]): ReactNode[] {
+  const lower = text.toLowerCase();
+  const ranges: [number, number][] = [];
+  for (const term of terms) {
+    for (let at = lower.indexOf(term); at >= 0; at = lower.indexOf(term, at + term.length)) ranges.push([at, at + term.length]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of ranges) {
+    if (start < at) continue;
+    if (start > at) parts.push(text.slice(at, start));
+    parts.push(<em key={start}>{text.slice(start, end)}</em>);
+    at = end;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}
+
+/** 찾을 곳 칩. null 은 모든 칸. 기본은 모두이고, 좁힐 때는 제목·코드·캡션 정도다 */
 const FIELD_CHOICES: readonly { readonly field: SearchFieldFilter | null; readonly name: string }[] = [
   { field: null, name: "모두" },
   { field: "title", name: "제목" },
-  { field: "body", name: "본문" },
   { field: "code", name: "코드" },
   { field: "captions", name: "캡션" },
 ];
@@ -49,7 +73,7 @@ function openHit(hit: SearchHit): void {
   if (note !== null) revealAndOpenNote(note);
 }
 
-function Highlighted({ snippet }: { readonly snippet: SearchSnippet }) {
+function Highlighted({ snippet, source }: { readonly snippet: SearchSnippet; readonly source: string | undefined }) {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const [start, end] of snippet.ranges) {
@@ -60,6 +84,7 @@ function Highlighted({ snippet }: { readonly snippet: SearchSnippet }) {
   if (at < snippet.text.length) parts.push(snippet.text.slice(at));
   return (
     <p className="search-snippet">
+      {source !== undefined && <span className="search-source">{source}</span>}
       {snippet.cutBefore && "…"}
       {parts}
       {snippet.cutAfter && "…"}
@@ -116,6 +141,7 @@ export function SearchPanel() {
   };
 
   const typing = query.trim() !== "" && query !== searchedQuery;
+  const terms = termsOf(searchedQuery);
 
   return (
     <div className="search-panel" role="search" onKeyDown={onKeyDown}>
@@ -138,7 +164,6 @@ export function SearchPanel() {
       </div>
 
       <div className="search-filter" role="radiogroup" aria-label="찾을 범위">
-        <span className="search-filter-label">범위</span>
         <button type="button" role="radio" aria-checked={scope === "all"} onClick={() => store().setScope("all", "")}>
           전체
         </button>
@@ -154,7 +179,6 @@ export function SearchPanel() {
         </button>
       </div>
       <div className="search-filter" role="radiogroup" aria-label="찾을 곳">
-        <span className="search-filter-label">찾을 곳</span>
         {FIELD_CHOICES.map((choice) => (
           <button key={choice.name} type="button" role="radio" aria-checked={field === choice.field} onClick={() => store().setField(choice.field)}>
             {choice.name}
@@ -166,9 +190,7 @@ export function SearchPanel() {
         {query.trim() === "" ? (
           <div className="search-help">
             <p>낱말 일부만 넣어도 찾습니다.</p>
-            <p>
-              <code>"빌드 오류"</code>처럼 따옴표로 묶으면 이어진 문구만 찾습니다.
-            </p>
+            <p>"완전 일치"처럼 따옴표로 묶으면 이어진 문구만 찾습니다.</p>
           </div>
         ) : results.length === 0 && !typing ? (
           <p className="search-empty">‘{searchedQuery.trim()}’에 맞는 노트가 없습니다.</p>
@@ -185,17 +207,8 @@ export function SearchPanel() {
                 openHit(hit);
               }}
             >
-              <div className="search-hit-head">
-                <span className="search-hit-title">{hit.title}</span>
-                <span className="search-hit-fields">
-                  {hit.fields.map((field) => (
-                    <span key={field} className="search-field">
-                      {FIELD_NAMES[field]}
-                    </span>
-                  ))}
-                </span>
-              </div>
-              {hit.snippet !== null && <Highlighted snippet={hit.snippet} />}
+              <div className="search-hit-title">{marked(hit.title, terms)}</div>
+              {hit.snippet !== null && <Highlighted snippet={hit.snippet} source={hit.snippetField === null ? undefined : SOURCE_NAMES[hit.snippetField]} />}
               {hit.categoryTitles !== "" && <p className="search-hit-path">{hit.categoryTitles}</p>}
             </div>
           ))

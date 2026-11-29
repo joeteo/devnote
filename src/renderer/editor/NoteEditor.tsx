@@ -197,22 +197,22 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   useEditorCommands(editor, { editLink });
 
   /** 노트 안 찾기. 열 때 고른 글자(한 줄)로 채운다 */
-  const [find, setFind] = useState<{ readonly initial: string; readonly request: number } | null>(null);
-  useEffect(
-    () =>
-      registerCommand({
-        id: "note.find",
-        title: "이 노트에서 찾기",
-        shortcut: "Ctrl+F",
-        run: () => {
-          const { from, to } = editor.state.selection;
-          const picked = editor.state.doc.textBetween(from, to, " ");
-          const initial = picked.includes("\n") || picked.length > 100 ? "" : picked;
-          setFind((current) => ({ initial, request: (current?.request ?? 0) + 1 }));
-        },
-      }),
-    [editor],
-  );
+  const [find, setFind] = useState<{ readonly initial: string; readonly request: number; readonly replacing: boolean } | null>(null);
+  useEffect(() => {
+    const open = (replacing: boolean) => (): void => {
+      const { from, to } = editor.state.selection;
+      const picked = editor.state.doc.textBetween(from, to, " ");
+      const initial = picked.includes("\n") || picked.length > 100 ? "" : picked;
+      setFind((current) => ({ initial, request: (current?.request ?? 0) + 1, replacing }));
+    };
+    const stops = [
+      registerCommand({ id: "note.find", title: "이 노트에서 찾기", shortcut: "Ctrl+F", run: open(false) }),
+      registerCommand({ id: "note.replace", title: "이 노트에서 바꾸기", shortcut: "Ctrl+H", run: open(true) }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [editor]);
 
   const imageEditing = useImageEditing(editor, noteId);
   editImageRef.current = (pos) => {
@@ -315,7 +315,9 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   return (
     <div className="editor-pane">
       <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} />
-      {find !== null && <FindBar editor={editor} initial={find.initial} focusRequest={find.request} onClose={() => setFind(null)} />}
+      {find !== null && (
+        <FindBar editor={editor} initial={find.initial} focusRequest={find.request} replacing={find.replacing} onClose={() => setFind(null)} />
+      )}
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
