@@ -45,6 +45,56 @@
   grid-template-columns: 260px minmax(0, 1fr) 40px;
 }
 
+/* 왼쪽 패널: 맨 위 검색 입구, 그 아래 트리(또는 검색 화면) */
+.left-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.left-panel-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.left-panel-tree[hidden] {
+  display: none;
+}
+
+.left-search-entry {
+  height: 30px;
+  margin: 8px 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.left-search-entry span {
+  flex: 1 1 auto;
+}
+
+.left-search-entry kbd {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.left-search-entry:hover {
+  background: var(--hover);
+}
+
 .shell-center {
   min-width: 0;
   min-height: 0;

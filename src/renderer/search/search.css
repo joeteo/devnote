@@ -1,0 +1,202 @@
+/* 왼쪽 패널의 검색 화면. VS Code 검색 보기처럼 조용하게: 찾은 부분만 강조색 */
+.search-panel {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 6px 4px;
+}
+
+.search-back {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.search-back:hover {
+  background: var(--hover);
+}
+
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--muted);
+}
+
+.search-input:focus-within {
+  border-color: var(--link);
+}
+
+.search-input input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.search-scope {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 8px 34px;
+}
+
+.search-scope button {
+  max-width: 160px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.search-scope button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.search-scope button[aria-checked="true"] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.search-scope button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding: 4px 0 12px;
+}
+
+.search-hit {
+  padding: 7px 12px 8px;
+  cursor: pointer;
+}
+
+.search-hit:hover {
+  background: var(--hover);
+}
+
+.search-hit.active {
+  background: var(--selected);
+}
+
+.search-hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search-hit-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-hit-fields {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 3px;
+}
+
+.search-field {
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
+.search-snippet {
+  margin: 3px 0 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.search-snippet em {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--link) 22%, transparent);
+  color: var(--text);
+  font-style: normal;
+}
+
+.search-hit-path {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-help,
+.search-empty {
+  margin: 0;
+  word-break: keep-all;
+  padding: 12px 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.search-help p {
+  margin: 0 0 6px;
+}
+
+.search-help code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--hover);
+  font-family: var(--font-code, monospace);
+  font-size: 11.5px;
+}

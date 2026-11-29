@@ -1,0 +1,71 @@
+import { editorBody, expect, seed, statusBar, test, treeRow } from "./app.js";
+
+const SEED = `
+  await v.createCategory('', '펌웨어');
+  const make = async (cat, title, body) => {
+    const r = await v.createNote(cat, title);
+    const n = r.result.note;
+    const html = await v.readNote(cat, n.fileName);
+    await v.saveNote(cat, n.fileName, html.replace('</h1>', '</h1>' + body));
+  };
+  await make('펌웨어', '슬레이브 메모', '<p>클럭타이밍문제가 있었다</p><figure data-img="img_0123456789ab"><img src="x" width="1" height="1"><figcaption>파형 캡처</figcaption></figure>');
+  await make('', '타이밍 정리', '<pre><code data-lang="c">timing_check();</code></pre>');
+`;
+
+test.describe("모든 노트에서 찾기", () => {
+  test("Ctrl+Shift+F 로 열어 부분 일치로 찾고, 배지와 미리보기를 보이고, Enter 로 연다", async ({ page }) => {
+    await seed(page, SEED);
+    await page.keyboard.press("Control+Shift+F");
+    const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
+    await expect(input).toBeFocused();
+    await input.fill("타이밍");
+    const results = page.getByRole("listbox", { name: "검색 결과" }).getByRole("option");
+    await expect(results).toHaveCount(2);
+    await expect(results.first()).toContainText("타이밍 정리");
+    await expect(results.nth(1)).toContainText("슬레이브 메모");
+    await expect(results.nth(1).locator(".search-field")).toHaveText(["본문"]);
+    await expect(results.nth(1).locator(".search-snippet em")).toHaveText("타이밍");
+
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("슬레이브 메모");
+    // 검색을 닫으면 트리에서 그 노트가 펼쳐져 골라져 있다
+    await input.press("Escape");
+    await expect(treeRow(page, "슬레이브 메모")).toHaveClass(/selected/);
+  });
+
+  test("캡션·코드 접두사와 현재 카테고리 범위, 결과가 없으면 안내한다", async ({ page }) => {
+    await seed(page, SEED);
+    await page.locator(".left-search-entry").click();
+    const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
+    const results = page.getByRole("listbox", { name: "검색 결과" }).getByRole("option");
+    await input.fill("캡션: 파형");
+    await expect(results).toHaveCount(1);
+    await expect(results.first().locator(".search-field")).toHaveText(["캡션"]);
+    await input.fill("코드: timing");
+    await expect(results).toHaveText([/타이밍 정리/]);
+
+    await input.fill("타이밍");
+    await results.nth(1).click();
+    await page.getByRole("radio", { name: "펌웨어" }).click();
+    await expect(results).toHaveCount(1);
+    await expect(results.first()).toContainText("슬레이브 메모");
+
+    await input.fill("없는낱말입니다");
+    await expect(page.getByText("‘없는낱말입니다’에 맞는 노트가 없습니다.")).toBeVisible();
+  });
+
+  test("저장하면 바로 찾아지고, Esc 로 트리에 돌아간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '새 메모');");
+    await treeRow(page, "새 메모").click();
+    await editorBody(page).click();
+    await page.keyboard.type("레지스터 맵을 정리했다");
+    await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("레지스터");
+    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/새 메모/]);
+    await page.keyboard.press("Escape");
+    await expect(treeRow(page, "새 메모")).toBeVisible();
+    await expect(page.locator(".left-search-entry")).toBeVisible();
+  });
+});

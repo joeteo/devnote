@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { NoteEditor } from "../editor/NoteEditor.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
-import { CategoryTree } from "../tree/CategoryTree.js";
 import { SettingsDialog } from "./SettingsDialog.js";
+import { useCommandShortcuts } from "./commands.js";
 import { followLastNote } from "./last-note.js";
+import { LeftPanel } from "./LeftPanel.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
 import { StatusBar } from "./StatusBar.js";
@@ -19,6 +20,7 @@ export function App() {
   const [vaultName, setVaultName] = useState("");
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useCommandShortcuts();
 
   useEffect(() => {
     let stopLastNote: (() => void) | null = null;
@@ -40,7 +42,7 @@ export function App() {
     <div className="shell">
       <TopBar vaultName={vaultName} onOpenSettings={() => setSettingsOpen(true)} />
       <div className={sidePanelOpen ? "shell-body" : "shell-body side-collapsed"}>
-        <CategoryTree />
+        <LeftPanel />
         <main className="shell-center">
           <NoteEditor />
           <StatusBar />
