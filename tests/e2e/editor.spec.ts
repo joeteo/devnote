@@ -71,16 +71,3 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<p>굵은 글</p>");
   });
 });
-
-test.describe("글꼴", () => {
-  test("실제 글꼴 이름을 보이고 기본은 Pretendard 다", async ({ page }) => {
-    await seed(page, "await v.createNote('', '글꼴');");
-    await openNote(page, "글꼴");
-    const font = page.getByRole("button", { name: "글꼴" });
-    await expect(font).toHaveText("Pretendard");
-    await font.click();
-    const panel = page.locator(".toolbar-panel");
-    await expect(panel.getByRole("button")).toHaveText(["Pretendard", "Noto Serif KR", "D2Coding"]);
-    await expect(statusBar(page)).toHaveCount(0);
-  });
-});

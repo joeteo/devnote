@@ -51,19 +51,6 @@ export const HIGHLIGHT_CHOICES: readonly { readonly color: HighlightColor; reado
   { color: "gray", name: "회색" },
 ];
 
-export interface FontChoice {
-  readonly name: string;
-  /** null 이면 기본 글꼴. style 을 남기지 않는다. */
-  readonly family: string | null;
-}
-
-/** 실제 글꼴 이름을 그대로 보인다. 첫 항목이 기본 글꼴이다. */
-export const FONT_CHOICES: readonly FontChoice[] = [
-  { name: "Pretendard", family: null },
-  { name: "Noto Serif KR", family: "Noto Serif KR, serif" },
-  { name: "D2Coding", family: "D2Coding, monospace" },
-];
-
 /**
  * 문단 스타일. 블로그 편집기처럼 "제목 1·2·3 / 본문" 으로 보인다.
  * 노트 제목이 h1 이므로 본문 제목은 h2 부터 저장한다. 저장 태그는 사용자에게 보이지 않는다.
@@ -81,6 +68,3 @@ export const BLOCK_STYLES: readonly BlockStyleChoice[] = [
   { name: "제목 3", level: 4, shortcut: "Ctrl+Alt+3" },
   { name: "본문", level: null, shortcut: "Ctrl+Alt+0" },
 ];
-
-export const DEFAULT_FONT_SIZE = 15;
-export const FONT_SIZES: readonly number[] = [11, 13, 15, 16, 19, 24, 28];

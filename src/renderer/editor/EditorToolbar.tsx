@@ -5,9 +5,6 @@ import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
 import {
   BLOCK_STYLES,
-  DEFAULT_FONT_SIZE,
-  FONT_CHOICES,
-  FONT_SIZES,
   HIGHLIGHT_CHOICES,
   TEXT_COLOR_ROWS,
 } from "./text-format.js";
@@ -70,8 +67,6 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         inList: current.isActive("listItem") || current.isActive("taskItem"),
         highlight: current.isActive("highlight") ? (highlight["color"] as string | undefined) ?? "yellow" : null,
         color: (textStyle["color"] as string | null | undefined) ?? null,
-        fontFamily: (textStyle["fontFamily"] as string | null | undefined) ?? null,
-        fontSize: (textStyle["fontSize"] as string | null | undefined) ?? null,
         bulletList: current.isActive("bulletList"),
         orderedList: current.isActive("orderedList"),
         taskList: current.isActive("taskList"),
@@ -82,8 +77,6 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
 
   const chain = () => editor.chain().focus();
   const blockStyle = BLOCK_STYLES.find((style) => style.level === state.headingLevel) ?? BLOCK_STYLES[BLOCK_STYLES.length - 1];
-  const fontName = FONT_CHOICES.find((choice) => choice.family === state.fontFamily)?.name ?? FONT_CHOICES[0]?.name;
-  const fontSize = state.fontSize === null ? DEFAULT_FONT_SIZE : Number.parseInt(state.fontSize, 10);
 
   return (
     <div className="editor-toolbar" role="toolbar" aria-label="서식">
@@ -106,51 +99,6 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
           </button>
         ))}
       </div>
-      <Divider />
-
-      <ToolbarPopover
-        label="글꼴"
-        title="글꼴"
-        face={<span className="toolbar-select">{fontName}<ChevronDown size={11} aria-hidden /></span>}
-      >
-        {(close) =>
-          FONT_CHOICES.map((choice) => (
-            <button
-              key={choice.name}
-              type="button"
-              className={choice.family === state.fontFamily ? "panel-option active" : "panel-option"}
-              style={{ fontFamily: choice.family ?? "var(--font-body)" }}
-              onClick={() => {
-                chain().setFontFamily(choice.family).run();
-                close();
-              }}
-            >
-              {choice.name}
-            </button>
-          ))
-        }
-      </ToolbarPopover>
-      <ToolbarPopover
-        label="글자 크기"
-        title="글자 크기"
-        face={<span className="toolbar-select">{fontSize}<ChevronDown size={11} aria-hidden /></span>}
-      >
-        {(close) =>
-          FONT_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              className={size === fontSize ? "panel-option active" : "panel-option"}
-              onClick={() => {
-                chain().setFontSize(size === DEFAULT_FONT_SIZE ? null : `${size}px`).run();
-                close();
-              }}
-            >
-              {size}
-            </button>
-          ))
-        }
-      </ToolbarPopover>
       <Divider />
 
       <ToolbarButton label="굵게" shortcut="Ctrl+B" active={state.bold} onRun={() => chain().toggleBold().run()}>

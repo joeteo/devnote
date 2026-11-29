@@ -32,6 +32,8 @@ const api: DevNoteApi = {
       };
     },
     openExternal: (url) => ipcRenderer.invoke(APP_CHANNEL.openExternal, url),
+    settings: () => ipcRenderer.invoke(APP_CHANNEL.settings),
+    updateSettings: (patch) => ipcRenderer.invoke(APP_CHANNEL.updateSettings, patch),
   },
   vault: {
     info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),

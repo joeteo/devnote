@@ -1,5 +1,6 @@
 import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
+import type { AppSettings } from "../app-settings.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -40,6 +41,8 @@ export const APP_CHANNEL = {
   readyToClose: "app:ready-to-close",
   /** 바깥 링크(http·https·mailto)를 기본 브라우저나 메일 앱으로 연다. */
   openExternal: "app:open-external",
+  settings: "app:settings",
+  updateSettings: "app:update-settings",
 } as const;
 
 /**
@@ -154,6 +157,9 @@ export interface DevNoteApi {
     onBeforeClose(listener: () => Promise<boolean>): () => void;
     /** http · https · mailto 만 연다. 나머지는 거부한다. */
     openExternal(url: string): Promise<void>;
+    settings(): Promise<AppSettings>;
+    /** 바꾼 항목만 넘긴다. 저장한 뒤의 전체 설정을 돌려준다. */
+    updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   };
   readonly vault: {
     info(): Promise<VaultInfo>;

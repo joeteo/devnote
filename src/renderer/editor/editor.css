@@ -249,7 +249,8 @@ mark {
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 27px;
+  font-family: var(--font-reading);
+  font-size: calc(var(--body-size) * 1.8);
   font-weight: 700;
   letter-spacing: -0.02em;
   outline: none;
@@ -263,7 +264,8 @@ mark {
   min-height: 300px;
   /* 글 끝 아래를 눌러 이어 쓸 자리 */
   padding-bottom: 30vh;
-  font-size: 15px;
+  font-family: var(--font-reading);
+  font-size: var(--body-size);
   line-height: 1.75;
   outline: none;
 }
@@ -280,23 +282,23 @@ mark {
   margin: 0;
 }
 
-/* 제목 1·2·3 = h2·h3·h4. 크기 단계는 블로그 편집기를 따른다. 본문은 15px */
+/* 제목 1·2·3 = h2·h3·h4. 본문 15px 일 때 22·19·17px. 본문 크기를 바꾸면 같은 비율로 따라간다 */
 .note-body h2 {
   margin: 1.4em 0 0.4em;
-  font-size: 22px;
+  font-size: calc(var(--body-size) * 22 / 15);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .note-body h3 {
   margin: 1.2em 0 0.3em;
-  font-size: 19px;
+  font-size: calc(var(--body-size) * 19 / 15);
   font-weight: 650;
 }
 
 .note-body h4 {
   margin: 1em 0 0.2em;
-  font-size: 17px;
+  font-size: calc(var(--body-size) * 17 / 15);
   font-weight: 650;
 }
 

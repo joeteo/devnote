@@ -1,0 +1,41 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { app, ipcMain, nativeTheme } from "electron";
+import { APP_CHANNEL } from "@shared/ipc/contract.js";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings, type AppSettings } from "@shared/app-settings.js";
+
+/** 이 PC 의 앱 설정. 노트(Vault)와 따로, 사용자 프로필 폴더의 settings.json 에 둔다. */
+const settingsFile = (): string => join(app.getPath("userData"), "settings.json");
+
+let current: AppSettings = DEFAULT_APP_SETTINGS;
+
+export async function loadAppSettings(): Promise<AppSettings> {
+  try {
+    current = normalizeAppSettings(JSON.parse(await readFile(settingsFile(), "utf8")));
+  } catch {
+    current = DEFAULT_APP_SETTINGS;
+  }
+  nativeTheme.themeSource = current.theme;
+  return current;
+}
+
+export function appSettings(): AppSettings {
+  return current;
+}
+
+/** 바꾼 항목만 받는다. 테마는 창 버튼 색까지 바로 따라간다(window-chrome 이 nativeTheme 를 듣는다). */
+export async function updateAppSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+  current = normalizeAppSettings({ ...current, ...patch });
+  nativeTheme.themeSource = current.theme;
+  await writeFile(settingsFile(), `${JSON.stringify(current, null, 2)}\n`, "utf8");
+  return current;
+}
+
+export function registerSettingsChannel(): () => void {
+  ipcMain.handle(APP_CHANNEL.settings, () => current);
+  ipcMain.handle(APP_CHANNEL.updateSettings, (_event, patch: Partial<AppSettings>) => updateAppSettings(patch));
+  return () => {
+    ipcMain.removeHandler(APP_CHANNEL.settings);
+    ipcMain.removeHandler(APP_CHANNEL.updateSettings);
+  };
+}

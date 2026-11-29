@@ -35,6 +35,9 @@
 
   --font-body: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
   --font-code: D2Coding, monospace;
+  /* 노트 본문·제목. 설정 창에서 고른 글꼴이 앞에 붙는다 */
+  --font-reading: var(--font-body);
+  --body-size: 15px;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -6,6 +6,7 @@ import { BrowserWindow, app, shell } from "electron";
 import { registerAssetScheme, serveAssets } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
+import { loadAppSettings, registerSettingsChannel } from "@main/app-settings.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { openVault, type VaultSession } from "@main/vault/index.js";
 import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
@@ -85,6 +86,8 @@ void app.whenReady().then(async () => {
   disposeAssets = serveAssets(vault.layout);
   registerCloseGuardChannel();
   registerExternalLinkChannel();
+  await loadAppSettings();
+  registerSettingsChannel();
 
   mainWindow = createMainWindow();
 
