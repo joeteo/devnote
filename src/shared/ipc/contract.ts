@@ -2,6 +2,7 @@ import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { LinkedNote, SearchHit, SearchOptions } from "../search.js";
+import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -45,6 +46,14 @@ export const SEARCH_CHANNEL = {
   query: "search:query",
   backlinks: "search:backlinks",
   rebuild: "search:rebuild",
+} as const;
+
+/** 내보내기(설계서 10절). */
+export const EXPORT_CHANNEL = {
+  pickTarget: "export:pick-target",
+  document: "export:document",
+  markdown: "export:markdown",
+  reveal: "export:reveal",
 } as const;
 
 export const SEARCH_EVENT = {
@@ -260,5 +269,15 @@ export interface DevNoteApi {
     rebuild(): Promise<void>;
     /** 등록 해제 함수를 돌려준다. */
     onUpdated(listener: () => void): () => void;
+  };
+  readonly export: {
+    /** 저장 창을 띄워 내보낼 파일 경로를 받는다. 그만두면 null. 받은 경로로만 쓸 수 있다 */
+    pickTarget(format: ExportFormat, title: string): Promise<string | null>;
+    /** 단일 HTML 또는 PDF */
+    document(path: string, request: ExportDocumentRequest): Promise<ExportReport>;
+    /** 마크다운 파일과 이미지 폴더 */
+    markdown(path: string, request: MarkdownExportRequest): Promise<ExportReport>;
+    /** 내보낸 파일을 탐색기에서 고른 채 연다 */
+    reveal(path: string): Promise<void>;
   };
 }

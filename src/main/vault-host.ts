@@ -5,6 +5,8 @@ import { APP_CHANNEL } from "@shared/ipc/contract.js";
 import { serveAssets } from "@main/ipc/asset-protocol.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { registerSearchBridge } from "@main/ipc/search-bridge.js";
+import { registerExportBridge } from "@main/ipc/export-bridge.js";
+import { ExportService } from "@main/export/export-service.js";
 import { startSearchService, type SearchService } from "@main/search/search-service.js";
 import { openVault, VAULT_CONFIG_FILE, type TrashItem, type VaultSession } from "@main/vault/index.js";
 import { updateAppSettings } from "@main/app-settings.js";
@@ -36,6 +38,7 @@ export class VaultHost {
     this.dispose = [
       registerVaultBridge(session, this.windowOf),
       registerSearchBridge(search, this.windowOf),
+      registerExportBridge(new ExportService(session, this.windowOf)),
       session.onChange((paths) => search.notifyChanged(paths)),
       serveAssets(session.layout),
     ];

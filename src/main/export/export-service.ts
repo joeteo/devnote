@@ -1,0 +1,129 @@
+import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
+import { app, dialog, type BrowserWindow } from "electron";
+import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
+import type { ImageId } from "@shared/vault-model/index.js";
+import {
+  exportFileName,
+  markdownAssetsFolder,
+  type ExportDocumentRequest,
+  type ExportFormat,
+  type ExportReport,
+  type MarkdownExportRequest,
+} from "@shared/export.js";
+import { assetFile, COMPOSITE_FILE, ORIGINAL_FILE, type TreeCategory, type VaultSession } from "@main/vault/index.js";
+import { appSettings, updateAppSettings } from "@main/app-settings.js";
+import { buildExportDocument, fillTocPageNumbers, type ExportSources } from "./export-document.js";
+import { destinationPages } from "./pdf-destinations.js";
+import { encodeWithNativeImage } from "./native-image-encoder.js";
+import { printHtmlToPdf } from "./export-pdf.js";
+
+const EXTENSIONS: Readonly<Record<ExportFormat, { readonly extension: string; readonly name: string }>> = {
+  html: { extension: "html", name: "HTML 문서" },
+  pdf: { extension: "pdf", name: "PDF 문서" },
+  markdown: { extension: "md", name: "마크다운" },
+};
+
+function noteIdsOf(category: TreeCategory, into: Set<string>): Set<string> {
+  for (const child of category.children) {
+    if (child.kind === "note") into.add(child.id);
+    else noteIdsOf(child, into);
+  }
+  return into;
+}
+
+/**
+ * 내보내기(설계서 10절). 저장할 곳을 묻고, 단일 HTML·PDF·마크다운 파일을 쓴다.
+ * 쓸 수 있는 경로는 이 서비스가 저장 창으로 받은 것뿐이다.
+ */
+export class ExportService {
+  private readonly approved = new Set<string>();
+
+  constructor(
+    private readonly vault: VaultSession,
+    private readonly windowOf: () => BrowserWindow | null,
+  ) {}
+
+  /** 저장 창. 시험(DEVNOTE_EXPORT_DIR)에서는 창 없이 그 폴더에 쓴다. 그만두면 null */
+  async pickTarget(format: ExportFormat, title: string): Promise<string | null> {
+    const { extension, name } = EXTENSIONS[format];
+    const fileName = `${exportFileName(title)}.${extension}`;
+    const testFolder = process.env["DEVNOTE_EXPORT_DIR"];
+    let target: string | undefined;
+    if (testFolder !== undefined) target = join(testFolder, fileName);
+    else {
+      const options = { title: "내보내기", defaultPath: join(appSettings().exportFolder ?? app.getPath("desktop"), fileName), filters: [{ name, extensions: [extension] }] };
+      const window = this.windowOf();
+      const picked = window === null ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(window, options);
+      target = picked.canceled ? undefined : picked.filePath;
+    }
+    if (target === undefined || target === "") return null;
+    if (extname(target) === "") target = `${target}.${extension}`;
+    this.approved.add(target);
+    if (testFolder === undefined) await updateAppSettings({ exportFolder: dirname(target) });
+    return target;
+  }
+
+  private claim(path: string): void {
+    if (!this.approved.delete(path)) throw new Error("저장 창에서 고른 곳이 아니다");
+  }
+
+  async exportDocument(path: string, request: ExportDocumentRequest): Promise<ExportReport> {
+    this.claim(path);
+    const noteIds = noteIdsOf(await this.vault.tree(), new Set());
+    const sources: ExportSources = {
+      readNote: (note) => this.vault.readNote(note.categoryPath, note.fileName),
+      noteExists: (noteId) => noteIds.has(noteId),
+      readImage: (imageId) => this.readImage(imageId),
+      encodeImage: encodeWithNativeImage,
+      appearance: this.vault.config.appearance,
+    };
+    const built = await buildExportDocument({ ...request, forPrint: request.format === "pdf" }, sources);
+    await mkdir(dirname(path), { recursive: true });
+    if (request.format === "html") await writeFile(path, built.html, "utf8");
+    else await writeFile(path, await this.printWithPageNumbers(built.html, built.tocTargets, request));
+    return { path, bytes: (await stat(path)).size, brokenLinks: built.brokenLinks, missingImages: built.missingImages };
+  }
+
+  /** 한 번 찍어 목차 항목이 놓인 쪽을 읽고, 목차 장에 번호를 채워 다시 찍는다 */
+  private async printWithPageNumbers(html: string, tocTargets: readonly string[], request: ExportDocumentRequest): Promise<Uint8Array> {
+    const first = await printHtmlToPdf(html, request.title, request.pdfMargin);
+    if (tocTargets.length === 0) return first;
+    const pages = await destinationPages(first, tocTargets);
+    return printHtmlToPdf(fillTocPageNumbers(html, pages), request.title, request.pdfMargin);
+  }
+
+  /** 마크다운 파일과, 그 옆 "<이름>.assets" 폴더에 이미지 */
+  async exportMarkdown(path: string, request: MarkdownExportRequest): Promise<ExportReport> {
+    this.claim(path);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, request.markdown, "utf8");
+    let missing = 0;
+    const imageIds = [...new Set(request.imageIds)];
+    if (imageIds.length > 0) {
+      const folder = join(dirname(path), markdownAssetsFolder(basename(path, extname(path))));
+      await mkdir(folder, { recursive: true });
+      for (const imageId of imageIds) {
+        const source = await this.imageFile(imageId);
+        if (source === null) missing += 1;
+        else await copyFile(source, join(folder, `${imageId}.png`));
+      }
+    }
+    return { path, bytes: (await stat(path)).size, brokenLinks: 0, missingImages: missing };
+  }
+
+  /** 합성 결과(composite.png), 없으면 원본 */
+  private async imageFile(imageId: string): Promise<string | null> {
+    if (!IMAGE_ID_PATTERN.test(imageId)) return null;
+    for (const name of [COMPOSITE_FILE, ORIGINAL_FILE] as const) {
+      const file = assetFile(this.vault.layout, imageId as ImageId, name);
+      if (await stat(file).then(() => true, () => false)) return file;
+    }
+    return null;
+  }
+
+  private async readImage(imageId: string): Promise<Uint8Array | null> {
+    const file = await this.imageFile(imageId);
+    return file === null ? null : readFile(file);
+  }
+}

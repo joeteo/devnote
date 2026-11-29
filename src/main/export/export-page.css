@@ -1,0 +1,280 @@
+/*
+ * 내보낸 문서의 틀: 왼쪽 목차와 가운데 본문. 본문 모양은 note-content.css(편집기와 같다)가 정한다.
+ * 인쇄(PDF)에서는 목차를 첫 장으로 옮기고, 코드·표·이미지가 쪽 경계에서 쪼개지지 않게 한다.
+ */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--surface);
+  scroll-padding-top: 24px;
+}
+
+body.export {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* 목차: VS Code 개요처럼 조용한 회색 목록. 지금 읽는 곳만 진하게 */
+.export-toc {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 264px;
+  overflow-y: auto;
+  padding: 32px 12px 48px 16px;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.export-toc-title {
+  margin: 0 0 10px 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.toc-item,
+.toc-folder {
+  display: block;
+  padding: 3px 8px 3px calc(8px + var(--level, 0) * 14px);
+  overflow: hidden;
+  border-radius: 4px;
+  line-height: 1.55;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toc-item {
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.toc-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.toc-item.toc-note {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.toc-item.active {
+  background: var(--selected);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.toc-folder {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.export-main {
+  padding: 56px 32px 160px;
+}
+
+.has-toc .export-main {
+  margin-left: 264px;
+}
+
+.export-note {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.export-note + .export-note {
+  margin-top: 88px;
+  padding-top: 56px;
+  border-top: 1px solid var(--border);
+}
+
+.export-trail {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.export-trail span + span::before {
+  content: "/";
+  margin: 0 6px;
+  color: var(--faint);
+}
+
+.export-note h1.note-title {
+  line-height: 1.35;
+}
+
+/* 편집기의 언어 고르기 단추 자리. 내보낸 문서에서는 이름만 보인다 */
+.code-block-language {
+  padding: 0 7px;
+  color: #8b929e;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+}
+
+.note-body .callout > .callout-icon {
+  flex: 0 0 auto;
+}
+
+.note-body .footnote-ref a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.footnote-list li {
+  padding: 2px 4px;
+}
+
+.footnote-back {
+  margin-left: 2px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.footnote-list a[href] {
+  color: var(--link);
+}
+
+.note-body a.note-link {
+  cursor: pointer;
+}
+
+.note-body a[href] {
+  cursor: pointer;
+}
+
+.print-toc {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .export-toc {
+    display: none;
+  }
+
+  .has-toc .export-main {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .export-toc,
+  .code-block-copy {
+    display: none !important;
+  }
+
+  .has-toc .export-main {
+    margin-left: 0;
+  }
+
+  .export-main {
+    padding: 0;
+  }
+
+  .export-note {
+    max-width: none;
+  }
+
+  .export-note + .export-note {
+    break-before: page;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* 목차는 첫 장. 줄 끝에 쪽 번호 */
+  .print-toc {
+    display: block;
+    break-after: page;
+  }
+
+  .print-toc h1 {
+    margin: 0 0 20px;
+    font-size: 22px;
+  }
+
+  .print-toc a {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 0 3px calc(var(--level, 0) * 16px);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 13px;
+  }
+
+  .print-toc a.toc-note {
+    font-weight: 600;
+  }
+
+  .print-toc .toc-folder {
+    padding-left: calc(var(--level, 0) * 16px);
+  }
+
+  .print-toc .toc-leader {
+    flex: 1 1 auto;
+    border-bottom: 1px dotted var(--faint);
+  }
+
+  .print-toc .toc-page {
+    min-width: 2.5em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .print-toc a > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note-body .code-block,
+  .note-body .table-block,
+  .note-body figure[data-img],
+  .note-body div[data-figgroup],
+  .note-body .callout,
+  .note-body .math-block,
+  .note-body blockquote {
+    break-inside: avoid;
+  }
+
+  .note-body h2,
+  .note-body h3,
+  .note-body h4 {
+    break-after: avoid;
+  }
+
+  /* 종이에는 가로 스크롤이 없다. 긴 줄은 접어 다 보이게 한다 */
+  .note-body .code-block pre,
+  .note-body .code-block pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .note-body .table-scroll {
+    overflow: visible;
+  }
+
+  .note-body .footnote-ref:hover::before {
+    display: none;
+  }
+}

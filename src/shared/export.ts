@@ -1,0 +1,71 @@
+/**
+ * 내보내기(설계서 10절)의 요청·결과 형식. main 과 renderer 가 함께 쓴다.
+ * 범위는 트리에서 받는다. renderer 가 고른 항목을 트리 순서의 노트 목록으로 펼쳐 넘긴다.
+ */
+
+export type ExportFormat = "html" | "pdf" | "markdown";
+
+/** 이미지 크기. 기본은 최대 폭 1600px 로 줄인다(메일 첨부 한계) */
+export type ImageSizing = "resample" | "original";
+
+export const RESAMPLE_MAX_WIDTH = 1600;
+
+export type PdfMargin = "normal" | "narrow" | "wide";
+
+export interface ExportNoteRef {
+  readonly id: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+}
+
+/** 내보낼 문서의 한 줄. 트리 순서이고 depth 는 내보내는 범위 안의 깊이(0 부터) */
+export type ExportEntry =
+  | {
+      readonly kind: "note";
+      readonly note: ExportNoteRef;
+      readonly depth: number;
+      /** 그 폴더의 폴더 노트. 목차에서 폴더 자리에 선다 */
+      readonly folderNote: boolean;
+      /** 범위 안에서 이 노트가 든 폴더 이름들. 노트 제목 위 위치 표시 */
+      readonly trail: readonly string[];
+    }
+  | { readonly kind: "folder"; readonly title: string; readonly depth: number };
+
+export interface ExportDocumentRequest {
+  /** 문서 이름. 노트 하나면 그 제목, 폴더면 폴더 이름 */
+  readonly title: string;
+  readonly entries: readonly ExportEntry[];
+  readonly format: "html" | "pdf";
+  readonly imageSizing: ImageSizing;
+  readonly pdfMargin: PdfMargin;
+}
+
+export interface ExportReport {
+  readonly path: string;
+  readonly bytes: number;
+  /** 가리키는 노트가 없어 글자로만 남긴 링크 수 */
+  readonly brokenLinks: number;
+  /** 찾지 못한 이미지 수 */
+  readonly missingImages: number;
+}
+
+/** 마크다운 파일. 이미지는 파일 옆 "<이름>.assets" 폴더에 복사한다(Typora 와 같은 방식) */
+export interface MarkdownExportRequest {
+  readonly markdown: string;
+  readonly imageIds: readonly string[];
+}
+
+export function markdownAssetsFolder(fileBaseName: string): string {
+  return `${fileBaseName}.assets`;
+}
+
+/** 파일 이름에 쓸 수 없는 글자(Windows 금지 문자·제어 문자)를 뺀다. 비면 "내보내기" */
+export function exportFileName(title: string): string {
+  const cleaned = [...title]
+    .map((character) => (character.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(character) ? " " : character))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "");
+  return cleaned === "" ? "내보내기" : cleaned.slice(0, 120);
+}

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   APP_CHANNEL,
   APP_EVENT,
+  EXPORT_CHANNEL,
   SEARCH_CHANNEL,
   SEARCH_EVENT,
   VAULT_CHANNEL,
@@ -98,6 +99,12 @@ const api: DevNoteApi = {
         ipcRenderer.off(SEARCH_EVENT.updated, handler);
       };
     },
+  },
+  export: {
+    pickTarget: (format, title) => ipcRenderer.invoke(EXPORT_CHANNEL.pickTarget, format, title),
+    document: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.document, path, request),
+    markdown: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.markdown, path, request),
+    reveal: (path) => ipcRenderer.invoke(EXPORT_CHANNEL.reveal, path),
   },
 };
 

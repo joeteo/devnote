@@ -1,0 +1,67 @@
+import { writeFile } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+import { buildExportDocument, type ExportSources } from "../../src/main/export/export-document.js";
+import type { ExportEntry } from "../../src/shared/export.js";
+import { REFERENCE_LINKED_ID, REFERENCE_NOTE_ID, referenceNoteHtml } from "../fixtures/reference-note.js";
+
+const IMAGE = "img_0123456789ab";
+/** 1x1 PNG */
+const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
+
+function sources(notes: Readonly<Record<string, string>>): ExportSources {
+  return {
+    readNote: async (note) => notes[note.id] ?? "",
+    noteExists: (noteId) => noteId in notes,
+    readImage: async () => PNG,
+    encodeImage: (png) => ({ mime: "image/png", bytes: png }),
+    appearance: { bodyFont: null, bodyFontSize: 15 },
+  };
+}
+
+const linked = `<!-- devnote v1 -->\n<article data-id="${REFERENCE_LINKED_ID}">\n<h1>다른 노트</h1>\n<p>두 번째 노트 본문</p>\n</article>\n`;
+
+function noteEntry(id: string, depth: number, trail: readonly string[] = []): ExportEntry {
+  return { kind: "note", note: { id, categoryPath: "", fileName: `${id}.html` }, depth, folderNote: false, trail };
+}
+
+describe("buildExportDocument", () => {
+  it("노트 하나: 외부 파일 없이 글꼴·이미지·수식을 품고, 목차는 그 노트의 제목들이다", async () => {
+    const built = await buildExportDocument(
+      { title: "내보내기 기준 노트", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], imageSizing: "resample", forPrint: false },
+      sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE) }),
+    );
+    const html = built.html;
+    if (process.env["EXPORT_SAMPLE"] !== undefined) await writeFile(process.env["EXPORT_SAMPLE"], html);
+    // 바깥으로 나가는 주소가 없다(바깥 링크 a[href] 는 누를 때만)
+    expect(html).not.toMatch(/(src|url)\(?=?["']?https?:/);
+    expect(html).not.toMatch(/<link /);
+    expect(html).toContain('font-family:"Pretendard Variable"');
+    expect(html).toContain('font-family:"D2Coding"');
+    expect(html).toContain("KaTeX_Main");
+    expect(html).toContain('<img src="data:image/png;base64,');
+    expect(html).toContain('class="toc-item" style="--level: 0" href="#h-1"');
+    expect(built.brokenLinks).toBe(1);
+    expect(built.missingImages).toBe(0);
+  }, 20_000);
+
+  it("여러 노트: 트리 순서대로 묶고, 묶음 안 노트 링크는 그 자리로 간다", async () => {
+    const built = await buildExportDocument(
+      {
+        title: "묶음",
+        entries: [{ kind: "folder", title: "폴더", depth: 0 }, noteEntry(REFERENCE_NOTE_ID, 1, ["폴더"]), noteEntry(REFERENCE_LINKED_ID, 1, ["폴더"])],
+        imageSizing: "original",
+        forPrint: true,
+      },
+      sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE), [REFERENCE_LINKED_ID]: linked }),
+    );
+    const html = built.html;
+    expect(html.indexOf(`id="${REFERENCE_NOTE_ID}"`)).toBeLessThan(html.indexOf(`id="${REFERENCE_LINKED_ID}"`));
+    expect(html).toContain(`<a class="note-link" href="#${REFERENCE_LINKED_ID}">다른 노트</a>`);
+    expect(html).toContain('<div class="toc-folder" style="--level: 0">폴더</div>');
+    expect(html).toContain('id="1-h-1"');
+    expect(built.brokenLinks).toBe(0);
+    expect(built.tocTargets[0]).toBe(REFERENCE_NOTE_ID);
+    // PDF 는 가변 축을 담지 못한다. 굵기마다 고정한 글꼴을 넣는다
+    expect(built.html).toContain('font-family:"Pretendard Variable";font-style:normal;font-weight:650;');
+  }, 20_000);
+});
