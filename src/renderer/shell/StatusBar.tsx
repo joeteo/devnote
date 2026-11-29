@@ -18,6 +18,11 @@ export function StatusBar() {
     <footer className="status-bar" role="status">
       <SaveStatusText status={saveStatus} />
       {notice !== null && <span className={`status-notice ${notice.level}`}>{notice.text}</span>}
+      {notice?.action !== undefined && (
+        <button type="button" className="status-action" onClick={notice.action.run}>
+          {notice.action.label}
+        </button>
+      )}
     </footer>
   );
 }

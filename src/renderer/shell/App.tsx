@@ -14,6 +14,8 @@ import { loadLeftWidth } from "./left-width.js";
 import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
+import { ExportDialog } from "../export/ExportDialog.js";
+import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
 import { TopBar } from "./TopBar.js";
 import "./shell.css";
@@ -31,6 +33,7 @@ export function App() {
   const [leftWidth, setLeftWidth] = useState(loadLeftWidth);
   useCommandShortcuts();
   useNoteNavigation();
+  useExportCommands();
   const paletteOpen = usePaletteStore((state) => state.open);
 
   useEffect(() => {
@@ -91,6 +94,7 @@ export function App() {
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette />}
       {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
+      <ExportDialog />
     </div>
   );
 }

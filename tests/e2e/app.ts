@@ -30,7 +30,7 @@ export const test = base.extend<AppFixtures>({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.
       args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
-      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash") },
+      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault) },
     });
     await use(app);
     if (app.windows().length > 0) await app.close().catch(() => undefined);
@@ -86,6 +86,11 @@ export async function typeAtEnd(page: Page, text: string): Promise<void> {
   await editorBody(page).click();
   await page.keyboard.press("Control+End");
   await page.keyboard.insertText(text);
+}
+
+/** 내보내기가 저장 창 없이 쓰는 폴더 */
+export function exportFolder(vault: string): string {
+  return join(vault, ".exports");
 }
 
 export function noteFile(vault: string, ...segments: string[]): string {

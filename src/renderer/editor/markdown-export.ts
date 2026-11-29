@@ -11,6 +11,8 @@ export interface MarkdownResult {
   readonly markdown: string;
   /** 사람이 읽을 손실 이름. 중복 없이 처음 나온 순서 */
   readonly losses: readonly string[];
+  /** 본문에 든 이미지 ID. 파일 내보내기가 이미지를 함께 복사한다 */
+  readonly imageIds: readonly string[];
 }
 
 /** GitHub 경고 문법. 요약은 GitHub 에 없어 Obsidian 의 ABSTRACT 로 쓴다. */
@@ -23,9 +25,21 @@ const GITHUB_ALERT: Readonly<Record<string, string>> = {
   danger: "CAUTION",
 };
 
+export interface MarkdownOptions {
+  /** 이미지 파일 경로. 주면 이미지가 파일로 함께 가므로 손실이 아니다(파일 내보내기). 없으면 Vault 안 경로를 적고 손실로 알린다(클립보드) */
+  readonly imagePath?: (imageId: string) => string;
+  /** 제목 단계를 이만큼 내린다. 파일 내보내기는 노트 제목이 # 이라 1 */
+  readonly headingOffset?: number;
+  /** 각주 이름 앞머리. 여러 노트를 한 파일에 이을 때 번호가 겹치지 않게 */
+  readonly footnotePrefix?: string;
+}
+
 class Writer {
   readonly losses = new Set<string>();
   readonly footnotes: string[] = [];
+  readonly imageIds: string[] = [];
+
+  constructor(private readonly options: MarkdownOptions) {}
 
   lose(name: string): void {
     this.losses.add(name);
@@ -49,7 +63,7 @@ class Writer {
         return `$${node.attrs["latex"] as string}$`;
       case "footnote": {
         this.footnotes.push(footnoteText(node.attrs["content"] as string));
-        return `[^${this.footnotes.length}]`;
+        return `[^${this.options.footnotePrefix ?? ""}${this.footnotes.length}]`;
       }
       default:
         return node.textContent;
@@ -106,7 +120,7 @@ class Writer {
         return this.inline(node);
       case "heading":
         if (node.attrs["align"]) this.lose("정렬");
-        return `${"#".repeat((node.attrs["level"] as number) - 1)} ${this.inline(node)}`;
+        return `${"#".repeat((node.attrs["level"] as number) - 1 + (this.options.headingOffset ?? 0))} ${this.inline(node)}`;
       case "blockquote":
         return quote(this.blocks(node));
       case "callout": {
@@ -129,10 +143,16 @@ class Writer {
       case "table":
         return this.table(node);
       case "figureGroup":
+        this.lose("이미지 나란히 배치");
         return this.blocks(node);
-      case "figure":
-        this.lose("이미지");
-        return `![${node.textContent}](assets/${node.attrs["imageId"] as string}/composite.png)`;
+      case "figure": {
+        const imageId = node.attrs["imageId"] as string;
+        this.imageIds.push(imageId);
+        const imagePath = this.options.imagePath;
+        if (imagePath === undefined) this.lose("이미지");
+        const path = imagePath === undefined ? `assets/${imageId}/composite.png` : imagePath(imageId);
+        return `![${escapeInline(node.textContent)}](${/[\s()]/.test(path) ? `<${path}>` : path})`;
+      }
       default:
         return this.inline(node);
     }
@@ -184,11 +204,11 @@ function escapeInline(text: string): string {
   return text.replace(/([\\*_`[\]])/g, "\\$1");
 }
 
-export function toMarkdown(content: Fragment): MarkdownResult {
-  const writer = new Writer();
+export function toMarkdown(content: Fragment, options: MarkdownOptions = {}): MarkdownResult {
+  const writer = new Writer(options);
   let markdown = writer.blocks(content);
   if (writer.footnotes.length > 0) {
-    markdown += `\n\n${writer.footnotes.map((text, index) => `[^${index + 1}]: ${text}`).join("\n")}`;
+    markdown += `\n\n${writer.footnotes.map((text, index) => `[^${options.footnotePrefix ?? ""}${index + 1}]: ${text}`).join("\n")}`;
   }
-  return { markdown: markdown.trim(), losses: [...writer.losses] };
+  return { markdown: markdown.trim(), losses: [...writer.losses], imageIds: [...new Set(writer.imageIds)] };
 }

@@ -1,0 +1,243 @@
+/* 내보내기 창. 설정 창과 같은 절제된 모양(4px 모서리, 옅은 그림자) */
+.export-backdrop {
+  position: fixed;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.export-dialog {
+  width: min(480px, calc(100vw - 48px));
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  outline: none;
+  overflow: hidden;
+}
+
+.export-header {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.export-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.export-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.export-close:hover {
+  background: var(--hover);
+}
+
+.export-scope {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.export-scope-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.export-scope-icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.export-scope-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-scope-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.export-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.export-check input,
+.export-format input {
+  margin: 0;
+  accent-color: var(--link);
+}
+
+.export-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.export-disclosure:hover {
+  color: var(--text);
+}
+
+.export-note-list {
+  max-height: 180px;
+  margin: 6px 0 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.export-note-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  overflow: hidden;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.export-note-list li.folder {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.export-note-tag {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.export-empty {
+  margin: 8px 0 0;
+  color: var(--warn);
+  font-size: 12.5px;
+}
+
+/* 형식: 단추 묶음 대신 설명이 붙은 라디오 줄 */
+.export-formats {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 4px;
+}
+
+.export-format {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.export-format:hover {
+  background: var(--hover);
+}
+
+.export-format input {
+  margin-top: 3px;
+}
+
+.export-format-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.export-format-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.export-format.selected .export-format-name {
+  font-weight: 600;
+}
+
+.export-format-description {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 18px 14px 41px;
+}
+
+.export-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.export-losses {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.export-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.export-footer .dialog-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

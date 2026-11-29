@@ -44,6 +44,7 @@ import { useNoteClipboard } from "./note-clipboard.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
+import { useExportStore } from "../export/export-store.js";
 
 const ROOT_DROP_ID = "tree-root";
 /** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
@@ -291,9 +292,11 @@ export function CategoryTree() {
     }
     if (target === null) return items;
 
-    const trashed = outermostItems(index, selection.keys.has(keyOf(target)) ? selection.keys : [keyOf(target)]);
+    const targetKeys = selection.keys.has(keyOf(target)) ? [...selection.keys] : [keyOf(target)];
+    const trashed = outermostItems(index, targetKeys);
     const count = itemCount(trashed);
     items.push(
+      { label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) },
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
         label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",

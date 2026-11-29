@@ -161,6 +161,20 @@
   color: var(--error);
 }
 
+.status-action {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.status-action:hover {
+  text-decoration: underline;
+}
+
 .side-panel {
   min-height: 0;
   display: flex;
