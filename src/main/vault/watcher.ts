@@ -43,7 +43,7 @@ function isIgnored(absolutePath: string, layout: VaultLayout): boolean {
   if (relativePath.startsWith("..")) return true;
 
   const head = relativePath.split(sep)[0] ?? "";
-  return head === ".git" || head === ".devnote" || head === ".index" || head === "assets" || head === "node_modules";
+  return head === ".git" || head === ".devnote" || head === "assets" || head === "node_modules";
 }
 
 /** 이벤트가 가리키는 경로의 지금 상태로 종류를 정한다. 폴더 안 내용 변화는 그 안의 파일 이벤트로 온다. */

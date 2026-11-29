@@ -38,11 +38,14 @@ const COMMITTER = { name: "DevNote", email: "devnote@local" } as const;
 
 /** 파생물만 제외한다. 노트와 원본 이미지는 전부 추적한다. 기록 폴더의 info/exclude 에 둔다. */
 const EXCLUDE_BODY = [
-  "# 재생성 가능한 파생물",
-  ".index/",
+  "# 재생성 가능한 파생물(검색 색인은 .devnote 안에 있다)",
+  ".devnote/",
   "assets/*/composite.png",
   "",
 ].join("\n");
+
+/** 예전 Vault 가 루트에 만들던 .gitignore 의 내용. 이것과 같을 때만 앱이 만든 것으로 보고 지운다. */
+const LEGACY_GITIGNORE = ["# 재생성 가능한 파생물", ".index/", "assets/*/composite.png", ""].join("\n");
 
 /** 기록 폴더의 위치. `.git` 이 아니라서 TortoiseGit·VS Code 가 Vault 를 저장소로 보지 않는다(설계서 7절). */
 const repository = (layout: VaultLayout) => ({ fs, dir: layout.root, gitdir: layout.history });
@@ -55,7 +58,7 @@ async function moveLegacyRepository(layout: VaultLayout): Promise<void> {
   await renameWithRetry(legacy, layout.history);
   const ignoreFile = join(layout.root, ".gitignore");
   try {
-    if ((await readFile(toLongPath(ignoreFile), "utf8")) === EXCLUDE_BODY) await rm(toLongPath(ignoreFile));
+    if ((await readFile(toLongPath(ignoreFile), "utf8")) === LEGACY_GITIGNORE) await rm(toLongPath(ignoreFile));
   } catch {
     // 없으면 그만이다
   }
@@ -103,8 +106,9 @@ async function stagePaths(layout: VaultLayout, paths: readonly string[]): Promis
   for (const filepath of new Set(paths)) {
     if (await git.isIgnored({ ...target, filepath })) continue;
 
-    if (fs.existsSync(join(layout.root, filepath))) await git.add({ ...target, filepath });
-    else {
+    // 있는지 본 뒤 add 하기 전에 이름 바꾸기·옮기기로 사라질 수 있다. add 가 실패하면 지워진 것으로 다룬다
+    const added = fs.existsSync(join(layout.root, filepath)) && (await git.add({ ...target, filepath }).then(() => true, () => false));
+    if (!added) {
       try {
         await git.remove({ ...target, filepath });
       } catch {

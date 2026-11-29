@@ -60,6 +60,7 @@ export {
   openVault,
   type CreateCategoryOutcome,
   type ExternalChangeListener,
+  type VaultChangeListener,
   type VaultOptions,
   type VaultSession,
 } from "./vault.js";

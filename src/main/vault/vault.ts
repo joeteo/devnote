@@ -70,6 +70,9 @@ export interface CreateCategoryOutcome {
 
 export type ExternalChangeListener = (changes: readonly VaultChange[]) => void;
 
+/** 바뀐 경로(Vault 루트 기준). 앱이 쓴 것과 밖에서 바뀐 것을 모두 알린다. 검색 색인이 쓴다. */
+export type VaultChangeListener = (paths: readonly string[]) => void;
+
 export interface VaultSession {
   readonly layout: VaultLayout;
   readonly config: VaultConfig;
@@ -139,6 +142,8 @@ export interface VaultSession {
   commits(limit?: number): Promise<readonly CommitRecord[]>;
   /** 등록을 해제하는 함수를 돌려준다. */
   onExternalChange(listener: ExternalChangeListener): () => void;
+  /** 앱이 쓴 것까지 포함한 모든 변경. 등록을 해제하는 함수를 돌려준다. */
+  onChange(listener: VaultChangeListener): () => void;
 
   flush(): Promise<void>;
   close(): Promise<void>;
@@ -166,11 +171,17 @@ export async function openVault(
   );
 
   const listeners = new Set<ExternalChangeListener>();
+  const changeListeners = new Set<VaultChangeListener>();
+  function announce(paths: readonly string[]): void {
+    if (paths.length === 0) return;
+    for (const listener of changeListeners) listener(paths);
+  }
   const watcher: VaultWatcher | null =
     options.watch === false
       ? null
       : watchVault(layout, (changes) => {
           for (const listener of listeners) listener(changes);
+          announce(changes.map((change) => change.path));
         });
 
   // 초기 스캔이 끝나기 전의 변경은 감지되지 않는다. 열기를 여기서 기다린다.
@@ -184,6 +195,7 @@ export async function openVault(
 
   function record(summary: string, author: ChangeAuthor, paths: readonly string[]): void {
     history.record(summary, author, paths);
+    announce(paths);
   }
 
   /** 앱이 쓴 파일 내용을 워처에 알리고 git 에 기록할 경로로 돌려준다. */
@@ -304,6 +316,7 @@ export async function openVault(
       const meta = await readCategoryMeta(layout, categoryPath);
       claim(categoryDirectory(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, title });
+      announce([vaultPathOf(layout, categoryMetaFile(layout, categoryPath))]);
     },
 
     async importImage(png, author = "user") {
@@ -341,11 +354,17 @@ export async function openVault(
       return () => listeners.delete(listener);
     },
 
+    onChange(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
+    },
+
     flush: () => history.flush(),
 
     async close() {
       await history.close();
       listeners.clear();
+      changeListeners.clear();
       await watcher?.close();
     },
   };

@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { DEFAULT_APPEARANCE, normalizeAppearance, type VaultAppearance } from "@shared/app-settings.js";
 import type { VaultLayout } from "./layout.js";
 import { toLongPath } from "./path-guard.js";
@@ -43,9 +44,11 @@ export async function ensureVaultStructure(
   layout: VaultLayout,
   now: string,
 ): Promise<VaultConfig> {
-  for (const directory of [layout.root, layout.notes, layout.assets, layout.index]) {
+  for (const directory of [layout.root, layout.notes, layout.assets]) {
     await mkdir(toLongPath(directory), { recursive: true });
   }
+  // 예전 Vault 가 만들어 둔 빈 색인 폴더. 색인은 .devnote 로 옮겼다. 비어 있을 때만 지워진다
+  await rmdir(toLongPath(join(layout.root, ".index"))).catch(() => undefined);
 
   const existing = await readVaultConfig(layout);
   if (null !== existing) return existing;

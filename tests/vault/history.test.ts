@@ -37,7 +37,7 @@ afterEach(async () => {
 describe("저장소 초기화", () => {
   it("기록은 .devnote/history 에 두고 Vault 에는 .git 도 .gitignore 도 없다", async () => {
     const exclude = await readFile(join(root, ".devnote", "history", "info", "exclude"), "utf8");
-    expect(exclude).toContain(".index/");
+    expect(exclude).toContain(".devnote/");
     expect(exclude).toContain("composite.png");
     expect(existsSync(join(root, ".git"))).toBe(false);
     expect(existsSync(join(root, ".gitignore"))).toBe(false);
@@ -133,11 +133,11 @@ describe("자동 커밋", () => {
   });
 
   it("파생물은 추적하지 않는다", async () => {
-    await mkdir(join(root, ".index"), { recursive: true });
-    await writeFile(join(root, ".index", "search.sqlite"), "x", "utf8");
+    await mkdir(join(root, ".devnote"), { recursive: true });
+    await writeFile(join(root, ".devnote", "search.sqlite"), "x", "utf8");
 
     const history = createHistory(layout, { debounceMs: 5 });
-    history.record("인덱스만 생성", "user", [".index/search.sqlite"]);
+    history.record("인덱스만 생성", "user", [".devnote/search.sqlite"]);
     await history.flush();
 
     expect(await listCommits(layout)).toEqual([]);

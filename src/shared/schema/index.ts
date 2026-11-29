@@ -20,8 +20,14 @@ export {
 export { normalizeStyleAttribute, parseStyleAttribute } from "./style.js";
 export {
   DOCUMENT_HEADER,
+  attributeValueOf,
+  childNodesOf,
   findArticle,
+  isElement,
+  isTextNode,
   parseDocumentFragment,
+  type ParsedElement,
+  type ParsedNode,
 } from "./parse.js";
 export {
   ALLOWED_STYLE_PROPERTIES,

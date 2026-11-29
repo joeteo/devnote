@@ -10,7 +10,8 @@ export interface VaultLayout {
   readonly root: string;
   readonly notes: string;
   readonly assets: string;
-  readonly index: string;
+  /** 검색 색인. 파생물이라 지워도 열 때 다시 만든다. */
+  readonly searchIndex: string;
   /** 되돌리기 기록. git 형식이지만 이름이 .git 이 아니다. */
   readonly history: string;
   readonly configFile: string;
@@ -21,7 +22,7 @@ export function layoutOf(root: string): VaultLayout {
     root,
     notes: join(root, NOTES_FOLDER),
     assets: join(root, "assets"),
-    index: join(root, ".index"),
+    searchIndex: join(root, ".devnote", "search.sqlite"),
     history: join(root, ".devnote", "history"),
     configFile: join(root, VAULT_CONFIG_FILE),
   };
