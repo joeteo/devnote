@@ -161,4 +161,10 @@ test("이미지 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/image-dark.png" });
   await page.emulateMedia({ colorScheme: "light" });
   await expect(editorBody(page).locator("figure")).toHaveCount(2);
+  await editorBody(page).locator("figure img").first().hover();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: process.env["SHOTS"] + "/image-hover.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
+  await page.getByRole("button", { name: "크게 보기" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/image-viewer.png" });
 });

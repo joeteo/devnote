@@ -1487,3 +1487,96 @@ mark {
   background: var(--hover);
   color: var(--error);
 }
+
+/* 이미지 위 버튼. 캡처 위에서도 보이게 어두운 반투명 바탕 */
+.image-actions {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-100%);
+}
+
+.image-actions button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(24, 24, 27, 0.62);
+  color: #ffffff;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.image-actions button:hover {
+  background: rgba(24, 24, 27, 0.82);
+}
+
+/* 확대 뷰. 제목 표시줄은 가리지 않는다 */
+.image-viewer {
+  outline: none;
+  position: fixed;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: rgba(9, 9, 11, 0.86);
+}
+
+.image-viewer-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 48px;
+}
+
+.image-viewer-stage img {
+  display: block;
+  max-width: calc(100vw - 96px);
+  max-height: calc(100vh - env(titlebar-area-height, 38px) - 120px);
+  border-radius: 3px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.image-viewer-stage img.zoomable {
+  cursor: zoom-in;
+}
+
+.image-viewer-stage.actual img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
+.image-viewer-caption {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+}
+
+.image-viewer-close {
+  position: fixed;
+  top: calc(env(titlebar-area-height, 38px) + 12px);
+  right: 16px;
+  z-index: 51;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+}
+
+.image-viewer-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}

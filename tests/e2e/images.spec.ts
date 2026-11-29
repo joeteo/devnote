@@ -93,6 +93,36 @@ test.describe("이미지", () => {
     );
   });
 
+  test("이미지에 마우스를 올려 크게 보기를 누르면 확대 뷰가 열리고 Esc 로 닫힌다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '확대');");
+    await openNote(page, "확대");
+    await editorBody(page).click();
+    await pasteImage(page, 3000, 1600);
+    const figure = editorBody(page).locator("figure[data-img]");
+    await figure.locator("img").click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("큰 캡처");
+
+    await figure.locator("img").hover();
+    await page.getByRole("button", { name: "크게 보기" }).click();
+    const viewer = page.getByRole("dialog", { name: "크게 보기" });
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByText("큰 캡처")).toBeVisible();
+    const image = viewer.locator("img");
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(3000);
+
+    // 창보다 크면 눌러서 원본 크기로 본다
+    expect(await image.evaluate((element) => element.clientWidth)).toBeLessThan(3000);
+    await image.click();
+    await expect.poll(() => image.evaluate((element) => element.clientWidth)).toBe(3000);
+
+    // 보는 동안 친 키는 본문에 들어가지 않는다
+    await page.keyboard.type("x");
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(editorBody(page)).not.toContainText("x");
+  });
+
   test("/ 메뉴의 이미지로 파일을 고르면 그 자리에 들어간다", async ({ page }) => {
     await seed(page, "await v.createNote('', '파일');");
     await openNote(page, "파일");

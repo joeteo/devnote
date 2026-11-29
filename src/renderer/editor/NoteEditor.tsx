@@ -35,6 +35,8 @@ import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
 import type { ImportedImage } from "./figure.js";
 import { toPngBytes } from "./image-file.js";
+import { ImageHoverActions, type FigureTarget } from "./ImageHoverActions.js";
+import { ImageViewer } from "./ImageViewer.js";
 import "./editor.css";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
@@ -117,6 +119,9 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   /** 고치고 있는 수식의 위치 */
   const [mathAt, setMathAt] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  /** 확대 뷰로 보고 있는 이미지 */
+  const [viewing, setViewing] = useState<FigureTarget | null>(null);
 
   const editor = useEditor({
     extensions: editorExtensions({
@@ -277,7 +282,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
       <div className="editor-scroll" ref={scrollRef}>
-        <article className="note-sheet">
+        <article className="note-sheet" ref={sheetRef}>
+          <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} />
           <Breadcrumb trail={trail} />
           <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
           <EditorContent
@@ -300,6 +306,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
       )}
+      {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} />}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
   );
