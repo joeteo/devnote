@@ -37,7 +37,6 @@ function createMainWindow(): BrowserWindow {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    show: false,
     ...windowChromeOptions(),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.mjs"),
@@ -47,12 +46,10 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
-  // 터미널에서 띄우면 Windows 가 다른 창 뒤에 둘 때가 있다. 처음 뜰 때 앞으로 가져온다.
-  window.once("ready-to-show", () => {
-    window.show();
-    window.moveTop();
-    window.focus();
-  });
+  // 숨긴 채 만들고 ready-to-show 를 기다리면, 다른 창에 가려진 숨은 창을 Windows 의 Chromium 이 그리지 않아
+  // 신호가 끝내 오지 않을 때가 있다. 처음부터 보이게 만들고(바탕색은 테마 색) 앞으로 가져온다.
+  window.moveTop();
+  window.focus();
   installAppMenu(window);
   followSystemTheme(window);
   guardWindowClose(window);
