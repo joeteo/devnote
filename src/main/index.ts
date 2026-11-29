@@ -4,6 +4,7 @@ import { BrowserWindow, app } from "electron";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { openVault, type VaultSession } from "@main/vault/index.js";
+import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -26,7 +27,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: "#ffffff",
+    ...windowChromeOptions(),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.mjs"),
       contextIsolation: true,
@@ -36,6 +37,8 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once("ready-to-show", () => window.show());
+  installAppMenu(window);
+  followSystemTheme(window);
   guardWindowClose(window);
   window.on("closed", () => {
     if (window === mainWindow) mainWindow = null;

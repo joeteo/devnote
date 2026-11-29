@@ -1,30 +1,35 @@
 .shell {
   height: 100%;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr);
+  grid-template-rows: 38px minmax(0, 1fr);
 }
 
+/* OS 제목 표시줄 자리. 높이는 main 의 TITLE_BAR_HEIGHT 와 같다.
+   오른쪽은 창 버튼(Windows Controls Overlay)이 차지하므로 그만큼 비운다. */
 .top-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%) + 12px) 0 14px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
-  color: var(--text);
+  color: var(--text-soft);
+  font-size: 12.5px;
+  -webkit-app-region: drag;
+  user-select: none;
 }
 
-.top-bar-app {
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.top-bar button,
+.top-bar input {
+  -webkit-app-region: no-drag;
 }
 
-.top-bar-divider {
-  color: var(--faint);
+.top-bar-logo {
+  flex: 0 0 auto;
+  color: var(--muted);
 }
 
 .top-bar-vault {
-  color: var(--text-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -44,20 +49,32 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 30px;
 }
 
+/* 창 오른쪽 아래 구석에 붙는 작은 상태 표시. 내용이 있을 때만 보인다. */
 .status-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  max-width: min(560px, 60vw);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 14px;
+  gap: 12px;
+  padding: 3px 12px;
   border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-top-left-radius: 6px;
   background: var(--panel);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
+  line-height: 18px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.status-bar:empty {
+  display: none;
 }
 
 .status-save {

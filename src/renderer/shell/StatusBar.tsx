@@ -13,6 +13,7 @@ export function StatusBar() {
   const notice = useNoticeStore((state) => state.notice);
   const saveStatus = useSaveStatusStore((state) => state.status);
 
+  if (saveStatus.kind === "idle" && notice === null) return null;
   return (
     <footer className="status-bar" role="status">
       <SaveStatusText status={saveStatus} />
