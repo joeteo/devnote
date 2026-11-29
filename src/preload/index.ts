@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   APP_CHANNEL,
   APP_EVENT,
+  SEARCH_CHANNEL,
+  SEARCH_EVENT,
   VAULT_CHANNEL,
   VAULT_EVENT,
   type ChangeAuthor,
@@ -78,6 +80,18 @@ const api: DevNoteApi = {
       ipcRenderer.on(VAULT_EVENT.externalChange, handler);
       return () => {
         ipcRenderer.off(VAULT_EVENT.externalChange, handler);
+      };
+    },
+  },
+  search: {
+    query: (input, options) => ipcRenderer.invoke(SEARCH_CHANNEL.query, input, options),
+    backlinks: (noteId) => ipcRenderer.invoke(SEARCH_CHANNEL.backlinks, noteId),
+    rebuild: () => ipcRenderer.invoke(SEARCH_CHANNEL.rebuild),
+    onUpdated(listener) {
+      const handler = (): void => listener();
+      ipcRenderer.on(SEARCH_EVENT.updated, handler);
+      return () => {
+        ipcRenderer.off(SEARCH_EVENT.updated, handler);
       };
     },
   },

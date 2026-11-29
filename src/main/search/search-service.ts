@@ -21,6 +21,8 @@ export interface SearchService {
   rebuild(): Promise<void>;
   /** Vault 에서 바뀐 경로(루트 기준). 모았다가 한 번에 반영한다. */
   notifyChanged(paths: readonly string[]): void;
+  /** 색인이 바뀐 뒤 불린다. 열린 검색 결과와 백링크를 새로 그리는 데 쓴다. 등록 해제 함수를 돌려준다. */
+  onUpdated(listener: () => void): () => void;
   close(): Promise<void>;
 }
 
@@ -52,6 +54,10 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
   let pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
+  const updateListeners = new Set<() => void>();
+  const announceUpdate = (): void => {
+    for (const listener of updateListeners) listener();
+  };
 
   function enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = queue.then(work, work);
@@ -141,10 +147,10 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
     timer = null;
     const paths = [...pending];
     pending = new Set();
-    void enqueue(() => applyChanges(paths));
+    void enqueue(() => applyChanges(paths)).then(announceUpdate, () => undefined);
   }
 
-  const ready = enqueue(syncAll);
+  const ready = enqueue(syncAll).then(announceUpdate);
 
   return {
     ready,
@@ -159,7 +165,12 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
       enqueue(async () => {
         index.clear();
         await syncAll();
-      }),
+      }).then(announceUpdate),
+
+    onUpdated(listener) {
+      updateListeners.add(listener);
+      return () => updateListeners.delete(listener);
+    },
 
     notifyChanged(paths) {
       if (closed) return;
@@ -170,6 +181,7 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
     async close() {
       closed = true;
       if (timer !== null) clearTimeout(timer);
+      updateListeners.clear();
       await queue;
       index.close();
     },

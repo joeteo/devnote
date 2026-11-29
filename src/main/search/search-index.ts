@@ -3,12 +3,14 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "./sqlite.js";
 import type { NoteText } from "./note-text.js";
 import { usesTrigram, type SearchQuery, type SearchTerm } from "./search-query.js";
+import type { LinkedNote, SearchField, SearchHit, SearchOptions, SearchSnippet as Snippet } from "@shared/search.js";
+
+export type { LinkedNote, SearchField, SearchHit, SearchOptions };
 
 /** 색인 형식이 바뀌면 올린다. 다르면 지우고 다시 만든다(색인은 파생물이다). */
 const SCHEMA_VERSION = "1";
 
 /** 색인 칸. 순서가 bm25 가중치 순서다. */
-export type SearchField = "title" | "category" | "captions" | "body" | "code";
 const COLUMNS: readonly SearchField[] = ["title", "category", "captions", "body", "code"];
 /** 설계서 6.2절: 제목 10 · 카테고리 경로 6 · 캡션 5 · 본문 3 · 코드 1 */
 const WEIGHTS: Readonly<Record<SearchField, number>> = { title: 10, category: 6, captions: 5, body: 3, code: 1 };
@@ -33,38 +35,6 @@ export interface FileSignature {
   readonly categoryTitles: string;
 }
 
-export interface Snippet {
-  readonly text: string;
-  /** text 안에서 찾은 부분 [시작, 끝) */
-  readonly ranges: readonly (readonly [number, number])[];
-  /** 앞뒤가 잘렸다(… 를 붙인다) */
-  readonly cutBefore: boolean;
-  readonly cutAfter: boolean;
-}
-
-export interface SearchHit {
-  readonly id: string | null;
-  readonly title: string;
-  readonly categoryPath: string;
-  readonly fileName: string;
-  readonly categoryTitles: string;
-  /** 어느 칸에서 찾았는가. 결과의 배지로 보인다. */
-  readonly fields: readonly SearchField[];
-  readonly snippet: Snippet | null;
-}
-
-export interface LinkedNote {
-  readonly id: string;
-  readonly title: string;
-  readonly categoryPath: string;
-  readonly fileName: string;
-}
-
-export interface SearchOptions {
-  /** 이 카테고리 아래만. 빈 문자열이나 없으면 전체. */
-  readonly scope?: string;
-  readonly limit?: number;
-}
 
 const DEFAULT_LIMIT = 50;
 

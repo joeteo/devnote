@@ -1,6 +1,7 @@
 import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
+import type { LinkedNote, SearchHit, SearchOptions } from "../search.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -33,6 +34,18 @@ export const VAULT_CHANNEL = {
 /** main 에서 renderer 로 밀어내는 채널. */
 export const VAULT_EVENT = {
   externalChange: "vault:external-change",
+} as const;
+
+/** 검색 색인(설계서 6절). */
+export const SEARCH_CHANNEL = {
+  query: "search:query",
+  backlinks: "search:backlinks",
+  rebuild: "search:rebuild",
+} as const;
+
+export const SEARCH_EVENT = {
+  /** 색인이 바뀌었다. 열린 검색 결과와 백링크를 새로 묻는다. */
+  updated: "search:updated",
 } as const;
 
 /** 창 수명 주기. 닫기 전에 renderer 가 미저장 변경을 흘려보낼 기회를 준다. */
@@ -223,5 +236,15 @@ export interface DevNoteApi {
     updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
+  };
+  readonly search: {
+    /** 검색어 문법: 띄어 쓴 낱말은 모두(AND), "…" 는 이어진 문구, 맨 앞 제목:·코드:·캡션: 은 그 칸만. */
+    query(input: string, options?: SearchOptions): Promise<readonly SearchHit[]>;
+    /** 이 노트를 가리키는 노트들 */
+    backlinks(noteId: string): Promise<readonly LinkedNote[]>;
+    /** 색인을 비우고 다시 만든다 */
+    rebuild(): Promise<void>;
+    /** 등록 해제 함수를 돌려준다. */
+    onUpdated(listener: () => void): () => void;
   };
 }

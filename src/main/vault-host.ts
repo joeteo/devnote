@@ -4,6 +4,8 @@ import { BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
 import { serveAssets } from "@main/ipc/asset-protocol.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
+import { registerSearchBridge } from "@main/ipc/search-bridge.js";
+import { startSearchService, type SearchService } from "@main/search/search-service.js";
 import { openVault, VAULT_CONFIG_FILE, type TrashItem, type VaultSession } from "@main/vault/index.js";
 import { updateAppSettings } from "@main/app-settings.js";
 
@@ -13,6 +15,7 @@ import { updateAppSettings } from "@main/app-settings.js";
  */
 export class VaultHost {
   private session: VaultSession | null = null;
+  private search: SearchService | null = null;
   private dispose: (() => void)[] = [];
 
   constructor(
@@ -26,16 +29,27 @@ export class VaultHost {
 
   async open(root: string): Promise<void> {
     const session = await openVault(root, { trash: this.trash });
+    // 색인은 기다리지 않는다. 처음 맞추는 동안에도 앱은 열리고, 검색은 지금 색인으로 답한다
+    const search = startSearchService(session.layout);
     this.session = session;
-    this.dispose = [registerVaultBridge(session, this.windowOf), serveAssets(session.layout)];
+    this.search = search;
+    this.dispose = [
+      registerVaultBridge(session, this.windowOf),
+      registerSearchBridge(search, this.windowOf),
+      session.onChange((paths) => search.notifyChanged(paths)),
+      serveAssets(session.layout),
+    ];
   }
 
   /** 대기 중인 기록을 흘려보내고 워처를 닫는다. */
   async close(): Promise<void> {
     const closing = this.session;
+    const search = this.search;
     this.session = null;
+    this.search = null;
     for (const dispose of this.dispose) dispose();
     this.dispose = [];
+    await search?.close();
     await closing?.close();
   }
 

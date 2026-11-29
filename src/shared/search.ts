@@ -1,0 +1,38 @@
+/** 검색 결과의 형식. main(색인)과 renderer(검색 패널·백링크)가 함께 쓴다. */
+
+/** 색인 칸. 결과의 배지로 보인다(설계서 6.2절). */
+export type SearchField = "title" | "category" | "captions" | "body" | "code";
+
+export interface SearchSnippet {
+  readonly text: string;
+  /** text 안에서 찾은 부분 [시작, 끝) */
+  readonly ranges: readonly (readonly [number, number])[];
+  /** 앞뒤가 잘렸다(… 를 붙인다) */
+  readonly cutBefore: boolean;
+  readonly cutAfter: boolean;
+}
+
+export interface SearchHit {
+  readonly id: string | null;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+  /** 카테고리 표시명을 이은 것("개발환경 구축 / 심화") */
+  readonly categoryTitles: string;
+  /** 어느 칸에서 찾았는가 */
+  readonly fields: readonly SearchField[];
+  readonly snippet: SearchSnippet | null;
+}
+
+export interface LinkedNote {
+  readonly id: string;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+}
+
+export interface SearchOptions {
+  /** 이 카테고리 아래만. 빈 문자열이나 없으면 전체. */
+  readonly scope?: string;
+  readonly limit?: number;
+}
