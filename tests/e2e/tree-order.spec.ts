@@ -1,4 +1,5 @@
-import { expect, seed, test, treeRow, type Page } from "./app.js";
+import type { Page } from "@playwright/test";
+import { expect, seed, test, treeRow } from "./app.js";
 
 /** 한 줄을 다른 줄의 위(0.1)·가운데(0.5)·아래(0.9) 높이로 끌어 놓는다 */
 async function dragTo(page: Page, from: string, to: string, ratio: number): Promise<void> {

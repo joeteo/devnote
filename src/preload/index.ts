@@ -64,6 +64,8 @@ const api: DevNoteApi = {
       ipcRenderer.invoke(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
     trashCategory: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.trashCategory, categoryPath),
     setChildOrder: (categoryPath, order) => ipcRenderer.invoke(VAULT_CHANNEL.setChildOrder, categoryPath, order),
+    createFolderNote: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.createFolderNote, categoryPath),
+    removeFolderNote: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.removeFolderNote, categoryPath),
     commits: (limit) => ipcRenderer.invoke(VAULT_CHANNEL.commits, limit),
     importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
     beginImageEdit: (imageId, note, referencesInNote) =>

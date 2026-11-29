@@ -17,6 +17,7 @@ import { normalizeAppearance, type VaultAppearance } from "@shared/app-settings.
 import {
   ensureCategory,
   entriesUnder,
+  listCategoryChildren,
   moveCategory as moveCategoryFolder,
   readCategoryMeta,
   trashCategory as trashCategoryFolder,
@@ -123,6 +124,10 @@ export interface VaultSession {
     author?: ChangeAuthor,
   ): Promise<MoveCategoryOutcome>;
   trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<void>;
+  /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것을 돌려준다 */
+  createFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<CreateNoteOutcome>;
+  /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
+  removeFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<void>;
   /** 폴더 안 보이는 순서를 정한다. order 는 폴더명·노트 파일명을 섞은 목록이다 */
   setChildOrder(categoryPath: string, order: readonly string[], author?: ChangeAuthor): Promise<void>;
 
@@ -209,6 +214,33 @@ export async function openVault(
     return vaultPathOf(layout, absolutePath);
   }
 
+  /** 제목과 파일명을 함께 바꾼다. 폴더 순서 목록의 이름도 따라 바꾼다 */
+  async function renameNoteAt(categoryPath: string, fileName: string, title: string, author: ChangeAuthor): Promise<SaveOutcome> {
+    const previous = noteFile(layout, categoryPath, fileName);
+    const outcome = await renameNoteFile(layout, categoryPath, fileName, title, now());
+    if (outcome.ok) {
+      const after = remember(noteFile(layout, categoryPath, outcome.record.fileName), outcome.html);
+      const before = vaultPathOf(layout, previous);
+      // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
+      if (before !== after) claim(previous);
+      const orderFile = before === after ? null : await replaceInOrder(categoryPath, fileName, outcome.record.fileName);
+      record(title, author, [...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
+    }
+    return outcome;
+  }
+
+  /** 그 폴더의 폴더 노트 파일. 지정이 없거나 그 노트가 폴더 안에 없으면 null */
+  async function folderNoteOf(categoryPath: string): Promise<NoteRecord | null> {
+    const meta = await readCategoryMeta(layout, categoryPath);
+    if (meta.intro === null) return null;
+    const { notes } = await listCategoryChildren(layout, categoryPath);
+    for (const fileName of notes) {
+      const record = await readNoteRecord(layout, categoryPath, fileName);
+      if (record?.id === meta.intro) return record;
+    }
+    return null;
+  }
+
   /** 폴더 메타의 순서 목록에서 이름을 바꾸거나(newName) 뺀다(null). 목록에 없으면 그대로 둔다. 바꾼 메타 경로를 돌려준다 */
   async function replaceInOrder(categoryPath: string, oldName: string, newName: string | null): Promise<string | null> {
     const meta = await readCategoryMeta(layout, categoryPath);
@@ -274,19 +306,7 @@ export async function openVault(
       return result;
     },
 
-    async renameNote(categoryPath, fileName, title, author = "user") {
-      const previous = noteFile(layout, categoryPath, fileName);
-      const outcome = await renameNoteFile(layout, categoryPath, fileName, title, now());
-      if (outcome.ok) {
-        const after = remember(noteFile(layout, categoryPath, outcome.record.fileName), outcome.html);
-        const before = vaultPathOf(layout, previous);
-        // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
-        if (before !== after) claim(previous);
-        const orderFile = before === after ? null : await replaceInOrder(categoryPath, fileName, outcome.record.fileName);
-        record(title, author, [...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
-      }
-      return outcome;
-    },
+    renameNote: (categoryPath, fileName, title, author = "user") => renameNoteAt(categoryPath, fileName, title, author),
 
     async moveNote(fromCategoryPath, fileName, toCategoryPath, author = "user") {
       const before = claim(noteFile(layout, fromCategoryPath, fileName));
@@ -341,6 +361,35 @@ export async function openVault(
       record(`${title} 삭제`, author, before);
     },
 
+    async createFolderNote(categoryPath, author = "user") {
+      const existing = await folderNoteOf(categoryPath);
+      const meta = await readCategoryMeta(layout, categoryPath);
+      if (existing !== null) {
+        const html = await readNoteHtml(layout, categoryPath, existing.fileName);
+        return { outcome: { ok: true, record: existing, html }, pathReport: reportPathLength(noteFile(layout, categoryPath, existing.fileName)) };
+      }
+      const result = await createNoteFile(layout, categoryPath, meta.title, now());
+      if (!result.outcome.ok) return result;
+      const created = result.outcome.record;
+      const metaPath = claim(categoryMetaFile(layout, categoryPath));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, intro: created.id });
+      record(`${meta.title} 폴더 노트`, author, [remember(noteFile(layout, categoryPath, created.fileName), result.outcome.html), metaPath]);
+      return result;
+    },
+
+    async removeFolderNote(categoryPath, author = "user") {
+      const existing = await folderNoteOf(categoryPath);
+      const meta = await readCategoryMeta(layout, categoryPath);
+      const paths: string[] = [];
+      if (existing !== null) {
+        paths.push(claim(noteFile(layout, categoryPath, existing.fileName)));
+        await trashNoteFile(layout, categoryPath, existing.fileName, trash);
+      }
+      paths.push(claim(categoryMetaFile(layout, categoryPath)));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, intro: null, order: meta.order.filter((name) => name !== existing?.fileName) });
+      record(`${meta.title} 폴더 노트 지우기`, author, paths);
+    },
+
     async setChildOrder(categoryPath, order, author = "user") {
       const meta = await readCategoryMeta(layout, categoryPath);
       const path = claim(categoryMetaFile(layout, categoryPath));
@@ -353,6 +402,9 @@ export async function openVault(
       claim(categoryDirectory(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, title });
       announce([vaultPathOf(layout, categoryMetaFile(layout, categoryPath))]);
+      // 폴더 노트의 제목은 폴더 이름과 한 몸이다
+      const intro = await folderNoteOf(categoryPath);
+      if (intro !== null && intro.title !== title) await renameNoteAt(categoryPath, intro.fileName, title, "user");
     },
 
     async importImage(png, author = "user") {

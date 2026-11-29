@@ -34,6 +34,7 @@ import {
   parentPathOf,
   type TreeKey,
   type TreeRow,
+  introNoteOf,
 } from "./tree-model.js";
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
 import { useTreeStore } from "./tree-store.js";
@@ -161,6 +162,24 @@ export function CategoryTree() {
       registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
       registerCommand({ id: "category.new", title: "새 폴더", run: () => latest.current.startCreateCategory() }),
       registerCommand({
+        id: "folder.addNote",
+        title: "트리에서 고른 폴더에 폴더 노트 추가하기",
+        available: () => latest.current.focusNode?.kind === "category" && latest.current.focusNode.path !== "" && latest.current.focusNode.introNoteId === null,
+        run: () => {
+          const node = latest.current.focusNode;
+          if (node?.kind === "category") void actions.addFolderNote(node);
+        },
+      }),
+      registerCommand({
+        id: "folder.removeNote",
+        title: "트리에서 고른 폴더의 폴더 노트 지우기",
+        available: () => latest.current.focusNode?.kind === "category" && latest.current.focusNode.introNoteId !== null,
+        run: () => {
+          const node = latest.current.focusNode;
+          if (node?.kind === "category") void actions.removeFolderNote(node);
+        },
+      }),
+      registerCommand({
         id: "note.copy",
         title: "트리에서 고른 노트 복사",
         shortcut: "Ctrl+C",
@@ -224,8 +243,19 @@ export function CategoryTree() {
       return;
     }
     store().setSelection(selectOnly(row.key));
-    if (row.node.kind === "category") store().toggleExpanded(row.node.path);
-    else actions.openNote(row.node);
+    if (row.node.kind === "note") {
+      actions.openNote(row.node);
+      return;
+    }
+    // 폴더 노트가 있는 폴더: 이름을 누르면 폴더 노트를 열고 펼친다. 꺾쇠는 펼치고 접기만 한다
+    const intro = introNoteOf(row.node);
+    const onChevron = (event.target as HTMLElement).closest(".tree-chevron") !== null;
+    if (intro === null || onChevron) {
+      store().toggleExpanded(row.node.path);
+      return;
+    }
+    store().setExpanded(row.node.path, true);
+    actions.openNote(intro);
   };
 
   const openMenu = (event: MouseEvent, target: TreeNode | null): void => {
@@ -242,6 +272,13 @@ export function CategoryTree() {
       items.push(
         { label: "새 노트", shortcut: "Ctrl N", run: () => startCreateNote(parentPath) },
         { label: "새 폴더", run: () => startCreateCategory(parentPath) },
+      );
+    }
+    if (target !== null && target.kind === "category") {
+      items.push(
+        target.introNoteId === null
+          ? { label: "폴더 노트 추가하기", run: () => void actions.addFolderNote(target) }
+          : { label: "폴더 노트 지우기", run: () => void actions.removeFolderNote(target) },
       );
     }
     const copiedCount = useNoteClipboard.getState().notes.length;

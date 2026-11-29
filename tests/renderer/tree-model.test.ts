@@ -20,7 +20,7 @@ function note(categoryPath: string, fileName: string, id: string): TreeNoteNode 
 }
 
 function category(path: string, depth: number, children: TreeCategoryNode["children"]): TreeCategoryNode {
-  return { kind: "category", path, title: path.split("/").pop() ?? "", depth, noteCount: 0, children };
+  return { kind: "category", path, title: path.split("/").pop() ?? "", depth, noteCount: 0, introNoteId: null, children };
 }
 
 // 전체 / 개발환경 / WSL2 / 세팅.html,  개발환경 / 도커.html,  루트 / 메모.html

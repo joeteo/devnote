@@ -409,3 +409,39 @@ describe("트리 순서", () => {
     expect(meta.order).toEqual([renamed.record.fileName, folder.path]);
   });
 });
+
+describe("폴더 노트", () => {
+  it("만들면 폴더 이름을 제목으로 한 노트가 생기고 트리는 폴더 노트로 알아보며 노트 수에 넣지 않는다", async () => {
+    const folder = await vault.createCategory("", "개발 환경");
+    await vault.createNote(folder.path, "WSL");
+    const created = await vault.createFolderNote(folder.path);
+    if (!created.outcome.ok) throw new Error("실패");
+    expect(created.outcome.record.title).toBe("개발 환경");
+    const tree = await vault.tree();
+    const node = tree.children.find((child) => child.kind === "category");
+    if (node?.kind !== "category") throw new Error("폴더 없음");
+    expect(node.introNoteId).toBe(created.outcome.record.id);
+    expect(node.noteCount).toBe(1);
+    const again = await vault.createFolderNote(folder.path);
+    if (!again.outcome.ok) throw new Error("실패");
+    expect(again.outcome.record.id).toBe(created.outcome.record.id);
+  });
+
+  it("폴더 이름을 바꾸면 폴더 노트 제목도 바뀌고, 지우면 휴지통으로 가며 지정이 풀린다", async () => {
+    const folder = await vault.createCategory("", "옛 이름");
+    const created = await vault.createFolderNote(folder.path);
+    if (!created.outcome.ok) throw new Error("실패");
+    await vault.renameCategory(folder.path, "새 이름");
+    let tree = await vault.tree();
+    let node = tree.children.find((child) => child.kind === "category");
+    if (node?.kind !== "category") throw new Error("폴더 없음");
+    const intro = node.children.find((child) => child.kind === "note");
+    expect(intro?.title).toBe("새 이름");
+    await vault.removeFolderNote(folder.path);
+    tree = await vault.tree();
+    node = tree.children.find((child) => child.kind === "category");
+    if (node?.kind !== "category") throw new Error("폴더 없음");
+    expect(node.introNoteId).toBeNull();
+    expect(node.children).toHaveLength(0);
+  });
+});

@@ -50,6 +50,8 @@ export function buildRows(
       rows.push({ type: "draft", key: DRAFT_KEY, parentPath: draft.parentPath, level });
     }
     for (const child of category.children) {
+      // 폴더 노트는 폴더 줄이 대신한다
+      if (child.kind === "note" && child.id === category.introNoteId) continue;
       rows.push({ type: "node", key: keyOf(child), node: child, level });
       if (child.kind === "category" && expanded.has(child.path)) walk(child, level + 1);
     }
@@ -79,6 +81,18 @@ export function findNoteById(index: ReadonlyMap<TreeKey, TreeNode>, noteId: stri
     if (node.kind === "note" && node.id === noteId) return node;
   }
   return null;
+}
+
+/** 이 노트가 폴더 노트이면 그 폴더 */
+export function folderOfIntro(index: ReadonlyMap<TreeKey, TreeNode>, note: TreeNoteNode): TreeCategoryNode | null {
+  const folder = index.get(categoryKey(note.categoryPath));
+  return folder?.kind === "category" && folder.introNoteId === note.id ? folder : null;
+}
+
+/** 폴더 노트를 그 폴더 안에서 찾는다 */
+export function introNoteOf(category: TreeCategoryNode): TreeNoteNode | null {
+  if (category.introNoteId === null) return null;
+  return category.children.find((child): child is TreeNoteNode => child.kind === "note" && child.id === category.introNoteId) ?? null;
 }
 
 /** 노트면 그 노트가 든 카테고리, 카테고리면 자기 자신. 새 노트를 만들 위치다. */

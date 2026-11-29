@@ -1,5 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
 import { TreeNameInput } from "./TreeNameInput.js";
 import type { TreeRow } from "./tree-model.js";
@@ -100,6 +100,11 @@ function TreeNodeRow(props: TreeNodeRowProps) {
       {isCategory && (
         <span className="tree-chevron" aria-hidden>
           {props.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        </span>
+      )}
+      {node.kind === "category" && node.introNoteId !== null && (
+        <span className="tree-folder-note" title="폴더 노트가 있습니다. 이름을 누르면 엽니다" aria-label="폴더 노트">
+          <FileText size={12} aria-hidden />
         </span>
       )}
       {props.renaming ? (

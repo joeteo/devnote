@@ -20,8 +20,10 @@ export interface TreeCategory {
   readonly title: string;
   readonly depth: number;
   readonly children: readonly TreeEntry[];
-  /** 하위 카테고리까지 합친 노트 수. */
+  /** 하위 카테고리까지 합친 노트 수. 폴더 노트는 세지 않는다. */
   readonly noteCount: number;
+  /** 폴더 노트(설계서 8.3절)의 노트 ID. 그 노트가 이 폴더 안에 실제로 있을 때만 */
+  readonly introNoteId: NoteId | null;
 }
 
 export type TreeEntry = TreeCategory | TreeNote;
@@ -59,8 +61,10 @@ async function buildCategory(
   const subCategories = ordered.filter((child): child is TreeCategory => child.kind === "category");
   const presentNotes = ordered.filter((child): child is TreeNote => child.kind === "note");
 
+  const introNoteId = meta.intro !== null && presentNotes.some((note) => note.id === meta.intro) ? (meta.intro as NoteId) : null;
   const noteCount =
-    presentNotes.length +
+    presentNotes.length -
+    (introNoteId === null ? 0 : 1) +
     subCategories.reduce((total, category) => total + category.noteCount, 0);
 
   return {
@@ -70,6 +74,7 @@ async function buildCategory(
     depth,
     children: ordered,
     noteCount,
+    introNoteId: "" === categoryPath ? null : introNoteId,
   };
 }
 

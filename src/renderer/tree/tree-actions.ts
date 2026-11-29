@@ -7,7 +7,7 @@ import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js"
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
-import { categoryKey, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
+import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
@@ -46,7 +46,41 @@ export function openNote(note: TreeNoteNode): void {
 /** 트리에서 그 노트가 보이게 펼치고 골라 둔다. */
 export function revealNote(note: TreeNoteNode): void {
   store().reveal(note.categoryPath);
-  store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
+  // 폴더 노트는 트리에 따로 없다. 그 폴더 줄을 골라 둔다
+  const folder = folderOfIntro(store().index, note);
+  store().setSelection(selectOnly(folder === null ? noteKey(note.categoryPath, note.fileName) : categoryKey(folder.path)));
+}
+
+/** 폴더 노트를 만들어 연다(이미 있으면 연다) */
+export async function addFolderNote(category: TreeCategoryNode): Promise<void> {
+  try {
+    await flushAllPendingSaves();
+    const reply = await vault().createFolderNote(category.path);
+    await store().reload();
+    if (!reply.result.ok) {
+      reportNotice({ level: "error", text: `폴더 노트를 만들지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+      return;
+    }
+    store().setExpanded(category.path, true);
+    store().setSelection(selectOnly(categoryKey(category.path)));
+    useWorkspaceStore.getState().open(reply.result.note.id);
+  } catch (cause) {
+    reportError("폴더 노트를 만들지 못했습니다", cause);
+  }
+}
+
+/** 폴더 노트를 휴지통으로 보내고 폴더만 남긴다 */
+export async function removeFolderNote(category: TreeCategoryNode): Promise<void> {
+  try {
+    await flushAllPendingSaves();
+    const intro = introNoteOf(category);
+    if (intro !== null && useWorkspaceStore.getState().openNoteId === intro.id) useWorkspaceStore.getState().close();
+    await vault().removeFolderNote(category.path);
+    await store().reload();
+    reportNotice({ level: "info", text: `'${category.title}' 폴더 노트를 휴지통으로 옮겼습니다` });
+  } catch (cause) {
+    reportError("폴더 노트를 지우지 못했습니다", cause);
+  }
 }
 
 /** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. reveal 을 주면 그 낱말을 칠해 그 줄로 간다 */

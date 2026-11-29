@@ -22,6 +22,8 @@ export const VAULT_CHANNEL = {
   moveCategory: "vault:move-category",
   trashCategory: "vault:trash-category",
   setChildOrder: "vault:set-child-order",
+  createFolderNote: "vault:create-folder-note",
+  removeFolderNote: "vault:remove-folder-note",
   commits: "vault:commits",
   importImage: "vault:import-image",
   beginImageEdit: "vault:begin-image-edit",
@@ -99,6 +101,8 @@ export interface TreeCategoryNode {
   readonly title: string;
   readonly depth: number;
   readonly noteCount: number;
+  /** 폴더 노트의 노트 ID. 트리에서는 따로 보이지 않고 폴더 줄이 대신한다 */
+  readonly introNoteId: string | null;
   readonly children: readonly TreeNode[];
 }
 
@@ -222,6 +226,10 @@ export interface DevNoteApi {
     trashCategory(categoryPath: string): Promise<void>;
     /** 폴더 안 보이는 순서. 폴더명·노트 파일명을 섞은 목록 */
     setChildOrder(categoryPath: string, order: readonly string[]): Promise<void>;
+    /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것 */
+    createFolderNote(categoryPath: string): Promise<CreateNoteReply>;
+    /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
+    removeFolderNote(categoryPath: string): Promise<void>;
     commits(limit?: number): Promise<readonly CommitSummary[]>;
     /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
     importImage(png: Uint8Array): Promise<ImportImageReply>;

@@ -4,7 +4,7 @@ import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import * as treeActions from "../tree/tree-actions.js";
-import { categoryTrail, findNoteById } from "../tree/tree-model.js";
+import { categoryTrail, findNoteById, folderOfIntro } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { AutosaveScheduler } from "./autosave.js";
 import { Breadcrumb } from "./Breadcrumb.js";
@@ -20,6 +20,7 @@ import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { FootnoteList } from "./FootnoteList.js";
 import { Backlinks } from "./Backlinks.js";
+import { FolderContents } from "./FolderContents.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
@@ -310,8 +311,12 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       // 파일 위치가 바뀌는 동안 자동 저장이 옛 위치에 쓰지 않게 멈춘다.
       scheduler.suspend();
       try {
-        const current = findNoteById(useTreeStore.getState().index, noteId);
-        if (current !== null) await treeActions.renameNote(current, title);
+        const index = useTreeStore.getState().index;
+        const current = findNoteById(index, noteId);
+        // 폴더 노트의 제목은 폴더 이름이다. 폴더 이름을 바꾸면 main 이 폴더 노트 제목도 함께 바꾼다
+        const folder = current === null ? null : folderOfIntro(index, current);
+        if (folder !== null) await treeActions.renameCategory(folder, title);
+        else if (current !== null) await treeActions.renameNote(current, title);
       } finally {
         scheduler.resume();
       }
@@ -354,6 +359,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
         </article>
+        <FolderContents noteId={noteId} />
         <Backlinks noteId={noteId} />
       </div>
       <LinkPreview editor={editor} />

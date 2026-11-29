@@ -85,6 +85,14 @@
   opacity: 0.45;
 }
 
+/* 폴더 노트가 있는 폴더 */
+.tree-folder-note {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
 .tree-chevron {
   flex: 0 0 12px;
   display: grid;

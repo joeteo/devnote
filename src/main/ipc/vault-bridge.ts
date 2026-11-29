@@ -64,6 +64,7 @@ function toTreeCategoryNode(category: TreeCategory): TreeCategoryNode {
     title: category.title,
     depth: category.depth,
     noteCount: category.noteCount,
+    introNoteId: category.introNoteId,
     children: category.children.map(toTreeNode),
   };
 }
@@ -184,6 +185,16 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.trashCategory, (categoryPath: string) =>
     vault.trashCategory(categoryPath),
   );
+
+  handle(VAULT_CHANNEL.createFolderNote, async (categoryPath: string): Promise<CreateNoteReply> => {
+    const created = await vault.createFolderNote(categoryPath);
+    const result: SaveReply = created.outcome.ok
+      ? { ok: true, note: toNoteSummary(created.outcome.record) }
+      : { ok: false, violations: created.outcome.violations };
+    return { result, pathReport: created.pathReport };
+  });
+
+  handle(VAULT_CHANNEL.removeFolderNote, (categoryPath: string) => vault.removeFolderNote(categoryPath));
 
   handle(VAULT_CHANNEL.setChildOrder, (categoryPath: string, order: unknown) => {
     if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error("순서가 이름 목록이 아니다");
