@@ -47,4 +47,15 @@ test.describe("작업 공간", () => {
     await handle.dblclick();
     await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(260);
   });
+
+  test("펼친 폴더를 기억해 다시 열어도 그대로 펼쳐져 있다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '가'); await v.createCategory('가', '나'); await v.createNote('가/나', '깊은 노트'); await v.createCategory('', '다'); await v.createNote('다', '다른 노트');");
+    await treeRow(page, "가").click();
+    await treeRow(page, "나").click();
+    await expect(treeRow(page, "깊은 노트")).toBeVisible();
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect(treeRow(page, "깊은 노트")).toBeVisible();
+    await expect(treeRow(page, "다른 노트")).toHaveCount(0);
+  });
 });

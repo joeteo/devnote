@@ -8,6 +8,7 @@ import { ShortcutSheet } from "./ShortcutSheet.js";
 import { reportError, reportNotice } from "./notice-store.js";
 import { usePaletteStore } from "./palette-store.js";
 import { followLastNote } from "./last-note.js";
+import { followExpandedFolders } from "../tree/expanded-memory.js";
 import { LeftPanel } from "./LeftPanel.js";
 import { loadLeftWidth } from "./left-width.js";
 import { useNoteNavigation } from "./navigation.js";
@@ -58,16 +59,20 @@ export function App() {
 
   useEffect(() => {
     let stopLastNote: (() => void) | null = null;
+    let stopExpanded: (() => void) | null = null;
     let closed = false;
     void window.devnote.vault.info().then((info) => {
       setVaultName(lastSegmentOf(info.root));
-      if (!closed) stopLastNote = followLastNote(info.root);
+      if (closed) return;
+      stopExpanded = followExpandedFolders(info.root);
+      stopLastNote = followLastNote(info.root);
     });
     void useSettingsStore.getState().load();
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
     return () => {
       closed = true;
       stopLastNote?.();
+      stopExpanded?.();
       stopBeforeClose();
     };
   }, []);
