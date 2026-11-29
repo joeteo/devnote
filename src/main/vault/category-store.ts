@@ -182,7 +182,7 @@ export async function moveCategory(
   toParentPath: string,
 ): Promise<MoveCategoryOutcome> {
   if (toParentPath === categoryPath || toParentPath.startsWith(`${categoryPath}/`)) {
-    throw new Error("카테고리를 자기 자신이나 하위 카테고리로 옮길 수 없습니다");
+    throw new Error("폴더를 자기 자신이나 하위 폴더로 옮길 수 없습니다");
   }
 
   const source = categoryDirectory(layout, categoryPath);

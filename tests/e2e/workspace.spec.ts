@@ -17,7 +17,7 @@ test.describe("작업 공간", () => {
     await expect(page.getByText("트리에서 노트를 선택하거나 새 노트를 만드세요.")).toBeVisible();
   });
 
-  test("노트 우클릭 '복제' 로 같은 카테고리에 사본을 만들어 연다", async ({ page }) => {
+  test("노트 우클릭 '복제' 로 같은 폴더에 사본을 만들어 연다", async ({ page }) => {
     await seed(page, "await v.createNote('', '원본 노트');");
     await treeRow(page, "원본 노트").click({ button: "right" });
     await page.getByRole("menuitem", { name: "복제" }).click();

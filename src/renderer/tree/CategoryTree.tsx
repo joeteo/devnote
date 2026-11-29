@@ -144,7 +144,7 @@ export function CategoryTree() {
   useEffect(() => {
     const unregister = [
       registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
-      registerCommand({ id: "category.new", title: "새 카테고리", run: () => latest.current.startCreateCategory() }),
+      registerCommand({ id: "category.new", title: "새 폴더", run: () => latest.current.startCreateCategory() }),
       registerCommand({
         id: "note.duplicate",
         title: "노트 복제",
@@ -219,7 +219,7 @@ export function CategoryTree() {
       const parentPath = target === null ? "" : target.path;
       items.push(
         { label: "새 노트", shortcut: "Ctrl N", run: () => startCreateNote(parentPath) },
-        { label: "새 카테고리", run: () => startCreateCategory(parentPath) },
+        { label: "새 폴더", run: () => startCreateCategory(parentPath) },
       );
     }
     if (target === null) return items;
@@ -380,7 +380,7 @@ export function CategoryTree() {
   };
 
   return (
-    <nav className="tree-panel" aria-label="카테고리">
+    <nav className="tree-panel" aria-label="폴더">
       <DndContext
         sensors={sensors}
         collisionDetection={innermostDroppable}
@@ -396,12 +396,12 @@ export function CategoryTree() {
         >
           {loadError !== null && <p className="tree-message error">트리를 불러오지 못했습니다: {loadError}</p>}
           {root !== null && rows.length === 0 && (
-            <p className="tree-message">노트가 없습니다. 아래 버튼으로 새 노트나 카테고리를 만드세요.</p>
+            <p className="tree-message">노트가 없습니다. 아래 버튼으로 새 노트나 폴더를 만드세요.</p>
           )}
           <div
             ref={treeRef}
             role="tree"
-            aria-label="카테고리 트리"
+            aria-label="폴더 트리"
             aria-multiselectable
             aria-activedescendant={selection.focus === null ? undefined : rowIdOf(rowIndexByKey.get(selection.focus))}
             tabIndex={0}
@@ -449,8 +449,8 @@ export function CategoryTree() {
         <button
           type="button"
           className="tree-new-category"
-          aria-label="새 카테고리"
-          title="새 카테고리"
+          aria-label="새 폴더"
+          title="새 폴더"
           onClick={() => startCreateCategory()}
         >
           <FolderPlus size={15} aria-hidden />

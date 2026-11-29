@@ -33,7 +33,7 @@ function subjectOf(items: TreeItems): string {
 function reportPathLength(report: PathLengthReport): void {
   if (report.status === "ok") return;
   const limit = report.status === "tooLong" ? `제한(${report.limit}자)을 넘습니다` : `제한(${report.limit}자)에 가깝습니다`;
-  const text = `경로가 ${report.length}자로 Windows ${limit}. 상위 카테고리 이름을 줄이거나 Vault를 더 짧은 경로로 옮기세요.`;
+  const text = `경로가 ${report.length}자로 Windows ${limit}. 상위 폴더 이름을 줄이거나 Vault를 더 짧은 경로로 옮기세요.`;
   reportNotice({ level: report.status === "tooLong" ? "error" : "warn", text });
 }
 
@@ -101,10 +101,10 @@ export async function createCategory(parentPath: string, title: string): Promise
     await store().reload();
     store().reveal(parentPath);
     store().setSelection(selectOnly(categoryKey(reply.path)));
-    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${title}' 카테고리를 만들었습니다` });
+    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${title}' 폴더를 만들었습니다` });
     else reportPathLength(reply.pathReport);
   } catch (cause) {
-    reportError("카테고리를 만들지 못했습니다", cause);
+    reportError("폴더를 만들지 못했습니다", cause);
   }
 }
 

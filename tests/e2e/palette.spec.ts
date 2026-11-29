@@ -48,7 +48,7 @@ test.describe("빠른 열기와 명령 팔레트", () => {
     await openNote(page, "메모");
     await page.keyboard.press("Control+Shift+P");
     const titles = await page.getByRole("dialog", { name: "명령 팔레트" }).getByRole("option").locator(".palette-title").allTextContents();
-    for (const title of ["빠른 열기", "모든 노트에서 찾기", "새 노트", "새 카테고리", "설정", "검색 색인 다시 만들기", "굵게", "링크", "마크다운으로 복사", "넣기: 코드블록", "넣기: 콜아웃", "넣기: 각주", "문단 스타일: 본문"]) {
+    for (const title of ["빠른 열기", "모든 노트에서 찾기", "새 노트", "새 폴더", "설정", "검색 색인 다시 만들기", "굵게", "링크", "마크다운으로 복사", "넣기: 코드블록", "넣기: 콜아웃", "넣기: 각주", "문단 스타일: 본문"]) {
       expect(titles).toContain(title);
     }
   });

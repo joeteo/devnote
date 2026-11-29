@@ -80,8 +80,8 @@ export function CommandPalette() {
   const choose = (entry: Entry | undefined): void => {
     if (entry === undefined || entry.disabled) return;
     store().hide();
-    // 팔레트가 닫혀 초점이 앞 자리로 돌아간 뒤에 실행한다(편집기 명령이 편집기에 초점을 준다)
-    requestAnimationFrame(() => entry.run());
+    // 바로 실행한다. 편집기 명령은 그 자리에서 편집기로 초점을 옮기므로 이어 친 키가 사라지지 않는다
+    entry.run();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

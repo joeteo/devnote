@@ -15,7 +15,11 @@ interface EditorCommandHooks {
  */
 export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): void {
   useEffect(() => {
-    const chain = () => editor.chain().focus();
+    // 팔레트에서 실행하면 초점이 팔레트에 있다. 편집기로 바로 옮겨 이어 치는 키가 편집기로 가게 한다
+    const chain = () => {
+      editor.view.focus();
+      return editor.chain().focus();
+    };
     const list: AppCommand[] = [
       ...BLOCK_STYLES.map((style, index) => ({
         id: `format.style.${index}`,

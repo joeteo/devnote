@@ -25,12 +25,12 @@ test.describe("창", () => {
 });
 
 test.describe("노트 만들기와 저장", () => {
-  test("카테고리와 노트를 만들고 쓰면 파일에 저장된다", async ({ page, vault }) => {
-    await page.getByRole("button", { name: "새 카테고리" }).click();
+  test("폴더와 노트를 만들고 쓰면 파일에 저장된다", async ({ page, vault }) => {
+    await page.getByRole("button", { name: "새 폴더" }).click();
     await page.keyboard.insertText("개발환경");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "개발환경")).toBeVisible();
-    await expect(statusBar(page)).toContainText("'개발환경' 카테고리를 만들었습니다");
+    await expect(statusBar(page)).toContainText("'개발환경' 폴더를 만들었습니다");
 
     // 새 노트는 바로 열리고 커서가 비어 있는 제목 칸에 있다
     await page.keyboard.press("Control+N");
@@ -75,7 +75,7 @@ test.describe("노트 만들기와 저장", () => {
 });
 
 test.describe("트리 재배치", () => {
-  test("노트를 다른 카테고리로 끌어 옮긴다", async ({ page, vault }) => {
+  test("노트를 다른 폴더로 끌어 옮긴다", async ({ page, vault }) => {
     await seed(page, "await v.createCategory('', '도착'); await v.createNote('', '옮길 노트');");
     await dragRow(page, "옮길 노트", "도착");
     await expect(statusBar(page)).toContainText("'옮길 노트'를 옮겼습니다");
@@ -83,7 +83,7 @@ test.describe("트리 재배치", () => {
     expect(existsSync(noteFile(vault, "옮길-노트.html"))).toBe(false);
   });
 
-  test("하위 폴더가 있는 카테고리를 끌어 옮긴다", async ({ page, vault }) => {
+  test("하위 폴더가 있는 폴더를 끌어 옮긴다", async ({ page, vault }) => {
     await seed(
       page,
       "const a = (await v.createCategory('', '출발')).path; const b = (await v.createCategory(a, '하위')).path; await v.createNote(b, '노트'); await v.createCategory('', '도착');",
@@ -93,14 +93,14 @@ test.describe("트리 재배치", () => {
     expect(existsSync(noteFile(vault, "도착", "출발", "하위", "노트.html"))).toBe(true);
   });
 
-  test("카테고리를 자기 하위로는 옮기지 않는다", async ({ page, vault }) => {
+  test("폴더를 자기 하위로는 옮기지 않는다", async ({ page, vault }) => {
     await seed(page, "const a = (await v.createCategory('', '부모')).path; await v.createCategory(a, '자식');");
     await treeRow(page, "부모").click();
     await dragRow(page, "부모", "자식");
     expect(existsSync(noteFile(vault, "부모", "자식"))).toBe(true);
   });
 
-  test("Delete 로 카테고리를 안의 노트와 함께 휴지통에 보낸다", async ({ page, vault }) => {
+  test("Delete 로 폴더를 안의 노트와 함께 휴지통에 보낸다", async ({ page, vault }) => {
     await seed(page, "const a = (await v.createCategory('', '버릴 곳')).path; await v.createNote(a, '안의 노트');");
     await treeRow(page, "버릴 곳").click();
     await page.keyboard.press("Delete");
@@ -114,7 +114,7 @@ test.describe("트리 재배치", () => {
   });
 
   test("깊은 곳으로 옮기면 경로 길이를 경고한다", async ({ page }) => {
-    const longName = "아주 긴 한글 카테고리 이름 아주 긴 한글 카테고리 이름 아주 긴";
+    const longName = "아주 긴 한글 폴더 이름 아주 긴 한글 폴더 이름 아주 긴 한글 폴더";
     await seed(
       page,
       `let p = ''; for (let i = 0; i < 4; i++) p = (await v.createCategory(p, '${longName} ' + i)).path; await v.createNote('', '긴 제목의 노트 긴 제목의 노트 긴 제목의 노트');`,

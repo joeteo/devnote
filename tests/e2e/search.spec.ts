@@ -35,7 +35,7 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(treeRow(page, "슬레이브 메모")).toHaveClass(/selected/);
   });
 
-  test("찾을 곳 칩(캡션·코드)과 현재 카테고리 범위, 결과가 없으면 안내한다", async ({ page }) => {
+  test("찾을 곳 칩(캡션·코드)과 현재 폴더 범위, 결과가 없으면 안내한다", async ({ page }) => {
     await seed(page, SEED);
     await page.locator(".left-search-entry").click();
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
@@ -54,7 +54,7 @@ test.describe("모든 노트에서 찾기", () => {
     await where.getByRole("radio", { name: "모두" }).click();
     await input.fill("타이밍");
     await results.nth(1).click();
-    await page.getByRole("radio", { name: "펌웨어" }).click();
+    await page.getByRole("radio", { name: "현재 폴더 (펌웨어)" }).click();
     await expect(results).toHaveCount(1);
     await expect(results.first()).toContainText("슬레이브 메모");
 
@@ -86,12 +86,23 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
   });
 
-  test("현재 카테고리는 트리에서 고른 카테고리다(열린 노트가 다른 카테고리에 있어도)", async ({ page }) => {
-    await seed(page, "await v.createCategory('', 'B'); await v.createCategory('B', 'C'); await v.createCategory('', 'D'); await v.createNote('D', 'D 안 노트');");
+  test("현재 폴더는 트리에서 지금 고른 폴더를 따라간다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', 'B'); await v.createCategory('B', 'C'); await v.createCategory('', 'D'); await v.createNote('D', 'D 안 노트'); await v.createNote('B', 'B 안 노트');");
+    const scope = page.getByRole("radiogroup", { name: "찾을 범위" }).getByRole("radio").nth(1);
     await treeRow(page, "D").click();
     await treeRow(page, "D 안 노트").click();
     await treeRow(page, "B").click();
     await page.keyboard.press("Control+Shift+F");
-    await expect(page.getByRole("radiogroup", { name: "찾을 범위" }).getByRole("radio").nth(1)).toHaveText("B");
+    await expect(scope).toHaveText("현재 폴더 (B)");
+    await scope.click();
+    await page.keyboard.type("안 노트");
+    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/B 안 노트/]);
+
+    // 트리로 돌아가 D 를 고르고 다시 열면 D 안에서 찾는다
+    await page.keyboard.press("Escape");
+    await treeRow(page, "D").click();
+    await page.keyboard.press("Control+Shift+F");
+    await expect(scope).toHaveText("현재 폴더 (D)");
+    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/D 안 노트/]);
   });
 });

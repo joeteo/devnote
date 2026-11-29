@@ -47,7 +47,7 @@ export function Breadcrumb({ trail }: BreadcrumbProps) {
   }
 
   return (
-    <nav className="breadcrumb" aria-label="카테고리 경로">
+    <nav className="breadcrumb" aria-label="폴더 경로">
       {parts}
     </nav>
   );

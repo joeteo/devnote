@@ -13,7 +13,7 @@ const DEBOUNCE_MS = 120;
 
 /** 미리보기가 본문이 아닌 곳에서 왔을 때 앞에 작게 밝힌다 */
 const SOURCE_NAMES: Readonly<Partial<Record<SearchField, string>>> = {
-  category: "카테고리",
+  category: "폴더",
   captions: "캡션",
   code: "코드",
 };
@@ -115,6 +115,13 @@ export function SearchPanel() {
     return () => window.clearTimeout(timer);
   }, [query, store]);
 
+  // "현재 폴더" 는 트리에서 지금 고른 폴더를 따라간다. 고른 폴더가 없어지면 전체로 돌아간다
+  useEffect(() => {
+    if (scope !== "category") return;
+    if (category === null) store().setScope("all", "");
+    else if (category.path !== scopePath) store().setScope("category", category.path);
+  }, [scope, scopePath, category?.path, store]);
+
   // 노트를 저장하거나 밖에서 바뀌면 결과를 새로 묻는다
   useEffect(() => window.devnote.search.onUpdated(() => void store().run()), [store]);
 
@@ -174,10 +181,10 @@ export function SearchPanel() {
           role="radio"
           aria-checked={scope === "category"}
           disabled={category === null && scope !== "category"}
-          title={category === null ? "카테고리 안의 노트를 열면 고를 수 있습니다" : undefined}
+          title={category === null ? "트리에서 폴더를 고르면 그 안에서만 찾습니다" : undefined}
           onClick={() => category !== null && store().setScope("category", category.path)}
         >
-          {scope === "category" ? (categoryTrail(index, scopePath).at(-1)?.title ?? "현재 카테고리") : category?.title ?? "현재 카테고리"}
+          {category === null ? "현재 폴더" : `현재 폴더 (${category.title})`}
         </button>
       </div>
       <div className="search-filter" role="radiogroup" aria-label="찾을 곳">
