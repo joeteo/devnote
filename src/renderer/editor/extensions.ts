@@ -14,6 +14,7 @@ import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
 import { PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
 import { SlashCommand } from "./slash-command.js";
+import { tableExtensions } from "./table.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
@@ -137,7 +138,10 @@ declare module "@tiptap/core" {
   }
 }
 
-/** 문단·제목 정렬. 저장 형식은 data-align(center|right), 왼쪽은 속성 없음. 목록 안 문단은 저장 형식에 자리가 없어 정렬하지 않는다. */
+/**
+ * 문단·제목 정렬. 저장 형식은 data-align(center|right), 왼쪽은 속성 없음. 목록 안 문단은 저장 형식에 자리가 없어 정렬하지 않는다.
+ * 표 안에서는 칸을 정렬한다(칸의 data-align).
+ */
 const BlockAlign = Extension.create({
   name: "blockAlign",
   addGlobalAttributes() {
@@ -162,6 +166,7 @@ const BlockAlign = Extension.create({
       setBlockAlign:
         (align) =>
         ({ commands, editor }) => {
+          if (editor.isActive("table")) return commands.setCellAttribute("align", align);
           if (editor.isActive("listItem") || editor.isActive("taskItem")) return false;
           return ["paragraph", "heading"].map((type) => commands.updateAttributes(type, { align })).some(Boolean);
         },
@@ -257,6 +262,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     }),
     ListKeymap,
     BlockAlign,
+    ...tableExtensions(options.interactive === true),
     UndoRedo,
     Dropcursor,
     Gapcursor,

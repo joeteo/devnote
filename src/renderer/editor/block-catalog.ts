@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Info, Minus, Quote } from "lucide-react";
+import { Code2, Info, Minus, Quote, Table } from "lucide-react";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
@@ -27,6 +27,14 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     hint: "```",
     icon: Code2,
     insert: (chain) => chain.setCodeBlock().run(),
+  },
+  {
+    id: "table",
+    name: "표",
+    description: "행·열을 늘리고 셀을 합치거나 색을 입힙니다",
+    keywords: ["table", "grid", "테이블", "도표"],
+    icon: Table,
+    insert: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   },
   {
     id: "callout",

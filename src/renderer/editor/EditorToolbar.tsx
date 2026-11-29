@@ -62,7 +62,9 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
         underline: current.isActive("underline"),
         strike: current.isActive("strike"),
         code: current.isActive("code"),
-        align: ((current.getAttributes("paragraph")["align"] ?? current.getAttributes("heading")["align"]) as BlockAlignment | null | undefined) ?? null,
+        align: ((current.isActive("table")
+          ? current.getAttributes("tableCell")["align"] ?? current.getAttributes("tableHeader")["align"]
+          : current.getAttributes("paragraph")["align"] ?? current.getAttributes("heading")["align"]) as BlockAlignment | null | undefined) ?? null,
         inList: current.isActive("listItem") || current.isActive("taskItem"),
         highlight: current.isActive("highlight") ? (highlight["color"] as string | undefined) ?? "yellow" : null,
         color: (textStyle["color"] as string | null | undefined) ?? null,

@@ -56,5 +56,24 @@ test("편집기 화면", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   await page.screenshot({ path: process.env["SHOTS"] + "/callout-dark.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+
+  await page.locator(".callout").last().locator("p").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/표");
+  await page.keyboard.press("Enter");
+  for (const text of ["명령", "설명", "비고", "wsl -l -v", "설치된 배포판", "", "wsl --shutdown", "모두 끄기", "메모리 회수"]) {
+    if (text !== "") await page.keyboard.insertText(text);
+    if (text !== "메모리 회수") await page.keyboard.press("Tab");
+  }
+  const cells = page.locator(".note-body td");
+  await cells.nth(2).click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "배경 노랑" }).click();
+  await page.locator(".note-body .table-block").hover();
+  await cells.nth(4).click({ button: "right" });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/table.png" });
   expect(1).toBe(1);
 });

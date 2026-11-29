@@ -10,7 +10,7 @@ test.describe("블록 삽입", () => {
 
     const menu = page.getByRole("listbox", { name: "블록 삽입" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("option")).toHaveCount(4);
+    await expect(menu.getByRole("option")).toHaveCount(5);
     await page.keyboard.type("구분");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");
@@ -171,5 +171,112 @@ test.describe("콜아웃", () => {
     await page.getByRole("button", { name: "콜아웃 풀기" }).click();
     await expect(editorBody(page).locator(".callout")).toHaveCount(0);
     await expect(editorBody(page).locator(":scope > p")).toHaveText("남는 글");
+  });
+});
+
+test.describe("표", () => {
+  test("/ 메뉴로 3×3 표를 넣고, Tab 으로 칸을 옮기며 쓰면 thead 로 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '표');");
+    await openNote(page, "표");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("이름");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("값");
+
+    const table = editorBody(page).locator("table");
+    await expect(table.locator("tr")).toHaveCount(3);
+    await expect(table.locator("th")).toHaveCount(3);
+    await expect.poll(() => readText(noteFile(vault, "표.html")), { timeout: 6000 }).toMatch(
+      /<table>\s*<thead>\s*<tr>\s*<th>이름<\/th>\s*<th>값<\/th>\s*<th><\/th>/,
+    );
+  });
+
+  test("가장자리 막대로 행·열을 더한다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '막대');");
+    await openNote(page, "막대");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+
+    const block = editorBody(page).locator(".table-block");
+    await block.hover();
+    await block.getByRole("button", { name: "행 추가" }).click();
+    await expect(block.locator("tr")).toHaveCount(4);
+    await block.hover();
+    await block.getByRole("button", { name: "열 추가" }).click();
+    await expect(block.locator("tr").first().locator("th")).toHaveCount(4);
+    await page.keyboard.type("새 열");
+    await expect(block.locator("tr").first().locator("th").last()).toHaveText("새 열");
+  });
+
+  test("우클릭 메뉴로 셀을 합치고, 정렬·배경색을 입히고, 표를 지운다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '병합');");
+    await openNote(page, "병합");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+
+    const cells = editorBody(page).locator("td");
+    await cells.nth(0).click();
+    await page.keyboard.type("합칠 칸");
+    await page.keyboard.down("Shift");
+    await cells.nth(1).click();
+    await page.keyboard.up("Shift");
+    await cells.nth(0).click({ button: "right" });
+
+    const menu = page.getByRole("menu", { name: "표" });
+    await menu.getByRole("menuitem", { name: "셀 합치기" }).click();
+    await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(1);
+
+    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
+    await menu.getByRole("menuitemradio", { name: "가운데 정렬" }).click();
+    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
+    await menu.getByRole("menuitemradio", { name: "배경 노랑" }).click();
+    await expect.poll(() => readText(noteFile(vault, "병합.html")), { timeout: 6000 }).toContain(
+      '<td colspan="2" data-align="center" data-bg="yellow">합칠 칸</td>',
+    );
+
+    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "셀 나누기" }).click();
+    await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(0);
+
+    await cells.first().click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "표 삭제" }).click();
+    await expect(editorBody(page).locator("table")).toHaveCount(0);
+  });
+
+  test("머리글 행을 끄면 tbody 만 남는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '머리글');");
+    await openNote(page, "머리글");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("첫 칸");
+    await editorBody(page).locator("th").first().click({ button: "right" });
+    await page.getByRole("menuitemcheckbox", { name: "머리글 행" }).click();
+    await expect(editorBody(page).locator("th")).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "머리글.html")), { timeout: 6000 }).toMatch(/<table>\s*<tbody>\s*<tr>\s*<td>첫 칸<\/td>/);
+  });
+
+  test("열 경계를 끌어 너비를 바꾸면 data-colwidth 로 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '너비');");
+    await openNote(page, "너비");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("가");
+
+    const box = await editorBody(page).locator("th").first().boundingBox();
+    if (box === null) throw new Error("칸이 보이지 않습니다");
+    const edgeX = box.x + box.width - 1;
+    const middleY = box.y + box.height / 2;
+    await page.mouse.move(edgeX - 20, middleY);
+    await page.mouse.move(edgeX, middleY, { steps: 4 });
+    await page.mouse.down();
+    await page.mouse.move(edgeX - 80, middleY, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => readText(noteFile(vault, "너비.html")), { timeout: 6000 }).toMatch(/<th data-colwidth="\d+">가<\/th>/);
   });
 });

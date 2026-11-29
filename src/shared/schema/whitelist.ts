@@ -16,6 +16,9 @@ export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 
+/** 표 칸: 병합(colspan·rowspan), 정렬, 배경색(형광과 같은 5색), 열 너비(px, 병합 칸은 쉼표로 나열). */
+const TABLE_CELL_ATTRIBUTES = ["colspan", "rowspan", "data-align", "data-bg", "data-colwidth"];
+
 /** 인라인 요소 키 */
 export const INLINE_KEYS = [
   "strong",
@@ -73,8 +76,8 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   thead: { attributes: [], children: { kind: "elements", allowed: ["tr"] }, block: true },
   tbody: { attributes: [], children: { kind: "elements", allowed: ["tr"] }, block: true },
   tr: { attributes: [], children: { kind: "elements", allowed: ["th", "td"] }, block: true },
-  th: { attributes: [], children: inline, block: true },
-  td: { attributes: [], children: inline, block: true },
+  th: { attributes: TABLE_CELL_ATTRIBUTES, children: inline, block: true },
+  td: { attributes: TABLE_CELL_ATTRIBUTES, children: inline, block: true },
 
   figure: {
     attributes: ["data-img"],

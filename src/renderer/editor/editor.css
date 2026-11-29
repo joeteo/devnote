@@ -778,3 +778,239 @@ mark {
   width: 100%;
   color: var(--text-soft);
 }
+
+/* 표: 얇은 테두리, 머리글은 옅은 바탕. 기본은 본문 폭에 맞추고 열 너비를 끌면 그 값으로 고정한다 */
+.note-body .table-block {
+  position: relative;
+  margin: 1em 0 1.4em;
+}
+
+.note-body .table-scroll {
+  overflow-x: auto;
+}
+
+.note-body table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.note-body th,
+.note-body td {
+  position: relative;
+  min-width: 60px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  vertical-align: top;
+  text-align: left;
+}
+
+.note-body th {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.note-body th > p,
+.note-body td > p {
+  margin: 0;
+}
+
+.note-body th[data-align="center"],
+.note-body td[data-align="center"] {
+  text-align: center;
+}
+
+.note-body th[data-align="right"],
+.note-body td[data-align="right"] {
+  text-align: right;
+}
+
+/* 칸 배경색. 우클릭 메뉴의 색 칸도 같은 색을 쓴다 */
+:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="yellow"] { background: #fff8c5; }
+:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="green"] { background: #e3f8e6; }
+:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="blue"] { background: #e0f0ff; }
+:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="pink"] { background: #ffe8f1; }
+:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="gray"] { background: #f1f3f5; }
+
+@media (prefers-color-scheme: dark) {
+  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="yellow"] { background: #3a3417; }
+  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="green"] { background: #1c3324; }
+  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="blue"] { background: #1a2d44; }
+  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="pink"] { background: #3d1f2c; }
+  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="gray"] { background: #2a2a2e; }
+}
+
+/* 여러 칸을 고르면 옅게 덮는다 */
+.note-body .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--callout-info) 14%, transparent);
+  pointer-events: none;
+}
+
+.note-body .column-resize-handle {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  bottom: -1px;
+  z-index: 2;
+  width: 3px;
+  background: var(--callout-info);
+  pointer-events: none;
+}
+
+.note-body .ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+/* 표 아래·오른쪽 가장자리 막대: 마우스를 올렸을 때만 보인다 */
+.table-add-row,
+.table-add-column {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.table-add-row {
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  height: 14px;
+}
+
+.table-add-column {
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 3px);
+  width: 14px;
+}
+
+.table-block:hover .table-add-row,
+.table-block:hover .table-add-column {
+  opacity: 1;
+}
+
+.table-add-row:hover,
+.table-add-column:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+
+/* 표 우클릭 메뉴 */
+.table-menu {
+  position: fixed;
+  z-index: 30;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.table-menu-item {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.table-menu-item:hover:not(:disabled),
+.table-menu-item:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.table-menu-item:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.table-menu-item.danger {
+  color: var(--error);
+}
+
+.table-menu-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
+.table-menu-row {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 10px;
+}
+
+.table-menu-label {
+  width: 34px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.table-menu-icon {
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.table-menu-icon:hover,
+.table-menu-icon:focus-visible,
+.table-menu-icon.active {
+  background: var(--hover);
+  color: var(--text);
+  outline: none;
+}
+
+.table-menu-icon.active {
+  background: var(--selected);
+}
+
+.table-menu-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.table-menu-swatch.none {
+  background: linear-gradient(135deg, transparent 45%, var(--error) 45% 55%, transparent 55%), var(--surface);
+}
+
+.table-menu-swatch.active,
+.table-menu-swatch:focus-visible {
+  outline: 2px solid var(--text-soft);
+  outline-offset: 1px;
+}

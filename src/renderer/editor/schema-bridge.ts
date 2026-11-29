@@ -18,6 +18,13 @@ function directChildren(element: Element, tagName: string): Element[] {
   return Array.from(element.children).filter((child) => child.tagName === tagName);
 }
 
+/** 표 칸의 인라인 내용을 <p> 하나로 감싼다. 편집기는 칸마다 문단을 둔다. */
+function wrapCellInline(cell: Element): void {
+  const paragraph = document.createElement("p");
+  while (cell.firstChild !== null) paragraph.appendChild(cell.firstChild);
+  cell.appendChild(paragraph);
+}
+
 /** li 앞부분의 인라인 내용을 <p> 로 감싼다. 뒤에 오는 하위 목록은 그대로 둔다. */
 function wrapListItemInline(item: Element): void {
   const paragraph = document.createElement("p");
@@ -41,14 +48,15 @@ export function storedToEditorHtml(storedBody: string): string {
   }
 
   for (const item of Array.from(root.querySelectorAll("li"))) wrapListItemInline(item);
+  for (const cell of Array.from(root.querySelectorAll("th, td"))) wrapCellInline(cell);
 
   const holder = document.createElement("div");
   holder.appendChild(root);
   return holder.innerHTML;
 }
 
-/** li 안의 <p> 를 풀어 인라인으로 되돌린다. 문단이 여럿이면 <br> 로 잇는다. */
-function unwrapListItemParagraphs(item: Element): void {
+/** li·표 칸 안의 <p> 를 풀어 인라인으로 되돌린다. 문단이 여럿이면 <br> 로 잇는다. */
+function unwrapParagraphs(item: Element): void {
   let previousWasParagraph = false;
   for (const child of Array.from(item.childNodes)) {
     if (!(child instanceof Element) || child.tagName !== "P") {
@@ -79,6 +87,39 @@ function restorePaletteColors(element: Element): void {
   element.setAttribute("style", declarations.join("; "));
 }
 
+/**
+ * 편집기 표를 저장 형식으로. 칸 문단을 풀고, 맨 위의 머리글 칸만으로 된 행은 thead 로 옮긴다.
+ * 본문 행이 하나도 없으면 tbody 를 비울 수 없어 그대로 둔다.
+ */
+function restoreStoredTable(table: Element): void {
+  for (const attribute of Array.from(table.attributes)) table.removeAttribute(attribute.name);
+  for (const colgroup of directChildren(table, "COLGROUP")) colgroup.remove();
+  for (const cell of Array.from(table.querySelectorAll("th, td"))) {
+    unwrapParagraphs(cell);
+    cell.removeAttribute("style");
+  }
+
+  const rows = Array.from(table.querySelectorAll("tr"));
+  const headerRows: Element[] = [];
+  for (const row of rows) {
+    const cells = Array.from(row.children);
+    if (cells.length === 0 || !cells.every((cell) => cell.tagName === "TH")) break;
+    headerRows.push(row);
+  }
+  const bodyRows = rows.slice(headerRows.length);
+  if (bodyRows.length === 0) return;
+
+  table.replaceChildren();
+  if (headerRows.length > 0) {
+    const head = document.createElement("thead");
+    head.append(...headerRows);
+    table.appendChild(head);
+  }
+  const body = document.createElement("tbody");
+  body.append(...bodyRows);
+  table.appendChild(body);
+}
+
 export function editorToStoredHtml(editorHtml: string): string {
   const root = containerOf(editorHtml).content;
 
@@ -97,7 +138,8 @@ export function editorToStoredHtml(editorHtml: string): string {
     for (const attribute of Array.from(list.attributes)) list.removeAttribute(attribute.name);
   }
 
-  for (const item of Array.from(root.querySelectorAll("li"))) unwrapListItemParagraphs(item);
+  for (const item of Array.from(root.querySelectorAll("li"))) unwrapParagraphs(item);
+  for (const table of Array.from(root.querySelectorAll("table"))) restoreStoredTable(table);
 
   const holder = document.createElement("div");
   holder.appendChild(root);

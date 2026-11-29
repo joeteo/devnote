@@ -13,6 +13,8 @@ import {
 const TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d{0,4}$/;
+const CELL_SPAN_PATTERN = /^[1-9]\d?$/;
+const COLUMN_WIDTHS_PATTERN = /^[1-9]\d{0,3}(?:,[1-9]\d{0,3})*$/;
 const FOOTNOTE_NUMBER_PATTERN = /^[1-9]\d{0,2}$/;
 const FOOTNOTE_ID_PATTERN = /^fn-[1-9]\d{0,2}$/;
 const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
@@ -89,6 +91,16 @@ function validateStyle(value: string): AttributeProblem | null {
 
 type Validator = (value: string) => AttributeProblem | null;
 
+function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
+  return {
+    [`${tag}.colspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
+    [`${tag}.rowspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
+    [`${tag}.data-align`]: (value) => oneOf(value, BLOCK_ALIGNMENTS),
+    [`${tag}.data-bg`]: (value) => oneOf(value, HIGHLIGHT_COLORS),
+    [`${tag}.data-colwidth`]: (value) => matching(value, COLUMN_WIDTHS_PATTERN, "쉼표로 나눈 px 정수"),
+  };
+}
+
 /** "<키>.<속성>" → 검증기 */
 const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-id": (value) => matching(value, NOTE_ID_PATTERN, "노트 ID"),
@@ -107,6 +119,9 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "h3.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
   "h4.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
   "p.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
+
+  ...tableCellValidators("th"),
+  ...tableCellValidators("td"),
 
   "div[data-figgroup].data-figgroup": (value) => oneOf(value, FIGURE_GROUP_SIZES),
   "div[data-callout].data-callout": (value) => oneOf(value, CALLOUT_KINDS),

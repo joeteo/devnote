@@ -12,6 +12,7 @@ describe("블록 목록 거르기", () => {
     expect(ids("인용")).toEqual(["quote"]);
     expect(ids("HR")).toEqual(["divider"]);
     expect(ids("경고")).toEqual(["callout"]);
+    expect(ids("table")).toEqual(["table"]);
   });
 
   it("맞는 것이 없으면 빈 목록", () => {

@@ -15,6 +15,7 @@ import { useExternalNoteChange } from "./external-change.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { NoteTitle } from "./NoteTitle.js";
+import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { registerPendingSave } from "./pending-saves.js";
 import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
@@ -88,6 +89,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const knownHtml = useRef(fileHtml);
   const [conflict, setConflict] = useState<NoteDocument | null>(null);
   const conflicted = useRef(false);
+  const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
   const trail = useMemo(() => categoryTrail(index, note.categoryPath), [index, note.categoryPath]);
@@ -220,9 +222,21 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         <article className="note-sheet">
           <Breadcrumb trail={trail} />
           <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
-          <EditorContent editor={editor} className="note-body" />
+          <EditorContent
+            editor={editor}
+            className="note-body"
+            onContextMenu={(event) => {
+              const anchor = tableMenuAnchor(editor, event.nativeEvent);
+              if (anchor === null) return;
+              event.preventDefault();
+              setTableMenu(anchor);
+            }}
+          />
         </article>
       </div>
+      {tableMenu !== null && (
+        <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
+      )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
   );
