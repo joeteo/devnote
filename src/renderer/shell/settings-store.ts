@@ -7,6 +7,8 @@ interface SettingsState {
   readonly app: AppSettings;
   /** Vault 의 보기 설정(본문 글꼴·크기) */
   readonly appearance: VaultAppearance;
+  /** 파일에서 읽어 왔다. 그 전에는 기본값이다. */
+  readonly loaded: boolean;
   load(): Promise<void>;
   updateApp(patch: Partial<AppSettings>): Promise<void>;
   updateAppearance(patch: Partial<VaultAppearance>): Promise<void>;
@@ -29,10 +31,11 @@ function applyAppearance(appearance: VaultAppearance): void {
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   app: DEFAULT_APP_SETTINGS,
   appearance: DEFAULT_APPEARANCE,
+  loaded: false,
   async load() {
     const [app, appearance] = await Promise.all([window.devnote.app.settings(), window.devnote.vault.appearance()]);
     applyAppearance(appearance);
-    set({ app, appearance });
+    set({ app, appearance, loaded: true });
   },
   async updateApp(patch) {
     const previous = get().app;

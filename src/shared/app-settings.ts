@@ -10,6 +10,8 @@ export interface AppSettings {
   readonly theme: ThemeChoice;
   /** 연 Vault 폴더. null 이면 기본 위치. */
   readonly vaultPath: string | null;
+  /** Vault 폴더 → 마지막으로 열려 있던 노트 ID. 앱을 열면 그 노트를 다시 연다. */
+  readonly lastNoteByVault: Readonly<Record<string, string>>;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -22,7 +24,10 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {} };
+
+/** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
+const LAST_NOTE_VAULTS = 20;
 export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15 };
 
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
@@ -32,7 +37,10 @@ export function normalizeAppSettings(value: unknown): AppSettings {
   const record = asRecord(value);
   const theme = record["theme"] === "light" || record["theme"] === "dark" ? record["theme"] : "system";
   const path = record["vaultPath"];
-  return { theme, vaultPath: typeof path === "string" && path.trim() !== "" ? path : null };
+  const lastNotes = Object.entries(asRecord(record["lastNoteByVault"]))
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "")
+    .slice(-LAST_NOTE_VAULTS);
+  return { theme, vaultPath: typeof path === "string" && path.trim() !== "" ? path : null, lastNoteByVault: Object.fromEntries(lastNotes) };
 }
 
 export function normalizeAppearance(value: unknown): VaultAppearance {

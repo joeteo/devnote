@@ -3,6 +3,7 @@ import { NoteEditor } from "../editor/NoteEditor.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { CategoryTree } from "../tree/CategoryTree.js";
 import { SettingsDialog } from "./SettingsDialog.js";
+import { followLastNote } from "./last-note.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
 import { StatusBar } from "./StatusBar.js";
@@ -20,9 +21,19 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    void window.devnote.vault.info().then((info) => setVaultName(lastSegmentOf(info.root)));
+    let stopLastNote: (() => void) | null = null;
+    let closed = false;
+    void window.devnote.vault.info().then((info) => {
+      setVaultName(lastSegmentOf(info.root));
+      if (!closed) stopLastNote = followLastNote(info.root);
+    });
     void useSettingsStore.getState().load();
-    return window.devnote.app.onBeforeClose(prepareAllToClose);
+    const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
+    return () => {
+      closed = true;
+      stopLastNote?.();
+      stopBeforeClose();
+    };
   }, []);
 
   return (
