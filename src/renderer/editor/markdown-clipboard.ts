@@ -17,6 +17,14 @@ export interface MarkdownClipboardOptions {
  * 마크다운 붙여넣기와 마크다운으로 복사.
  * 글자로만 온 붙여넣기가 마크다운처럼 보이면 서식으로 바꾼다. 코드블록 안에서는 바꾸지 않는다.
  */
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    markdownClipboard: {
+      copyAsMarkdown: () => ReturnType;
+    };
+  }
+}
+
 export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
   name: "markdownClipboard",
 
@@ -24,17 +32,23 @@ export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
     return { onCopy: null };
   },
 
-  addKeyboardShortcuts() {
+  addCommands() {
     return {
-      "Mod-Shift-c": () => {
-        const onCopy = this.options.onCopy;
-        const { selection, doc } = this.editor.state;
-        if (onCopy === null) return false;
-        const content = selection.empty ? doc.content : selection.content().content;
-        onCopy(toMarkdown(content));
-        return true;
-      },
+      /** 고른 곳(없으면 노트 전체)을 마크다운으로 복사한다. Ctrl+Shift+C 와 명령 팔레트가 쓴다 */
+      copyAsMarkdown:
+        () =>
+        ({ editor }) => {
+          const onCopy = this.options.onCopy;
+          if (onCopy === null) return false;
+          const { selection, doc } = editor.state;
+          onCopy(toMarkdown(selection.empty ? doc.content : selection.content().content));
+          return true;
+        },
     };
+  },
+
+  addKeyboardShortcuts() {
+    return { "Mod-Shift-c": () => this.editor.commands.copyAsMarkdown() };
   },
 
   addProseMirrorPlugins() {

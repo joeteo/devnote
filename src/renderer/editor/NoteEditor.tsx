@@ -1,5 +1,5 @@
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
@@ -22,6 +22,7 @@ import { FootnoteList } from "./FootnoteList.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
+import { useEditorCommands } from "./editor-commands.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import { withTopicParticle } from "../shell/korean.js";
 import "katex/dist/katex.min.css";
@@ -189,6 +190,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   }, [scheduler]);
 
   useOutline(editor, scrollRef);
+  const editLink = useCallback(() => setLinkEditing(true), []);
+  useEditorCommands(editor, { editLink });
 
   const imageEditing = useImageEditing(editor, noteId);
   editImageRef.current = (pos) => {

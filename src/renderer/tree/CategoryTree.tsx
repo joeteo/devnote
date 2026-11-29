@@ -36,6 +36,7 @@ import {
 } from "./tree-model.js";
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
 import { useTreeStore } from "./tree-store.js";
+import { registerCommand } from "../shell/commands.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
@@ -137,14 +138,39 @@ export function CategoryTree() {
     store().beginEdit({ kind: "rename", key: keyOf(node) });
   };
 
+  // 명령 팔레트에서도 부를 수 있게 트리 명령을 등록한다. 렌더마다 바뀌는 함수는 ref 로 최신 것을 쓴다
+  const latest = useRef({ startCreateCategory, startRename, focusNode, selection, index });
+  latest.current = { startCreateCategory, startRename, focusNode, selection, index };
   useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (!event.ctrlKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== "n") return;
-      event.preventDefault();
-      startCreateNote();
+    const unregister = [
+      registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
+      registerCommand({ id: "category.new", title: "새 카테고리", run: () => latest.current.startCreateCategory() }),
+      registerCommand({
+        id: "tree.rename",
+        title: "트리에서 고른 항목 이름 바꾸기",
+        shortcut: "F2",
+        handledElsewhere: true,
+        available: () => latest.current.focusNode !== null,
+        run: () => {
+          const node = latest.current.focusNode;
+          if (node !== null) latest.current.startRename(node);
+        },
+      }),
+      registerCommand({
+        id: "tree.trash",
+        title: "트리에서 고른 항목 휴지통으로",
+        shortcut: "Delete",
+        handledElsewhere: true,
+        available: () => latest.current.selection.keys.size > 0,
+        run: () => {
+          const { index: current, selection: selected } = latest.current;
+          void actions.trashItems(outermostItems(current, selected.keys));
+        },
+      }),
+    ];
+    return () => {
+      for (const stop of unregister) stop();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
   }, [startCreateNote]);
 
   // 초점이 화면 밖이면 스크롤한다. 키보드 이동과 브레드크럼에서 온 이동 모두 여기로 온다.
