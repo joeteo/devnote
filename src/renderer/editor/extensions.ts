@@ -18,6 +18,7 @@ import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
+import { Footnote } from "./footnote.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
@@ -130,6 +131,8 @@ export interface EditorExtensionOptions {
   readonly interactive?: boolean;
   /** 노트 링크 검색·열기·깨진 링크 표시. 화면이 있는 편집기만 넘긴다. */
   readonly noteLinks?: NoteLinkServices;
+  /** 각주 입력창을 연다. 화면이 있는 편집기만 넘긴다. */
+  readonly editFootnote?: (pos: number) => void;
 }
 
 export type BlockAlignment = "center" | "right";
@@ -278,6 +281,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     StoredLink,
+    Footnote.configure({ onEdit: options.editFootnote ?? null }),
     ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
     ...(options.noteLinks === undefined
       ? []

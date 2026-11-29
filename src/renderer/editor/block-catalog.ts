@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Info, Link2, Minus, Quote, Table } from "lucide-react";
+import { Code2, Info, Link2, Minus, Quote, Superscript, Table } from "lucide-react";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴, 툴바 `+ 삽입`, 블록 왼쪽 `+` 핸들이 모두 이 목록 하나를 연다.
@@ -52,6 +52,15 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     hint: "[[",
     icon: Link2,
     insert: (chain) => chain.insertContent("[[").run(),
+  },
+  {
+    id: "footnote",
+    name: "각주",
+    description: "출처나 덧붙일 말을 문서 끝에 번호로 답니다",
+    keywords: ["footnote", "note", "출처", "주석"],
+    hint: "Ctrl+Alt+F",
+    icon: Superscript,
+    insert: (chain) => chain.insertFootnote().run(),
   },
   {
     id: "quote",

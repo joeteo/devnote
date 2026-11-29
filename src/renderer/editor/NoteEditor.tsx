@@ -18,6 +18,8 @@ import { NoteTitle } from "./NoteTitle.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
+import { FootnoteList } from "./FootnoteList.js";
+import { FootnotePopover } from "./FootnotePopover.js";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { registerNoteDropTarget } from "./note-drop.js";
@@ -103,12 +105,15 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
 
   const [linkEditing, setLinkEditing] = useState(false);
   const [noteLinks] = useState(() => createNoteLinkServices(() => setLinkEditing(true)));
+  /** 고치고 있는 각주 참조의 위치 */
+  const [footnoteAt, setFootnoteAt] = useState<number | null>(null);
 
   const editor = useEditor({
     extensions: editorExtensions({
       placeholder: "내용을 입력하세요. / 로 블록을 넣습니다",
       interactive: true,
       noteLinks,
+      editFootnote: setFootnoteAt,
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
@@ -270,9 +275,11 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
               setTableMenu(anchor);
             }}
           />
+          <FootnoteList editor={editor} onEdit={setFootnoteAt} />
         </article>
       </div>
       <LinkPreview editor={editor} />
+      {footnoteAt !== null && <FootnotePopover key={footnoteAt} editor={editor} pos={footnoteAt} onClose={() => setFootnoteAt(null)} />}
       {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />

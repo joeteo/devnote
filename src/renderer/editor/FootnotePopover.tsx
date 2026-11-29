@@ -1,0 +1,97 @@
+import type { Editor } from "@tiptap/core";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { footnoteText } from "./footnote.js";
+
+interface FootnotePopoverProps {
+  readonly editor: Editor;
+  /** 각주 참조의 위치 */
+  readonly pos: number;
+  readonly onClose: () => void;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** 각주를 그 자리에서 쓴다. Enter 나 바깥 클릭으로 닫고, 비워 두고 닫으면 각주를 지운다. */
+export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) {
+  const node = editor.state.doc.nodeAt(pos);
+  const [text, setText] = useState(() => footnoteText((node?.attrs["content"] as string | undefined) ?? ""));
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
+  const textRef = useRef(text);
+  textRef.current = text;
+
+  useLayoutEffect(() => {
+    const anchor = editor.view.nodeDOM(pos);
+    if (!(anchor instanceof HTMLElement)) return;
+    anchor.scrollIntoView({ block: "nearest" });
+    const rect = anchor.getBoundingClientRect();
+    const width = boxRef.current?.getBoundingClientRect().width ?? 360;
+    setPosition({ left: Math.max(8, Math.min(rect.left - 12, window.innerWidth - width - 8)), top: rect.bottom + 6 });
+  }, [editor, pos]);
+
+  const finish = (): void => {
+    onClose();
+    // 닫자마자 이어 치는 글자가 편집기로 가도록 바로 포커스를 돌린다
+    editor.view.focus();
+    const current = editor.state.doc.nodeAt(pos);
+    if (current?.type.name !== "footnote") return;
+    const chain = editor.chain();
+    if (textRef.current.trim() === "") chain.deleteRange({ from: pos, to: pos + current.nodeSize }).run();
+    else chain.setTextSelection(pos + current.nodeSize).run();
+  };
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!boxRef.current?.contains(event.target as Node)) finishRef.current();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => window.removeEventListener("pointerdown", onPointerDown, true);
+  }, []);
+
+  const change = (next: string): void => {
+    setText(next);
+    const current = editor.state.doc.nodeAt(pos);
+    if (current?.type.name !== "footnote") return;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, content: escapeHtml(next) }));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.key === "Escape" || (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing)) {
+      event.preventDefault();
+      finish();
+    }
+  };
+
+  return (
+    <div ref={boxRef} className="footnote-popover" style={position} role="dialog" aria-label="각주">
+      <textarea
+        autoFocus
+        rows={2}
+        className="footnote-popover-input"
+        aria-label="각주 내용"
+        placeholder="출처나 덧붙일 말을 적습니다"
+        value={text}
+        onChange={(event) => change(event.target.value.replace(/\n/g, " "))}
+        onKeyDown={onKeyDown}
+      />
+      <div className="footnote-popover-footer">
+        <span>
+          <kbd>↵</kbd> 완료
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            textRef.current = "";
+            finish();
+          }}
+        >
+          각주 삭제
+        </button>
+      </div>
+    </div>
+  );
+}

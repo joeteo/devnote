@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Superscript } from "lucide-react";
 import { openBlockMenu } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
@@ -300,6 +300,9 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
 
       <ToolbarButton label="링크" shortcut="Ctrl+K" active={state.link} onRun={onEditLink}>
         <Link2 size={15} aria-hidden />
+      </ToolbarButton>
+      <ToolbarButton label="각주" shortcut="Ctrl+Alt+F" active={false} onRun={() => chain().insertFootnote().run()}>
+        <Superscript size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 

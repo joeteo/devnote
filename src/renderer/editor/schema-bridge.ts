@@ -34,8 +34,42 @@ function wrapListItemInline(item: Element): void {
   item.insertBefore(paragraph, item.firstChild);
 }
 
+/** 문서 끝 각주 목록을 참조 안으로 옮긴다. 편집기에서는 참조가 내용을 품는다. */
+function moveFootnotesIntoReferences(root: DocumentFragment): void {
+  const section = Array.from(root.children).find((child) => child.tagName === "SECTION" && child.hasAttribute("data-footnotes"));
+  const contentById = new Map<string, string>();
+  for (const item of Array.from(section?.querySelectorAll("li[id]") ?? [])) contentById.set(item.id, item.innerHTML);
+  section?.remove();
+  for (const reference of Array.from(root.querySelectorAll("sup[data-fn]"))) {
+    reference.setAttribute("data-content", contentById.get(`fn-${reference.getAttribute("data-fn") ?? ""}`) ?? "");
+    reference.textContent = "";
+  }
+}
+
+/** 참조가 품은 내용을 꺼내 문서 끝 목록으로. 번호는 문서 순서. */
+function moveFootnotesToSection(root: DocumentFragment): void {
+  const references = Array.from(root.querySelectorAll("sup[data-fn]"));
+  if (references.length === 0) return;
+  const list = document.createElement("ol");
+  references.forEach((reference, index) => {
+    const number = String(index + 1);
+    const item = document.createElement("li");
+    item.id = `fn-${number}`;
+    item.innerHTML = reference.getAttribute("data-content") ?? "";
+    list.appendChild(item);
+    reference.removeAttribute("data-content");
+    reference.setAttribute("data-fn", number);
+    reference.textContent = number;
+  });
+  const section = document.createElement("section");
+  section.setAttribute("data-footnotes", "");
+  section.appendChild(list);
+  root.appendChild(section);
+}
+
 export function storedToEditorHtml(storedBody: string): string {
   const root = containerOf(storedBody).content;
+  moveFootnotesIntoReferences(root);
 
   for (const list of Array.from(root.querySelectorAll("ul"))) {
     const items = directChildren(list, "LI");
@@ -140,6 +174,7 @@ export function editorToStoredHtml(editorHtml: string): string {
 
   for (const item of Array.from(root.querySelectorAll("li"))) unwrapParagraphs(item);
   for (const table of Array.from(root.querySelectorAll("table"))) restoreStoredTable(table);
+  moveFootnotesToSection(root);
 
   const holder = document.createElement("div");
   holder.appendChild(root);

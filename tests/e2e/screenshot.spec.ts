@@ -107,3 +107,22 @@ test("링크 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/link-popover.png", clip: { x: 260, y: 30, width: 950, height: 500 } });
   expect(1).toBe(1);
 });
+
+test("각주 화면", async ({ page }) => {
+  await seed(page, "await v.createNote('', 'I2C 정리');");
+  await openNote(page, "I2C 정리");
+  await typeAtEnd(page, "I2C 클럭 스트레칭을 지원하지 않는 슬레이브가 있다");
+  await page.keyboard.press("Control+Alt+f");
+  await page.keyboard.insertText("TW8819 데이터시트 Rev 1.2, 섹션 9.3 참조");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText(". 이 경우 마스터 쪽 타임아웃을 늘린다");
+  await page.keyboard.press("Control+Alt+f");
+  await page.keyboard.insertText("STM32 HAL I2C 드라이버는 기본 25ms");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/footnote-edit.png", clip: { x: 260, y: 30, width: 950, height: 450 } });
+  await page.keyboard.press("Enter");
+  await page.locator(".footnote-ref").first().hover();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/footnote.png", clip: { x: 260, y: 30, width: 950, height: 450 } });
+  expect(1).toBe(1);
+});
