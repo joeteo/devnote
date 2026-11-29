@@ -35,7 +35,7 @@ export function useExternalNoteChange(
             if (html === knownHtml.current) return;
             const parsed = parseNoteDocument(html);
             if (parsed === null) {
-              reportNotice({ level: "warn", text: "밖에서 바뀐 노트를 읽지 못했다. 편집 중인 내용을 저장하면 그 변경을 덮는다." });
+              reportNotice({ level: "warn", text: "다른 곳에서 수정된 노트를 읽을 수 없습니다. 지금 내용을 저장하면 그 수정 사항을 덮어씁니다." });
               return;
             }
             knownHtml.current = html;

@@ -1,7 +1,7 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
-import { reportError, reportNotice } from "../shell/notice-store.js";
+import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import * as treeActions from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById } from "../tree/tree-model.js";
@@ -29,7 +29,7 @@ export function NoteEditor() {
   if (note === null) {
     return (
       <div className="editor-empty">
-        <p className="empty-state">트리에서 노트를 고르거나 새 노트를 만든다.</p>
+        <p className="empty-state">트리에서 노트를 선택하거나 새 노트를 만드세요.</p>
       </div>
     );
   }
@@ -50,11 +50,11 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
       .then((html) => {
         if (cancelled) return;
         const parsed = parseNoteDocument(html);
-        if (parsed === null) setFailure("노트 형식을 읽을 수 없다");
+        if (parsed === null) setFailure("노트 형식을 읽을 수 없습니다");
         else setLoaded({ html, document: parsed });
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setFailure(cause instanceof Error ? cause.message : String(cause));
+        if (!cancelled) setFailure(errorMessageOf(cause));
       });
     return () => {
       cancelled = true;
@@ -64,7 +64,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
   if (failure !== null) {
     return (
       <div className="editor-empty">
-        <p className="empty-state error">노트를 열지 못했다: {failure}</p>
+        <p className="empty-state error">노트를 열지 못했습니다: {failure}</p>
       </div>
     );
   }
@@ -91,7 +91,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const trail = useMemo(() => categoryTrail(index, note.categoryPath), [index, note.categoryPath]);
 
   const editor = useEditor({
-    extensions: editorExtensions({ placeholder: "내용을 입력한다" }),
+    extensions: editorExtensions({ placeholder: "내용을 입력하세요" }),
     content: storedToEditorHtml(document.bodyHtml),
     onUpdate: () => scheduler.markDirty(),
   });
@@ -114,7 +114,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
             status.setSaved(new Date());
           } else status.setFailed(reply.violations[0]?.detail ?? "검증 실패");
         } catch (cause) {
-          status.setFailed(cause instanceof Error ? cause.message : String(cause));
+          status.setFailed(errorMessageOf(cause));
         }
       }, AUTOSAVE),
     // editor 는 이 컴포넌트가 사는 동안 바뀌지 않는다.
@@ -148,7 +148,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       return;
     }
     showDocument(external);
-    reportNotice({ level: "info", text: "밖에서 바뀐 내용을 다시 읽었다" });
+    reportNotice({ level: "info", text: "다른 곳에서 수정된 내용을 불러왔습니다" });
   });
 
   const resolveConflict = (keep: "external" | "mine"): void => {
@@ -179,7 +179,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         scheduler.resume();
       }
     } catch (cause) {
-      reportError("이름을 바꾸지 못했다", cause);
+      reportError("이름을 바꾸지 못했습니다", cause);
     } finally {
       renaming.current = false;
     }

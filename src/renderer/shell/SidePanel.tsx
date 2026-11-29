@@ -33,7 +33,7 @@ export function SidePanel({ open, onToggle }: SidePanelProps) {
         <span className="side-panel-title">목차</span>
         {toggleButton}
       </div>
-      <p className="empty-state small">노트를 열면 제목 목록이 여기 나온다.</p>
+      <p className="empty-state small">노트를 열면 목차가 여기에 나타납니다.</p>
     </aside>
   );
 }

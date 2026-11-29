@@ -1,0 +1,20 @@
+/** 숫자를 한국어로 읽었을 때 받침이 있는가. 0(영) 1(일) 3(삼) 6(육) 7(칠) 8(팔). */
+const DIGIT_HAS_FINAL = new Set(["0", "1", "3", "6", "7", "8"]);
+
+/** 마지막 글자에 받침이 있으면 true, 없으면 false, 알 수 없으면(영문 등) null. */
+function hasFinalConsonant(word: string): boolean | null {
+  // 따옴표·괄호 같은 끝 문장부호는 건너뛰고 읽히는 마지막 글자를 본다.
+  const last = word.replace(/[^0-9A-Za-z가-힣]+$/, "").slice(-1);
+  if (last === "") return null;
+  const code = last.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
+  if (/[0-9]/.test(last)) return DIGIT_HAS_FINAL.has(last);
+  return null;
+}
+
+/** 목적격 조사를 붙인다. "출발" → "출발을", "노트" → "노트를", 판단할 수 없으면 "을(를)". */
+export function withObjectParticle(word: string): string {
+  const final = hasFinalConsonant(word);
+  if (final === null) return `${word}을(를)`;
+  return `${word}${final ? "을" : "를"}`;
+}

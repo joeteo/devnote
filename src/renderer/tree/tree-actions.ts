@@ -1,5 +1,6 @@
 import type { PathLengthReport, TreeCategoryNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
+import { withObjectParticle } from "../shell/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
@@ -21,17 +22,18 @@ function worstReport(reports: readonly PathLengthReport[]): PathLengthReport | n
   );
 }
 
-/** 알림에 쓸 대상 이름. 하나면 그 이름, 여럿이면 개수. */
+/** 알림에 쓸 대상 이름. 하나면 따옴표 친 이름, 여럿이면 개수. */
 function subjectOf(items: TreeItems): string {
   const count = itemCount(items);
-  if (count === 1) return items.notes[0]?.title ?? items.categories[0]?.title ?? "";
+  if (count === 1) return `'${items.notes[0]?.title ?? items.categories[0]?.title ?? ""}'`;
   if (items.categories.length === 0) return `노트 ${count}개`;
   return `항목 ${count}개`;
 }
 
 function reportPathLength(report: PathLengthReport): void {
   if (report.status === "ok") return;
-  const text = `경로가 ${report.length}자다. Windows 한계는 ${report.limit}자다. 상위 카테고리 이름을 줄이거나 Vault 를 짧은 경로로 옮긴다.`;
+  const limit = report.status === "tooLong" ? `제한(${report.limit}자)을 넘습니다` : `제한(${report.limit}자)에 가깝습니다`;
+  const text = `경로가 ${report.length}자로 Windows ${limit}. 상위 카테고리 이름을 줄이거나 Vault를 더 짧은 경로로 옮기세요.`;
   reportNotice({ level: report.status === "tooLong" ? "error" : "warn", text });
 }
 
@@ -44,17 +46,17 @@ export async function createNote(parentPath: string, title: string): Promise<voi
     const reply = await vault().createNote(parentPath, title);
     await store().reload();
     if (!reply.result.ok) {
-      reportNotice({ level: "error", text: `노트를 만들지 못했다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+      reportNotice({ level: "error", text: `노트를 만들지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
       return;
     }
     const note = reply.result.note;
     store().reveal(note.categoryPath);
     store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
     useWorkspaceStore.getState().open(note.id);
-    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `노트를 만들었다: ${note.title}` });
+    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${note.title}' 노트를 만들었습니다` });
     else reportPathLength(reply.pathReport);
   } catch (cause) {
-    reportError("노트를 만들지 못했다", cause);
+    reportError("노트를 만들지 못했습니다", cause);
   }
 }
 
@@ -64,10 +66,10 @@ export async function createCategory(parentPath: string, title: string): Promise
     await store().reload();
     store().reveal(parentPath);
     store().setSelection(selectOnly(categoryKey(reply.path)));
-    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `카테고리를 만들었다: ${title}` });
+    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${title}' 카테고리를 만들었습니다` });
     else reportPathLength(reply.pathReport);
   } catch (cause) {
-    reportError("카테고리를 만들지 못했다", cause);
+    reportError("카테고리를 만들지 못했습니다", cause);
   }
 }
 
@@ -76,12 +78,12 @@ export async function renameNote(note: TreeNoteNode, title: string): Promise<voi
     const reply = await vault().renameNote(note.categoryPath, note.fileName, title);
     await store().reload();
     if (!reply.ok) {
-      reportNotice({ level: "error", text: `이름을 바꾸지 못했다: ${reply.violations[0]?.detail ?? "검증 실패"}` });
+      reportNotice({ level: "error", text: `이름을 바꾸지 못했습니다: ${reply.violations[0]?.detail ?? "검증 실패"}` });
       return;
     }
     store().setSelection(selectOnly(noteKey(reply.note.categoryPath, reply.note.fileName)));
   } catch (cause) {
-    reportError("이름을 바꾸지 못했다", cause);
+    reportError("이름을 바꾸지 못했습니다", cause);
   }
 }
 
@@ -90,7 +92,7 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
     await vault().renameCategory(category.path, title);
     await store().reload();
   } catch (cause) {
-    reportError("이름을 바꾸지 못했다", cause);
+    reportError("이름을 바꾸지 못했습니다", cause);
   }
 }
 
@@ -106,10 +108,10 @@ export async function trashItems(items: TreeItems): Promise<void> {
     for (const category of items.categories) await vault().trashCategory(category.path);
     for (const note of items.notes) await vault().trashNote(note.categoryPath, note.fileName);
     await store().reload();
-    reportNotice({ level: "info", text: `휴지통으로 옮겼다: ${subjectOf(items)}` });
+    reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 휴지통으로 옮겼습니다` });
   } catch (cause) {
     await store().reload();
-    reportError("휴지통으로 옮기지 못했다", cause);
+    reportError("휴지통으로 옮기지 못했습니다", cause);
   }
 }
 
@@ -135,7 +137,7 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
       if (moved.note !== null) movedKeys.push(noteKey(moved.note.categoryPath, moved.note.fileName));
     }
   } catch (cause) {
-    reportError("옮기지 못했다", cause);
+    reportError("옮기지 못했습니다", cause);
   }
   await store().reload();
   store().reveal(targetPath);
@@ -144,5 +146,5 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
 
   const worst = worstReport(reports);
   if (worst !== null && worst.status !== "ok") reportPathLength(worst);
-  else reportNotice({ level: "info", text: `옮겼다: ${subjectOf(items)}` });
+  else reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 옮겼습니다` });
 }

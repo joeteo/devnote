@@ -5,7 +5,7 @@ const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "
 
 function SaveStatusText({ status }: { readonly status: SaveStatus }) {
   if (status.kind === "idle") return null;
-  if (status.kind === "failed") return <span className="status-notice error">저장하지 못했다: {status.detail}</span>;
+  if (status.kind === "failed") return <span className="status-notice error">저장하지 못했습니다: {status.detail}</span>;
   return <span className="status-save">저장됨 {timeFormat.format(status.at)}</span>;
 }
 

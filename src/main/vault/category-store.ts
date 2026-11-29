@@ -181,7 +181,7 @@ export async function moveCategory(
   toParentPath: string,
 ): Promise<MoveCategoryOutcome> {
   if (toParentPath === categoryPath || toParentPath.startsWith(`${categoryPath}/`)) {
-    throw new Error("카테고리를 자기 안으로 옮길 수 없다");
+    throw new Error("카테고리를 자기 자신이나 하위 카테고리로 옮길 수 없습니다");
   }
 
   const source = categoryDirectory(layout, categoryPath);
@@ -209,6 +209,6 @@ export async function trashCategory(
   categoryPath: string,
   now: string,
 ): Promise<string> {
-  if (splitCategoryPath(categoryPath).length === 0) throw new Error("루트는 지울 수 없다");
+  if (splitCategoryPath(categoryPath).length === 0) throw new Error("최상위는 지울 수 없습니다");
   return moveToTrash(layout, categoryDirectory(layout, categoryPath), now);
 }

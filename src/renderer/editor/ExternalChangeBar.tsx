@@ -7,9 +7,9 @@ interface ExternalChangeBarProps {
 export function ExternalChangeBar({ onLoadExternal, onKeepMine }: ExternalChangeBarProps) {
   return (
     <div className="external-change-bar" role="alert">
-      <span>이 노트가 밖에서 바뀌었다. 편집 중인 내용은 아직 저장하지 않았다.</span>
+      <span>다른 곳에서 이 노트를 수정했습니다. 편집 중인 내용은 아직 저장되지 않았습니다.</span>
       <button type="button" onClick={onLoadExternal}>
-        바깥 내용 불러오기
+        수정된 내용 불러오기
       </button>
       <button type="button" onClick={onKeepMine}>
         내 내용으로 덮어쓰기

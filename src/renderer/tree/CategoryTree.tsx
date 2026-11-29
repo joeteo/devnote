@@ -338,9 +338,9 @@ export function CategoryTree() {
           className={dropPath === "" ? "tree-scroll drop-target" : "tree-scroll"}
           onContextMenu={(event) => openMenu(event, null)}
         >
-          {loadError !== null && <p className="tree-message error">트리를 읽지 못했다: {loadError}</p>}
+          {loadError !== null && <p className="tree-message error">트리를 불러오지 못했습니다: {loadError}</p>}
           {root !== null && rows.length === 0 && (
-            <p className="tree-message">노트가 없다. 아래 버튼으로 새 노트나 카테고리를 만든다.</p>
+            <p className="tree-message">노트가 없습니다. 아래 버튼으로 새 노트나 카테고리를 만드세요.</p>
           )}
           <div
             ref={treeRef}
