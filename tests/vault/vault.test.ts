@@ -34,7 +34,7 @@ describe("Vault 열기", () => {
   });
 
   it("git 저장소를 초기화한다", async () => {
-    await expect(readFile(join(root, ".gitignore"), "utf8")).resolves.toContain(".index/");
+    await expect(readFile(join(root, ".devnote", "history", "info", "exclude"), "utf8")).resolves.toContain(".index/");
   });
 
   it("다시 열어도 설정이 유지된다", async () => {

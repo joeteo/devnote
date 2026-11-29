@@ -1,8 +1,9 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import fs from "node:fs";
 import { join } from "node:path";
 import git from "isomorphic-git";
 import type { VaultLayout } from "./layout.js";
+import { renameWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
 
 /** 누가 바꿨는지. 커밋 메시지 접두사가 갈린다. */
@@ -35,34 +36,51 @@ export interface VaultHistory {
 const DEFAULT_DEBOUNCE_MS = 2000;
 const COMMITTER = { name: "DevNote", email: "devnote@local" } as const;
 
-/** 파생물만 제외한다. 노트와 원본 이미지는 전부 추적한다. */
-const GITIGNORE_BODY = [
+/** 파생물만 제외한다. 노트와 원본 이미지는 전부 추적한다. 기록 폴더의 info/exclude 에 둔다. */
+const EXCLUDE_BODY = [
   "# 재생성 가능한 파생물",
   ".index/",
   "assets/*/composite.png",
   "",
 ].join("\n");
 
-export async function ensureRepository(layout: VaultLayout): Promise<void> {
+/** 기록 폴더의 위치. `.git` 이 아니라서 TortoiseGit·VS Code 가 Vault 를 저장소로 보지 않는다(설계서 7절). */
+const repository = (layout: VaultLayout) => ({ fs, dir: layout.root, gitdir: layout.history });
+
+/** 예전 Vault 는 기록이 루트의 .git 에 있다. 기록 폴더로 옮기고, 앱이 만든 .gitignore 는 지운다. */
+async function moveLegacyRepository(layout: VaultLayout): Promise<void> {
+  const legacy = join(layout.root, ".git");
+  if (!fs.existsSync(toLongPath(legacy)) || fs.existsSync(toLongPath(layout.history))) return;
+  await mkdir(toLongPath(join(layout.history, "..")), { recursive: true });
+  await renameWithRetry(legacy, layout.history);
   const ignoreFile = join(layout.root, ".gitignore");
   try {
-    await readFile(toLongPath(ignoreFile), "utf8");
+    if ((await readFile(toLongPath(ignoreFile), "utf8")) === EXCLUDE_BODY) await rm(toLongPath(ignoreFile));
   } catch {
-    await writeFile(toLongPath(ignoreFile), GITIGNORE_BODY, "utf8");
+    // 없으면 그만이다
   }
+}
 
-  const alreadyInitialized = await isRepository(layout);
-  if (alreadyInitialized) return;
-  await git.init({ fs, dir: layout.root, defaultBranch: "main" });
+export async function ensureRepository(layout: VaultLayout): Promise<void> {
+  await moveLegacyRepository(layout);
+  if (!(await isRepository(layout))) await git.init({ ...repository(layout), defaultBranch: "main" });
+  const excludeFile = join(layout.history, "info", "exclude");
+  await mkdir(toLongPath(join(layout.history, "info")), { recursive: true });
+  try {
+    if ((await readFile(toLongPath(excludeFile), "utf8")) === EXCLUDE_BODY) return;
+  } catch {
+    // 새로 쓴다
+  }
+  await writeFile(toLongPath(excludeFile), EXCLUDE_BODY, "utf8");
 }
 
 async function isRepository(layout: VaultLayout): Promise<boolean> {
   try {
-    await git.resolveRef({ fs, dir: layout.root, ref: "HEAD", depth: 1 });
+    await git.resolveRef({ ...repository(layout), ref: "HEAD", depth: 1 });
     return true;
   } catch {
     // HEAD 는 있는데 커밋이 없는 상태도 저장소다.
-    return fs.existsSync(join(layout.root, ".git", "HEAD"));
+    return fs.existsSync(join(layout.history, "HEAD"));
   }
 }
 
@@ -77,17 +95,18 @@ export function authorOfMessage(message: string): ChangeAuthor {
   return message.startsWith("AI:") ? "ai" : "user";
 }
 
-/** 지정한 경로만 스테이징한다. .gitignore 에 걸린 것은 건너뛴다. */
-async function stagePaths(dir: string, paths: readonly string[]): Promise<number> {
+/** 지정한 경로만 스테이징한다. 제외 규칙에 걸린 것은 건너뛴다. */
+async function stagePaths(layout: VaultLayout, paths: readonly string[]): Promise<number> {
+  const target = repository(layout);
   let staged = 0;
 
   for (const filepath of new Set(paths)) {
-    if (await git.isIgnored({ fs, dir, filepath })) continue;
+    if (await git.isIgnored({ ...target, filepath })) continue;
 
-    if (fs.existsSync(join(dir, filepath))) await git.add({ fs, dir, filepath });
+    if (fs.existsSync(join(layout.root, filepath))) await git.add({ ...target, filepath });
     else {
       try {
-        await git.remove({ fs, dir, filepath });
+        await git.remove({ ...target, filepath });
       } catch {
         continue;
       }
@@ -129,12 +148,11 @@ export function createHistory(
   };
 
   const commitBatch = async (batch: Batch): Promise<void> => {
-    const staged = await stagePaths(layout.root, batch.paths);
+    const staged = await stagePaths(layout, batch.paths);
     if (0 === staged) return;
 
     await git.commit({
-      fs,
-      dir: layout.root,
+      ...repository(layout),
       message: messageFor(batch.author, batch.summaries),
       author: { ...COMMITTER },
       committer: { ...COMMITTER },
@@ -190,7 +208,7 @@ export async function listCommits(
   limit = 50,
 ): Promise<readonly CommitRecord[]> {
   try {
-    const entries = await git.log({ fs, dir: layout.root, depth: limit });
+    const entries = await git.log({ ...repository(layout), depth: limit });
     return entries.map((entry) => ({
       oid: entry.oid,
       message: entry.commit.message.trim(),

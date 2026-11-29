@@ -41,9 +41,13 @@ export function openNote(note: TreeNoteNode): void {
   useWorkspaceStore.getState().open(note.id);
 }
 
-export async function createNote(parentPath: string, title: string): Promise<void> {
+/** 제목을 받기 전 새 노트의 이름. 편집기 제목 칸은 비어 있고 "제목을 입력하세요" 가 보인다. */
+export const UNTITLED_NOTE_TITLE = "제목 없음";
+
+/** 새 노트를 만들어 열고, 편집기 제목 칸에서 제목을 받는다. */
+export async function createNote(parentPath: string): Promise<void> {
   try {
-    const reply = await vault().createNote(parentPath, title);
+    const reply = await vault().createNote(parentPath, UNTITLED_NOTE_TITLE);
     await store().reload();
     if (!reply.result.ok) {
       reportNotice({ level: "error", text: `노트를 만들지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
@@ -52,9 +56,8 @@ export async function createNote(parentPath: string, title: string): Promise<voi
     const note = reply.result.note;
     store().reveal(note.categoryPath);
     store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
-    useWorkspaceStore.getState().open(note.id);
-    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${note.title}' 노트를 만들었습니다` });
-    else reportPathLength(reply.pathReport);
+    useWorkspaceStore.getState().openUntitled(note.id);
+    if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
   } catch (cause) {
     reportError("노트를 만들지 못했습니다", cause);
   }

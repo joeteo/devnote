@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -34,10 +35,28 @@ afterEach(async () => {
 });
 
 describe("저장소 초기화", () => {
-  it("git 저장소와 .gitignore 를 만든다", async () => {
-    const ignore = await readFile(join(root, ".gitignore"), "utf8");
-    expect(ignore).toContain(".index/");
-    expect(ignore).toContain("composite.png");
+  it("기록은 .devnote/history 에 두고 Vault 에는 .git 도 .gitignore 도 없다", async () => {
+    const exclude = await readFile(join(root, ".devnote", "history", "info", "exclude"), "utf8");
+    expect(exclude).toContain(".index/");
+    expect(exclude).toContain("composite.png");
+    expect(existsSync(join(root, ".git"))).toBe(false);
+    expect(existsSync(join(root, ".gitignore"))).toBe(false);
+  });
+
+  it("루트 .git 에 기록이 있는 예전 Vault 는 기록을 옮기고 이어서 쓴다", async () => {
+    const { outcome } = await createNote(layout, "개발환경-구축", "옛 노트", NOW);
+    if (!outcome.ok) throw new Error("노트 생성 실패");
+    const history = createHistory(layout, { debounceMs: 5 });
+    history.record("옛 노트", "user", [notePath("개발환경-구축", outcome.record.fileName)]);
+    await history.flush();
+    // 예전 배치로 되돌린다
+    await rename(join(root, ".devnote", "history"), join(root, ".git"));
+    await writeFile(join(root, ".gitignore"), "# 재생성 가능한 파생물\n.index/\nassets/*/composite.png\n", "utf8");
+
+    await ensureRepository(layout);
+    expect(existsSync(join(root, ".git"))).toBe(false);
+    expect(existsSync(join(root, ".gitignore"))).toBe(false);
+    expect((await listCommits(layout))[0]?.message).toBe("편집: 옛 노트");
   });
 
   it("두 번 불러도 안전하다", async () => {

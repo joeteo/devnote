@@ -15,9 +15,8 @@ export function keyOf(node: TreeNode): TreeKey {
   return node.kind === "category" ? categoryKey(node.path) : noteKey(node.categoryPath, node.fileName);
 }
 
-/** 이름을 입력받는 중인 항목. 새로 만들기와 이름 바꾸기가 같은 입력 칸을 쓴다. */
+/** 이름을 입력받는 중인 항목. 새 카테고리와 이름 바꾸기가 같은 입력 칸을 쓴다. 새 노트는 편집기 제목 칸에서 이름을 받는다. */
 export type TreeEditing =
-  | { readonly kind: "createNote"; readonly parentPath: string }
   | { readonly kind: "createCategory"; readonly parentPath: string }
   | { readonly kind: "rename"; readonly key: TreeKey };
 
@@ -26,7 +25,6 @@ export type TreeRow =
   | {
       readonly type: "draft";
       readonly key: TreeKey;
-      readonly kind: "note" | "category";
       readonly parentPath: string;
       readonly level: number;
     };
@@ -43,16 +41,13 @@ export function buildRows(
   expanded: ReadonlySet<string>,
   editing: TreeEditing | null,
 ): readonly TreeRow[] {
-  const draft =
-    editing !== null && editing.kind !== "rename"
-      ? { kind: editing.kind === "createNote" ? ("note" as const) : ("category" as const), parentPath: editing.parentPath }
-      : null;
+  const draft = editing !== null && editing.kind === "createCategory" ? { parentPath: editing.parentPath } : null;
 
   const rows: TreeRow[] = [];
 
   const walk = (category: TreeCategoryNode, level: number): void => {
     if (draft !== null && draft.parentPath === category.path) {
-      rows.push({ type: "draft", key: DRAFT_KEY, kind: draft.kind, parentPath: draft.parentPath, level });
+      rows.push({ type: "draft", key: DRAFT_KEY, parentPath: draft.parentPath, level });
     }
     for (const child of category.children) {
       rows.push({ type: "node", key: keyOf(child), node: child, level });

@@ -114,16 +114,24 @@ export function CategoryTree() {
 
   const focusNode = selection.focus === null ? null : (index.get(selection.focus) ?? null);
 
-  const startCreate = useCallback(
-    (kind: "createNote" | "createCategory", parentPath?: string) => {
+  /** 지금 고른 항목이 든 카테고리. 새로 만들 자리다. */
+  const creationParent = useCallback(
+    (parentPath?: string): string => {
       const current = store();
       const focus = current.selection.focus === null ? undefined : current.index.get(current.selection.focus);
-      const parent = parentPath ?? (focus === undefined ? "" : containingCategoryPath(focus));
-      if (parent !== "") current.reveal(parent);
-      current.beginEdit({ kind, parentPath: parent });
+      return parentPath ?? (focus === undefined ? "" : containingCategoryPath(focus));
     },
     [store],
   );
+
+  /** 새 노트는 바로 만들어 열고 편집기 제목 칸에서 이름을 받는다. */
+  const startCreateNote = useCallback((parentPath?: string) => void actions.createNote(creationParent(parentPath)), [creationParent]);
+
+  const startCreateCategory = (parentPath?: string): void => {
+    const parent = creationParent(parentPath);
+    if (parent !== "") store().reveal(parent);
+    store().beginEdit({ kind: "createCategory", parentPath: parent });
+  };
 
   const startRename = (node: TreeNode): void => {
     store().beginEdit({ kind: "rename", key: keyOf(node) });
@@ -133,11 +141,11 @@ export function CategoryTree() {
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (!event.ctrlKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== "n") return;
       event.preventDefault();
-      startCreate("createNote");
+      startCreateNote();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [startCreate]);
+  }, [startCreateNote]);
 
   // 초점이 화면 밖이면 스크롤한다. 키보드 이동과 브레드크럼에서 온 이동 모두 여기로 온다.
   useEffect(() => {
@@ -175,8 +183,8 @@ export function CategoryTree() {
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
       items.push(
-        { label: "새 노트", shortcut: "Ctrl N", run: () => startCreate("createNote", parentPath) },
-        { label: "새 카테고리", run: () => startCreate("createCategory", parentPath) },
+        { label: "새 노트", shortcut: "Ctrl N", run: () => startCreateNote(parentPath) },
+        { label: "새 카테고리", run: () => startCreateCategory(parentPath) },
       );
     }
     if (target === null) return items;
@@ -204,8 +212,7 @@ export function CategoryTree() {
     const current = editing;
     finishEdit();
     if (current === null) return;
-    if (current.kind === "createNote") void actions.createNote(current.parentPath, value);
-    else if (current.kind === "createCategory") void actions.createCategory(current.parentPath, value);
+    if (current.kind === "createCategory") void actions.createCategory(current.parentPath, value);
     else if (row.type === "node" && value !== row.node.title) {
       if (row.node.kind === "note") void actions.renameNote(row.node, value);
       else void actions.renameCategory(row.node, value);
@@ -397,7 +404,7 @@ export function CategoryTree() {
       </DndContext>
 
       <div className="tree-footer">
-        <button type="button" className="tree-new-note" onClick={() => startCreate("createNote")}>
+        <button type="button" className="tree-new-note" onClick={() => startCreateNote()}>
           <Plus size={13} aria-hidden />
           <span>새 노트</span>
           <kbd>Ctrl N</kbd>
@@ -407,7 +414,7 @@ export function CategoryTree() {
           className="tree-new-category"
           aria-label="새 카테고리"
           title="새 카테고리"
-          onClick={() => startCreate("createCategory")}
+          onClick={() => startCreateCategory()}
         >
           <FolderPlus size={15} aria-hidden />
         </button>

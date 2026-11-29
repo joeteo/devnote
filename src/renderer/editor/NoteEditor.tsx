@@ -122,6 +122,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const [mathAt, setMathAt] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const untitled = useWorkspaceStore((state) => state.untitledNoteId === note.id);
   /** 확대 뷰로 보고 있는 이미지 */
   const [viewing, setViewing] = useState<FigureTarget | null>(null);
   /** 편집기 확장이 더블클릭에서 부른다. 편집기가 생긴 뒤에 채운다. */
@@ -296,7 +297,13 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <Breadcrumb trail={trail} />
-          <NoteTitle title={note.title} onRename={(title) => void rename(title)} onEnter={() => editor.commands.focus("start")} />
+          <NoteTitle
+            title={note.title}
+            untitled={untitled}
+            onRename={(title) => void rename(title)}
+            onEnter={() => editor.commands.focus("start")}
+            onTitled={() => useWorkspaceStore.getState().titled()}
+          />
           <EditorContent
             editor={editor}
             className="note-body"

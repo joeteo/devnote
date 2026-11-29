@@ -290,7 +290,7 @@ export async function openVault(
 
     async importImage(png, author = "user") {
       const imported = await importImageFiles(layout, png);
-      // 합성 결과는 캐시라 기록하지 않는다(.gitignore).
+      // 합성 결과는 캐시라 기록하지 않는다(기록 폴더의 info/exclude).
       const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
       record("이미지 추가", author, tracked.map((path) => vaultPathOf(layout, path)));
       return imported;

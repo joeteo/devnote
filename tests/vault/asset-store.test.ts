@@ -110,7 +110,7 @@ describe("이미지 넣기", () => {
     expect(latest?.message).toContain("이미지 추가");
     const git = await import("isomorphic-git");
     const fs = await import("node:fs");
-    const files = await git.listFiles({ fs, dir: root });
+    const files = await git.listFiles({ fs, dir: root, gitdir: join(root, ".devnote", "history") });
     expect(files).toContain(`assets/${imported.imageId}/original.png`);
     expect(files).toContain(`assets/${imported.imageId}/scene.json`);
     expect(files).not.toContain(`assets/${imported.imageId}/composite.png`);

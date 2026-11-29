@@ -32,16 +32,31 @@ test.describe("노트 만들기와 저장", () => {
     await expect(treeRow(page, "개발환경")).toBeVisible();
     await expect(statusBar(page)).toContainText("'개발환경' 카테고리를 만들었습니다");
 
+    // 새 노트는 바로 열리고 커서가 비어 있는 제목 칸에 있다
     await page.keyboard.press("Control+N");
+    const title = page.getByRole("textbox", { name: "노트 제목" });
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("");
+    await expect(title).toHaveAttribute("placeholder", "제목을 입력하세요");
     await page.keyboard.insertText("WSL2 세팅");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "WSL2 세팅")).toBeVisible();
 
-    await typeAtEnd(page, "본문 첫 줄");
+    // Enter 로 본문에 내려와 바로 쓴다
+    await page.keyboard.insertText("본문 첫 줄");
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
     const html = await readText(noteFile(vault, "개발환경", "WSL2-세팅.html"));
     expect(html).toContain("<h1>WSL2 세팅</h1>");
     expect(html).toContain("<p>본문 첫 줄</p>");
+  });
+
+  test("새 노트 제목을 비워 두고 본문으로 가면 '제목 없음' 으로 남는다", async ({ page, vault }) => {
+    await page.keyboard.press("Control+N");
+    await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("메모");
+    await expect(treeRow(page, "제목 없음")).toBeVisible();
+    await expect.poll(() => readText(noteFile(vault, "제목-없음.html")), { timeout: 6000 }).toContain("<p>메모</p>");
   });
 
   test("본문을 고친 직후 제목을 바꿔도 멈추지 않고 파일이 하나만 남는다", async ({ page, vault }) => {

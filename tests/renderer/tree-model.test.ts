@@ -48,13 +48,13 @@ describe("buildRows", () => {
   });
 
   it("새로 만드는 중이면 부모 바로 아래 첫 자리에 입력 행을 끼운다", () => {
-    const rows = buildRows(tree, new Set(["dev"]), { kind: "createNote", parentPath: "dev" });
-    expect(rows[1]).toMatchObject({ type: "draft", kind: "note", parentPath: "dev", level: 1 });
+    const rows = buildRows(tree, new Set(["dev"]), { kind: "createCategory", parentPath: "dev" });
+    expect(rows[1]).toMatchObject({ type: "draft", parentPath: "dev", level: 1 });
   });
 
   it("루트에 만들면 입력 행이 맨 위에 온다", () => {
     const rows = buildRows(tree, new Set(), { kind: "createCategory", parentPath: "" });
-    expect(rows[0]).toMatchObject({ type: "draft", kind: "category", level: 0 });
+    expect(rows[0]).toMatchObject({ type: "draft", level: 0 });
   });
 });
 

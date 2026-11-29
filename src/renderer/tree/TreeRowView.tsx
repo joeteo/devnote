@@ -42,7 +42,7 @@ export function TreeRowView(props: TreeRowViewProps) {
       <div className="tree-row draft" style={{ ...style, paddingLeft: indentOf(row.level, false) }}>
         <TreeNameInput
           initialValue=""
-          label={row.kind === "note" ? "새 노트 제목" : "새 카테고리 이름"}
+          label="새 카테고리 이름"
           onCommit={props.onCommitName}
           onCancel={props.onCancelEdit}
         />

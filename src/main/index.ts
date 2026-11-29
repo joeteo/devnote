@@ -22,11 +22,13 @@ const userDataOverride = process.env["DEVNOTE_USER_DATA"];
 if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
 
 /**
- * M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지는 문서 폴더를 쓴다.
- * 개발 중에는 DEVNOTE_VAULT 로 시험용 Vault 를 가리킨다.
+ * M8 에서 첫 실행 시 위치를 고르게 한다. 그 전까지 설치판은 문서 폴더를 쓴다.
+ * 개발 모드는 코드 폴더 안 .dev-vault(git 이 추적하지 않는다). DEVNOTE_VAULT 로 다른 곳을 가리킬 수 있다.
  */
 function defaultVaultRoot(): string {
-  return process.env["DEVNOTE_VAULT"] ?? join(app.getPath("documents"), "DevNote");
+  const override = process.env["DEVNOTE_VAULT"];
+  if (override !== undefined) return override;
+  return app.isPackaged ? join(app.getPath("documents"), "DevNote") : join(app.getAppPath(), ".dev-vault");
 }
 
 function createMainWindow(): BrowserWindow {
@@ -45,7 +47,12 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
-  window.once("ready-to-show", () => window.show());
+  // 터미널에서 띄우면 Windows 가 다른 창 뒤에 둘 때가 있다. 처음 뜰 때 앞으로 가져온다.
+  window.once("ready-to-show", () => {
+    window.show();
+    window.moveTop();
+    window.focus();
+  });
   installAppMenu(window);
   followSystemTheme(window);
   guardWindowClose(window);

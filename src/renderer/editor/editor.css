@@ -255,6 +255,10 @@ mark {
   outline: none;
 }
 
+.note-title::placeholder {
+  color: var(--faint);
+}
+
 .note-body .ProseMirror {
   min-height: 300px;
   font-size: 15px;
