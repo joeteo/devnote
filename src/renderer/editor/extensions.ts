@@ -21,6 +21,8 @@ import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
+import { MarkdownClipboard } from "./markdown-clipboard.js";
+import type { MarkdownResult } from "./markdown-export.js";
 import { BLOCK_STYLES } from "./text-format.js";
 import Highlight from "@tiptap/extension-highlight";
 import Italic from "@tiptap/extension-italic";
@@ -137,6 +139,8 @@ export interface EditorExtensionOptions {
   readonly editFootnote?: (pos: number) => void;
   /** 수식 입력창을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editMath?: (pos: number) => void;
+  /** Ctrl+Shift+C 결과를 받는다. 화면이 있는 편집기만 넘긴다. */
+  readonly copyMarkdown?: (result: MarkdownResult) => void;
 }
 
 export type BlockAlignment = "center" | "right";
@@ -289,6 +293,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     MathInline.configure({ onEdit: options.editMath ?? null }),
     MathBlock.configure({ onEdit: options.editMath ?? null }),
     InlineAtomCaret,
+    MarkdownClipboard.configure({ onCopy: options.copyMarkdown ?? null }),
     ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
     ...(options.noteLinks === undefined
       ? []

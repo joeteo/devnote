@@ -1,0 +1,36 @@
+import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
+
+test.describe("마크다운", () => {
+  test("마크다운 글을 붙여 넣으면 서식으로 바뀐다", async ({ app, page, vault }) => {
+    await seed(page, "await v.createNote('', '붙여넣기');");
+    await openNote(page, "붙여넣기");
+    await editorBody(page).click();
+    await app.evaluate(({ clipboard }) =>
+      clipboard.writeText("## 설치\n\n- **WSL** 을 켭니다\n- 재부팅합니다\n\n```powershell\nwsl --install\n```\n\n> [!TIP]\n> 관리자 권한이 필요합니다"),
+    );
+    await page.keyboard.press("Control+v");
+
+    await expect(editorBody(page).locator("h3")).toHaveText("설치");
+    await expect(editorBody(page).locator("ul > li")).toHaveCount(2);
+    await expect(editorBody(page).locator(".code-block").getByRole("button", { name: "코드 언어" })).toHaveText("PowerShell");
+    await expect(editorBody(page).locator('.callout[data-callout="tip"]')).toContainText("관리자 권한이 필요합니다");
+    await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<li><strong>WSL</strong> 을 켭니다</li>");
+  });
+
+  test("Ctrl+Shift+C 로 고른 곳을 마크다운으로 복사하고, 빠진 서식을 알린다", async ({ app, page }) => {
+    await seed(page, "await v.createNote('', '복사');");
+    await openNote(page, "복사");
+    await typeAtEnd(page, "굵은 ");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.insertText("글자");
+    await page.keyboard.press("Control+b");
+    await page.keyboard.insertText(" 와 ");
+    await page.keyboard.press("Control+u");
+    await page.keyboard.insertText("밑줄");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+Shift+c");
+
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("굵은 **글자** 와 밑줄");
+    await expect(statusBar(page)).toContainText("마크다운으로 복사했습니다. 밑줄은 마크다운에 담기지 않았습니다.");
+  });
+});

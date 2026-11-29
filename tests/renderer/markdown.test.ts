@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { editorExtensions } from "../../src/renderer/editor/extensions.js";
+import { toMarkdown } from "../../src/renderer/editor/markdown-export.js";
+import { looksLikeMarkdown, markdownToEditorHtml } from "../../src/renderer/editor/markdown-import.js";
+import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
+
+let editor: Editor | null = null;
+afterEach(() => {
+  editor?.destroy();
+  editor = null;
+});
+
+/** 마크다운을 편집기에 넣고 저장 형식으로 꺼낸다. */
+function imported(markdown: string): string {
+  editor = new Editor({ extensions: editorExtensions(), content: markdownToEditorHtml(markdown) });
+  return editorToStoredHtml(editor.getHTML());
+}
+
+function exported(storedBody: string): ReturnType<typeof toMarkdown> {
+  editor = new Editor({ extensions: editorExtensions(), content: storedToEditorHtml(storedBody) });
+  return toMarkdown(editor.state.doc.content);
+}
+
+describe("마크다운 붙여넣기", () => {
+  it("마크다운처럼 보이는 글만 바꾼다", () => {
+    expect(looksLikeMarkdown("# 제목\n본문")).toBe(true);
+    expect(looksLikeMarkdown("- 하나\n- 둘")).toBe(true);
+    expect(looksLikeMarkdown("**굵게** 쓴 문장")).toBe(true);
+    expect(looksLikeMarkdown("그냥 문장입니다.\n다음 줄입니다.")).toBe(false);
+  });
+
+  it("# 하나가 제목 1, 코드블록 언어, 표, 체크박스", () => {
+    const html = imported(
+      "# 설치\n\n## 세부\n\n```c\nint x;\n```\n\n| 명령 | 설명 |\n|---|---|\n| ls | 목록 |\n\n- [x] 끝남\n- [ ] 남음",
+    );
+    expect(html).toContain("<h2>설치</h2>");
+    expect(html).toContain("<h3>세부</h3>");
+    expect(html).toContain('<pre><code data-lang="c">int x;</code></pre>');
+    expect(html).toMatch(/<thead><tr><th>명령<\/th><th>설명<\/th><\/tr><\/thead><tbody><tr><td>ls<\/td><td>목록<\/td><\/tr><\/tbody>/);
+    expect(html).toContain('<li data-checked="true">끝남</li><li data-checked="false">남음</li>');
+  });
+
+  it("각주·수식·콜아웃·형광", () => {
+    const html = imported(
+      "전류는 $I = V/R$ 이다[^a].\n\n$$\nE = mc^2\n$$\n\n> [!WARNING]\n> 재부팅이 필요합니다\n\n==중요== 한 줄\n\n[^a]: 옴의 법칙",
+    );
+    expect(html).toContain('<span data-math="I = V/R"></span>');
+    expect(html).toContain('<div data-math="E = mc^2"></div>');
+    expect(html).toContain('<div data-callout="warn"><p>재부팅이 필요합니다</p></div>');
+    expect(html).toContain('<mark data-color="yellow">중요</mark>');
+    expect(html).toContain('<sup data-fn="1">1</sup>');
+    expect(html).toContain('<li id="fn-1">옴의 법칙</li>');
+  });
+
+  it("코드 안의 $ 와 == 는 그대로 둔다", () => {
+    const html = imported("`a == b` 와 `$x$`");
+    expect(html).toContain("<code>a == b</code>");
+    expect(html).toContain("<code>$x$</code>");
+  });
+});
+
+describe("마크다운으로 복사", () => {
+  it("구조는 살리고 손실을 알린다", () => {
+    const { markdown, losses } = exported(
+      '<h2>설치</h2><p><strong>굵게</strong> <u>밑줄</u> <span style="color: #f03e3e">빨강</span> <a href="https://a.com">링크</a></p>' +
+        '<ul><li data-checked="true">끝</li></ul><pre><code data-lang="c">int x;</code></pre>' +
+        '<table><tbody><tr><td colspan="2">합침</td></tr><tr><td>a</td><td>b</td></tr></tbody></table>',
+    );
+    expect(markdown).toContain("# 설치");
+    expect(markdown).toContain("**굵게** 밑줄 빨강 [링크](https://a.com)");
+    expect(markdown).toContain("- [x] 끝");
+    expect(markdown).toContain("```c\nint x;\n```");
+    expect(markdown).toContain("| 합침 |  |\n| --- | --- |\n| a | b |");
+    expect(losses).toEqual(["밑줄", "글자색·글꼴·크기", "병합한 셀"]);
+  });
+
+  it("콜아웃·수식·각주", () => {
+    const { markdown, losses } = exported(
+      '<div data-callout="tip"><p>팁</p></div><p>식 <span data-math="x^2"></span><sup data-fn="1">1</sup></p><div data-math="E=mc^2"></div>' +
+        '<section data-footnotes=""><ol><li id="fn-1">출처</li></ol></section>',
+    );
+    expect(markdown).toContain("> [!TIP]\n> 팁");
+    expect(markdown).toContain("식 $x^2$[^1]");
+    expect(markdown).toContain("$$\nE=mc^2\n$$");
+    expect(markdown).toContain("[^1]: 출처");
+    expect(losses).toEqual([]);
+  });
+});

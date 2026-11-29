@@ -23,6 +23,8 @@ import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
 import { useOutline } from "./useOutline.js";
 import { BlockHandle } from "./BlockHandle.js";
+import type { MarkdownResult } from "./markdown-export.js";
+import { withTopicParticle } from "../shell/korean.js";
 import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
@@ -123,6 +125,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       noteLinks,
       editFootnote: setFootnoteAt,
       editMath: setMathAt,
+      copyMarkdown,
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false" } },
@@ -322,4 +325,15 @@ function createNoteLinkServices(editLink: () => void): NoteLinkServices {
     },
     editLink,
   };
+}
+
+/** Ctrl+Shift+C. 마크다운을 클립보드에 쓰고, 담지 못한 것이 있으면 알린다. */
+function copyMarkdown({ markdown, losses }: MarkdownResult): void {
+  void navigator.clipboard
+    .writeText(markdown)
+    .then(() => {
+      const lost = losses.length === 0 ? "" : ` ${withTopicParticle(losses.join(", "))} 마크다운에 담기지 않았습니다.`;
+      reportNotice({ level: "info", text: `마크다운으로 복사했습니다.${lost}` });
+    })
+    .catch((cause: unknown) => reportError("복사하지 못했습니다", cause));
 }
