@@ -280,3 +280,35 @@ test.describe("표", () => {
     await expect.poll(() => readText(noteFile(vault, "너비.html")), { timeout: 6000 }).toMatch(/<th data-colwidth="\d+">가<\/th>/);
   });
 });
+
+test.describe("코드블록 언어", () => {
+  test("새 코드블록은 Bash 로 시작한다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '명령');");
+    await openNote(page, "명령");
+    await editorBody(page).click();
+    await page.keyboard.type("/코드");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("wsl --install");
+    await expect(page.getByRole("button", { name: "코드 언어" })).toHaveText("Bash");
+    await expect.poll(() => readText(noteFile(vault, "명령.html")), { timeout: 6000 }).toContain('<code data-lang="bash">wsl --install</code>');
+  });
+
+  test("창 아래쪽 코드블록에서 언어 목록을 열어도 잘리지 않는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '아래');");
+    await openNote(page, "아래");
+    await editorBody(page).click();
+    for (let line = 0; line < 30; line += 1) await page.keyboard.press("Enter");
+    await page.keyboard.type("/코드");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("ls");
+    await page.getByRole("button", { name: "코드 언어" }).click();
+    const list = page.getByRole("listbox", { name: "코드 언어 목록" });
+    await expect(list).toBeVisible();
+    const box = await list.boundingBox();
+    const viewport = page.viewportSize() ?? (await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })));
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport.height);
+    await list.getByRole("option", { name: "Python" }).click();
+    await expect(page.getByRole("button", { name: "코드 언어" })).toHaveText("Python");
+  });
+});

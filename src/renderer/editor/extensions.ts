@@ -12,7 +12,7 @@ import { Callout } from "./callout.js";
 import { CalloutView } from "./CalloutView.js";
 import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
-import { PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
+import { DEFAULT_CODE_LANGUAGE, PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
 import { SlashCommand } from "./slash-command.js";
 import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
@@ -211,7 +211,8 @@ const StoredCodeBlock = CodeBlock.extend({
   addAttributes() {
     return {
       language: {
-        default: PLAIN_TEXT,
+        // 새로 넣는 코드블록의 언어. 저장된 것은 parseHTML 이 읽은 값(없으면 일반 텍스트)이다
+        default: DEFAULT_CODE_LANGUAGE,
         parseHTML: (element) => resolveCodeLanguage(element.querySelector("code")?.getAttribute("data-lang")),
         rendered: false,
       },
@@ -228,7 +229,7 @@ const StoredCodeBlock = CodeBlock.extend({
       textblockTypeInputRule({
         find: /^```([A-Za-z0-9+#.-]*)[\s\n]$/,
         type: this.type,
-        getAttributes: (match) => ({ language: resolveCodeLanguage(match[1]) }),
+        getAttributes: (match) => ({ language: match[1] ? resolveCodeLanguage(match[1]) : DEFAULT_CODE_LANGUAGE }),
       }),
     ];
   },
@@ -292,7 +293,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     (options.interactive === true
       ? StoredCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) })
       : StoredCodeBlock
-    ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
+    ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: DEFAULT_CODE_LANGUAGE }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     StoredLink,
     Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),

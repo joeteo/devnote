@@ -10,12 +10,14 @@ export interface CodeLanguage {
   readonly load?: () => Promise<LanguageModule>;
 }
 
-/** 일반 텍스트. 새 코드블록의 기본값이다. */
+/** 일반 텍스트. 저장된 코드블록에 언어가 없을 때 쓴다. */
 export const PLAIN_TEXT = "text";
+
+/** 새 코드블록의 언어. 코드블록을 넣는다는 것은 코드를 쓴다는 뜻이고, 개발 노트에서 가장 흔한 것은 명령줄이다. */
+export const DEFAULT_CODE_LANGUAGE = "bash";
 
 /** 개발 노트에 자주 쓰는 언어만 둔다. 목록 순서가 선택판 순서다. */
 export const CODE_LANGUAGES: readonly CodeLanguage[] = [
-  { id: PLAIN_TEXT, name: "일반 텍스트" },
   { id: "bash", name: "Bash", load: () => import("shiki/langs/bash.mjs") },
   { id: "powershell", name: "PowerShell", load: () => import("shiki/langs/powershell.mjs") },
   { id: "bat", name: "Batch", load: () => import("shiki/langs/bat.mjs") },
@@ -45,6 +47,7 @@ export const CODE_LANGUAGES: readonly CodeLanguage[] = [
   { id: "dockerfile", name: "Dockerfile", load: () => import("shiki/langs/dockerfile.mjs") },
   { id: "diff", name: "Diff", load: () => import("shiki/langs/diff.mjs") },
   { id: "markdown", name: "Markdown", load: () => import("shiki/langs/markdown.mjs") },
+  { id: PLAIN_TEXT, name: "일반 텍스트" },
 ];
 
 /** 마크다운 펜스에 흔히 쓰는 다른 이름. 예: sh, js */
