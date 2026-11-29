@@ -38,6 +38,29 @@ test.describe("수식", () => {
     await expect.poll(() => readText(noteFile(vault, "블록.html")), { timeout: 6000 }).toContain('<div data-math="E = mc^3"></div>');
   });
 
+  test("입력창은 스크롤을 따라가고, 수식이 화면 밖으로 나가면 숨는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '스크롤');");
+    await openNote(page, "스크롤");
+    await editorBody(page).click();
+    await page.keyboard.type("$$x^2$$");
+    for (let line = 0; line < 40; line += 1) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("줄");
+    }
+    const block = editorBody(page).locator(".math-block");
+    await block.click();
+    const popover = page.getByRole("dialog", { name: "수식" });
+    await expect(popover).toBeVisible();
+    const gap = async (): Promise<number> => ((await popover.boundingBox())?.y ?? 0) - ((await block.boundingBox())?.y ?? 0);
+    const before = await gap();
+    await page.locator(".editor-scroll").evaluate((element) => element.scrollBy(0, 60));
+    await expect.poll(gap).toBeCloseTo(before, 0);
+    await page.locator(".editor-scroll").evaluate((element) => element.scrollBy(0, 2000));
+    await expect(popover).toBeHidden();
+    await page.locator(".editor-scroll").evaluate((element) => element.scrollTo(0, 0));
+    await expect(popover).toBeVisible();
+  });
+
   test("/ 메뉴로 빈 수식 블록을 넣으면 입력창이 열리고, 비워 두고 닫으면 지워진다", async ({ page }) => {
     await seed(page, "await v.createNote('', '빈 수식');");
     await openNote(page, "빈 수식");

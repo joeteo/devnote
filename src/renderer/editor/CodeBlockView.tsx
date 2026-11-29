@@ -30,6 +30,7 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
       <div className="code-block-header" contentEditable={false}>
         <SelectMenu
           label="코드 언어"
+          title="언어 바꾸기 (Ctrl+Alt+L)"
           value={language}
           options={options}
           searchable

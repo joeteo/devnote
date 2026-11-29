@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { footnoteText } from "./footnote.js";
+import { useAnchoredPopover } from "./anchored-popover.js";
 
 interface FootnotePopoverProps {
   readonly editor: Editor;
@@ -18,18 +19,18 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
   const node = editor.state.doc.nodeAt(pos);
   const [text, setText] = useState(() => footnoteText((node?.attrs["content"] as string | undefined) ?? ""));
   const boxRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
   const textRef = useRef(text);
   textRef.current = text;
 
-  useLayoutEffect(() => {
+  const anchorElement = (): HTMLElement | null => {
     const anchor = editor.view.nodeDOM(pos);
-    if (!(anchor instanceof HTMLElement)) return;
-    anchor.scrollIntoView({ block: "nearest" });
-    const rect = anchor.getBoundingClientRect();
-    const width = boxRef.current?.getBoundingClientRect().width ?? 360;
-    setPosition({ left: Math.max(8, Math.min(rect.left - 12, window.innerWidth - width - 8)), top: rect.bottom + 6 });
-  }, [editor, pos]);
+    return anchor instanceof HTMLElement ? anchor : null;
+  };
+  useLayoutEffect(() => anchorElement()?.scrollIntoView({ block: "nearest" }), []);
+  const position = useAnchoredPopover(editor, () => anchorElement()?.getBoundingClientRect() ?? null, boxRef, 360, (rect) => ({
+    left: rect.left - 12,
+    top: rect.bottom + 6,
+  }));
 
   const finish = (): void => {
     onClose();

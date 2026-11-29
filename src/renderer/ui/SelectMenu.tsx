@@ -163,7 +163,7 @@ export function SelectMenu<T>({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") {
+                  if (event.key === "ArrowDown" || (event.key === "Tab" && !event.shiftKey)) {
                     event.preventDefault();
                     menuRef.current?.querySelector<HTMLElement>('[role="option"]')?.focus();
                     return;
@@ -181,11 +181,14 @@ export function SelectMenu<T>({
               role="listbox"
               aria-label={label}
               onKeyDown={(event) => {
-                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                // 위아래 화살표, 또는 Tab·Shift+Tab(끝에서 처음으로 돈다)
+                const step = event.key === "ArrowDown" || (event.key === "Tab" && !event.shiftKey) ? 1 : event.key === "ArrowUp" || event.key === "Tab" ? -1 : 0;
+                if (step === 0) return;
                 event.preventDefault();
                 const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
                 const index = items.indexOf(document.activeElement as HTMLElement);
-                items[Math.max(0, Math.min(items.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))]?.focus();
+                const next = event.key === "Tab" ? (index + step + items.length) % items.length : Math.max(0, Math.min(items.length - 1, index + step));
+                items[next]?.focus();
               }}
             >
               {shown.map((option) => (

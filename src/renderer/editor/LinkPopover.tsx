@@ -1,12 +1,13 @@
 import type { Editor } from "@tiptap/core";
 import { Globe } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
 import { linkHrefFromInput } from "./link-href.js";
 import { applyLink, currentLinkHref, removeLink } from "./link-editing.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { HighlightedTitle } from "./NoteLinkMenu.js";
 import { focusEditorNow } from "./focus-now.js";
+import { useAnchoredPopover } from "./anchored-popover.js";
 
 interface LinkPopoverProps {
   readonly editor: Editor;
@@ -29,14 +30,16 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
   const [query, setQuery] = useState(existing !== null && parseNoteLink(existing) === null ? existing : "");
   const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
-
-  useLayoutEffect(() => {
-    const { from } = editor.state.selection;
-    const coords = editor.view.coordsAtPos(from);
-    const width = boxRef.current?.getBoundingClientRect().width ?? 380;
-    setPosition({ left: Math.max(8, Math.min(coords.left, window.innerWidth - width - 8)), top: coords.bottom + 6 });
-  }, [editor]);
+  const position = useAnchoredPopover(
+    editor,
+    () => {
+      const coords = editor.view.coordsAtPos(editor.state.selection.from);
+      return new DOMRect(coords.left, coords.top, 0, coords.bottom - coords.top);
+    },
+    boxRef,
+    380,
+    (rect) => ({ left: rect.left, top: rect.bottom + 6 }),
+  );
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent): void => {

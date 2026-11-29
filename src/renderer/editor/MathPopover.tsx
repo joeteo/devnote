@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { renderMath } from "./math.js";
+import { useAnchoredPopover } from "./anchored-popover.js";
 
 interface MathPopoverProps {
   readonly editor: Editor;
@@ -18,17 +19,15 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
   latexRef.current = latex;
   const boxRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
-
-  useLayoutEffect(() => {
+  const anchorElement = (): HTMLElement | null => {
     const anchor = editor.view.nodeDOM(pos);
-    if (!(anchor instanceof HTMLElement)) return;
-    anchor.scrollIntoView({ block: "nearest" });
-    const rect = anchor.getBoundingClientRect();
-    const width = boxRef.current?.getBoundingClientRect().width ?? 420;
-    const left = block ? rect.left + (rect.width - width) / 2 : rect.left - 12;
-    setPosition({ left: Math.max(8, Math.min(left, window.innerWidth - width - 8)), top: rect.bottom + 6 });
-  }, [editor, pos, block]);
+    return anchor instanceof HTMLElement ? anchor : null;
+  };
+  useLayoutEffect(() => anchorElement()?.scrollIntoView({ block: "nearest" }), []);
+  const position = useAnchoredPopover(editor, () => anchorElement()?.getBoundingClientRect() ?? null, boxRef, 420, (rect, width) => ({
+    left: block ? rect.left + (rect.width - width) / 2 : rect.left - 12,
+    top: rect.bottom + 6,
+  }));
 
   useEffect(() => {
     if (previewRef.current !== null) renderMath(previewRef.current, latex, block);
