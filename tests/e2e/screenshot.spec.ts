@@ -35,5 +35,26 @@ test("편집기 화면", async ({ page }) => {
   await page.waitForTimeout(800);
   await page.locator(".code-block").hover();
   await page.screenshot({ path: process.env["SHOTS"] + "/code.png", clip: { x: 260, y: 30, width: 950, height: 700 } });
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("/콜아웃");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("설치 후 재부팅이 필요합니다. 재부팅 전에는 wsl -l -v 가 빈 목록을 돌려줍니다.");
+  for (const kind of ["주의", "경고", "팁"]) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(kind + " 콜아웃입니다.");
+    await page.locator(".callout").last().getByRole("button", { name: "콜아웃 종류" }).click();
+    await page.getByRole("option", { name: kind }).click();
+  }
+  await page.locator(".callout").first().getByRole("button", { name: "콜아웃 종류" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/callout.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/callout-dark.png" });
   expect(1).toBe(1);
 });

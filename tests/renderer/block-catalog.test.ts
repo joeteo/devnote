@@ -11,6 +11,7 @@ describe("블록 목록 거르기", () => {
   it("한국어 이름과 영어 낱말로 찾는다", () => {
     expect(ids("인용")).toEqual(["quote"]);
     expect(ids("HR")).toEqual(["divider"]);
+    expect(ids("경고")).toEqual(["callout"]);
   });
 
   it("맞는 것이 없으면 빈 목록", () => {

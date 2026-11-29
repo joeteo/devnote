@@ -10,7 +10,7 @@ test.describe("블록 삽입", () => {
 
     const menu = page.getByRole("listbox", { name: "블록 삽입" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("option")).toHaveCount(3);
+    await expect(menu.getByRole("option")).toHaveCount(4);
     await page.keyboard.type("구분");
     await expect(menu.getByRole("option")).toHaveCount(1);
     await page.keyboard.press("Enter");
@@ -112,5 +112,64 @@ test.describe("코드블록", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.type("x");
     await expect(editorBody(page).locator(".code-block code")).toHaveText("    x");
+  });
+});
+
+test.describe("콜아웃", () => {
+  test("/ 메뉴로 넣고, 아이콘으로 종류를 바꾸고, data-callout 으로 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '콜아웃');");
+    await openNote(page, "콜아웃");
+    await editorBody(page).click();
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("재부팅이 필요합니다");
+
+    const callout = editorBody(page).locator(".callout");
+    await expect(callout).toHaveAttribute("data-callout", "info");
+    await expect.poll(() => readText(noteFile(vault, "콜아웃.html")), { timeout: 6000 }).toContain(
+      '<div data-callout="info">\n    <p>재부팅이 필요합니다</p>\n  </div>',
+    );
+
+    await callout.getByRole("button", { name: "콜아웃 종류" }).click();
+    await page.getByRole("option", { name: "경고" }).click();
+    await expect(callout).toHaveAttribute("data-callout", "danger");
+    await expect.poll(() => readText(noteFile(vault, "콜아웃.html")), { timeout: 6000 }).toContain('data-callout="danger"');
+  });
+
+  test("마지막 빈 줄에서 Enter 로 빠져나가고, 첫 줄 맨 앞 Backspace 로 풀린다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '풀기');");
+    await openNote(page, "풀기");
+    await editorBody(page).click();
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("첫 줄");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("둘째 줄");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("밖");
+
+    const callout = editorBody(page).locator(".callout");
+    await expect(callout.locator("p")).toHaveCount(2);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText("밖");
+
+    await callout.locator("p").first().click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Backspace");
+    await expect(editorBody(page).locator(".callout")).toHaveCount(0);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText(["첫 줄", "둘째 줄", "밖"]);
+  });
+
+  test("종류 메뉴의 콜아웃 풀기", async ({ page }) => {
+    await seed(page, "await v.createNote('', '메뉴 풀기');");
+    await openNote(page, "메뉴 풀기");
+    await editorBody(page).click();
+    await page.keyboard.type("/콜아웃");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("남는 글");
+    await editorBody(page).getByRole("button", { name: "콜아웃 종류" }).click();
+    await page.getByRole("button", { name: "콜아웃 풀기" }).click();
+    await expect(editorBody(page).locator(".callout")).toHaveCount(0);
+    await expect(editorBody(page).locator(":scope > p")).toHaveText("남는 글");
   });
 });

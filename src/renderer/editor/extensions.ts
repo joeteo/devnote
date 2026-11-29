@@ -8,6 +8,8 @@ import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import { Callout } from "./callout.js";
+import { CalloutView } from "./CalloutView.js";
 import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
 import { PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
@@ -263,6 +265,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       ? StoredCodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeBlockView) })
       : StoredCodeBlock
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: PLAIN_TEXT }),
+    options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     ...(options.interactive === true ? [SlashCommand, CodeHighlight] : []),
   ];
 }
