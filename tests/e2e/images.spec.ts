@@ -126,11 +126,20 @@ test.describe("이미지", () => {
   test("/ 메뉴의 이미지로 파일을 고르면 그 자리에 들어간다", async ({ page }) => {
     await seed(page, "await v.createNote('', '파일');");
     await openNote(page, "파일");
+    // 진짜 파일 창을 열지 않고 고른 파일을 바로 넘긴다. Playwright 의 filechooser 가로채기는 가끔 늦어
+    // 실제 Windows 파일 창이 화면에 떴다(12번에 3번)
+    await page.evaluate((bytes) => {
+      HTMLInputElement.prototype.click = function (this: HTMLInputElement) {
+        if (this.type !== "file") return;
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([new Uint8Array(bytes)], "dot.png", { type: "image/png" }));
+        this.files = transfer.files;
+        this.dispatchEvent(new Event("change"));
+      };
+    }, [...PIXEL_PNG]);
     await editorBody(page).click();
     await page.keyboard.type("/이미지");
-    const chooser = page.waitForEvent("filechooser");
     await page.keyboard.press("Enter");
-    await (await chooser).setFiles({ name: "dot.png", mimeType: "image/png", buffer: PIXEL_PNG });
     await expect(editorBody(page).locator("figure[data-img] img")).toHaveAttribute("width", "1");
   });
 });
