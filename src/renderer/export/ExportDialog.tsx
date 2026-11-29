@@ -14,7 +14,7 @@ import "./export.css";
 
 const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string }[] = [
   { format: "html", name: "HTML", description: "파일 하나에 글꼴·이미지·수식을 모두 담습니다. 받는 사람이 더블클릭으로 봅니다." },
-  { format: "pdf", name: "PDF", description: "A4 인쇄용입니다. 첫 장에 목차가 들어갑니다." },
+  { format: "pdf", name: "PDF", description: "A4 인쇄용입니다. 노트가 여럿이면 첫 장에 목차가 들어갑니다." },
   { format: "markdown", name: "마크다운", description: "깃허브·슬랙에 옮길 때 씁니다. 일부 서식은 빠집니다." },
 ];
 

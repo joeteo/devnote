@@ -37,7 +37,7 @@ export interface BuiltDocument {
   readonly html: string;
   readonly brokenLinks: number;
   readonly missingImages: number;
-  /** 목차 항목의 id. PDF 쪽 번호를 찾을 때 쓴다 */
+  /** 인쇄 목차 장 항목의 id. PDF 쪽 번호를 찾을 때 쓴다. 목차 장이 없으면 비었다 */
   readonly tocTargets: readonly string[];
 }
 
@@ -143,11 +143,13 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
   }
 
   const notes = rendered.filter((note): note is RenderedNote => note !== null);
-  const hasToc = toc.some((line) => line.target !== null);
+  // 화면 목차는 노트가 여럿이거나 제목이 둘 이상일 때. 인쇄 목차 장은 노트가 여럿일 때만(노트 하나는 PDF 책갈피로 충분하다)
+  const hasToc = bundle || toc.filter((line) => line.target !== null).length >= 2;
+  const hasPrintToc = bundle;
   const body = [
     hasToc ? tocHtml(toc) : "",
     `<main class="export-main">`,
-    hasToc ? printTocHtml(request.title, toc) : "",
+    hasPrintToc ? printTocHtml(request.title, toc) : "",
     articles.join("\n"),
     "</main>",
   ].join("\n");
@@ -183,6 +185,6 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
     html,
     brokenLinks: notes.reduce((total, note) => total + note.brokenLinks, 0),
     missingImages: new Set(notes.flatMap((note) => note.missingImages)).size,
-    tocTargets: toc.flatMap((line) => (line.target === null ? [] : [line.target])),
+    tocTargets: hasPrintToc ? toc.flatMap((line) => (line.target === null ? [] : [line.target])) : [],
   };
 }
