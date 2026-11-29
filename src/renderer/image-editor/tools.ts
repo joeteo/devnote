@@ -24,6 +24,8 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   null,
   { id: "mosaic", name: "모자이크", key: "M" },
   { id: "blur", name: "블러", key: "B" },
+  null,
+  { id: "crop", name: "자르기", key: "C" },
 ];
 
 export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null);

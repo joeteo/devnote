@@ -41,6 +41,8 @@ interface ToolPanelProps {
   readonly scene: Scene;
   readonly hasSelection: boolean;
   readonly onChange: (patch: Partial<ToolSettings>) => void;
+  /** 자르는 중일 때 */
+  readonly crop: { readonly onReset: () => void; readonly onApply: () => void; readonly onCancel: () => void } | null;
 }
 
 const COLOR_LABEL: Partial<Record<ToolId, string>> = { highlight: "색", text: "글자 색", counter: "채움 색" };
@@ -48,10 +50,10 @@ const COLOR_LABEL: Partial<Record<ToolId, string>> = { highlight: "색", text: "
 const LEVEL_LABEL = { width: "굵기", textSize: "크기", counterSize: "크기", block: "블록 크기", radius: "흐림 정도" } as const;
 
 /** 오른쪽 도구 설정. 색은 한 팔레트, 굵기는 미리보기와 5단계 막대로 정한다. */
-export function ToolPanel({ tool, settings, scene, hasSelection, onChange }: ToolPanelProps) {
+export function ToolPanel({ tool, settings, scene, hasSelection, onChange, crop }: ToolPanelProps) {
   const info = TOOLS.find((candidate) => candidate.id === tool);
   const levelKind = levelKindOf(tool);
-  const usesColor = tool !== "mosaic" && tool !== "blur" && tool !== "select";
+  const usesColor = tool !== "mosaic" && tool !== "blur" && tool !== "select" && tool !== "crop";
   const usesFill = tool === "rect" || tool === "ellipse";
 
   return (
@@ -60,6 +62,23 @@ export function ToolPanel({ tool, settings, scene, hasSelection, onChange }: Too
         <h2>{info?.name}</h2>
         {info !== undefined && <kbd>{info.key}</kbd>}
       </div>
+
+      {crop !== null && (
+        <section>
+          <p className="image-panel-hint">가장자리를 끌어 범위를 정합니다. 원본은 그대로 남아 나중에 다시 넓힐 수 있습니다.</p>
+          <div className="image-panel-actions">
+            <button type="button" className="primary" onClick={crop.onApply}>
+              자르기 <kbd>Enter</kbd>
+            </button>
+            <button type="button" onClick={crop.onCancel}>
+              취소 <kbd>Esc</kbd>
+            </button>
+          </div>
+          <button type="button" className="image-panel-link" onClick={crop.onReset}>
+            원래 크기로
+          </button>
+        </section>
+      )}
 
       {tool === "select" && !hasSelection && <p className="image-panel-hint">표시를 눌러 고르면 여기서 색과 굵기를 바꿀 수 있습니다.</p>}
 

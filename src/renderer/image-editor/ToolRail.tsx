@@ -1,4 +1,4 @@
-import { Ban, Circle, Droplets, Grid3x3, Highlighter, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { Ban, Circle, Droplets, Grid3x3, Highlighter, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, Crop, type LucideIcon } from "lucide-react";
 import { TOOL_RAIL, type ToolId } from "./tools.js";
 
 const ICONS: Partial<Record<ToolId, LucideIcon>> = {
@@ -10,6 +10,7 @@ const ICONS: Partial<Record<ToolId, LucideIcon>> = {
   pen: PenLine,
   highlight: Highlighter,
   text: Type,
+  crop: Crop,
   mosaic: Grid3x3,
   blur: Droplets,
 };

@@ -154,6 +154,45 @@ test.describe("이미지 편집", () => {
       .toEqual([1, 2, 3]);
   });
 
+  test("자르기: 범위를 줄이면 합성 결과가 잘리고, 다시 넓히면 숨었던 표시가 그대로 돌아온다", async ({ page, vault }) => {
+    await pastedNote(page, "자르기");
+    await editorBody(page).locator("figure img").dblclick();
+    await dragOnCanvas(page, [0.8, 0.2], [0.95, 0.5]); // 오른쪽 끝의 사각형
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("c");
+    const east = page.locator('.image-crop-handle[data-edge="e"]');
+    const handle = await east.boundingBox();
+    const frame = await page.locator(".image-overlay").boundingBox();
+    if (handle === null || frame === null) throw new Error("손잡이가 없다");
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(frame.x + frame.width * 0.5, handle.y + handle.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "이미지 편집" })).toHaveCount(0);
+
+    const [folder = ""] = await imageFolders(vault);
+    const sceneOf = async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8"));
+    await expect.poll(async () => (await sceneOf()).crop?.w).toBeLessThan(260);
+    const pngWidth = async () => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(16);
+    await expect.poll(pngWidth).toBe((await sceneOf()).crop.w);
+    // 원본은 그대로다
+    expect((await readFile(join(vault, "assets", folder, "original.png"))).readUInt32BE(16)).toBe(400);
+
+    // 다시 열어 원래 크기로 넓힌다
+    await editorBody(page).locator("figure img").dblclick();
+    await page.locator(".image-overlay").waitFor();
+    await page.keyboard.press("c");
+    await page.getByRole("button", { name: "원래 크기로" }).click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await sceneOf()).crop).toBeNull();
+    expect((await sceneOf()).shapes).toHaveLength(1);
+    await expect.poll(pngWidth).toBe(400);
+  });
+
   test("이미지에 마우스를 올려 편집 버튼으로도 연다", async ({ page }) => {
     await pastedNote(page, "버튼");
     await editorBody(page).locator("figure img").hover();

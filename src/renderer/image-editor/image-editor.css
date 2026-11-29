@@ -224,6 +224,69 @@
   color: rgba(255, 255, 255, 0.55);
 }
 
+.image-panel-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.image-panel-actions button {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 4px;
+  background: var(--image-control);
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.image-panel-actions button.primary {
+  border-color: #2b5fd9;
+  background: #2b5fd9;
+  color: #ffffff;
+}
+
+.image-panel-actions button.primary kbd {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.image-panel-link {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--image-soft);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* 자르기 */
+.image-crop-shade {
+  fill: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.image-crop-frame {
+  fill: transparent;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  cursor: move;
+}
+
+.image-crop-handle {
+  fill: #ffffff;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1;
+}
+
 /* 도구 설정 */
 .image-tool-panel {
   flex: 0 0 260px;

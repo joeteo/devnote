@@ -1,6 +1,6 @@
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PALETTE_ROWS, type Scene, type Shape } from "@shared/scene/index.js";
+import { PALETTE_ROWS, type Scene, type SceneRect, type Shape } from "@shared/scene/index.js";
 import { assetUrl } from "@shared/ipc/contract.js";
 import { commit, redo, startHistory, undo, type SceneHistory } from "./history.js";
 import { drawScene } from "./render-scene.js";
@@ -53,6 +53,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [selected, setSelected] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
+  /** 자르는 중에 정하고 있는 범위. 자르기 도구일 때만 있다. */
+  const [cropDraft, setCropDraft] = useState<SceneRect | null>(null);
+  /** 자르기를 끝내면 돌아갈 도구 */
+  const toolBeforeCrop = useRef<ToolId>("rect");
   const rootRef = useRef<HTMLDivElement>(null);
   const scene = history.present;
 
@@ -121,14 +125,34 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
 
   const chooseTool = (next: ToolId): void => {
     setTextEdit(null);
-    setTool(next);
     setSelected(null);
+    if (next === "crop") {
+      if (tool !== "crop") toolBeforeCrop.current = tool;
+      setCropDraft(scene.crop ?? { x: 0, y: 0, w: scene.base.w, h: scene.base.h });
+    } else {
+      setCropDraft(null);
+    }
+    setTool(next);
+  };
+
+  /** 자르기를 확정한다. 전체 범위면 자르기를 없앤다. 원본과 표시 좌표는 그대로다. */
+  const finishCrop = (apply: boolean): void => {
+    if (apply && cropDraft !== null) {
+      const full = cropDraft.x === 0 && cropDraft.y === 0 && cropDraft.w === scene.base.w && cropDraft.h === scene.base.h;
+      const crop = full ? null : cropDraft;
+      const same = JSON.stringify(crop) === JSON.stringify(scene.crop);
+      if (!same) setHistory((current) => commit(current, { ...current.present, crop }));
+    }
+    setCropDraft(null);
+    setTool(toolBeforeCrop.current);
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const control = event.ctrlKey || event.metaKey;
     const key = event.key;
-    if (control && key.toLowerCase() === "z") {
+    if (cropDraft !== null && (key === "Enter" || key === "Escape")) {
+      finishCrop(key === "Enter");
+    } else if (control && key.toLowerCase() === "z") {
       setHistory((current) => (event.shiftKey ? redo(current) : undo(current)));
       setSelected(null);
     } else if (control && key.toLowerCase() === "y") {
@@ -213,13 +237,17 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               if (edit === null) rootRef.current?.focus();
             }}
             onTextCommit={commitText}
+            cropDraft={cropDraft}
+            onCropChange={setCropDraft}
             onCommit={(next, select) => {
               setHistory((current) => commit(current, next));
               setSelected(select);
             }}
           />
         )}
-        <ToolPanel tool={panelTool} settings={panelSettings} scene={scene} hasSelection={selectedShape !== undefined} onChange={changeSettings} />
+        <ToolPanel
+          crop={cropDraft === null ? null : { onReset: () => setCropDraft({ x: 0, y: 0, w: scene.base.w, h: scene.base.h }), onApply: () => finishCrop(true), onCancel: () => finishCrop(false) }}
+          tool={panelTool} settings={panelSettings} scene={scene} hasSelection={selectedShape !== undefined} onChange={changeSettings} />
       </div>
     </div>
   );
