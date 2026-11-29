@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { splitCategoryPath } from "@shared/vault-model/index.js";
+import { NOTES_FOLDER, splitCategoryPath } from "@shared/vault-model/index.js";
 
 export const NOTE_EXTENSION = ".html";
 export const CATEGORY_META_FILE = "_category.json";
@@ -18,7 +18,7 @@ export interface VaultLayout {
 export function layoutOf(root: string): VaultLayout {
   return {
     root,
-    notes: join(root, "notes"),
+    notes: join(root, NOTES_FOLDER),
     assets: join(root, "assets"),
     trash: join(root, ".trash"),
     index: join(root, ".index"),

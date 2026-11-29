@@ -71,6 +71,11 @@ export type SaveReply =
   | { readonly ok: true; readonly note: NoteSummary }
   | { readonly ok: false; readonly violations: readonly Violation[] };
 
+/** 본문 저장의 답. 성공하면 실제로 쓴 정규화 결과를 함께 준다. 바깥 변경과 자기 쓰기를 가리는 데 쓴다. */
+export type SaveNoteReply =
+  | { readonly ok: true; readonly note: NoteSummary; readonly html: string }
+  | { readonly ok: false; readonly violations: readonly Violation[] };
+
 export interface CreateNoteReply {
   readonly result: SaveReply;
   readonly pathReport: PathLengthReport;
@@ -127,7 +132,7 @@ export interface DevNoteApi {
       fileName: string,
       html: string,
       author?: ChangeAuthor,
-    ): Promise<SaveReply>;
+    ): Promise<SaveNoteReply>;
     createNote(
       categoryPath: string,
       title: string,

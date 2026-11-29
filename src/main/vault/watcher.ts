@@ -26,7 +26,11 @@ export interface VaultWatcher {
 }
 
 const DEFAULT_BATCH_DELAY_MS = 150;
-const DEFAULT_SUPPRESS_WINDOW_MS = 1200;
+/**
+ * 앱이 스스로 쓴 파일의 이벤트를 무시하는 시간. fs.watch 는 쓰기 직후 바로 알리므로 짧게 둔다.
+ * 길면 그 사이 들어온 진짜 외부 변경까지 묻힌다. 열린 노트는 편집기가 내용으로 한 번 더 가린다.
+ */
+const DEFAULT_SUPPRESS_WINDOW_MS = 300;
 
 /** 감시하지 않는 폴더. 전부 파생물이거나 앱이 직접 만드는 것이다. */
 function isIgnored(absolutePath: string, layout: VaultLayout): boolean {

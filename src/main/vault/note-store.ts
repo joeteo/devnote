@@ -28,7 +28,7 @@ export interface NoteRecord {
 }
 
 export type SaveOutcome =
-  | { readonly ok: true; readonly record: NoteRecord }
+  | { readonly ok: true; readonly record: NoteRecord; readonly html: string }
   | { readonly ok: false; readonly violations: readonly Violation[] };
 
 export async function readNoteHtml(
@@ -86,6 +86,7 @@ export async function saveNoteHtml(
 
   return {
     ok: true,
+    html: normalized.html,
     record: {
       id: meta.id as NoteId,
       title: meta.title,

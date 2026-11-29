@@ -54,3 +54,11 @@ export function isContainedPath(path: string): boolean {
   if (0 === segments.length) return true;
   return segments.every((segment) => ".." !== segment && "." !== segment);
 }
+
+/** Vault 안에서 노트를 담는 폴더. */
+export const NOTES_FOLDER = "notes";
+
+/** Vault 루트 기준 노트 경로. 외부 변경 알림의 path 와 같은 형식이다. */
+export function noteVaultPath(categoryPath: string, fileName: string): string {
+  return [NOTES_FOLDER, ...splitCategoryPath(categoryPath), fileName].join("/");
+}

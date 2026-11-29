@@ -9,6 +9,7 @@ import {
   type MoveCategoryReply,
   type MoveNoteReply,
   type NoteSummary,
+  type SaveNoteReply,
   type SaveReply,
   type TreeCategoryNode,
   type TreeNode,
@@ -93,10 +94,10 @@ export function registerVaultBridge(
       fileName: string,
       html: string,
       author: ChangeAuthor = "user",
-    ): Promise<SaveReply> => {
+    ): Promise<SaveNoteReply> => {
       const outcome = await vault.saveNote(categoryPath, fileName, html, author);
       return outcome.ok
-        ? { ok: true, note: toNoteSummary(outcome.record) }
+        ? { ok: true, note: toNoteSummary(outcome.record), html: outcome.html }
         : { ok: false, violations: outcome.violations };
     },
   );

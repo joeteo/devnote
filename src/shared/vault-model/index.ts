@@ -9,7 +9,9 @@ export {
 export {
   isContainedPath,
   joinCategoryPath,
+  noteVaultPath,
   splitCategoryPath,
+  NOTES_FOLDER,
   toSafeCategoryPath,
   toSafeSegment,
 } from "./paths.js";

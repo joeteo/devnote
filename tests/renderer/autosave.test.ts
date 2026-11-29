@@ -110,4 +110,50 @@ describe("자동 저장", () => {
     await Promise.all([first, second]);
     expect(scheduler.hasPendingChanges).toBe(false);
   });
+
+  it("멈춘 동안에는 flush 해도 저장하지 않고, 풀면 쌓인 변경을 저장한다", async () => {
+    const { clock, saves, scheduler } = setup();
+    scheduler.markDirty();
+    scheduler.suspend();
+    await scheduler.flush();
+    await clock.advance(5000);
+    expect(saves).toEqual([]);
+    expect(scheduler.hasPendingChanges).toBe(true);
+
+    scheduler.resume();
+    await clock.advance(2000);
+    expect(saves).toEqual([7000]);
+  });
+
+  it("멈춘 동안 저장 함수가 변경을 다시 표시해도 flush 가 돌지 않는다", async () => {
+    const { saves, scheduler } = setup();
+    scheduler.markDirty();
+    scheduler.suspend();
+    scheduler.markDirty();
+    await scheduler.flush();
+    expect(saves).toEqual([]);
+  });
+
+  it("겹쳐 멈추면 모두 풀어야 저장한다", async () => {
+    const { clock, saves, scheduler } = setup();
+    scheduler.suspend();
+    scheduler.suspend();
+    scheduler.markDirty();
+    scheduler.resume();
+    await clock.advance(3000);
+    expect(saves).toEqual([]);
+    scheduler.resume();
+    await clock.advance(2000);
+    expect(saves).toEqual([5000]);
+  });
+
+  it("버리면 쌓인 변경을 저장하지 않는다", async () => {
+    const { clock, saves, scheduler } = setup();
+    scheduler.markDirty();
+    scheduler.discard();
+    await clock.advance(20000);
+    await scheduler.flush();
+    expect(saves).toEqual([]);
+    expect(scheduler.hasPendingChanges).toBe(false);
+  });
 });
