@@ -149,6 +149,17 @@
   margin: 0 0 0 4px;
 }
 
+.search-folder-note {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
 .search-count {
   flex: 0 0 auto;
   margin-left: auto;

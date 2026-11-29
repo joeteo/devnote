@@ -28,7 +28,9 @@ test.describe("폴더 노트", () => {
     await seed(page, "await v.createCategory('', '하드웨어'); await v.createNote('하드웨어', 'I2C'); await v.createCategory('하드웨어', '보드'); await v.createFolderNote('하드웨어');");
     await treeRow(page, "하드웨어").locator(".tree-label").click();
     const contents = page.getByRole("region", { name: "이 폴더 안" });
-    await expect(contents.getByRole("heading")).toHaveText("이 폴더 안 2");
+    await expect(contents.getByRole("heading")).toHaveText("이 폴더 안 폴더 1 · 노트 1");
+    // 위치 표시는 부모까지만(맨 위 폴더라 없다). 같은 이름이 두 줄 보이지 않는다
+    await expect(page.locator(".breadcrumb")).toHaveCount(0);
     await expect(contents.getByRole("button")).toHaveText([/보드/, /I2C/]);
     await expect(contents.locator(".folder-entry-count")).toHaveAttribute("title", "노트 0개 (하위 폴더 포함)");
     const title = page.getByRole("textbox", { name: "노트 제목" });
@@ -46,5 +48,14 @@ test.describe("폴더 노트", () => {
     await page.getByRole("menuitem", { name: "폴더 노트 지우기" }).click();
     await expect(treeRow(page, "임시").locator(".tree-folder-note")).toHaveCount(0);
     await expect(statusBar(page)).toContainText("폴더 노트를 휴지통으로 옮겼습니다");
+  });
+
+  test("검색 결과에서 폴더 노트는 '폴더 노트' 로 밝히고 경로는 부모까지만", async ({ page }) => {
+    await seed(page, "const p = await v.createCategory('', '제품'); const f = await v.createCategory(p.path, '하드웨어'); await v.createFolderNote(f.path);");
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("하드웨어");
+    const hit = page.locator(".search-results .search-hit").first();
+    await expect(hit.locator(".search-folder-note")).toHaveText("폴더 노트");
+    await expect(hit.locator(".search-hit-path")).toHaveText("제품");
   });
 });

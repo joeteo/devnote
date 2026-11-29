@@ -15,6 +15,9 @@ export function FolderContents({ noteId }: { readonly noteId: string }) {
   const folder = note === null ? null : folderOfIntro(index, note);
   if (folder === null) return null;
   const children = folder.children.filter((child) => !(child.kind === "note" && child.id === folder.introNoteId));
+  // 바로 아래만 센다(목록에 보이는 그대로). 폴더와 노트를 나눠 보인다
+  const folders = children.filter((child) => child.kind === "category").length;
+  const notes = children.length - folders;
 
   const open = (child: TreeNode): void => {
     if (child.kind === "note") {
@@ -36,7 +39,7 @@ export function FolderContents({ noteId }: { readonly noteId: string }) {
     <section className="folder-contents" aria-label="이 폴더 안">
       <div className="folder-contents-inner">
         <h2 className="folder-contents-title">
-          이 폴더 안 <span>{children.length}</span>
+          이 폴더 안 <span>{[folders > 0 ? `폴더 ${folders}` : "", notes > 0 ? `노트 ${notes}` : ""].filter((part) => part !== "").join(" · ")}</span>
         </h2>
         {children.length === 0 ? (
           <p className="folder-contents-empty">아직 아무것도 없습니다.</p>

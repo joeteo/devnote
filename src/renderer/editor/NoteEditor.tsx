@@ -118,7 +118,11 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
-  const trail = useMemo(() => categoryTrail(index, note.categoryPath), [index, note.categoryPath]);
+  // 폴더 노트는 제목이 곧 그 폴더 이름이라 위치 표시는 부모 폴더까지만 보인다(같은 이름이 두 줄 보이지 않게)
+  const trail = useMemo(() => {
+    const full = categoryTrail(index, note.categoryPath);
+    return folderOfIntro(index, note) === null ? full : full.slice(0, -1);
+  }, [index, note]);
 
   const [linkEditing, setLinkEditing] = useState(false);
   const [noteLinks] = useState(() => createNoteLinkServices(() => setLinkEditing(true)));

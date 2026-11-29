@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import type { SearchField, SearchFieldFilter, SearchHit, SearchLine, SearchSnippet } from "@shared/search.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
-import { categoryTrail, findNoteById, noteKey } from "../tree/tree-model.js";
+import { categoryTrail, findNoteById, folderOfIntro, noteKey } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { useSearchStore } from "./search-store.js";
 import "./search.css";
@@ -71,6 +71,13 @@ function currentCategory(): { readonly path: string; readonly title: string } | 
 function needlesOf(query: string): readonly string[] {
   const terms = termsOf(query);
   return terms.length > 1 ? [terms.join(" "), ...terms] : terms;
+}
+
+/** 이 결과가 폴더 노트인가(트리에서 그 폴더의 폴더 노트로 지정되어 있다) */
+function isFolderNote(hit: SearchHit): boolean {
+  const index = useTreeStore.getState().index;
+  const node = index.get(noteKey(hit.categoryPath, hit.fileName));
+  return node?.kind === "note" && folderOfIntro(index, node) !== null;
 }
 
 /** 결과를 연다. line 을 주면 노트에서 그 줄로 간다(없으면 첫 결과). occurrence 는 같은 내용 줄 중 몇 번째인가 */
@@ -279,6 +286,9 @@ export function SearchPanel() {
             const key = keyOfHit(hit);
             const open = !collapsed.has(key);
             const count = hit.lines.length + hit.moreLines;
+            // 폴더 노트는 제목이 곧 그 폴더 이름이다. 경로는 부모까지만 보이고 "폴더 노트" 라고 밝힌다
+            const folderNote = isFolderNote(hit);
+            const path = folderNote ? hit.categoryTitles.split(" / ").slice(0, -1).join(" / ") : hit.categoryTitles;
             const option = (row: ResultRow, content: ReactNode, className: string) => {
               const position = rows.indexOf(row);
               return (
@@ -319,7 +329,8 @@ export function SearchPanel() {
                       {count === 0 ? null : open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
                     </button>
                     <span className="search-hit-title">{marked(hit.title, terms)}</span>
-                    {hit.categoryTitles !== "" && <span className="search-hit-path">{hit.categoryTitles}</span>}
+                    {folderNote && <span className="search-folder-note">폴더 노트</span>}
+                    {path !== "" && <span className="search-hit-path">{path}</span>}
                     {count > 0 && <span className="search-count">{count}</span>}
                   </>,
                   "search-hit-head",
