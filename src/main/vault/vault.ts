@@ -148,6 +148,12 @@ export async function openVault(
     history.record(summary, author, paths);
   }
 
+  /** 앱이 쓴 파일 내용을 워처에 알리고 git 에 기록할 경로로 돌려준다. */
+  function remember(absolutePath: string, content: string): string {
+    watcher?.rememberWrite(absolutePath, content);
+    return vaultPathOf(layout, absolutePath);
+  }
+
   /** 폴더 아래 전부를 워처에 알리고, git 에 기록할 파일 경로를 돌려준다. */
   async function claimTree(directory: string): Promise<readonly string[]> {
     const { files, directories } = await entriesUnder(directory);
@@ -164,26 +170,29 @@ export async function openVault(
     noteRecord: (categoryPath, fileName) => readNoteRecord(layout, categoryPath, fileName),
 
     async saveNote(categoryPath, fileName, html, author = "user") {
-      const path = claim(noteFile(layout, categoryPath, fileName));
+      const file = noteFile(layout, categoryPath, fileName);
       const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now());
-      if (outcome.ok) record(outcome.record.title, author, [path]);
+      if (outcome.ok) record(outcome.record.title, author, [remember(file, outcome.html)]);
       return outcome;
     },
 
     async createNote(categoryPath, title, author = "user") {
       const result = await createNoteFile(layout, categoryPath, title, now());
       if (result.outcome.ok) {
-        const path = claim(noteFile(layout, categoryPath, result.outcome.record.fileName));
-        record(title, author, [path, claim(categoryDirectory(layout, categoryPath))]);
+        const file = noteFile(layout, categoryPath, result.outcome.record.fileName);
+        record(title, author, [remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath))]);
       }
       return result;
     },
 
     async renameNote(categoryPath, fileName, title, author = "user") {
-      const before = claim(noteFile(layout, categoryPath, fileName));
+      const previous = noteFile(layout, categoryPath, fileName);
       const outcome = await renameNoteFile(layout, categoryPath, fileName, title, now());
       if (outcome.ok) {
-        const after = claim(noteFile(layout, categoryPath, outcome.record.fileName));
+        const after = remember(noteFile(layout, categoryPath, outcome.record.fileName), outcome.html);
+        const before = vaultPathOf(layout, previous);
+        // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
+        if (before !== after) claim(previous);
         record(title, author, before === after ? [after] : [before, after]);
       }
       return outcome;
@@ -214,6 +223,8 @@ export async function openVault(
     },
 
     async moveCategory(categoryPath, toParentPath, author = "user") {
+      // 대기 중인 자동 커밋이 폴더 안 파일을 읽는 중이면 Windows 가 폴더 이동을 막는다. 먼저 끝낸다.
+      await history.flush();
       const before = await claimTree(categoryDirectory(layout, categoryPath));
       const { title } = await readCategoryMeta(layout, categoryPath);
       const moved = await moveCategoryFolder(layout, categoryPath, toParentPath);
@@ -224,6 +235,7 @@ export async function openVault(
     },
 
     async trashCategory(categoryPath, author = "user") {
+      await history.flush();
       const before = await claimTree(categoryDirectory(layout, categoryPath));
       const { title } = await readCategoryMeta(layout, categoryPath);
       const trashed = await trashCategoryFolder(layout, categoryPath, now());

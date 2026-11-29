@@ -272,6 +272,36 @@ describe("워처를 켠 Vault", () => {
     }
   }, 10000);
 
+  it("자기 저장은 알리지 않고, 저장 직후의 외부 변경은 알린다", async () => {
+    const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
+      now: () => NOW,
+      watch: true,
+    });
+
+    try {
+      const { outcome } = await watched.createNote("", "감시");
+      if (!outcome.ok) throw new Error("생성 실패");
+      const file = join(watched.layout.notes, outcome.record.fileName);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+
+      const seen: string[] = [];
+      watched.onExternalChange((batch) => seen.push(...batch.map((change) => change.path)));
+
+      const html = await readFile(file, "utf8");
+      await watched.saveNote("", outcome.record.fileName, html.replace("</article>", "<p>앱이 씀</p></article>"));
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(seen).toEqual([]);
+
+      await watched.saveNote("", outcome.record.fileName, html.replace("</article>", "<p>앱이 또 씀</p></article>"));
+      await writeFile(file, html.replace("</article>", "<p>밖에서 씀</p></article>"), "utf8");
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(seen).toContain(`notes/${outcome.record.fileName}`);
+    } finally {
+      await watched.close();
+      await rm(watched.layout.root, { recursive: true, force: true });
+    }
+  }, 10000);
+
   it("감시 중에도 하위 폴더가 있는 카테고리를 옮기고 지운다", async () => {
     const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
       now: () => NOW,

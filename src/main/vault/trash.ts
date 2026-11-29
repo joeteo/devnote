@@ -1,5 +1,6 @@
-import { mkdir, readdir, rename } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { renameWithRetry } from "./fs-retry.js";
 import type { VaultLayout } from "./layout.js";
 import { toLongPath } from "./path-guard.js";
 
@@ -29,6 +30,6 @@ export async function moveToTrash(
   }
 
   const target = join(directory, candidate);
-  await rename(toLongPath(absolutePath), toLongPath(target));
+  await renameWithRetry(absolutePath, target);
   return target;
 }

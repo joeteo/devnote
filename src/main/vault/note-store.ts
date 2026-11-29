@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import {
   createEmptyDocument,
   normalizeDocument,
@@ -16,6 +16,7 @@ import {
   type VaultLayout,
 } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
+import { renameWithRetry } from "./fs-retry.js";
 import { moveToTrash } from "./trash.js";
 
 export interface NoteRecord {
@@ -192,7 +193,7 @@ export async function moveNote(
   );
   const targetFile = noteFile(layout, toCategoryPath, target);
   await mkdir(toLongPath(categoryDirectory(layout, toCategoryPath)), { recursive: true });
-  await rename(toLongPath(noteFile(layout, fromCategoryPath, fileName)), toLongPath(targetFile));
+  await renameWithRetry(noteFile(layout, fromCategoryPath, fileName), targetFile);
   return {
     record: await readNoteRecord(layout, toCategoryPath, target),
     fileName: target,

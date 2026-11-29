@@ -1,8 +1,9 @@
-import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { joinCategoryPath, splitCategoryPath, toSafeSegment } from "@shared/vault-model/index.js";
 import { CATEGORY_META_FILE, categoryDirectory, categoryMetaFile, isNoteFileName, type VaultLayout } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
+import { renameWithRetry } from "./fs-retry.js";
 import { moveToTrash } from "./trash.js";
 
 /**
@@ -197,7 +198,7 @@ export async function moveCategory(
 
   const target = categoryDirectory(layout, path);
   await mkdir(toLongPath(categoryDirectory(layout, toParentPath)), { recursive: true });
-  await rename(toLongPath(source), toLongPath(target));
+  await renameWithRetry(source, target);
 
   const { files } = await entriesUnder(target);
   return { path, pathReport: longestPathReport(target, files) };

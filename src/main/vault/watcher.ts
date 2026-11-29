@@ -1,4 +1,4 @@
-import { existsSync, statSync, watch, type FSWatcher } from "node:fs";
+import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { VaultLayout } from "./layout.js";
 
@@ -20,8 +20,13 @@ export interface VaultWatcherOptions {
 export interface VaultWatcher {
   /** 감시가 시작되면 풀린다. 이 전에 생긴 변경은 감지되지 않는다. */
   readonly ready: Promise<void>;
-  /** 앱이 곧 쓸 파일을 알린다. 그 쓰기로 생긴 이벤트는 무시된다. */
+  /** 앱이 곧 쓸 파일·폴더를 알린다. 잠깐 동안 그 경로의 이벤트를 무시한다. 옮기기·지우기에 쓴다. */
   suppress(absolutePath: string): void;
+  /**
+   * 앱이 파일에 쓴 내용을 알린다. 그 파일의 이벤트는 지금 내용이 이것과 같을 때만 무시한다.
+   * 시간으로 가리지 않으므로 저장 직후 들어온 진짜 외부 변경도 놓치지 않는다.
+   */
+  rememberWrite(absolutePath: string, content: string): void;
   close(): Promise<void>;
 }
 
@@ -69,15 +74,30 @@ export function watchVault(
 
   const suppressedUntil = new Map<string, number>();
   const pending = new Map<string, VaultChangeKind>();
+  /** Vault 상대 경로 → 앱이 마지막으로 쓴 내용. */
+  const written = new Map<string, string>();
+
+  /** 파일이 지금도 앱이 마지막으로 쓴 그대로인가. */
+  const isOwnWrite = (path: string, kind: VaultChangeKind): boolean => {
+    const content = written.get(path);
+    if (content === undefined || kind === "removed") return false;
+    try {
+      return readFileSync(join(layout.root, path), "utf8") === content;
+    } catch {
+      return false;
+    }
+  };
   let timer: NodeJS.Timeout | null = null;
 
   const flush = (): void => {
     timer = null;
     if (pending.size === 0) return;
 
-    const changes = [...pending].map(([path, kind]) => ({ kind, path }));
+    const changes = [...pending]
+      .filter(([path, kind]) => !isOwnWrite(path, kind))
+      .map(([path, kind]) => ({ kind, path }));
     pending.clear();
-    onChange(changes);
+    if (changes.length > 0) onChange(changes);
   };
 
   const record = (kind: VaultChangeKind, absolutePath: string): void => {
@@ -110,6 +130,9 @@ export function watchVault(
     ready,
     suppress(absolutePath: string): void {
       suppressedUntil.set(absolutePath, Date.now() + suppressWindowMs);
+    },
+    rememberWrite(absolutePath: string, content: string): void {
+      written.set(toVaultPath(layout, absolutePath), content);
     },
     async close(): Promise<void> {
       if (timer !== null) {
