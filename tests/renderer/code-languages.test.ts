@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveCodeLanguage } from "../../src/renderer/editor/code-languages.js";
+import { resolveCodeLanguage } from "../../src/shared/render/code-languages.js";
 
 describe("코드 언어 이름", () => {
   it("흔한 다른 이름을 목록 이름으로", () => {

@@ -1,0 +1,346 @@
+import {
+  attributeValueOf,
+  childNodesOf,
+  findArticle,
+  isElement,
+  isTextNode,
+  parseDocumentFragment,
+  type ParsedElement,
+  type ParsedNode,
+  CALLOUT_KINDS,
+} from "../schema/index.js";
+import { parseNoteLink } from "../vault-model/index.js";
+import { codeLanguageName } from "./code-languages.js";
+import { CALLOUT_NAMES, COPY_ICON, calloutIconSvg, iconSvg, type CalloutKind } from "./icons.js";
+import { mathToHtml } from "./math.js";
+import { visibleText } from "./visible-text.js";
+
+/**
+ * 저장 형식(설계서 4절) → 보여 줄 HTML. 편집기 화면과 같은 구조·클래스로 그려 note-content.css 를 함께 쓴다.
+ * 내보내기(단일 HTML·PDF)가 쓰고, 앱 없이 도는 MCP 도 같은 변환을 쓴다.
+ */
+
+export interface RenderServices {
+  /** 한 파일에 여러 노트를 묶을 때 안쪽 id(제목·각주)가 겹치지 않게 붙이는 앞머리 */
+  readonly idPrefix: string;
+  /** 줄마다 색 입힌 HTML. 문법을 불러오지 않은 언어면 null(색 없이 둔다) */
+  readonly highlight: (code: string, language: string) => string | null;
+  /** 이미지 주소. 찾지 못하면 null */
+  readonly imageSource: (imageId: string) => string | null;
+  /** 노트 링크의 갈 곳. 같은 파일에 든 노트면 "#…", 아니면 null(글자로만 남긴다) */
+  readonly noteHref: (noteId: string) => string | null;
+  /** 가리키는 노트가 Vault 에 있는가. 없으면 깨진 링크다 */
+  readonly noteExists: (noteId: string) => boolean;
+}
+
+export interface RenderedHeading {
+  readonly level: 2 | 3 | 4;
+  readonly text: string;
+  readonly id: string;
+}
+
+export interface RenderedNote {
+  readonly title: string;
+  /** .note-body 안에 들어갈 HTML(본문 + 각주 목록) */
+  readonly bodyHtml: string;
+  readonly headings: readonly RenderedHeading[];
+  /** 가리키는 노트가 없는 링크 수 */
+  readonly brokenLinks: number;
+  /** 찾지 못한 이미지 ID */
+  readonly missingImages: readonly string[];
+  /** 코드 글꼴로 보이는 글자(코드블록·인라인 코드). 글꼴 서브셋에 쓴다 */
+  readonly codeText: string;
+  /** 수식이 그린 글자. 수식 글꼴 서브셋에 쓴다. 수식이 없으면 빈 글자 */
+  readonly mathText: string;
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function escapeAttribute(value: string): string {
+  return escapeHtml(value).replace(/"/g, "&quot;");
+}
+
+function attributes(pairs: readonly (readonly [string, string | null | undefined])[]): string {
+  return pairs
+    .filter((pair): pair is readonly [string, string] => pair[1] !== null && pair[1] !== undefined)
+    .map(([name, value]) => (value === "" ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`))
+    .join("");
+}
+
+function textOf(node: ParsedNode): string {
+  if (isTextNode(node)) return node.value;
+  return childNodesOf(node).map(textOf).join("");
+}
+
+function isCalloutKind(value: string | undefined): value is CalloutKind {
+  return (CALLOUT_KINDS as readonly string[]).includes(value ?? "");
+}
+
+const PASS_THROUGH_INLINE = new Set(["strong", "em", "u", "s"]);
+const TABLE_MIN_COLUMN = 60;
+
+class NoteRenderer {
+  readonly headings: RenderedHeading[] = [];
+  readonly missingImages: string[] = [];
+  brokenLinks = 0;
+  codeText = "";
+  mathText = "";
+  /** 각주 번호 → 내용 HTML */
+  private footnotes = new Map<string, string>();
+
+  constructor(private readonly services: RenderServices) {}
+
+  private id(name: string): string {
+    return `${this.services.idPrefix}${name}`;
+  }
+
+  collectFootnotes(section: ParsedElement): void {
+    for (const list of childNodesOf(section).filter(isElement)) {
+      for (const item of childNodesOf(list).filter(isElement)) {
+        const id = attributeValueOf(item, "id") ?? "";
+        this.footnotes.set(id.replace(/^fn-/, ""), this.inline(item));
+      }
+    }
+  }
+
+  blocks(parent: ParsedNode): string {
+    return childNodesOf(parent)
+      .filter(isElement)
+      .map((element) => this.block(element))
+      .join("\n");
+  }
+
+  block(element: ParsedElement): string {
+    const tag = element.tagName;
+    switch (tag) {
+      case "p":
+        return `<p${attributes([["data-align", attributeValueOf(element, "data-align")]])}>${this.inline(element)}</p>`;
+      case "h2":
+      case "h3":
+      case "h4": {
+        const id = this.id(`h-${this.headings.length + 1}`);
+        this.headings.push({ level: Number(tag.slice(1)) as 2 | 3 | 4, text: textOf(element).trim(), id });
+        return `<${tag}${attributes([["id", id], ["data-align", attributeValueOf(element, "data-align")]])}>${this.inline(element)}</${tag}>`;
+      }
+      case "hr":
+        return "<hr>";
+      case "blockquote":
+        return `<blockquote>${this.blocks(element)}</blockquote>`;
+      case "ul":
+      case "ol":
+        return this.list(element);
+      case "pre":
+        return this.codeBlock(element);
+      case "table":
+        return this.table(element);
+      case "figure":
+        return this.figure(element);
+      case "div":
+        return this.division(element);
+      case "section":
+        return "";
+      default:
+        return this.blocks(element);
+    }
+  }
+
+  private division(element: ParsedElement): string {
+    const callout = attributeValueOf(element, "data-callout");
+    if (callout !== undefined) {
+      const kind = isCalloutKind(callout) ? callout : "info";
+      return `<div class="callout" data-callout="${kind}"><span class="callout-icon" title="${CALLOUT_NAMES[kind]}">${calloutIconSvg(kind)}</span><div class="callout-content">${this.blocks(element)}</div></div>`;
+    }
+    const math = attributeValueOf(element, "data-math");
+    if (math !== undefined) {
+      if (math.trim() === "") return "";
+      return `<div class="math-block">${this.math(math, true)}</div>`;
+    }
+    const group = attributeValueOf(element, "data-figgroup");
+    if (group !== undefined) {
+      const figures = childNodesOf(element).filter(isElement).map((figure) => this.figure(figure));
+      return `<div data-figgroup="${figures.length}">${figures.join("")}</div>`;
+    }
+    return this.blocks(element);
+  }
+
+  private list(list: ParsedElement): string {
+    const items = childNodesOf(list).filter(isElement);
+    const task = list.tagName === "ul" && items.some((item) => attributeValueOf(item, "data-checked") !== undefined);
+    const rendered = items.map((item) => {
+      const content = childNodesOf(item)
+        .map((child) => (isElement(child) && (child.tagName === "ul" || child.tagName === "ol") ? this.list(child) : this.inlineNode(child)))
+        .join("");
+      if (!task) return `<li>${content}</li>`;
+      const checked = attributeValueOf(item, "data-checked") === "true";
+      return `<li data-checked="${checked}"><label><input type="checkbox" disabled${checked ? " checked" : ""}></label><div>${content}</div></li>`;
+    });
+    return task ? `<ul data-type="taskList">${rendered.join("")}</ul>` : `<${list.tagName}>${rendered.join("")}</${list.tagName}>`;
+  }
+
+  private codeBlock(pre: ParsedElement): string {
+    const code = childNodesOf(pre).find(isElement);
+    const language = (code === undefined ? undefined : attributeValueOf(code, "data-lang")) ?? "text";
+    const text = code === undefined ? "" : textOf(code);
+    this.codeText += text;
+    const body = this.services.highlight(text, language) ?? escapeHtml(text);
+    return [
+      `<div class="code-block" data-lang="${escapeAttribute(language)}">`,
+      `<div class="code-block-header"><span class="code-block-language">${escapeHtml(codeLanguageName(language))}</span>`,
+      `<button type="button" class="code-block-copy" aria-label="코드 복사">${iconSvg(COPY_ICON, 13)}<span>복사</span></button></div>`,
+      `<pre><code>${body}</code></pre></div>`,
+    ].join("");
+  }
+
+  private table(table: ParsedElement): string {
+    const rows = childNodesOf(table)
+      .filter(isElement)
+      .flatMap((section) => childNodesOf(section).filter(isElement));
+    // 열 너비: 편집기(TipTap TableView)와 같이 정한 열은 그 폭, 아니면 최소 폭. 모두 정했으면 표 폭을 합으로 고정한다
+    const widths: (number | null)[] = [];
+    const firstRow = rows[0];
+    if (firstRow !== undefined) {
+      for (const cell of childNodesOf(firstRow).filter(isElement)) {
+        const span = Number(attributeValueOf(cell, "colspan") ?? "1");
+        const listed = (attributeValueOf(cell, "data-colwidth") ?? "").split(",").map(Number);
+        for (let index = 0; index < span; index += 1) {
+          const width = listed[index];
+          widths.push(width !== undefined && width > 0 ? width : null);
+        }
+      }
+    }
+    const total = widths.reduce<number>((sum, width) => sum + (width ?? TABLE_MIN_COLUMN), 0);
+    const fixed = widths.length > 0 && widths.every((width) => width !== null);
+    const columns = widths.map((width) => (width === null ? `<col style="min-width: ${TABLE_MIN_COLUMN}px">` : `<col style="width: ${width}px">`)).join("");
+    const style = fixed ? `width: ${total}px` : `min-width: ${total}px`;
+    const body = rows
+      .map((row) => {
+        const cells = childNodesOf(row)
+          .filter(isElement)
+          .map((cell) => {
+            const pairs: [string, string | undefined][] = [
+              ["colspan", attributeValueOf(cell, "colspan")],
+              ["rowspan", attributeValueOf(cell, "rowspan")],
+              ["data-align", attributeValueOf(cell, "data-align")],
+              ["data-bg", attributeValueOf(cell, "data-bg")],
+            ];
+            return `<${cell.tagName}${attributes(pairs)}>${this.inline(cell)}</${cell.tagName}>`;
+          })
+          .join("");
+        return `<tr>${cells}</tr>`;
+      })
+      .join("");
+    return `<div class="table-block"><div class="table-scroll"><table style="${style}"><colgroup>${columns}</colgroup><tbody>${body}</tbody></table></div></div>`;
+  }
+
+  private figure(figure: ParsedElement): string {
+    const imageId = attributeValueOf(figure, "data-img") ?? "";
+    const children = childNodesOf(figure).filter(isElement);
+    const image = children.find((child) => child.tagName === "img");
+    const caption = children.find((child) => child.tagName === "figcaption");
+    const source = this.services.imageSource(imageId);
+    if (source === null) this.missingImages.push(imageId);
+    const size: [string, string | undefined][] = image === undefined ? [] : [["width", attributeValueOf(image, "width")], ["height", attributeValueOf(image, "height")]];
+    const captionHtml = caption === undefined ? "" : this.inline(caption);
+    const img = `<img${attributes([["src", source ?? ""], ...size, ["alt", textOf(caption ?? figure).trim()]])}>`;
+    return `<figure data-img="${escapeAttribute(imageId)}"${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+  }
+
+  inline(parent: ParsedNode): string {
+    return childNodesOf(parent)
+      .map((child) => this.inlineNode(child))
+      .join("");
+  }
+
+  private inlineNode(node: ParsedNode): string {
+    if (isTextNode(node)) return escapeHtml(node.value);
+    if (!isElement(node)) return "";
+    const tag = node.tagName;
+    if (PASS_THROUGH_INLINE.has(tag)) return `<${tag}>${this.inline(node)}</${tag}>`;
+    switch (tag) {
+      case "br":
+        return "<br>";
+      case "code": {
+        const text = textOf(node);
+        this.codeText += text;
+        return `<code>${escapeHtml(text)}</code>`;
+      }
+      case "mark":
+        return `<mark data-color="${escapeAttribute(attributeValueOf(node, "data-color") ?? "yellow")}">${this.inline(node)}</mark>`;
+      case "a":
+        return this.link(node);
+      case "span": {
+        const math = attributeValueOf(node, "data-math");
+        if (math !== undefined) {
+          if (math.trim() === "") return "";
+          return `<span class="math-inline">${this.math(math, false)}</span>`;
+        }
+        const style = attributeValueOf(node, "style");
+        return `<span${attributes([["style", style]])}>${this.inline(node)}</span>`;
+      }
+      case "sup":
+        return this.footnoteReference(node);
+      default:
+        return this.inline(node);
+    }
+  }
+
+  private math(latex: string, displayMode: boolean): string {
+    const html = mathToHtml(latex, displayMode);
+    this.mathText += visibleText(html);
+    return html;
+  }
+
+  private link(anchor: ParsedElement): string {
+    const href = attributeValueOf(anchor, "href") ?? "";
+    const content = this.inline(anchor);
+    const noteId = parseNoteLink(href);
+    if (noteId === null) return `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
+    if (!this.services.noteExists(noteId)) {
+      this.brokenLinks += 1;
+      return `<span class="note-link broken" title="가리키는 노트가 없습니다">${content}</span>`;
+    }
+    const target = this.services.noteHref(noteId);
+    return target === null ? `<span class="note-link">${content}</span>` : `<a class="note-link" href="${escapeAttribute(target)}">${content}</a>`;
+  }
+
+  private footnoteReference(reference: ParsedElement): string {
+    const number = attributeValueOf(reference, "data-fn") ?? "";
+    const content = this.footnotes.get(number) ?? "";
+    const preview = textOf(parseDocumentFragment(content)).replace(/\s+/g, " ").trim();
+    return `<sup class="footnote-ref" id="${this.id(`fnref-${number}`)}" data-preview="${escapeAttribute(preview)}"><a href="#${this.id(`fn-${number}`)}">${escapeHtml(number)}</a></sup>`;
+  }
+
+  footnoteList(): string {
+    if (this.footnotes.size === 0) return "";
+    const items = [...this.footnotes].map(
+      ([number, content]) => `<li id="${this.id(`fn-${number}`)}">${content} <a class="footnote-back" href="#${this.id(`fnref-${number}`)}" aria-label="본문으로">↩</a></li>`,
+    );
+    return `<section class="footnote-list" aria-label="각주"><ol>${items.join("")}</ol></section>`;
+  }
+}
+
+/** 노트 파일 하나를 그린다. 형식을 읽을 수 없으면 null. */
+export function renderNote(fileHtml: string, services: RenderServices): RenderedNote | null {
+  const article = findArticle(parseDocumentFragment(fileHtml));
+  if (article === null) return null;
+  const renderer = new NoteRenderer(services);
+  const children = childNodesOf(article).filter(isElement);
+  const heading = children.find((child) => child.tagName === "h1");
+  const footnotes = children.find((child) => child.tagName === "section");
+  if (footnotes !== undefined) renderer.collectFootnotes(footnotes);
+  const body = children
+    .filter((child) => child !== heading)
+    .map((child) => renderer.block(child))
+    .join("\n");
+  return {
+    title: heading === undefined ? "" : textOf(heading).trim(),
+    bodyHtml: `<div class="note-content">${body}</div>${renderer.footnoteList()}`,
+    headings: renderer.headings,
+    brokenLinks: renderer.brokenLinks,
+    missingImages: renderer.missingImages,
+    codeText: renderer.codeText,
+    mathText: renderer.mathText,
+  };
+}

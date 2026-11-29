@@ -2,7 +2,7 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
-import { CODE_LANGUAGES, PLAIN_TEXT } from "./code-languages.js";
+import { CODE_LANGUAGES, PLAIN_TEXT } from "@shared/render/code-languages.js";
 import { focusEditorNow } from "./focus-now.js";
 
 const LANGUAGE_OPTIONS: readonly SelectOption<string>[] = CODE_LANGUAGES.map((language) => ({ value: language.id, label: language.name }));

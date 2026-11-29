@@ -1,0 +1,87 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import type { HighlighterCore } from "shiki/core";
+import { codeHighlighter, highlightedHtml, loadCodeLanguage } from "../../src/shared/render/code-tokens.js";
+import { renderNote, type RenderServices } from "../../src/shared/render/note-html.js";
+import { REFERENCE_LINKED_ID, referenceNoteHtml } from "../fixtures/reference-note.js";
+
+const IMAGE = "img_0123456789ab";
+let highlighter: HighlighterCore;
+
+beforeAll(async () => {
+  await loadCodeLanguage("c");
+  highlighter = await codeHighlighter();
+});
+
+function services(overrides: Partial<RenderServices> = {}): RenderServices {
+  return {
+    idPrefix: "",
+    highlight: (code, language) => (highlighter.getLoadedLanguages().includes(language) ? highlightedHtml(highlighter, code, language) : null),
+    imageSource: (imageId) => `data:image/png;base64,${imageId}`,
+    noteHref: () => null,
+    noteExists: () => true,
+    ...overrides,
+  };
+}
+
+describe("renderNote", () => {
+  it("기준 노트를 편집기와 같은 구조로 그린다(회귀 비교 기준)", async () => {
+    const rendered = renderNote(referenceNoteHtml(IMAGE), services());
+    expect(rendered).not.toBeNull();
+    await expect(rendered!.bodyHtml).toMatchFileSnapshot("./__snapshots__/reference-note.body.html");
+  });
+
+  it("제목은 본문에서 빼고 따로 준다. 제목 1·2·3 은 목차용 id 를 단다", () => {
+    const rendered = renderNote(referenceNoteHtml(IMAGE), services({ idPrefix: "n1-" }))!;
+    expect(rendered.title).toBe("내보내기 기준 노트");
+    expect(rendered.bodyHtml).not.toContain("<h1");
+    expect(rendered.headings.map((heading) => [heading.level, heading.text])).toEqual([
+      [2, "1. 목록"],
+      [3, "1.1 인용과 구분선"],
+      [2, "2. 코드"],
+      [4, "2.1 세 번째 단계 제목"],
+      [2, "3. 표"],
+      [2, "4. 수식·각주·이미지"],
+    ]);
+    expect(rendered.bodyHtml).toContain('<h2 id="n1-h-1">');
+  });
+
+  it("각주는 본문 참조와 문서 끝 목록을 서로 잇는다", () => {
+    const html = renderNote(referenceNoteHtml(IMAGE), services({ idPrefix: "n1-" }))!.bodyHtml;
+    expect(html).toContain('<sup class="footnote-ref" id="n1-fnref-1" data-preview="TW8819 데이터시트 9.3절"><a href="#n1-fn-1">1</a></sup>');
+    expect(html).toContain('<li id="n1-fn-1">TW8819 데이터시트 9.3절 <a class="footnote-back" href="#n1-fnref-1"');
+  });
+
+  it("코드는 Shiki 색을 글자색으로 입히고, 코드 글자를 모은다", () => {
+    const rendered = renderNote(referenceNoteHtml(IMAGE), services())!;
+    expect(rendered.bodyHtml).toMatch(/<span style="color: #[0-9A-Fa-f]{6}">int<\/span>/);
+    expect(rendered.codeText).toContain("// 한글 주석");
+    expect(rendered.codeText).toContain("inline_code()");
+  });
+
+  it("노트 링크: 같은 파일에 든 노트면 그 자리로, 아니면 글자만, 없는 노트면 깨진 링크로 센다", () => {
+    const inside = renderNote(referenceNoteHtml(IMAGE), services({ noteHref: (id) => `#${id}` }))!.bodyHtml;
+    expect(inside).toContain(`<a class="note-link" href="#${REFERENCE_LINKED_ID}">다른 노트</a>`);
+    const outside = renderNote(referenceNoteHtml(IMAGE), services())!.bodyHtml;
+    expect(outside).toContain('<span class="note-link">다른 노트</span>');
+    const broken = renderNote(referenceNoteHtml(IMAGE), services({ noteExists: () => false }))!;
+    expect(broken.brokenLinks).toBe(1);
+    expect(broken.bodyHtml).toContain('<span class="note-link broken"');
+  });
+
+  it("수식은 KaTeX 로, 바깥 링크는 새 창으로 연다", () => {
+    const rendered = renderNote(referenceNoteHtml(IMAGE), services())!;
+    expect(rendered.mathText).toContain("I");
+    expect(rendered.bodyHtml).toContain('<span class="math-inline"><span class="katex">');
+    expect(rendered.bodyHtml).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer">바깥 링크</a>');
+  });
+
+  it("이미지를 찾지 못하면 알린다", () => {
+    const rendered = renderNote(referenceNoteHtml(IMAGE), services({ imageSource: () => null }))!;
+    expect(rendered.missingImages).toEqual([IMAGE, IMAGE, IMAGE]);
+  });
+
+  it("체크 목록은 편집기처럼 상자와 글을 나눈다", () => {
+    const html = renderNote(referenceNoteHtml(IMAGE), services())!.bodyHtml;
+    expect(html).toContain('<ul data-type="taskList"><li data-checked="true"><label><input type="checkbox" disabled checked></label><div>끝낸 일</div></li>');
+  });
+});

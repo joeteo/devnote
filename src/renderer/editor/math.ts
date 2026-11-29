@@ -3,6 +3,7 @@ import { TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
 import katex from "katex";
+import { MATH_RENDER_OPTIONS } from "@shared/render/math.js";
 
 /**
  * 수식. 저장 형식은 span[data-math](문장 안) · div[data-math](블록)이고 LaTeX 원문이 진실이다.
@@ -32,7 +33,7 @@ export function renderMath(target: HTMLElement, latex: string, displayMode: bool
     return;
   }
   target.classList.remove("math-empty");
-  katex.render(latex, target, { throwOnError: false, displayMode, output: "html" });
+  katex.render(latex, target, { ...MATH_RENDER_OPTIONS, displayMode });
 }
 
 class MathView implements NodeView {

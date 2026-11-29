@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Flag, Info, Lightbulb, OctagonAlert, ScrollText, TriangleAlert } from "lucide-react";
 import { CALLOUT_KINDS } from "@shared/schema/index.js";
+import { CALLOUT_NAMES } from "@shared/render/icons.js";
 
 export type CalloutKind = (typeof CALLOUT_KINDS)[number];
 
@@ -12,12 +13,12 @@ export interface CalloutStyle {
 
 /** 콜아웃 종류. 가벼운 것부터 무거운 것 순. 저장 값은 영어, 화면 이름은 한국어. 색은 theme.css 가 정한다. */
 export const CALLOUT_STYLES: readonly CalloutStyle[] = [
-  { kind: "info", name: "정보", icon: Info },
-  { kind: "summary", name: "요약", icon: ScrollText },
-  { kind: "tip", name: "팁", icon: Lightbulb },
-  { kind: "important", name: "중요", icon: Flag },
-  { kind: "warn", name: "주의", icon: TriangleAlert },
-  { kind: "danger", name: "경고", icon: OctagonAlert },
+  { kind: "info", name: CALLOUT_NAMES.info, icon: Info },
+  { kind: "summary", name: CALLOUT_NAMES.summary, icon: ScrollText },
+  { kind: "tip", name: CALLOUT_NAMES.tip, icon: Lightbulb },
+  { kind: "important", name: CALLOUT_NAMES.important, icon: Flag },
+  { kind: "warn", name: CALLOUT_NAMES.warn, icon: TriangleAlert },
+  { kind: "danger", name: CALLOUT_NAMES.danger, icon: OctagonAlert },
 ];
 
 export const DEFAULT_CALLOUT_KIND: CalloutKind = "info";

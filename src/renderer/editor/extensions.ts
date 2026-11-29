@@ -13,7 +13,7 @@ import { Callout } from "./callout.js";
 import { CalloutView } from "./CalloutView.js";
 import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
-import { DEFAULT_CODE_LANGUAGE, PLAIN_TEXT, resolveCodeLanguage } from "./code-languages.js";
+import { DEFAULT_CODE_LANGUAGE, PLAIN_TEXT, resolveCodeLanguage } from "@shared/render/code-languages.js";
 import { SlashCommand } from "./slash-command.js";
 import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";

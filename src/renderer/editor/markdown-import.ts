@@ -1,5 +1,5 @@
 import MarkdownIt from "markdown-it";
-import { resolveCodeLanguage } from "./code-languages.js";
+import { resolveCodeLanguage } from "@shared/render/code-languages.js";
 
 /**
  * 마크다운 → 편집기 HTML. AI 출력·README·블로그 스크랩을 붙여 넣을 때 쓴다.
