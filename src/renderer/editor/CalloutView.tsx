@@ -1,6 +1,7 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { CALLOUT_STYLES, calloutStyleOf } from "./callout-kinds.js";
+import { focusEditorNow } from "./focus-now.js";
 
 /** 콜아웃: 왼쪽 아이콘을 누르면 종류를 바꾼다. 본문은 ProseMirror 가 편집한다. */
 export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
@@ -55,7 +56,7 @@ export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
                     onClick={() => {
                       updateAttributes({ kind: style.kind });
                       setOpen(false);
-                      editor.commands.focus();
+                      focusEditorNow(editor);
                     }}
                   >
                     <OptionIcon size={14} aria-hidden />

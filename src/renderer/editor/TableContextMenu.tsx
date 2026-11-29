@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { BlockAlignment } from "./extensions.js";
 import type { CellBackground } from "./table.js";
 import { HIGHLIGHT_CHOICES } from "./text-format.js";
+import { focusEditorNow } from "./focus-now.js";
 
 interface TableContextMenuProps {
   readonly editor: Editor;
@@ -51,7 +52,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
     event.stopPropagation();
     if (event.key === "Escape") {
       onClose();
-      editor.commands.focus();
+      focusEditorNow(editor);
       return;
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -65,7 +66,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
   const run = (command: (editor: Editor) => void) => () => {
     onClose();
     command(editor);
-    editor.commands.focus();
+    focusEditorNow(editor);
   };
 
   const cell = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };

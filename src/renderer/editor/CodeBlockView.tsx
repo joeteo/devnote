@@ -3,6 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { CODE_LANGUAGES, PLAIN_TEXT } from "./code-languages.js";
+import { focusEditorNow } from "./focus-now.js";
 
 const LANGUAGE_OPTIONS: readonly SelectOption<string>[] = CODE_LANGUAGES.map((language) => ({ value: language.id, label: language.name }));
 
@@ -36,7 +37,7 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
           menuWidth={180}
           onChange={(next) => {
             updateAttributes({ language: next });
-            editor.commands.focus();
+            focusEditorNow(editor);
           }}
         />
         <button type="button" className="code-block-copy" aria-label="코드 복사" onClick={copy}>

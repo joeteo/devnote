@@ -6,6 +6,7 @@ import { linkHrefFromInput } from "./link-href.js";
 import { applyLink, currentLinkHref, removeLink } from "./link-editing.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { HighlightedTitle } from "./NoteLinkMenu.js";
+import { focusEditorNow } from "./focus-now.js";
 
 interface LinkPopoverProps {
   readonly editor: Editor;
@@ -62,7 +63,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
-      editor.commands.focus();
+      focusEditorNow(editor);
       return;
     }
     if (choices.length === 0) return;

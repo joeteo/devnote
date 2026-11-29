@@ -40,6 +40,7 @@ import { ImageViewer } from "./ImageViewer.js";
 import { ImageEditor } from "../image-editor/ImageEditor.js";
 import { useImageEditing } from "./useImageEditing.js";
 import "./editor.css";
+import { focusEditorNow } from "./focus-now.js";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
 
@@ -301,7 +302,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
             title={note.title}
             untitled={untitled}
             onRename={(title) => void rename(title)}
-            onEnter={() => editor.commands.focus("start")}
+            onEnter={() => focusEditorNow(editor, "start")}
             onTitled={() => useWorkspaceStore.getState().titled()}
           />
           <EditorContent
