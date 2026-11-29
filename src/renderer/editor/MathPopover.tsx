@@ -23,7 +23,9 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
     const anchor = editor.view.nodeDOM(pos);
     return anchor instanceof HTMLElement ? anchor : null;
   };
-  useLayoutEffect(() => anchorElement()?.scrollIntoView({ block: "nearest" }), []);
+  useLayoutEffect(() => {
+    anchorElement()?.scrollIntoView({ block: "nearest" });
+  }, []);
   const position = useAnchoredPopover(editor, () => anchorElement()?.getBoundingClientRect() ?? null, boxRef, 420, (rect, width) => ({
     left: block ? rect.left + (rect.width - width) / 2 : rect.left - 12,
     top: rect.bottom + 6,

@@ -26,7 +26,9 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
     const anchor = editor.view.nodeDOM(pos);
     return anchor instanceof HTMLElement ? anchor : null;
   };
-  useLayoutEffect(() => anchorElement()?.scrollIntoView({ block: "nearest" }), []);
+  useLayoutEffect(() => {
+    anchorElement()?.scrollIntoView({ block: "nearest" });
+  }, []);
   const position = useAnchoredPopover(editor, () => anchorElement()?.getBoundingClientRect() ?? null, boxRef, 360, (rect) => ({
     left: rect.left - 12,
     top: rect.bottom + 6,
