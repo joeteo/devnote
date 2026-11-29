@@ -1,7 +1,9 @@
 import { BrowserWindow, Menu, app, nativeTheme, type BrowserWindowConstructorOptions } from "electron";
 
-/** 상단 바 높이. renderer 의 .top-bar 높이와 같아야 창 버튼이 바 안에 맞는다. */
+/** 상단 바 높이. renderer 의 .top-bar 높이와 같다. */
 export const TITLE_BAR_HEIGHT = 38;
+/** 창 버튼 높이. 상단 바 아래 1px 구분선을 덮지 않게 한 줄 짧다. */
+const WINDOW_BUTTONS_HEIGHT = TITLE_BAR_HEIGHT - 1;
 
 /** theme.css 의 --panel · --text-soft · --surface 와 맞춘다. */
 function chromeColors(): { readonly panel: string; readonly symbol: string; readonly surface: string } {
@@ -21,7 +23,7 @@ export function windowChromeOptions(): BrowserWindowConstructorOptions {
   }
   return {
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: colors.panel, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT },
+    titleBarOverlay: { color: colors.panel, symbolColor: colors.symbol, height: WINDOW_BUTTONS_HEIGHT },
     backgroundColor: colors.surface,
   };
 }
@@ -32,7 +34,7 @@ export function followSystemTheme(window: BrowserWindow): void {
   const update = (): void => {
     if (window.isDestroyed()) return;
     const colors = chromeColors();
-    window.setTitleBarOverlay({ color: colors.panel, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT });
+    window.setTitleBarOverlay({ color: colors.panel, symbolColor: colors.symbol, height: WINDOW_BUTTONS_HEIGHT });
   };
   nativeTheme.on("updated", update);
   window.on("closed", () => nativeTheme.off("updated", update));
