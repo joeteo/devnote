@@ -67,11 +67,16 @@ function currentCategory(): { readonly path: string; readonly title: string } | 
   return { path, title: trail[trail.length - 1]?.title ?? path };
 }
 
-function openHit(hit: SearchHit): void {
+/** 노트 안에서 찾아 보일 말: 검색어 낱말 중 가장 긴 것 */
+function revealTermOf(query: string): string {
+  return [...termsOf(query)].sort((a, b) => b.length - a.length)[0] ?? "";
+}
+
+function openHit(hit: SearchHit, query: string): void {
   const tree = useTreeStore.getState();
   const node = tree.index.get(noteKey(hit.categoryPath, hit.fileName));
   const note = node?.kind === "note" ? node : hit.id === null ? null : findNoteById(tree.index, hit.id);
-  if (note !== null) revealAndOpenNote(note);
+  if (note !== null) revealAndOpenNote(note, revealTermOf(query));
 }
 
 function Highlighted({ snippet, source }: { readonly snippet: SearchSnippet; readonly source: string | undefined }) {
@@ -142,7 +147,7 @@ export function SearchPanel() {
     } else if (event.key === "Enter") {
       event.preventDefault();
       const hit = results[active];
-      if (hit !== undefined) openHit(hit);
+      if (hit !== undefined) openHit(hit, searchedQuery);
     } else if (event.key === "Escape") {
       event.preventDefault();
       store().closePanel();
@@ -213,7 +218,7 @@ export function SearchPanel() {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 store().setActive(index);
-                openHit(hit);
+                openHit(hit, searchedQuery);
               }}
             >
               <div className="search-hit-title">{marked(hit.title, terms)}</div>

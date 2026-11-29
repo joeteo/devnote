@@ -105,4 +105,18 @@ test.describe("모든 노트에서 찾기", () => {
     await expect(scope).toHaveText("현재 폴더 (D)");
     await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveText([/D 안 노트/]);
   });
+
+  test("결과를 열면 노트에서 그 말이 있는 곳으로 가서 칠해 보이고, 초점은 결과 목록에 남는다", async ({ page }) => {
+    const lines = Array.from({ length: 60 }, (_, i) => "<p>채우는 줄 " + i + "</p>").join("");
+    await seed(page, `const r = await v.createNote('', '긴 노트'); const n = r.result.note; const html = await v.readNote('', n.fileName);
+      await v.saveNote('', n.fileName, html.replace('</h1>', '</h1>' + ${JSON.stringify(lines)} + '<p>여기에 레지스터맵 설명</p><p>두 번째 레지스터맵</p>'));`);
+    await page.keyboard.press("Control+Shift+F");
+    const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
+    await input.fill("레지스터맵");
+    await expect(page.getByRole("listbox", { name: "검색 결과" }).getByRole("option")).toHaveCount(1);
+    await input.press("Enter");
+    await expect(page.locator(".find-count")).toHaveText("1/2");
+    await expect(editorBody(page).locator(".find-match.current")).toBeInViewport();
+    await expect(input).toBeFocused();
+  });
 });

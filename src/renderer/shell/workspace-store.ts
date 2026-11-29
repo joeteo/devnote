@@ -12,6 +12,11 @@ interface WorkspaceState {
   readonly history: readonly string[];
   /** history 에서 지금 노트의 자리 */
   readonly historyIndex: number;
+  /** 검색 결과로 연 노트에서 찾아 보일 말. 편집기가 받아 칠하고 그 자리로 옮긴 뒤 비운다 */
+  readonly revealText: { readonly noteId: string; readonly text: string; readonly request: number } | null;
+  /** 노트를 열고 그 안에서 text 가 있는 곳으로 간다 */
+  openAt(noteId: string, text: string): void;
+  takeRevealText(noteId: string): string | null;
   open(noteId: string): void;
   /** 새 노트를 열고 제목을 받는다. */
   openUntitled(noteId: string): void;
@@ -34,8 +39,22 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   untitledNoteId: null,
   history: [],
   historyIndex: -1,
+  revealText: null,
   open: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: null, ...pushed(state, noteId) })),
   openUntitled: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: noteId, ...pushed(state, noteId) })),
+  openAt: (noteId, text) =>
+    set((state) => ({
+      openNoteId: noteId,
+      untitledNoteId: null,
+      revealText: { noteId, text, request: (state.revealText?.request ?? 0) + 1 },
+      ...pushed(state, noteId),
+    })),
+  takeRevealText(noteId) {
+    const pending = get().revealText;
+    if (pending === null || pending.noteId !== noteId) return null;
+    set({ revealText: null });
+    return pending.text;
+  },
   titled: () => set({ untitledNoteId: null }),
   close: () => set({ openNoteId: null, untitledNoteId: null }),
   step(direction, exists) {
