@@ -44,6 +44,7 @@ import { ImageHoverActions, type FigureTarget } from "./ImageHoverActions.js";
 import { ImageViewer } from "./ImageViewer.js";
 import { ImageEditor } from "../image-editor/ImageEditor.js";
 import { useImageEditing } from "./useImageEditing.js";
+import "@shared/render/note-content.css";
 import "./editor.css";
 import { focusEditorNow } from "./focus-now.js";
 
@@ -150,7 +151,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       editImage: (pos) => editImageRef.current(pos),
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
-    editorProps: { attributes: { spellcheck: "false" } },
+    editorProps: { attributes: { spellcheck: "false", class: "note-content" } },
     content: storedToEditorHtml(document.bodyHtml),
     onUpdate: () => scheduler.markDirty(),
   });

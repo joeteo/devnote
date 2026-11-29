@@ -299,27 +299,12 @@
 }
 
 /* 형광 5색. 저장은 이름만, 색은 여기서 정한다. */
-.swatch.highlight[data-color="yellow"],
-mark[data-color="yellow"] { background: #fff3a3; }
-.swatch.highlight[data-color="green"],
-mark[data-color="green"] { background: #d3f9d8; }
-.swatch.highlight[data-color="blue"],
-mark[data-color="blue"] { background: #d0ebff; }
-.swatch.highlight[data-color="pink"],
-mark[data-color="pink"] { background: #ffdeeb; }
-.swatch.highlight[data-color="gray"],
-mark[data-color="gray"] { background: #e9ecef; }
-
-mark {
-  padding: 0 1px;
-  border-radius: 2px;
-  color: #18181b;
-}
-
-/* 글자색을 함께 준 형광은 그 글자색을 따른다 */
-[style*="color"] > mark {
-  color: inherit;
-}
+/* 형광 5색 칸. 색은 tokens.css */
+.swatch.highlight[data-color="yellow"] { background: var(--mark-yellow); }
+.swatch.highlight[data-color="green"] { background: var(--mark-green); }
+.swatch.highlight[data-color="blue"] { background: var(--mark-blue); }
+.swatch.highlight[data-color="pink"] { background: var(--mark-pink); }
+.swatch.highlight[data-color="gray"] { background: var(--mark-gray); }
 
 .editor-scroll {
   min-height: 0;
@@ -472,19 +457,6 @@ mark {
   color: var(--faint);
 }
 
-.note-title {
-  width: 100%;
-  margin: 0 0 18px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-family: var(--font-reading);
-  font-size: calc(var(--body-size) * 1.8);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  outline: none;
-}
-
 .note-title::placeholder {
   color: var(--faint);
 }
@@ -493,74 +465,7 @@ mark {
   min-height: 300px;
   /* 글 끝 아래를 눌러 이어 쓸 자리 */
   padding-bottom: 30vh;
-  font-family: var(--font-reading);
-  font-size: var(--body-size);
-  line-height: 1.75;
   outline: none;
-}
-
-.note-body .ProseMirror > * + * {
-  margin-top: 0.6em;
-}
-
-.note-body .ProseMirror > :first-child {
-  margin-top: 0;
-}
-
-.note-body p {
-  margin: 0;
-}
-
-/* 제목 1·2·3 = h2·h3·h4. 본문 15px 일 때 22·19·17px. 본문 크기를 바꾸면 같은 비율로 따라간다 */
-.note-body h2 {
-  margin: 1.4em 0 0.4em;
-  font-size: calc(var(--body-size) * 22 / 15);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.note-body h3 {
-  margin: 1.2em 0 0.3em;
-  font-size: calc(var(--body-size) * 19 / 15);
-  font-weight: 650;
-}
-
-.note-body h4 {
-  margin: 1em 0 0.2em;
-  font-size: calc(var(--body-size) * 17 / 15);
-  font-weight: 650;
-}
-
-.note-body ul,
-.note-body ol {
-  margin: 0;
-  padding-left: 22px;
-}
-
-.note-body ul[data-type="taskList"] {
-  padding-left: 2px;
-  list-style: none;
-}
-
-.note-body ul[data-type="taskList"] > li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.note-body ul[data-type="taskList"] > li > label {
-  flex: 0 0 auto;
-  margin-top: 0.3em;
-  user-select: none;
-}
-
-.note-body ul[data-type="taskList"] > li > div {
-  flex: 1 1 auto;
-}
-
-.note-body ul[data-type="taskList"] > li[data-checked="true"] > div {
-  color: var(--muted);
-  text-decoration: line-through;
 }
 
 .note-body .ProseMirror p.is-editor-empty:first-child::before {
@@ -607,25 +512,6 @@ mark {
 .toolbar-button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-/* 정렬 */
-.note-body [data-align="center"] {
-  text-align: center;
-}
-
-.note-body [data-align="right"] {
-  text-align: right;
-}
-
-/* 인라인 코드 */
-.note-body code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--hover);
-  color: #be185d;
-  font-family: var(--font-code);
-  font-size: 0.88em;
 }
 
 .toolbar-panel.compact {
@@ -754,48 +640,8 @@ mark {
   font-size: 11px;
 }
 
-/* 인용 · 구분선 */
-.note-body blockquote {
-  margin: 0.8em 0;
-  padding: 2px 0 2px 16px;
-  border-left: 3px solid var(--border-strong);
-  color: var(--text-soft);
-}
-
-.note-body blockquote > :first-child {
-  margin-top: 0;
-}
-
-.note-body blockquote > :last-child {
-  margin-bottom: 0;
-}
-
-.note-body hr {
-  margin: 1.6em 0;
-  border: 0;
-  border-top: 1px solid var(--border-strong);
-}
-
 .note-body hr.ProseMirror-selectednode {
   border-top-color: var(--text-soft);
-}
-
-/* 나란히 놓은 이미지 — 균등 폭, 위쪽 정렬. 세로 비율이 달라도 억지로 높이를 맞추지 않는다 */
-.note-body div[data-figgroup] {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 1.4em 0;
-}
-
-.note-body div[data-figgroup] > figure[data-img] {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-}
-
-.note-body div[data-figgroup] > figure[data-img] img {
-  width: 100%;
 }
 
 /* 통째로 고른 상자(콜아웃·코드블록). 한 번 더 Backspace·Delete 하면 지워진다 */
@@ -817,34 +663,8 @@ mark {
   pointer-events: none;
 }
 
-/* 이미지 — 가운데 두고 캡션은 아래 작게. 빈 캡션은 이미지를 고르거나 커서가 들 때만 보인다. */
-.note-body figure[data-img] {
-  margin: 1.4em 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.note-body figure[data-img] img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--border);
-}
-
 .note-body figure[data-img].ProseMirror-selectednode img {
   box-shadow: 0 0 0 2px var(--link);
-}
-
-.note-body figure[data-img] figcaption {
-  position: relative;
-  margin-top: 8px;
-  min-width: 12em;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-  text-align: center;
 }
 
 .note-body figure[data-img]:not(.has-caption):not(.ProseMirror-selectednode):not(.is-editing) figcaption {
@@ -858,117 +678,9 @@ mark {
   color: var(--faint);
   pointer-events: none;
 }
-/* 코드블록: 라이트·다크 모두 어두운 바탕(one-dark-pro). 머리줄은 마우스를 올리거나 커서가 있을 때 진해진다 */
-.note-body .code-block {
-  margin: 1em 0;
-  border-radius: 6px;
-  background: #282c34;
-  color: #abb2bf;
-  overflow: hidden;
-}
-
-.code-block-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  padding: 0 6px 0 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  user-select: none;
-}
-
-.code-block-header button {
-  height: 22px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #8b929e;
-  font-family: var(--font-body);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.code-block-header button:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #d7dae0;
-}
-
-.code-block-copy {
-  opacity: 0;
-  transition: opacity 120ms;
-}
-
-.code-block:hover .code-block-copy,
-.code-block-copy:focus-visible {
-  opacity: 1;
-}
 
 .code-block-picker {
   position: relative;
-}
-
-.note-body .code-block pre {
-  margin: 0;
-  padding: 10px 14px 12px;
-  overflow-x: auto;
-  font-family: var(--font-code);
-  font-size: 13px;
-  line-height: 1.65;
-  tab-size: 4;
-}
-
-.note-body .code-block pre code {
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  font-size: inherit;
-  white-space: pre;
-}
-
-/* 콜아웃: 옅은 바탕과 아이콘 색으로 종류를 구분한다. 글자색은 본문과 같다 */
-.note-body .callout {
-  --callout-accent: var(--callout-info);
-  display: flex;
-  gap: 8px;
-  margin: 1em 0;
-  padding: 10px 14px 10px 8px;
-  border: 1px solid var(--callout-info-border);
-  border-radius: 6px;
-  background: var(--callout-info-bg);
-}
-
-.note-body .callout[data-callout="warn"] {
-  --callout-accent: var(--callout-warn);
-  border-color: var(--callout-warn-border);
-  background: var(--callout-warn-bg);
-}
-
-.note-body .callout[data-callout="danger"] {
-  --callout-accent: var(--callout-danger);
-  border-color: var(--callout-danger-border);
-  background: var(--callout-danger-bg);
-}
-
-.note-body .callout[data-callout="tip"] {
-  --callout-accent: var(--callout-tip);
-  border-color: var(--callout-tip-border);
-  background: var(--callout-tip-bg);
-}
-
-.note-body .callout[data-callout="summary"] {
-  --callout-accent: var(--callout-summary);
-  border-color: var(--callout-summary-border);
-  background: var(--callout-summary-bg);
-}
-
-.note-body .callout[data-callout="important"] {
-  --callout-accent: var(--callout-important);
-  border-color: var(--callout-important-border);
-  background: var(--callout-important-bg);
 }
 
 .callout-picker {
@@ -977,22 +689,8 @@ mark {
   user-select: none;
 }
 
-.callout-icon {
-  width: 24px;
-  height: 24px;
-  margin-top: 1px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--callout-accent);
+.callout-picker .callout-icon {
   cursor: pointer;
-}
-
-.callout-icon > span {
-  display: grid;
 }
 
 .callout-icon:hover,
@@ -1000,85 +698,12 @@ mark {
   background: color-mix(in srgb, var(--callout-accent) 14%, transparent);
 }
 
-.callout-content {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.callout-content > * + * {
-  margin-top: 0.6em;
-}
-
-.callout-content > :first-child {
-  margin-top: 0;
-}
-
-.callout-content > :last-child {
-  margin-bottom: 0;
-}
-
-/* 표: 얇은 테두리, 머리글은 옅은 바탕. 기본은 본문 폭에 맞추고 열 너비를 끌면 그 값으로 고정한다 */
-.note-body .table-block {
-  position: relative;
-  margin: 1em 0 1.4em;
-}
-
-.note-body .table-scroll {
-  overflow-x: auto;
-}
-
-.note-body table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.note-body th,
-.note-body td {
-  position: relative;
-  min-width: 60px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-strong);
-  vertical-align: top;
-  text-align: left;
-}
-
-.note-body th {
-  background: var(--panel);
-  font-weight: 600;
-}
-
-.note-body th > p,
-.note-body td > p {
-  margin: 0;
-}
-
-.note-body th[data-align="center"],
-.note-body td[data-align="center"] {
-  text-align: center;
-}
-
-.note-body th[data-align="right"],
-.note-body td[data-align="right"] {
-  text-align: right;
-}
-
-/* 칸 배경색. 우클릭 메뉴의 색 칸도 같은 색을 쓴다 */
-:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="yellow"] { background: #fff8c5; }
-:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="green"] { background: #e3f8e6; }
-:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="blue"] { background: #e0f0ff; }
-:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="pink"] { background: #ffe8f1; }
-:is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="gray"] { background: #f1f3f5; }
-
-@media (prefers-color-scheme: dark) {
-  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="yellow"] { background: #3a3417; }
-  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="green"] { background: #1c3324; }
-  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="blue"] { background: #1a2d44; }
-  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="pink"] { background: #3d1f2c; }
-  :is(.note-body td, .note-body th, .table-menu-swatch)[data-bg="gray"] { background: #2a2a2e; }
-}
+/* 표 우클릭 메뉴의 칸 배경색 칸 */
+.table-menu-swatch[data-bg="yellow"] { background: var(--cell-yellow); }
+.table-menu-swatch[data-bg="green"] { background: var(--cell-green); }
+.table-menu-swatch[data-bg="blue"] { background: var(--cell-blue); }
+.table-menu-swatch[data-bg="pink"] { background: var(--cell-pink); }
+.table-menu-swatch[data-bg="gray"] { background: var(--cell-gray); }
 
 /* 여러 칸을 고르면 옅게 덮는다 */
 .note-body .selectedCell::after {
@@ -1253,25 +878,6 @@ mark {
   outline-offset: 1px;
 }
 
-/* 링크: 본문색보다 조금 파랗게, 밑줄은 옅게. 깨진 노트 링크는 취소선 */
-.note-body a[href] {
-  color: var(--link);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
-  text-underline-offset: 3px;
-  cursor: text;
-}
-
-.note-body a[href]:hover {
-  text-decoration-color: var(--link);
-}
-
-.note-body .note-link.broken,
-.note-body .note-link.broken a {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
 /* [[ 노트 검색 · Ctrl+K 입력창 */
 .link-menu,
 .link-popover {
@@ -1443,64 +1049,6 @@ mark {
   font-size: 11px;
 }
 
-/* 각주 참조. 마우스를 올리면 내용이 뜬다 */
-.note-body .footnote-ref {
-  position: relative;
-  margin: 0 1px;
-  padding: 0 2px;
-  border-radius: 3px;
-  color: var(--link);
-  font-size: 0.72em;
-  font-weight: 600;
-  line-height: 0;
-  cursor: pointer;
-}
-
-.note-body .footnote-ref:hover,
-.note-body .footnote-ref.ProseMirror-selectednode {
-  background: color-mix(in srgb, var(--link) 14%, transparent);
-  outline: none;
-}
-
-.note-body .footnote-ref:hover::before {
-  content: attr(data-preview);
-  position: absolute;
-  left: -6px;
-  bottom: calc(100% + 10px);
-  z-index: 20;
-  width: max-content;
-  max-width: 320px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-  color: var(--text-soft);
-  font-size: 12.5px;
-  font-weight: 400;
-  line-height: 1.55;
-  white-space: normal;
-  pointer-events: none;
-}
-
-.footnote-list {
-  margin-top: 28px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  color: var(--text-soft);
-  font-size: 13px;
-}
-
-.footnote-list ol {
-  margin: 0;
-  padding-left: 22px;
-  line-height: 1.6;
-}
-
-.footnote-list li::marker {
-  color: var(--muted);
-}
-
 .footnote-list button {
   display: block;
   width: 100%;
@@ -1574,26 +1122,6 @@ mark {
 .footnote-popover-footer button:hover {
   background: var(--hover);
   color: var(--error);
-}
-
-/* 수식: 누르면 고친다. 비어 있으면 자리만 흐리게 */
-.note-body .math-inline {
-  padding: 0 2px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.note-body .math-block {
-  margin: 1em 0;
-  padding: 6px 8px;
-  overflow-x: auto;
-  border-radius: 6px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.note-body .math-block .katex-display {
-  margin: 0;
 }
 
 .note-body .math-inline:hover,
