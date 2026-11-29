@@ -1,4 +1,5 @@
-import type { PathLengthReport, TreeCategoryNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import type { PathLengthReport, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { withObjectParticle } from "../shell/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
@@ -6,7 +7,7 @@ import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js"
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
-import { categoryKey, itemCount, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
+import { categoryKey, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
@@ -169,6 +170,55 @@ export async function trashItems(items: TreeItems): Promise<void> {
  * 노트와 카테고리를 대상 카테고리로 옮긴다. 열린 노트는 ID 로 가리키므로 따라간다.
  * 편집 중인 내용을 먼저 저장해 옛 위치에 다시 쓰지 않게 한다.
  */
+/**
+ * 순서 바꾸기: 항목들을 parentPath 폴더의 anchor 줄 위·아래에 넣는다.
+ * 다른 폴더에서 왔으면 먼저 옮기고, 그 폴더의 보이는 순서를 정해 저장한다(_category.json 의 order).
+ */
+export async function placeItems(items: TreeItems, parentPath: string, anchor: TreeNode, side: "before" | "after"): Promise<void> {
+  if (itemCount(items) === 0) return;
+  await flushAllPendingSaves();
+  // 트리에 보이던 순서를 지킨다
+  const position = new Map([...store().index.keys()].map((key, at) => [key, at]));
+  const ordered: TreeNode[] = [...items.categories, ...items.notes].sort((a, b) => (position.get(keyOf(a)) ?? 0) - (position.get(keyOf(b)) ?? 0));
+  const placed: { readonly name: string; readonly key: string }[] = [];
+  const reports: PathLengthReport[] = [];
+  let movedAny = false;
+  try {
+    for (const node of ordered) {
+      if (parentPathOfNode(node) === parentPath) {
+        placed.push({ name: orderNameOf(node), key: keyOf(node) });
+      } else if (node.kind === "category") {
+        const moved = await vault().moveCategory(node.path, parentPath);
+        reports.push(moved.pathReport);
+        movedAny = true;
+        placed.push({ name: moved.path.split("/").pop() ?? "", key: categoryKey(moved.path) });
+      } else {
+        const moved = await vault().moveNote(node.categoryPath, node.fileName, parentPath);
+        reports.push(moved.pathReport);
+        movedAny = true;
+        if (moved.note !== null) placed.push({ name: moved.note.fileName, key: noteKey(moved.note.categoryPath, moved.note.fileName) });
+      }
+    }
+    await store().reload();
+    const parent = parentPath === "" ? store().root : store().index.get(categoryKey(parentPath));
+    if (parent === null || parent === undefined || parent.kind !== "category") return;
+    const placedNames = new Set(placed.map((entry) => entry.name));
+    const siblings = parent.children.map(orderNameOf).filter((name) => !placedNames.has(name));
+    const anchorAt = siblings.indexOf(orderNameOf(anchor));
+    const insertAt = anchorAt < 0 ? siblings.length : anchorAt + (side === "after" ? 1 : 0);
+    siblings.splice(insertAt, 0, ...placed.map((entry) => entry.name));
+    await vault().setChildOrder(parentPath, siblings);
+  } catch (cause) {
+    reportError("옮기지 못했습니다", cause);
+  }
+  await store().reload();
+  store().reveal(parentPath);
+  if (placed.length > 0) store().setSelection(selectMany(placed.map((entry) => entry.key)));
+  const worst = worstReport(reports);
+  if (worst !== null && worst.status !== "ok") reportPathLength(worst);
+  else if (movedAny) reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 옮겼습니다` });
+}
+
 export async function moveItems(items: TreeItems, targetPath: string): Promise<void> {
   if (itemCount(items) === 0) return;
   const movedKeys: string[] = [];

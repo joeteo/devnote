@@ -123,6 +123,8 @@ export interface VaultSession {
     author?: ChangeAuthor,
   ): Promise<MoveCategoryOutcome>;
   trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<void>;
+  /** 폴더 안 보이는 순서를 정한다. order 는 폴더명·노트 파일명을 섞은 목록이다 */
+  setChildOrder(categoryPath: string, order: readonly string[], author?: ChangeAuthor): Promise<void>;
 
   /** PNG 를 새 이미지 폴더에 넣는다. */
   importImage(png: Uint8Array, author?: ChangeAuthor): Promise<ImportedImage>;
@@ -207,6 +209,17 @@ export async function openVault(
     return vaultPathOf(layout, absolutePath);
   }
 
+  /** 폴더 메타의 순서 목록에서 이름을 바꾸거나(newName) 뺀다(null). 목록에 없으면 그대로 둔다. 바꾼 메타 경로를 돌려준다 */
+  async function replaceInOrder(categoryPath: string, oldName: string, newName: string | null): Promise<string | null> {
+    const meta = await readCategoryMeta(layout, categoryPath);
+    if (!meta.order.includes(oldName)) return null;
+    const order = newName === null ? meta.order.filter((name) => name !== oldName) : meta.order.map((name) => (name === oldName ? newName : name));
+    const file = categoryMetaFile(layout, categoryPath);
+    const path = claim(file);
+    await writeCategoryMeta(layout, categoryPath, { ...meta, order });
+    return path;
+  }
+
   /** 옮긴 노트의 이미지 src 를 고쳐 쓰고, 그 쓰기를 워처에 알린다. */
   async function retargetImages(categoryPath: string, fileName: string): Promise<void> {
     const html = await retargetNoteImages(layout, categoryPath, fileName);
@@ -269,7 +282,8 @@ export async function openVault(
         const before = vaultPathOf(layout, previous);
         // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
         if (before !== after) claim(previous);
-        record(title, author, before === after ? [after] : [before, after]);
+        const orderFile = before === after ? null : await replaceInOrder(categoryPath, fileName, outcome.record.fileName);
+        record(title, author, [...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
       }
       return outcome;
     },
@@ -279,7 +293,8 @@ export async function openVault(
       const moved = await moveNoteFile(layout, fromCategoryPath, fileName, toCategoryPath);
       const after = claim(noteFile(layout, toCategoryPath, moved.fileName));
       await retargetImages(toCategoryPath, moved.fileName);
-      record(`${moved.record?.title ?? moved.fileName} 이동`, author, [before, after]);
+      const orderFile = fromCategoryPath === toCategoryPath ? null : await replaceInOrder(fromCategoryPath, fileName, null);
+      record(`${moved.record?.title ?? moved.fileName} 이동`, author, [before, after, ...(orderFile === null ? [] : [orderFile])]);
       return moved;
     },
 
@@ -312,7 +327,9 @@ export async function openVault(
         if (segments[0] !== NOTES_FOLDER || !isNoteFileName(fileName)) continue;
         await retargetImages(joinCategoryPath(segments.slice(1)), fileName);
       }
-      record(`${title} 이동`, author, [...before, ...after]);
+      const segments = splitCategoryPath(categoryPath);
+      const orderFile = await replaceInOrder(joinCategoryPath(segments.slice(0, -1)), segments[segments.length - 1] ?? "", null);
+      record(`${title} 이동`, author, [...before, ...after, ...(orderFile === null ? [] : [orderFile])]);
       return moved;
     },
 
@@ -322,6 +339,13 @@ export async function openVault(
       const { title } = await readCategoryMeta(layout, categoryPath);
       await trashCategoryFolder(layout, categoryPath, trash);
       record(`${title} 삭제`, author, before);
+    },
+
+    async setChildOrder(categoryPath, order, author = "user") {
+      const meta = await readCategoryMeta(layout, categoryPath);
+      const path = claim(categoryMetaFile(layout, categoryPath));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, order: [...new Set(order)] });
+      record("순서 바꾸기", author, [path]);
     },
 
     async renameCategory(categoryPath, title) {

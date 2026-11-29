@@ -8,6 +8,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type Modifier,
@@ -37,6 +38,7 @@ import {
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
 import { useTreeStore } from "./tree-store.js";
 import { registerCommand } from "../shell/commands.js";
+import { canDrop, intentAt, type DropIntent } from "./drop-intent.js";
 import { useNoteClipboard } from "./note-clipboard.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
@@ -107,7 +109,9 @@ export function CategoryTree() {
 
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [draggedKey, setDraggedKey] = useState<TreeKey | null>(null);
-  const [dropPath, setDropPath] = useState<string | null>(null);
+  /** 놓을 자리: 폴더 안(into) 또는 줄 사이(between, 순서 바꾸기) */
+  const [dropIntent, setDropIntent] = useState<DropIntent | null>(null);
+  const dropPath = dropIntent?.kind === "into" ? dropIntent.targetPath : null;
   const [dragged, setDragged] = useState(NO_ITEMS);
   const hoverExpandTimer = useRef<number | undefined>(undefined);
 
@@ -359,34 +363,69 @@ export function CategoryTree() {
     setDragged(outermostItems(index, selection.keys.has(key) ? selection.keys : [key]));
   };
 
+  /** 마우스가 놓인 줄과 그 줄 안의 높이로 놓을 자리를 정한다 */
+  const updateIntent = (event: DragMoveEvent | DragOverEvent): void => {
+    const start = event.activatorEvent as PointerEvent | null;
+    const over = event.over;
+    if (start === null || over === null || draggedKey === null) {
+      setDropIntent(null);
+      return;
+    }
+    let next: DropIntent | null;
+    if (over.id === ROOT_DROP_ID) {
+      next = { kind: "into", targetPath: "" };
+    } else {
+      const node = index.get(String(over.id));
+      if (node === undefined) {
+        setDropIntent(null);
+        return;
+      }
+      const pointerY = start.clientY + event.delta.y;
+      const ratio = over.rect.height === 0 ? 0.5 : (pointerY - over.rect.top) / over.rect.height;
+      next = intentAt(node, ratio, node.kind === "category" && expanded.has(node.path));
+    }
+    if (next.kind === "into") {
+      // 폴더 안으로: 지금 있는 곳 그대로면 옮길 것이 없다
+      if (itemCount(itemsToMove(index, selection.keys, draggedKey, next.targetPath)) === 0) next = null;
+    } else if (!canDrop(dragged, next)) next = null;
+    setDropIntent((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
+
+    // 접힌 폴더 위에 머물면 펼친다
+    const overNode = index.get(String(over.id));
+    if (next?.kind === "into" && overNode?.kind === "category" && !expanded.has(overNode.path)) {
+      if (hoverExpandTimer.current === undefined) {
+        const path = overNode.path;
+        hoverExpandTimer.current = window.setTimeout(() => {
+          hoverExpandTimer.current = undefined;
+          store().setExpanded(path, true);
+        }, HOVER_EXPAND_MS);
+      }
+    } else clearHoverExpand();
+  };
+
   const onDragOver = (event: DragOverEvent): void => {
     clearHoverExpand();
-    const payload = event.over?.data.current as DropPayload | undefined;
-    // 놓아도 옮길 것이 없는 자리(자기 자신, 지금 있는 곳)는 표시하지 않는다.
-    const movable =
-      payload !== undefined &&
-      draggedKey !== null &&
-      itemCount(itemsToMove(index, selection.keys, draggedKey, payload.targetPath)) > 0;
-    setDropPath(movable ? payload.targetPath : null);
-
-    const overNode = event.over === null ? undefined : index.get(String(event.over.id));
-    if (overNode?.kind === "category" && !expanded.has(overNode.path)) {
-      const path = overNode.path;
-      hoverExpandTimer.current = window.setTimeout(() => store().setExpanded(path, true), HOVER_EXPAND_MS);
-    }
+    updateIntent(event);
   };
 
   const finishDrag = (): void => {
     clearHoverExpand();
     setDraggedKey(null);
-    setDropPath(null);
+    setDropIntent(null);
     setDragged(NO_ITEMS);
   };
 
   const onDragEnd = (event: DragEndEvent): void => {
     const payload = event.over?.data.current as DropPayload | undefined;
     const draggedNotes = dragged.notes;
+    const draggedItems = dragged;
+    const intent = dropIntent;
     finishDrag();
+    if (intent?.kind === "between") {
+      const anchor = index.get(intent.anchorKey);
+      if (anchor !== undefined) void actions.placeItems(draggedItems, intent.parentPath, anchor, intent.side);
+      return;
+    }
     if (payload === undefined) {
       // 트리 밖, 편집기 본문에 놓으면 노트 링크가 된다
       const start = event.activatorEvent as PointerEvent | null;
@@ -398,8 +437,9 @@ export function CategoryTree() {
       }
       return;
     }
-    const items = itemsToMove(index, selection.keys, String(event.active.id), payload.targetPath);
-    void actions.moveItems(items, payload.targetPath);
+    if (intent === null) return;
+    const items = itemsToMove(index, selection.keys, String(event.active.id), intent.targetPath);
+    void actions.moveItems(items, intent.targetPath);
   };
 
   const draggedCount = itemCount(dragged);
@@ -419,6 +459,7 @@ export function CategoryTree() {
         collisionDetection={innermostDroppable}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
+        onDragMove={updateIntent}
         onDragEnd={onDragEnd}
         onDragCancel={finishDrag}
       >
@@ -456,6 +497,7 @@ export function CategoryTree() {
                   selected={selection.keys.has(row.key)}
                   focused={selection.focus === row.key}
                   dropTarget={category !== null && dropPath !== null && dropPath !== "" && category.path === dropPath}
+                  dropLine={dropIntent?.kind === "between" && dropIntent.anchorKey === row.key ? dropIntent.side : null}
                   renaming={editing?.kind === "rename" && editing.key === row.key}
                   onClick={(event) => onRowClick(row, event)}
                   onContextMenu={(event) => openMenu(event, row.type === "node" ? row.node : null)}

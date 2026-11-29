@@ -185,6 +185,11 @@ export function registerVaultBridge(
     vault.trashCategory(categoryPath),
   );
 
+  handle(VAULT_CHANNEL.setChildOrder, (categoryPath: string, order: unknown) => {
+    if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error("순서가 이름 목록이 아니다");
+    return vault.setChildOrder(categoryPath, order as string[]);
+  });
+
   handle(
     VAULT_CHANNEL.commits,
     async (limit?: number): Promise<readonly CommitSummary[]> =>

@@ -372,3 +372,40 @@ describe("노트 복사", () => {
     expect(moved.outcome.record.categoryPath).toBe(folder.path);
   });
 });
+
+describe("트리 순서", () => {
+  const childTitles = async (path = ""): Promise<string[]> => {
+    const tree = await vault.tree();
+    const walk = (category: Awaited<ReturnType<VaultSession["tree"]>>): Awaited<ReturnType<VaultSession["tree"]>> | null => {
+      if (category.path === path) return category;
+      for (const child of category.children) if (child.kind === "category") { const hit = walk(child); if (hit !== null) return hit; }
+      return null;
+    };
+    return (walk(tree)?.children ?? []).map((child) => child.title);
+  };
+
+  it("정한 순서대로 폴더와 노트를 섞어 보이고, 정하지 않은 것은 폴더 먼저 이름순으로 뒤에 붙는다", async () => {
+    await vault.createCategory("", "나 폴더");
+    await vault.createCategory("", "가 폴더");
+    const b = await vault.createNote("", "나 노트");
+    const a = await vault.createNote("", "가 노트");
+    if (!a.outcome.ok || !b.outcome.ok) throw new Error("실패");
+    expect(await childTitles()).toEqual(["가 폴더", "나 폴더", "가 노트", "나 노트"]);
+    await vault.setChildOrder("", [b.outcome.record.fileName, "나-폴더", a.outcome.record.fileName]);
+    expect(await childTitles()).toEqual(["나 노트", "나 폴더", "가 노트", "가 폴더"]);
+  });
+
+  it("노트 이름을 바꿔도 자리를 지키고, 다른 폴더로 옮기면 예전 폴더 순서에서 빠진다", async () => {
+    const folder = await vault.createCategory("", "보관");
+    const one = await vault.createNote("", "하나");
+    const two = await vault.createNote("", "둘");
+    if (!one.outcome.ok || !two.outcome.ok) throw new Error("실패");
+    await vault.setChildOrder("", [two.outcome.record.fileName, one.outcome.record.fileName, folder.path]);
+    const renamed = await vault.renameNote("", one.outcome.record.fileName, "하나 고침");
+    if (!renamed.ok) throw new Error("실패");
+    expect(await childTitles()).toEqual(["둘", "하나 고침", "보관"]);
+    await vault.moveNote("", two.outcome.record.fileName, folder.path);
+    const meta = JSON.parse(await readFile(join(root, "notes", "_category.json"), "utf8")) as { order: string[] };
+    expect(meta.order).toEqual([renamed.record.fileName, folder.path]);
+  });
+});

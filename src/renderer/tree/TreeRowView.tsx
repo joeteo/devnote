@@ -22,6 +22,8 @@ export interface TreeRowViewProps {
   readonly selected: boolean;
   readonly focused: boolean;
   readonly dropTarget: boolean;
+  /** 순서 바꾸기로 이 줄 위·아래에 넣을 자리 */
+  readonly dropLine: "before" | "after" | null;
   readonly renaming: boolean;
   readonly onClick: (event: MouseEvent) => void;
   readonly onContextMenu: (event: MouseEvent) => void;
@@ -76,6 +78,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   if (props.selected) classes.push("selected");
   if (props.focused) classes.push("focused");
   if (props.dropTarget) classes.push("drop-target");
+  if (props.dropLine !== null) classes.push(`drop-${props.dropLine}`);
   if (draggable.isDragging) classes.push("dragging");
 
   return (

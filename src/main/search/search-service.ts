@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { joinCategoryPath, NOTES_FOLDER, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
+  CATEGORY_META_FILE,
   isNoteFileName,
   listCategoryChildren,
   noteFile,

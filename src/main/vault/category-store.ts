@@ -13,18 +13,28 @@ import type { TrashItem } from "./trash.js";
 export interface CategoryMeta {
   /** 사용자가 보는 이름. 폴더명과 다를 수 있다. */
   readonly title: string;
-  /** 자식 표시 순서. 폴더명과 노트 파일명이 섞여 들어간다. */
+  /** 자식 표시 순서. 폴더명과 노트 파일명이 섞여 들어간다(Notion 처럼 폴더와 노트를 섞어 둔다). */
   readonly order: readonly string[];
+  /** 폴더 노트(설계서 8.3절)의 노트 ID. 없으면 null */
+  readonly intro: string | null;
+}
+
+export interface CategoryChildEntry {
+  readonly kind: "category" | "note";
+  /** 폴더명 또는 노트 파일명 */
+  readonly name: string;
 }
 
 export interface CategoryChildren {
   readonly categories: readonly string[];
   readonly notes: readonly string[];
+  /** 폴더와 노트를 합친 보이는 순서. 정한 순서가 먼저, 나머지는 폴더 먼저 이름순 */
+  readonly entries: readonly CategoryChildEntry[];
 }
 
 function fallbackMeta(categoryPath: string): CategoryMeta {
   const segments = categoryPath.split("/").filter((segment) => segment !== "");
-  return { title: segments[segments.length - 1] ?? "", order: [] };
+  return { title: segments[segments.length - 1] ?? "", order: [], intro: null };
 }
 
 export async function readCategoryMeta(
@@ -41,7 +51,8 @@ export async function readCategoryMeta(
     const order = Array.isArray(record.order)
       ? record.order.filter((entry): entry is string => typeof entry === "string")
       : [];
-    return { title, order };
+    const intro = typeof record.intro === "string" && record.intro !== "" ? record.intro : null;
+    return { title, order, intro };
   } catch {
     return fallbackMeta(categoryPath);
   }
@@ -54,7 +65,8 @@ export async function writeCategoryMeta(
 ): Promise<void> {
   const directory = categoryDirectory(layout, categoryPath);
   await mkdir(toLongPath(directory), { recursive: true });
-  const body = `${JSON.stringify({ title: meta.title, order: meta.order }, null, 2)}\n`;
+  const fields = meta.intro === null ? { title: meta.title, order: meta.order } : { title: meta.title, order: meta.order, intro: meta.intro };
+  const body = `${JSON.stringify(fields, null, 2)}\n`;
   await writeFile(toLongPath(categoryMetaFile(layout, categoryPath)), body, "utf8");
 }
 
@@ -69,7 +81,7 @@ export async function ensureCategory(
 
   const entries = await readdir(toLongPath(directory));
   if (entries.includes(CATEGORY_META_FILE)) return;
-  await writeCategoryMeta(layout, categoryPath, { title, order: [] });
+  await writeCategoryMeta(layout, categoryPath, { title, order: [], intro: null });
 }
 
 /** 폴더를 읽어 하위 카테고리와 노트 파일을 나눈다. 메타의 순서를 따른다. */
@@ -83,7 +95,7 @@ export async function listCategoryChildren(
   try {
     entries = await readdir(toLongPath(directory), { withFileTypes: true });
   } catch {
-    return { categories: [], notes: [] };
+    return { categories: [], notes: [], entries: [] };
   }
 
   const categories = entries
@@ -97,7 +109,22 @@ export async function listCategoryChildren(
   return {
     categories: sortByOrder(categories, meta.order),
     notes: sortByOrder(notes, meta.order),
+    entries: mergedOrder(categories, notes, meta.order),
   };
+}
+
+/** 정한 순서에 든 것을 먼저(폴더·노트가 섞인다), 나머지는 폴더 먼저 이름순으로 뒤에 붙인다 */
+function mergedOrder(categories: readonly string[], notes: readonly string[], order: readonly string[]): readonly CategoryChildEntry[] {
+  const ranked = new Map(order.map((name, index) => [name, index]));
+  const all: CategoryChildEntry[] = [
+    ...categories.map((name) => ({ kind: "category" as const, name })),
+    ...notes.map((name) => ({ kind: "note" as const, name })),
+  ];
+  const known = all.filter((entry) => ranked.has(entry.name)).sort((a, b) => (ranked.get(a.name) ?? 0) - (ranked.get(b.name) ?? 0));
+  const unknown = all
+    .filter((entry) => !ranked.has(entry.name))
+    .sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, "ko") : a.kind === "category" ? -1 : 1));
+  return [...known, ...unknown];
 }
 
 /** 메타에 적힌 순서를 먼저, 나머지는 이름순으로 뒤에 붙인다. */

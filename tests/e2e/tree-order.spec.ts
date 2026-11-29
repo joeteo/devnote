@@ -1,0 +1,49 @@
+import { expect, seed, test, treeRow, type Page } from "./app.js";
+
+/** 한 줄을 다른 줄의 위(0.1)·가운데(0.5)·아래(0.9) 높이로 끌어 놓는다 */
+async function dragTo(page: Page, from: string, to: string, ratio: number): Promise<void> {
+  const source = (await treeRow(page, from).boundingBox())!;
+  const target = (await treeRow(page, to).boundingBox())!;
+  await page.mouse.move(source.x + 40, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 50, source.y + source.height / 2 + 10, { steps: 4 });
+  await page.mouse.move(target.x + 40, target.y + target.height * ratio, { steps: 12 });
+  await page.mouse.up();
+}
+
+const labels = (page: Page) => page.locator(".tree-row .tree-label").allTextContents();
+
+test.describe("트리 순서 바꾸기", () => {
+  test("같은 폴더 안에서 줄 사이에 놓으면 그 자리로 가고, 다시 열어도 남는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '가'); await v.createNote('', '나'); await v.createNote('', '다');");
+    await expect.poll(() => labels(page)).toEqual(["가", "나", "다"]);
+    await dragTo(page, "다", "가", 0.1);
+    await expect.poll(() => labels(page)).toEqual(["다", "가", "나"]);
+    await dragTo(page, "다", "나", 0.9);
+    await expect.poll(() => labels(page)).toEqual(["가", "나", "다"]);
+    await dragTo(page, "가", "다", 0.9);
+    await expect.poll(() => labels(page)).toEqual(["나", "다", "가"]);
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect.poll(() => labels(page)).toEqual(["나", "다", "가"]);
+  });
+
+  test("폴더와 노트를 섞어 둘 수 있고, 폴더 가운데에 놓으면 그 안으로 옮긴다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '폴더'); await v.createNote('', '노트 하나'); await v.createNote('', '노트 둘');");
+    await expect.poll(() => labels(page)).toEqual(["폴더", "노트 둘", "노트 하나"]);
+    await dragTo(page, "노트 하나", "폴더", 0.1);
+    await expect.poll(() => labels(page)).toEqual(["노트 하나", "폴더", "노트 둘"]);
+    await dragTo(page, "노트 둘", "폴더", 0.5);
+    // 옮기면 그 폴더를 펼쳐 보인다
+    await expect(treeRow(page, "노트 둘")).toHaveAttribute("aria-level", "2");
+  });
+
+  test("다른 폴더의 줄 사이에 놓으면 옮기면서 그 자리에 넣는다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '보관'); await v.createNote('보관', '안 첫째'); await v.createNote('보관', '안 둘째'); await v.createNote('', '밖 노트');");
+    await treeRow(page, "보관").click();
+    await expect.poll(() => labels(page)).toEqual(["보관", "안 둘째", "안 첫째", "밖 노트"]);
+    await dragTo(page, "밖 노트", "안 첫째", 0.1);
+    await expect.poll(() => labels(page)).toEqual(["보관", "안 둘째", "밖 노트", "안 첫째"]);
+    await expect(treeRow(page, "밖 노트")).toHaveAttribute("aria-level", "2");
+  });
+});

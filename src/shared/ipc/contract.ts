@@ -21,6 +21,7 @@ export const VAULT_CHANNEL = {
   renameCategory: "vault:rename-category",
   moveCategory: "vault:move-category",
   trashCategory: "vault:trash-category",
+  setChildOrder: "vault:set-child-order",
   commits: "vault:commits",
   importImage: "vault:import-image",
   beginImageEdit: "vault:begin-image-edit",
@@ -219,6 +220,8 @@ export interface DevNoteApi {
     /** 자기 자신이나 하위로 옮기면 거부한다. */
     moveCategory(categoryPath: string, toParentPath: string): Promise<MoveCategoryReply>;
     trashCategory(categoryPath: string): Promise<void>;
+    /** 폴더 안 보이는 순서. 폴더명·노트 파일명을 섞은 목록 */
+    setChildOrder(categoryPath: string, order: readonly string[]): Promise<void>;
     commits(limit?: number): Promise<readonly CommitSummary[]>;
     /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
     importImage(png: Uint8Array): Promise<ImportImageReply>;

@@ -47,16 +47,17 @@ async function buildCategory(
     listCategoryChildren(layout, categoryPath),
   ]);
 
-  const subCategories = await Promise.all(
-    children.categories.map((segment) =>
-      buildCategory(layout, appendSegment(categoryPath, segment), depth + 1),
+  // 폴더와 노트를 정한 순서대로 섞어 둔다
+  const built = await Promise.all(
+    children.entries.map((entry) =>
+      entry.kind === "category"
+        ? buildCategory(layout, appendSegment(categoryPath, entry.name), depth + 1)
+        : buildNote(layout, categoryPath, entry.name),
     ),
   );
-
-  const notes = await Promise.all(
-    children.notes.map((fileName) => buildNote(layout, categoryPath, fileName)),
-  );
-  const presentNotes = notes.filter((note): note is TreeNote => null !== note);
+  const ordered = built.filter((child): child is TreeEntry => null !== child);
+  const subCategories = ordered.filter((child): child is TreeCategory => child.kind === "category");
+  const presentNotes = ordered.filter((child): child is TreeNote => child.kind === "note");
 
   const noteCount =
     presentNotes.length +
@@ -67,7 +68,7 @@ async function buildCategory(
     path: categoryPath,
     title: "" === categoryPath ? ROOT_TITLE : meta.title,
     depth,
-    children: [...subCategories, ...presentNotes],
+    children: ordered,
     noteCount,
   };
 }
