@@ -2,11 +2,11 @@ import { FileText, Folder } from "lucide-react";
 import type { TreeNode } from "@shared/ipc/contract.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { selectOnly } from "../tree/selection.js";
-import { categoryKey, findNoteById, folderOfIntro, introNoteOf } from "../tree/tree-model.js";
+import { categoryKey, findNoteById, folderOfIntro, introNoteOf, noteCountTitle } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 
 /**
- * 폴더 노트의 글 끝 "이 폴더의 노트"(설계서 8.3절). 문서가 아니다 — 앱이 트리에서 그린다.
+ * 폴더 노트의 글 끝 "이 폴더 안"(설계서 8.3절). 바로 아래 항목(하위 폴더·노트)을 트리 순서로 보인다. 문서가 아니다 — 앱이 트리에서 그린다.
  * 저장·내보내기에 들어가지 않는다. 폴더 노트가 아니면 그리지 않는다.
  */
 export function FolderContents({ noteId }: { readonly noteId: string }) {
@@ -33,19 +33,23 @@ export function FolderContents({ noteId }: { readonly noteId: string }) {
   };
 
   return (
-    <section className="folder-contents" aria-label="이 폴더의 노트">
+    <section className="folder-contents" aria-label="이 폴더 안">
       <div className="folder-contents-inner">
         <h2 className="folder-contents-title">
-          이 폴더의 노트 <span>{children.length}</span>
+          이 폴더 안 <span>{children.length}</span>
         </h2>
         {children.length === 0 ? (
-          <p className="folder-contents-empty">아직 노트가 없습니다.</p>
+          <p className="folder-contents-empty">아직 아무것도 없습니다.</p>
         ) : (
           children.map((child) => (
             <button key={child.kind === "note" ? child.id : child.path} type="button" className="folder-entry" onClick={() => open(child)}>
               {child.kind === "category" ? <Folder size={13} aria-hidden /> : <FileText size={13} aria-hidden />}
               <span className="folder-entry-title">{child.title}</span>
-              {child.kind === "category" && <span className="folder-entry-count">{child.noteCount}</span>}
+              {child.kind === "category" && (
+                <span className="folder-entry-count" title={noteCountTitle(child.noteCount)}>
+                  {child.noteCount}
+                </span>
+              )}
             </button>
           ))
         )}

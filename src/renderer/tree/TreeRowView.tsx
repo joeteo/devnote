@@ -2,7 +2,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
 import { TreeNameInput } from "./TreeNameInput.js";
-import type { TreeRow } from "./tree-model.js";
+import { noteCountTitle, type TreeRow } from "./tree-model.js";
 
 export const ROW_HEIGHT = 28;
 export const BASE_INDENT = 8;
@@ -119,7 +119,11 @@ function TreeNodeRow(props: TreeNodeRowProps) {
           {node.title}
         </span>
       )}
-      {node.kind === "category" && !props.renaming && <span className="tree-count">{node.noteCount}</span>}
+      {node.kind === "category" && !props.renaming && (
+        <span className="tree-count" title={noteCountTitle(node.noteCount)}>
+          {node.noteCount}
+        </span>
+      )}
     </div>
   );
 }

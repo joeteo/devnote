@@ -24,11 +24,13 @@ test.describe("폴더 노트", () => {
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("개발 환경");
   });
 
-  test("글 끝에 이 폴더의 노트가 보이고 누르면 연다. 제목을 고치면 폴더 이름이 바뀐다", async ({ page }) => {
+  test("글 끝 '이 폴더 안' 에 바로 아래 항목이 보이고 누르면 연다. 제목을 고치면 폴더 이름이 바뀐다", async ({ page }) => {
     await seed(page, "await v.createCategory('', '하드웨어'); await v.createNote('하드웨어', 'I2C'); await v.createCategory('하드웨어', '보드'); await v.createFolderNote('하드웨어');");
     await treeRow(page, "하드웨어").locator(".tree-label").click();
-    const contents = page.getByRole("region", { name: "이 폴더의 노트" });
+    const contents = page.getByRole("region", { name: "이 폴더 안" });
+    await expect(contents.getByRole("heading")).toHaveText("이 폴더 안 2");
     await expect(contents.getByRole("button")).toHaveText([/보드/, /I2C/]);
+    await expect(contents.locator(".folder-entry-count")).toHaveAttribute("title", "노트 0개 (하위 폴더 포함)");
     const title = page.getByRole("textbox", { name: "노트 제목" });
     await title.fill("하드웨어 정리");
     await title.press("Enter");

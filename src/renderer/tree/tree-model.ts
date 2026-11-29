@@ -83,6 +83,11 @@ export function findNoteById(index: ReadonlyMap<TreeKey, TreeNode>, noteId: stri
   return null;
 }
 
+/** 폴더 옆 숫자의 설명. 숫자는 읽을거리(노트)만 하위 폴더까지 센다. 폴더·폴더 노트는 세지 않는다 */
+export function noteCountTitle(count: number): string {
+  return `노트 ${count}개 (하위 폴더 포함)`;
+}
+
 /** 이 노트가 폴더 노트이면 그 폴더 */
 export function folderOfIntro(index: ReadonlyMap<TreeKey, TreeNode>, note: TreeNoteNode): TreeCategoryNode | null {
   const folder = index.get(categoryKey(note.categoryPath));
