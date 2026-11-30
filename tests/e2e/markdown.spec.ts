@@ -17,6 +17,23 @@ test.describe("마크다운", () => {
     await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<li><strong>WSL</strong> 을 켭니다</li>");
   });
 
+  test("깃허브처럼 '- [ ] '·'- [x] ' 로 치면 할 일 항목이 된다. 글머리 목록 중간에서 치면 그 항목만 바뀐다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '할일');");
+    await openNote(page, "할일");
+    await editorBody(page).click();
+    for (const ch of "- [ ] 첫 할 일") await page.keyboard.type(ch);
+    await expect(editorBody(page).locator('ul[data-type="taskList"] li')).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    for (const ch of "- 글머리") await page.keyboard.type(ch);
+    await page.keyboard.press("Enter");
+    for (const ch of "[x] 끝낸 일") await page.keyboard.type(ch);
+    await expect.poll(() => readText(noteFile(vault, "할일.html")), { timeout: 6000 }).toMatch(
+      /<li data-checked="false">첫 할 일<\/li>[\s\S]*<li>글머리<\/li>[\s\S]*<li data-checked="true">끝낸 일<\/li>/,
+    );
+  });
+
   test("Ctrl+Shift+C 로 고른 곳을 마크다운으로 복사한다. 밑줄 같은 겉모양은 말없이 버린다", async ({ app, page }) => {
     await seed(page, "await v.createNote('', '복사');");
     await openNote(page, "복사");

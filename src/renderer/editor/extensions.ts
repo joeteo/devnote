@@ -37,6 +37,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from "@tiptap/extensions";
 import { BoxBlocks } from "./box-blocks.js";
+import { TaskShortcut } from "./task-shortcut.js";
 import { MarginDragSelection } from "./margin-drag-selection.js";
 import { FindInNote } from "./find-in-note.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
@@ -330,6 +331,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       a11y: { checkboxLabel: (node, checked) => `${checked ? "완료" : "할 일"}: ${node.textContent}` },
     }),
     ListKeymap,
+    TaskShortcut,
     BlockAlign,
     ...tableExtensions(options.interactive === true),
     UndoRedo,

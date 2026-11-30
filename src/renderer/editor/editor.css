@@ -177,6 +177,16 @@
   cursor: pointer;
 }
 
+/* 작은 글자에서도 밑줄·취소선이 보이게 굵게 긋는다 */
+.toolbar-button u,
+.toolbar-button s {
+  text-decoration-thickness: 1.5px;
+}
+
+.toolbar-button s {
+  text-decoration-color: currentColor;
+}
+
 .toolbar-button:hover {
   background: var(--hover);
 }
