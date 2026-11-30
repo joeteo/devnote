@@ -22,6 +22,25 @@ describe("noteToMarkdown (파일 내보내기)", () => {
     expect(file.losses).toContain("이미지 나란히 배치");
   });
 
+  it("세로·가로 병합은 첫 칸에만 값을 두고 나머지 칸은 비운다(칸이 밀리지 않는다)", () => {
+    const merged = noteToMarkdown(
+      '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>표</h1><table><tbody><tr><th>가</th><th>나</th><th>다</th></tr><tr><td rowspan="2">세로</td><td colspan="2">가로</td></tr><tr><td>b</td><td>c</td></tr></tbody></table></article>\n',
+      "x.assets",
+      "",
+    );
+    expect(merged.markdown).toContain("| 가 | 나 | 다 |\n| --- | --- | --- |\n| 세로 | 가로 |  |\n|  | b | c |");
+    expect(merged.losses).toEqual(["병합한 셀"]);
+  });
+
+  it("각주 안의 굵게·코드·링크는 마크다운으로 살린다", () => {
+    const noted = noteToMarkdown(
+      '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>각주</h1><p>본문<sup data-fn="1">1</sup></p><section data-footnotes><ol><li id="fn-1"><strong>굵게</strong> <code>a*b</code> <a href="https://example.com">링크</a></li></ol></section></article>\n',
+      "x.assets",
+      "",
+    );
+    expect(noted.markdown).toContain("[^1]: **굵게** `a*b` [링크](https://example.com)");
+  });
+
   it("각주 이름에 앞머리를 붙여 여러 노트를 이어도 겹치지 않는다", () => {
     expect(file.markdown).toContain("구한다[^2-1].");
     expect(file.markdown).toContain("[^2-1]: TW8819 데이터시트 9.3절");

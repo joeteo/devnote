@@ -127,7 +127,6 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
       if (choice.format === "markdown") {
         const file = await notesToMarkdown(scope.notes, baseNameOf(path), choice.toc.markdown);
         const report = await window.devnote.export.markdown(path, { markdown: file.markdown, imageIds: file.imageIds });
-        if (file.losses.length > 0) warnings.push(withTopicParticle(file.losses.join(", ")) + " 마크다운에 담기지 않았습니다.");
         if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
       } else {
         const report = await window.devnote.export.document(path, {
@@ -241,7 +240,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
           )}
           {choice.format === "markdown" && (
             <p className="export-losses">
-              {losses === null ? "" : losses.length === 0 ? "빠지는 서식이 없습니다." : "마크다운에 담기지 않는 것: " + losses.join(", ")}
+              {losses === null || losses.length === 0 ? "" : "마크다운에 담기지 않는 것: " + losses.join(", ")}
             </p>
           )}
         </section>

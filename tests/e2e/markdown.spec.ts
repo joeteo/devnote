@@ -17,7 +17,7 @@ test.describe("마크다운", () => {
     await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<li><strong>WSL</strong> 을 켭니다</li>");
   });
 
-  test("Ctrl+Shift+C 로 고른 곳을 마크다운으로 복사하고, 빠진 서식을 알린다", async ({ app, page }) => {
+  test("Ctrl+Shift+C 로 고른 곳을 마크다운으로 복사한다. 밑줄 같은 겉모양은 말없이 버린다", async ({ app, page }) => {
     await seed(page, "await v.createNote('', '복사');");
     await openNote(page, "복사");
     await typeAtEnd(page, "굵은 ");
@@ -31,6 +31,7 @@ test.describe("마크다운", () => {
     await page.keyboard.press("Control+Shift+c");
 
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("굵은 **글자** 와 밑줄");
-    await expect(statusBar(page)).toContainText("마크다운으로 복사했습니다. 밑줄은 마크다운에 담기지 않았습니다.");
+    await expect(statusBar(page)).toContainText("마크다운으로 복사했습니다.");
+    await expect(statusBar(page)).not.toContainText("밑줄");
   });
 });

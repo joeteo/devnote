@@ -80,7 +80,8 @@ describe("마크다운으로 복사", () => {
     expect(markdown).toContain("- [x] 끝");
     expect(markdown).toContain("```c\nint x;\n```");
     expect(markdown).toContain("| 합침 |  |\n| --- | --- |\n| a | b |");
-    expect(losses).toEqual(["밑줄", "글자색·글꼴·크기", "병합한 셀"]);
+    // 겉모양(밑줄·글자색)은 말없이 버리고 구조가 바뀌는 것만 알린다
+    expect(losses).toEqual(["병합한 셀"]);
   });
 
   it("콜아웃·수식·각주", () => {

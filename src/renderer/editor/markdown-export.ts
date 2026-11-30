@@ -1,10 +1,10 @@
 import type { Fragment, Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { parseNoteLink } from "@shared/vault-model/index.js";
-import { footnoteText } from "./footnote.js";
 
 /**
  * 편집기 내용 → 마크다운(GFM). 깃허브 이슈·PR·슬랙에 붙이는 출구라서 일부러 충실도를 낮춘다.
- * 담지 못한 것은 losses 로 알린다. 조용히 버리지 않는다(설계서 10.3).
+ * 글자색·글꼴·크기·형광 색·밑줄·정렬 같은 겉모양은 말없이 버린다(마크다운을 고른 순간 당연하다).
+ * 내용이나 구조가 바뀌는 것만 losses 로 알린다(설계서 10.3).
  */
 
 export interface MarkdownResult {
@@ -62,7 +62,7 @@ class Writer {
       case "mathInline":
         return `$${node.attrs["latex"] as string}$`;
       case "footnote": {
-        this.footnotes.push(footnoteText(node.attrs["content"] as string));
+        this.footnotes.push(footnoteMarkdown(node.attrs["content"] as string));
         return `[^${this.options.footnotePrefix ?? ""}${this.footnotes.length}]`;
       }
       default:
@@ -85,14 +85,7 @@ class Writer {
           out = `~~${out}~~`;
           break;
         case "highlight":
-          if (mark.attrs["color"] !== "yellow") this.lose("형광 색 구분");
           out = `==${out}==`;
-          break;
-        case "underline":
-          this.lose("밑줄");
-          break;
-        case "textStyle":
-          if (mark.attrs["color"] || mark.attrs["fontFamily"] || mark.attrs["fontSize"]) this.lose("글자색·글꼴·크기");
           break;
         case "link": {
           const href = mark.attrs["href"] as string;
@@ -116,10 +109,8 @@ class Writer {
   private block(node: ProseMirrorNode): string {
     switch (node.type.name) {
       case "paragraph":
-        if (node.attrs["align"]) this.lose("정렬");
         return this.inline(node);
       case "heading":
-        if (node.attrs["align"]) this.lose("정렬");
         return `${"#".repeat((node.attrs["level"] as number) - 1 + (this.options.headingOffset ?? 0))} ${this.inline(node)}`;
       case "blockquote":
         return quote(this.blocks(node));
@@ -171,25 +162,71 @@ class Writer {
     return lines.join("\n");
   }
 
+  /** 병합한 칸은 엑셀의 병합 해제처럼 첫 칸에만 값을 두고 나머지 칸은 비운다 */
   private table(table: ProseMirrorNode): string {
     const rows: string[][] = [];
-    table.forEach((row) => {
+    /** 위 줄의 세로 병합이 차지한 자리. rows 와 같은 줄 번호 */
+    const taken: Set<number>[] = [];
+    table.forEach((row, _, rowIndex) => {
       const cells: string[] = [];
+      rows[rowIndex] = cells;
+      const occupied = (taken[rowIndex] ??= new Set());
+      let column = 0;
+      const skipTaken = (): void => {
+        while (occupied.has(column)) cells[column++] = "";
+      };
       row.forEach((cell) => {
-        if ((cell.attrs["colspan"] as number) > 1 || (cell.attrs["rowspan"] as number) > 1) this.lose("병합한 셀");
-        if (cell.attrs["background"]) this.lose("셀 배경색");
-        if (cell.attrs["align"]) this.lose("셀 정렬");
-        const text = this.blocks(cell, true).replace(/\n/g, "<br>").replace(/\|/g, "\\|");
-        cells.push(text);
-        for (let extra = 1; extra < (cell.attrs["colspan"] as number); extra += 1) cells.push("");
+        const colspan = Math.max(1, cell.attrs["colspan"] as number);
+        const rowspan = Math.max(1, cell.attrs["rowspan"] as number);
+        if (colspan > 1 || rowspan > 1) this.lose("병합한 셀");
+        skipTaken();
+        cells[column] = this.blocks(cell, true).replace(/\n/g, "<br>").replace(/\|/g, "\\|");
+        for (let extra = 1; extra < colspan; extra += 1) cells[column + extra] = "";
+        for (let below = 1; below < rowspan; below += 1) {
+          const marks = (taken[rowIndex + below] ??= new Set());
+          for (let offset = 0; offset < colspan; offset += 1) marks.add(column + offset);
+        }
+        column += colspan;
       });
-      rows.push(cells);
+      skipTaken();
     });
     const width = Math.max(...rows.map((row) => row.length));
     const line = (cells: readonly string[]): string => `| ${[...cells, ...Array(width - cells.length).fill("")].join(" | ")} |`;
     const [head, ...body] = rows;
     return [line(head ?? []), line(Array(width).fill("---")), ...body.map(line)].join("\n");
   }
+}
+
+/** 각주 내용(저장 HTML 의 인라인) → 마크다운 한 줄. 굵게·기울임·취소선·코드·바깥 링크·형광은 살린다 */
+function footnoteMarkdown(content: string): string {
+  const holder = document.createElement("template");
+  holder.innerHTML = content;
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return escapeInline(node.textContent ?? "");
+    if (!(node instanceof Element)) return "";
+    if (node.tagName === "BR") return " ";
+    if (node.tagName === "CODE") return "`" + (node.textContent ?? "") + "`";
+    const inner = Array.from(node.childNodes).map(walk).join("");
+    switch (node.tagName) {
+      case "STRONG":
+      case "B":
+        return `**${inner}**`;
+      case "EM":
+      case "I":
+        return `*${inner}*`;
+      case "S":
+        return `~~${inner}~~`;
+      case "MARK":
+        return `==${inner}==`;
+      case "A": {
+        const href = node.getAttribute("href") ?? "";
+        return href === "" || parseNoteLink(href) !== null ? inner : `[${inner}](${href})`;
+      }
+      default:
+        return inner;
+    }
+  };
+  return Array.from(holder.content.childNodes).map(walk).join("").replace(/\s+/g, " ").trim();
 }
 
 function quote(text: string): string {
