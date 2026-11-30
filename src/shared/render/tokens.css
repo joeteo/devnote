@@ -39,17 +39,29 @@
   --callout-important-bg: #f6f2ff;
   --callout-important-border: #e1d5fb;
 
-  /* 형광 5색(글자 바탕) · 표 칸 배경 5색 */
-  --mark-yellow: #fff3a3;
-  --mark-green: #d3f9d8;
-  --mark-blue: #d0ebff;
-  --mark-pink: #ffdeeb;
+  /* 형광 11색(글자 바탕) · 표 칸 배경 11색. 글자색과 같은 계열 */
   --mark-gray: #e9ecef;
-  --cell-yellow: #fff8c5;
-  --cell-green: #e3f8e6;
-  --cell-blue: #e0f0ff;
-  --cell-pink: #ffe8f1;
+  --mark-brown: #f3e9e1;
+  --mark-red: #ffe3e3;
+  --mark-orange: #ffe8cc;
+  --mark-yellow: #fff3a3;
+  --mark-lime: #e9fac8;
+  --mark-green: #d3f9d8;
+  --mark-teal: #c3fae8;
+  --mark-blue: #d0ebff;
+  --mark-purple: #e5dbff;
+  --mark-pink: #ffdeeb;
   --cell-gray: #f1f3f5;
+  --cell-brown: #f7f0ea;
+  --cell-red: #fff0f0;
+  --cell-orange: #fff3e3;
+  --cell-yellow: #fff8c5;
+  --cell-lime: #f2fce0;
+  --cell-green: #e3f8e6;
+  --cell-teal: #dcfcf1;
+  --cell-blue: #e0f0ff;
+  --cell-purple: #efe9ff;
+  --cell-pink: #ffe8f1;
 
   --font-body: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
   --font-code: D2Coding, monospace;
@@ -96,10 +108,16 @@
     --callout-important-bg: #211a36;
     --callout-important-border: #3d2f63;
 
-    --cell-yellow: #3a3417;
-    --cell-green: #1c3324;
-    --cell-blue: #1a2d44;
-    --cell-pink: #3d1f2c;
     --cell-gray: #2a2a2e;
+    --cell-brown: #33291f;
+    --cell-red: #3d1f1f;
+    --cell-orange: #3d2a17;
+    --cell-yellow: #3a3417;
+    --cell-lime: #2c3417;
+    --cell-green: #1c3324;
+    --cell-teal: #15332c;
+    --cell-blue: #1a2d44;
+    --cell-purple: #2a2240;
+    --cell-pink: #3d1f2c;
   }
 }

@@ -121,8 +121,9 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
           </button>
         ))}
       </div>
-      <div className="table-menu-row" role="group" aria-label="배경색">
+      <div className="table-menu-row colors" role="group" aria-label="배경색">
         <span className="table-menu-label">배경</span>
+        <div className="table-menu-swatches">
         <button
           type="button"
           role="menuitemradio"
@@ -140,11 +141,12 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
             aria-checked={choice.color === currentBackground}
             aria-label={`배경 ${choice.name}`}
             title={choice.name}
-            data-bg={choice.color}
+            style={{ background: `var(--cell-${choice.color})` }}
             className={choice.color === currentBackground ? "table-menu-swatch active" : "table-menu-swatch"}
             onClick={run((e) => e.chain().setCellBackground(choice.color).run())}
           />
         ))}
+        </div>
       </div>
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>

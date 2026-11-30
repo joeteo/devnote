@@ -3,12 +3,18 @@
  * 편집 조작(고르기·입력창·마우스 올림 단추)은 editor.css 에 둔다.
  */
 
-/* 형광 5색. 저장은 이름만, 색은 tokens.css 가 정한다 */
-mark[data-color="yellow"] { background: var(--mark-yellow); }
-mark[data-color="green"] { background: var(--mark-green); }
-mark[data-color="blue"] { background: var(--mark-blue); }
-mark[data-color="pink"] { background: var(--mark-pink); }
+/* 형광 11색. 저장은 이름만, 색은 tokens.css 가 정한다 */
 mark[data-color="gray"] { background: var(--mark-gray); }
+mark[data-color="brown"] { background: var(--mark-brown); }
+mark[data-color="red"] { background: var(--mark-red); }
+mark[data-color="orange"] { background: var(--mark-orange); }
+mark[data-color="yellow"] { background: var(--mark-yellow); }
+mark[data-color="lime"] { background: var(--mark-lime); }
+mark[data-color="green"] { background: var(--mark-green); }
+mark[data-color="teal"] { background: var(--mark-teal); }
+mark[data-color="blue"] { background: var(--mark-blue); }
+mark[data-color="purple"] { background: var(--mark-purple); }
+mark[data-color="pink"] { background: var(--mark-pink); }
 
 mark {
   padding: 0 1px;
@@ -386,11 +392,17 @@ mark {
 }
 
 /* 칸 배경색. 표 우클릭 메뉴의 색 칸도 같은 색(tokens.css)을 쓴다 */
-:is(.note-body td, .note-body th)[data-bg="yellow"] { background: var(--cell-yellow); }
-:is(.note-body td, .note-body th)[data-bg="green"] { background: var(--cell-green); }
-:is(.note-body td, .note-body th)[data-bg="blue"] { background: var(--cell-blue); }
-:is(.note-body td, .note-body th)[data-bg="pink"] { background: var(--cell-pink); }
 :is(.note-body td, .note-body th)[data-bg="gray"] { background: var(--cell-gray); }
+:is(.note-body td, .note-body th)[data-bg="brown"] { background: var(--cell-brown); }
+:is(.note-body td, .note-body th)[data-bg="red"] { background: var(--cell-red); }
+:is(.note-body td, .note-body th)[data-bg="orange"] { background: var(--cell-orange); }
+:is(.note-body td, .note-body th)[data-bg="yellow"] { background: var(--cell-yellow); }
+:is(.note-body td, .note-body th)[data-bg="lime"] { background: var(--cell-lime); }
+:is(.note-body td, .note-body th)[data-bg="green"] { background: var(--cell-green); }
+:is(.note-body td, .note-body th)[data-bg="teal"] { background: var(--cell-teal); }
+:is(.note-body td, .note-body th)[data-bg="blue"] { background: var(--cell-blue); }
+:is(.note-body td, .note-body th)[data-bg="purple"] { background: var(--cell-purple); }
+:is(.note-body td, .note-body th)[data-bg="pink"] { background: var(--cell-pink); }
 
 /* 링크: 본문색보다 조금 파랗게, 밑줄은 옅게. 깨진 노트 링크는 취소선 */
 .note-body a[href] {

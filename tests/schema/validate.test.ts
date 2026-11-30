@@ -121,12 +121,12 @@ describe("속성 값 검증", () => {
   });
 
   it("정의되지 않은 형광색을 거부한다", () => {
-    expectRejected('<p><mark data-color="orange">x</mark></p>', "invalidAttributeValue");
+    expectRejected('<p><mark data-color="cyan">x</mark></p>', "invalidAttributeValue");
   });
 
   it("정의되지 않은 콜아웃 종류를 거부한다", () => {
     expectRejected('<div data-callout="bogus"><p>x</p></div>', "invalidAttributeValue");
-    expectRejected('<table><tbody><tr><td data-bg="red">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-bg="cyan">x</td></tr></tbody></table>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td colspan="0">x</td></tr></tbody></table>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td data-colwidth="12px">x</td></tr></tbody></table>', "invalidAttributeValue");
   });

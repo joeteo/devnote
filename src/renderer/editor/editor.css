@@ -256,10 +256,37 @@
   gap: 4px;
 }
 
+/* 글자색·형광: 기본 + 11색, 6칸 두 줄. 같은 자리가 같은 계열이다 */
 .color-grid {
   display: grid;
-  grid-template-columns: repeat(8, 24px);
+  grid-template-columns: repeat(6, 28px);
   gap: 4px;
+}
+
+.color-grid .swatch-button {
+  width: 28px;
+  height: 28px;
+}
+
+.color-chip {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.color-chip[style*="background"] {
+  color: #18181b;
+}
+
+/* 글자색의 기본색은 테마 글자색 */
+.color-chip.default {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .color-grid .wide {
@@ -310,11 +337,6 @@
 
 /* 형광 5색. 저장은 이름만, 색은 여기서 정한다. */
 /* 형광 5색 칸. 색은 tokens.css */
-.swatch.highlight[data-color="yellow"] { background: var(--mark-yellow); }
-.swatch.highlight[data-color="green"] { background: var(--mark-green); }
-.swatch.highlight[data-color="blue"] { background: var(--mark-blue); }
-.swatch.highlight[data-color="pink"] { background: var(--mark-pink); }
-.swatch.highlight[data-color="gray"] { background: var(--mark-gray); }
 
 .editor-scroll {
   min-height: 0;
@@ -793,11 +815,6 @@
 }
 
 /* 표 우클릭 메뉴의 칸 배경색 칸 */
-.table-menu-swatch[data-bg="yellow"] { background: var(--cell-yellow); }
-.table-menu-swatch[data-bg="green"] { background: var(--cell-green); }
-.table-menu-swatch[data-bg="blue"] { background: var(--cell-blue); }
-.table-menu-swatch[data-bg="pink"] { background: var(--cell-pink); }
-.table-menu-swatch[data-bg="gray"] { background: var(--cell-gray); }
 
 /* 여러 칸을 고르면 옅게 덮는다 */
 .note-body .selectedCell::after {
@@ -923,6 +940,7 @@
 }
 
 .table-menu-label {
+  flex: 0 0 auto;
   width: 34px;
   color: var(--muted);
   font-size: 12px;
@@ -953,9 +971,28 @@
   background: var(--selected);
 }
 
+/* 칸 배경: 없음 + 11색, 6칸 두 줄(형광과 같은 자리·같은 계열) */
+.table-menu-row.colors {
+  height: auto;
+  align-items: flex-start;
+  padding-top: 4px;
+  padding-bottom: 6px;
+}
+
+.table-menu-row.colors .table-menu-label {
+  flex: 0 0 auto;
+  line-height: 20px;
+}
+
+.table-menu-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 20px);
+  gap: 4px;
+}
+
 .table-menu-swatch {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 4px;

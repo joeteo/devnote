@@ -85,16 +85,22 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
 });
 
 test.describe("색 고르기", () => {
-  test("형광의 없음과 글자색의 기본색은 다른 색 칸과 같은 크기의 빗금 칸이다", async ({ page }) => {
+  test("글자색과 형광은 기본(없음) + 같은 계열 11색이 같은 자리에 놓인다(노션처럼 짝)", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '색');");
     await openNote(page, "색");
+    await editorBody(page).click();
+    await page.keyboard.insertText("초록 글");
+    await page.keyboard.press("Shift+Home");
     await page.getByRole("button", { name: "형광" }).click();
-    const none = page.getByRole("button", { name: "형광 없음" });
-    await expect(none).toBeVisible();
-    await expect(none).toHaveText("");
-    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "형광 없음" })).toHaveText("");
+    const marks = page.locator(".color-grid .swatch-button");
+    await expect(marks).toHaveCount(12);
+    await page.getByRole("button", { name: "형광 청록" }).click();
     await page.getByRole("button", { name: "글자색" }).click();
-    await expect(page.getByRole("button", { name: "기본색" })).toHaveText("");
+    await expect(page.getByRole("button", { name: "기본색" })).toHaveText("가");
+    await expect(page.locator(".color-grid .swatch-button")).toHaveCount(12);
+    await page.getByRole("button", { name: "초록", exact: true }).click();
+    await expect.poll(() => readText(noteFile(vault, "색.html")), { timeout: 6000 }).toContain('<span style="color: #37b24d"><mark data-color="teal">초록 글</mark></span>');
   });
 });
 

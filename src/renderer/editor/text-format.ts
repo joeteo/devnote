@@ -7,51 +7,38 @@ export interface ColorChoice {
   readonly value: string;
 }
 
-/** 글자색 목록. 기본색(색 없음)이 검정 자리를 맡으므로 팔레트의 검정은 뺀다. 24칸 = 기본색 + 23색. */
-export const TEXT_COLOR_NAME_FOR_DEFAULT = "검정";
-
-/** 설계서 5.3절 팔레트. 표시 도구와 글자색이 같은 24색을 쓴다. */
-export const TEXT_COLOR_ROWS: readonly (readonly ColorChoice[])[] = [
-  [
-    { name: "빨강", value: "#f03e3e" },
-    { name: "주황", value: "#f76707" },
-    { name: "노랑", value: "#fcc419" },
-    { name: "초록", value: "#37b24d" },
-    { name: "파랑", value: "#1c7ed6" },
-    { name: "보라", value: "#7048e8" },
-    { name: "검정", value: "#212529" },
-    { name: "흰색", value: "#ffffff" },
-  ],
-  [
-    { name: "형광노랑", value: "#ffe600" },
-    { name: "형광연두", value: "#94d82d" },
-    { name: "형광분홍", value: "#f06595" },
-    { name: "하늘", value: "#22b8cf" },
-    { name: "청록", value: "#0ca678" },
-    { name: "진홍", value: "#c2255c" },
-    { name: "남색", value: "#364fc7" },
-    { name: "회색", value: "#868e96" },
-  ],
-  [
-    { name: "연한빨강", value: "#ffc9c9" },
-    { name: "연한주황", value: "#ffd8a8" },
-    { name: "연한노랑", value: "#ffec99" },
-    { name: "연한연두", value: "#d8f5a2" },
-    { name: "연한초록", value: "#96f2d7" },
-    { name: "연한하늘", value: "#a5d8ff" },
-    { name: "연한보라", value: "#d0bfff" },
-    { name: "연한분홍", value: "#fcc2d7" },
-  ],
+/**
+ * 글자색 11색. 형광 11색과 같은 계열·순서로 짝을 이룬다(노션처럼 진한 글자색 · 연한 바탕).
+ * 맨 앞의 기본색(색 없음)은 테마의 글자색이다. 라이트·다크 어디서나 읽히는 중간 밝기를 쓴다.
+ */
+export const TEXT_COLORS: readonly ColorChoice[] = [
+  { name: "회색", value: "#868e96" },
+  { name: "갈색", value: "#a0714f" },
+  { name: "빨강", value: "#f03e3e" },
+  { name: "주황", value: "#f76707" },
+  { name: "노랑", value: "#f08c00" },
+  { name: "연두", value: "#74b816" },
+  { name: "초록", value: "#37b24d" },
+  { name: "청록", value: "#0ca678" },
+  { name: "파랑", value: "#1c7ed6" },
+  { name: "보라", value: "#7048e8" },
+  { name: "분홍", value: "#e64980" },
 ];
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
 export const HIGHLIGHT_CHOICES: readonly { readonly color: HighlightColor; readonly name: string }[] = [
-  { color: "yellow", name: "노랑" },
-  { color: "green", name: "초록" },
-  { color: "blue", name: "파랑" },
-  { color: "pink", name: "분홍" },
   { color: "gray", name: "회색" },
+  { color: "brown", name: "갈색" },
+  { color: "red", name: "빨강" },
+  { color: "orange", name: "주황" },
+  { color: "yellow", name: "노랑" },
+  { color: "lime", name: "연두" },
+  { color: "green", name: "초록" },
+  { color: "teal", name: "청록" },
+  { color: "blue", name: "파랑" },
+  { color: "purple", name: "보라" },
+  { color: "pink", name: "분홍" },
 ];
 
 /**

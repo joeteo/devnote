@@ -1,7 +1,8 @@
 import type { ChildPolicy, ElementRule } from "./types.js";
 
 export const CALLOUT_KINDS = ["info", "summary", "tip", "important", "warn", "danger"] as const;
-export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "gray"] as const;
+/** 형광·표 칸 배경 11색. 글자색 11색과 같은 계열·순서로 짝을 이룬다(노션처럼) */
+export const HIGHLIGHT_COLORS = ["gray", "brown", "red", "orange", "yellow", "lime", "green", "teal", "blue", "purple", "pink"] as const;
 export const ALLOWED_STYLE_PROPERTIES = [
   "color",
   "background-color",

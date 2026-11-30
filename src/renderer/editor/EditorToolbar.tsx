@@ -6,8 +6,7 @@ import type { ReactNode } from "react";
 import {
   BLOCK_STYLES,
   HIGHLIGHT_CHOICES,
-  TEXT_COLOR_NAME_FOR_DEFAULT,
-  TEXT_COLOR_ROWS,
+  TEXT_COLORS,
 } from "./text-format.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
 
@@ -125,13 +124,13 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         compact
         face={
           <span className="toolbar-select">
-            {state.highlight === null ? <span className="swatch none" /> : <span className="swatch highlight" data-color={state.highlight} />}
+            {state.highlight === null ? <span className="swatch none" /> : <span className="swatch" style={{ background: `var(--mark-${state.highlight})` }} />}
             <ChevronDown size={11} aria-hidden />
           </span>
         }
       >
         {(close) => (
-          <div className="swatch-row">
+          <div className="color-grid">
             <button
               type="button"
               className={state.highlight === null ? "swatch-button active" : "swatch-button"}
@@ -156,7 +155,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                   close();
                 }}
               >
-                <span className="swatch highlight" data-color={choice.color} />
+                <span className="color-chip" style={{ background: `var(--mark-${choice.color})` }}>가</span>
               </button>
             ))}
           </div>
@@ -184,11 +183,9 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 close();
               }}
             >
-              <span className="swatch default-text" />
+              <span className="color-chip default">가</span>
             </button>
-            {TEXT_COLOR_ROWS.flat()
-              .filter((choice) => choice.name !== TEXT_COLOR_NAME_FOR_DEFAULT)
-              .map((choice) => (
+            {TEXT_COLORS.map((choice) => (
               <button
                 key={choice.value}
                 type="button"
@@ -200,7 +197,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                   close();
                 }}
               >
-                <span className="swatch" style={{ background: choice.value }} />
+                <span className="color-chip" style={{ color: choice.value }}>가</span>
               </button>
             ))}
           </div>
