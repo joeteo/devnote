@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { noteToMarkdown } from "../../src/renderer/export/markdown-file.js";
+import { noteToMarkdown, withMarkdownToc } from "../../src/renderer/export/markdown-file.js";
 import { referenceNoteHtml } from "../fixtures/reference-note.js";
 
 const IMAGE = "img_0123456789ab";
@@ -25,5 +25,23 @@ describe("noteToMarkdown (파일 내보내기)", () => {
   it("각주 이름에 앞머리를 붙여 여러 노트를 이어도 겹치지 않는다", () => {
     expect(file.markdown).toContain("구한다[^2-1].");
     expect(file.markdown).toContain("[^2-1]: TW8819 데이터시트 9.3절");
+  });
+});
+
+describe("withMarkdownToc", () => {
+  it("노트 하나: 제목 줄 아래에 그 노트의 제목들을 GitHub 앵커로 단다. 코드블록 안 # 은 제목이 아니다", () => {
+    const markdown = "# 노트\n\n## 1. 설치 *방법*\n\n```bash\n# 주석\n```\n\n### 세부\n\n## 1. 설치 *방법*";
+    expect(withMarkdownToc(markdown, false)).toBe(
+      "# 노트\n\n**목차**\n\n- [1. 설치 *방법*](#1-설치-방법)\n  - [세부](#세부)\n- [1. 설치 *방법*](#1-설치-방법-1)" + markdown.slice("# 노트".length),
+    );
+  });
+
+  it("여러 노트: 맨 위에 노트 제목과 그 아래 한 단계", () => {
+    const toc = withMarkdownToc("# 가\n\n## 가-1\n\n### 깊음\n\n# 나", true);
+    expect(toc.startsWith("**목차**\n\n- [가](#가)\n  - [가-1](#가-1)\n- [나](#나)\n\n# 가")).toBe(true);
+  });
+
+  it("제목이 없으면 그대로", () => {
+    expect(withMarkdownToc("# 노트\n\n본문", false)).toBe("# 노트\n\n본문");
   });
 });

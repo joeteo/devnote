@@ -30,6 +30,8 @@ test.describe("내보내기", () => {
     expect(html).toContain("사전 조건");
     expect(html).toContain('<img src="data:image/png;base64,');
     expect(html).toContain('font-family:"Pretendard Variable"');
+    // 목차는 고를 때만 붙는다
+    expect(html).not.toContain('<nav class="export-toc"');
     expect(html).not.toMatch(/(src|href)="https?:\/\/(?!example)/);
   });
 
@@ -50,13 +52,15 @@ test.describe("내보내기", () => {
     await dialog.getByLabel("하위 폴더 포함").check();
     await dialog.getByRole("radio", { name: /PDF/ }).check();
     await expect(dialog.getByText("여백")).toBeVisible();
+    await dialog.getByLabel("첫 장에 목차 넣기(쪽 번호)").check();
     await dialog.getByRole("button", { name: "내보내기…" }).click();
     await expect(statusBar(page)).toContainText("펌웨어.pdf 파일로 내보냈습니다.", { timeout: 20000 });
     const pdf = await readFile(join(exportFolder(vault), "펌웨어.pdf"));
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-    // 목차 장(1쪽) 다음에 폴더 노트(2쪽), 하위 폴더의 SPI(3쪽), I2C(4쪽)
+    // 목차 장(1쪽) 다음에 폴더 노트(2쪽), 하위 폴더의 SPI(3쪽), I2C(4쪽). 책갈피는 늘 들어간다
     const pages = (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length;
     expect(pages).toBe(4);
+    expect(pdf.toString("latin1")).toContain("/Outlines");
   });
 
   test("마크다운: 빠지는 서식을 미리 알리고, 이미지는 옆 폴더에 복사한다", async ({ page, vault }) => {

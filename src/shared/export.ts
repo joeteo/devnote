@@ -5,9 +5,7 @@
 
 export type ExportFormat = "html" | "pdf" | "markdown";
 
-/** 이미지 크기. 기본은 최대 폭 1600px 로 줄인다(메일 첨부 한계) */
-export type ImageSizing = "resample" | "original";
-
+/** 내보낸 문서의 이미지 최대 폭(px). 본문 폭의 두 배라 고해상도 화면에서도 선명하고, 캡처가 많아도 메일 첨부 한계를 넘지 않는다 */
 export const RESAMPLE_MAX_WIDTH = 1600;
 
 export type PdfMargin = "normal" | "narrow" | "wide";
@@ -36,7 +34,8 @@ export interface ExportDocumentRequest {
   readonly title: string;
   readonly entries: readonly ExportEntry[];
   readonly format: "html" | "pdf";
-  readonly imageSizing: ImageSizing;
+  /** 목차. HTML 은 왼쪽, PDF 는 첫 장(쪽 번호). PDF 책갈피는 이와 상관없이 늘 들어간다 */
+  readonly includeToc: boolean;
   readonly pdfMargin: PdfMargin;
 }
 

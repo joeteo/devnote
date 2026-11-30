@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, FileText, Folder, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ExportFormat, ImageSizing, PdfMargin } from "@shared/export.js";
+import type { ExportFormat, PdfMargin } from "@shared/export.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { withTopicParticle } from "../shell/korean.js";
@@ -12,15 +12,10 @@ import { useExportStore } from "./export-store.js";
 import { notesToMarkdown } from "./markdown-file.js";
 import "./export.css";
 
-const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string }[] = [
-  { format: "html", name: "HTML", description: "파일 하나에 글꼴·이미지·수식을 모두 담습니다. 받는 사람이 더블클릭으로 봅니다." },
-  { format: "pdf", name: "PDF", description: "A4 인쇄용입니다. 노트가 여럿이면 첫 장에 목차가 들어갑니다." },
-  { format: "markdown", name: "마크다운", description: "깃허브·슬랙에 옮길 때 씁니다. 일부 서식은 빠집니다." },
-];
-
-const IMAGE_SIZES: readonly SelectOption<ImageSizing>[] = [
-  { value: "resample", label: "최대 폭 1600px" },
-  { value: "original", label: "원본 크기" },
+const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string; readonly tocLabel: string }[] = [
+  { format: "html", name: "HTML", description: "파일 하나에 글꼴·이미지·수식을 모두 담습니다. 받는 사람이 더블클릭으로 봅니다.", tocLabel: "왼쪽에 목차 붙이기" },
+  { format: "pdf", name: "PDF", description: "A4 인쇄용입니다. 제목은 PDF 뷰어의 책갈피로 들어갑니다.", tocLabel: "첫 장에 목차 넣기(쪽 번호)" },
+  { format: "markdown", name: "마크다운", description: "깃허브·슬랙에 옮길 때 씁니다. 일부 서식은 빠집니다.", tocLabel: "맨 앞에 목차 넣기" },
 ];
 
 const MARGINS: readonly SelectOption<PdfMargin>[] = [
@@ -34,19 +29,20 @@ const CHOICE_KEY = "devnote.export";
 
 interface ExportChoice {
   readonly format: ExportFormat;
-  readonly imageSizing: ImageSizing;
+  /** 목차는 형식마다 따로 기억한다 */
+  readonly toc: Readonly<Record<ExportFormat, boolean>>;
   readonly pdfMargin: PdfMargin;
   readonly includeSubfolders: boolean;
 }
 
-const DEFAULT_CHOICE: ExportChoice = { format: "html", imageSizing: "resample", pdfMargin: "normal", includeSubfolders: true };
+const DEFAULT_CHOICE: ExportChoice = { format: "html", toc: { html: false, pdf: false, markdown: false }, pdfMargin: "normal", includeSubfolders: true };
 
 function loadChoice(): ExportChoice {
   try {
     const saved = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "{}") as Partial<ExportChoice>;
     return {
       format: FORMATS.some((item) => item.format === saved.format) ? (saved.format as ExportFormat) : DEFAULT_CHOICE.format,
-      imageSizing: saved.imageSizing === "original" ? "original" : "resample",
+      toc: { html: saved.toc?.html === true, pdf: saved.toc?.pdf === true, markdown: saved.toc?.markdown === true },
       pdfMargin: saved.pdfMargin === "narrow" || saved.pdfMargin === "wide" ? saved.pdfMargin : "normal",
       includeSubfolders: saved.includeSubfolders !== false,
     };
@@ -129,7 +125,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
       if (path === null) return;
       const warnings: string[] = [];
       if (choice.format === "markdown") {
-        const file = await notesToMarkdown(scope.notes, baseNameOf(path));
+        const file = await notesToMarkdown(scope.notes, baseNameOf(path), choice.toc.markdown);
         const report = await window.devnote.export.markdown(path, { markdown: file.markdown, imageIds: file.imageIds });
         if (file.losses.length > 0) warnings.push(withTopicParticle(file.losses.join(", ")) + " 마크다운에 담기지 않았습니다.");
         if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
@@ -138,7 +134,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
           title: scope.title,
           entries: scope.entries,
           format: choice.format,
-          imageSizing: choice.imageSizing,
+          includeToc: choice.toc[choice.format],
           pdfMargin: choice.pdfMargin,
         });
         if (report.brokenLinks > 0) warnings.push("가리키는 노트가 없는 링크 " + report.brokenLinks + "개는 글자로만 남겼습니다.");
@@ -158,6 +154,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
   };
 
   if (scope === null) return null;
+  const formatInfo = FORMATS.find((item) => item.format === choice.format) ?? FORMATS[0]!;
   const firstItem = items.categories[0] ?? items.notes[0];
   const ScopeIcon = single && firstItem?.kind === "note" ? FileText : Folder;
 
@@ -232,12 +229,10 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
         </section>
 
         <section className="export-options" aria-label="옵션">
-          {choice.format !== "markdown" && (
-            <div className="export-option">
-              <span>이미지 크기</span>
-              <SelectMenu triggerClassName="settings-select" label="이미지 크기" value={choice.imageSizing} options={IMAGE_SIZES} onChange={(imageSizing) => update({ imageSizing })} width={160} />
-            </div>
-          )}
+          <label className="export-check">
+            <input type="checkbox" checked={choice.toc[choice.format]} onChange={(event) => update({ toc: { ...choice.toc, [choice.format]: event.target.checked } })} />
+            {formatInfo.tocLabel}
+          </label>
           {choice.format === "pdf" && (
             <div className="export-option">
               <span>여백</span>

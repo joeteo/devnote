@@ -4,7 +4,7 @@ import type { VaultAppearance } from "@shared/app-settings.js";
 import { codeHighlighter, highlightedHtml, isHighlightable, loadCodeLanguage } from "@shared/render/code-tokens.js";
 import { escapeAttribute, escapeHtml, renderNote, type RenderedHeading, type RenderedNote } from "@shared/render/note-html.js";
 import { visibleText } from "@shared/render/visible-text.js";
-import { RESAMPLE_MAX_WIDTH, type ExportEntry, type ExportNoteRef, type ImageSizing } from "@shared/export.js";
+import { RESAMPLE_MAX_WIDTH, type ExportEntry, type ExportNoteRef } from "@shared/export.js";
 import { embeddedFontCss, embeddedKatexCss } from "./export-fonts.js";
 import { imageDataUrls, type EncodeImage, type ReadImage } from "./export-images.js";
 import pageCss from "./export-page.css?raw";
@@ -28,7 +28,8 @@ export interface ExportSources {
 export interface DocumentRequest {
   readonly title: string;
   readonly entries: readonly ExportEntry[];
-  readonly imageSizing: ImageSizing;
+  /** 왼쪽 목차. 화면에서만 보인다 */
+  readonly includeToc: boolean;
   /** PDF 로 찍을 HTML 인가. 글꼴 넣는 방식이 다르다 */
   readonly forPrint: boolean;
 }
@@ -108,7 +109,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
   const languages = [...new Set(matchesOf(NOTE_LANGUAGE, files))].filter(isHighlightable);
   await Promise.all(languages.map(loadCodeLanguage));
   const highlighter = languages.length === 0 ? null : await codeHighlighter();
-  const images = await imageDataUrls(matchesOf(NOTE_IMAGE, files), sources.readImage, sources.encodeImage, request.imageSizing === "resample" ? RESAMPLE_MAX_WIDTH : null);
+  const images = await imageDataUrls(matchesOf(NOTE_IMAGE, files), sources.readImage, sources.encodeImage, RESAMPLE_MAX_WIDTH);
 
   const bundle = noteEntries.length > 1;
   const included = new Set(noteEntries.map((entry) => entry.note.id));
@@ -143,9 +144,10 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
   }
 
   const notes = rendered.filter((note): note is RenderedNote => note !== null);
-  // 화면 목차는 노트가 여럿이거나 제목이 둘 이상일 때. 인쇄 목차 장은 노트가 여럿일 때만(노트 하나는 PDF 책갈피로 충분하다)
-  const hasToc = bundle || toc.filter((line) => line.target !== null).length >= 2;
-  const hasPrintToc = bundle;
+  // 목차는 고른 때만. 화면은 왼쪽 목차, 인쇄는 첫 장에 쪽 번호 달린 목차(책갈피는 목차와 상관없이 늘 들어간다)
+  const hasEntries = toc.some((line) => line.target !== null);
+  const hasToc = request.includeToc && !request.forPrint && hasEntries;
+  const hasPrintToc = request.includeToc && request.forPrint && hasEntries;
   const body = [
     hasToc ? tocHtml(toc) : "",
     `<main class="export-main">`,
