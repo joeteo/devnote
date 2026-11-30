@@ -10,6 +10,45 @@ const PIXEL_PNG = Buffer.from(
 const assetFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
 
 test.describe("이미지", () => {
+  test("고른 이미지의 모서리를 끌면 비율을 지킨 채 폭이 바뀌고(본문 대비 %), 더블클릭하면 원래 크기로 돌아간다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '크기');");
+    await openNote(page, "크기");
+    await editorBody(page).click();
+    await pasteImage(page, 1600, 800);
+    const figure = editorBody(page).locator("figure[data-img]");
+    const image = figure.locator("img");
+    await image.click();
+    const handle = figure.locator(".figure-resize-handle.bottom-right");
+    await expect(handle).toBeVisible();
+
+    const before = await image.boundingBox();
+    const area = await figure.boundingBox();
+    const grip = await handle.boundingBox();
+    if (before === null || area === null || grip === null) throw new Error("이미지 위치를 읽지 못했다");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    // 가운데 정렬이라 양쪽이 함께 줄어든다: 본문 폭의 1/4 만큼 끌면 절반
+    await page.mouse.move(grip.x - area.width / 4, grip.y, { steps: 6 });
+    await expect(figure.locator(".figure-size-badge")).toHaveText(/^(49|50|51)%$/);
+    await page.mouse.up();
+
+    const width = Number(await figure.getAttribute("data-width"));
+    expect(width).toBeGreaterThanOrEqual(49);
+    expect(width).toBeLessThanOrEqual(51);
+    const after = await image.boundingBox();
+    expect(Math.abs((after?.width ?? 0) - (area.width * width) / 100)).toBeLessThan(2);
+    expect(Math.abs((after?.height ?? 0) - (after?.width ?? 0) / 2)).toBeLessThan(2);
+    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).toMatch(new RegExp(`<figure data-img="img_[0-9a-f]{12}" data-width="${width}">`));
+
+    await page.evaluate("location.reload()");
+    await openNote(page, "크기");
+    await expect(figure).toHaveAttribute("data-width", String(width));
+    await image.click();
+    await handle.dblclick();
+    await expect(figure).not.toHaveAttribute("data-width", /.*/);
+    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).toMatch(/<figure data-img="img_[0-9a-f]{12}">/);
+  });
+
   test("캡처를 붙여넣으면 이미지 블록이 되고, 원본은 assets 에, 노트에는 상대 경로로 저장된다", async ({ page, vault }) => {
     await seed(page, "const c = (await v.createCategory('', '보드')).path; await v.createNote(c, '캡처');");
     await page.locator(".tree-row").first().click();

@@ -5,6 +5,8 @@ import {
   CALLOUT_KINDS,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
+  FIGURE_WIDTH_MAX,
+  FIGURE_WIDTH_MIN,
   HIGHLIGHT_COLORS,
   IMAGE_ID_PATTERN,
   NOTE_ID_PATTERN,
@@ -108,6 +110,12 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
 
   "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, "이미지 ID"),
+  "figure.data-width": (value) => {
+    const width = Number(value);
+    return /^\d+$/.test(value) && width >= FIGURE_WIDTH_MIN && width <= FIGURE_WIDTH_MAX
+      ? null
+      : invalid(`${FIGURE_WIDTH_MIN}~${FIGURE_WIDTH_MAX} 사이 정수(본문 폭 대비 %)가 아니다: "${value}"`);
+  },
   "img.src": validateImageSource,
   "img.width": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),
   "img.height": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),

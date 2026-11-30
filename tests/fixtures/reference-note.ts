@@ -29,7 +29,7 @@ export function referenceNoteHtml(imageId: string, pairIds: readonly [string, st
     "<h2>4. 수식·각주·이미지</h2>",
     '<p>전류는 <span data-math="I = V/R"></span> 로 구한다<sup data-fn="1">1</sup>.</p>',
     '<div data-math="P = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',
-    `<figure data-img="${imageId}"><img src="../assets/${imageId}/composite.png" width="640" height="360"><figcaption>이미지 캡션</figcaption></figure>`,
+    `<figure data-img="${imageId}" data-width="60"><img src="../assets/${imageId}/composite.png" width="640" height="360"><figcaption>이미지 캡션</figcaption></figure>`,
     `<div data-figgroup="2"><figure data-img="${pairIds[0]}"><img src="../assets/${pairIds[0]}/composite.png" width="640" height="360"><figcaption>수정 전</figcaption></figure><figure data-img="${pairIds[1]}"><img src="../assets/${pairIds[1]}/composite.png" width="640" height="360"><figcaption>수정 후</figcaption></figure></div>`,
     '<section data-footnotes><ol><li id="fn-1">TW8819 데이터시트 9.3절</li></ol></section>',
     "</article>",

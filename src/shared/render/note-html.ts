@@ -244,7 +244,9 @@ class NoteRenderer {
     const size: [string, string | undefined][] = image === undefined ? [] : [["width", attributeValueOf(image, "width")], ["height", attributeValueOf(image, "height")]];
     const captionHtml = caption === undefined ? "" : this.inline(caption);
     const img = `<img${attributes([["src", source ?? ""], ...size, ["alt", textOf(caption ?? figure).trim()]])}>`;
-    return `<figure data-img="${escapeAttribute(imageId)}"${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+    const width = attributeValueOf(figure, "data-width");
+    const sized = width === undefined ? "" : ` data-width="${escapeAttribute(width)}" style="--figure-width: ${escapeAttribute(width)}%"`;
+    return `<figure data-img="${escapeAttribute(imageId)}"${sized}${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   inline(parent: ParsedNode): string {

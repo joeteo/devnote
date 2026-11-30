@@ -179,6 +179,11 @@ mark {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+/* 크기를 정한 이미지. 나란히 놓은 묶음 안에서는 묶음 규칙(균등 분할)이 이긴다 */
+.note-body figure[data-img][data-width] img {
+  width: var(--figure-width);
+}
+
 .note-body figure[data-img] figcaption {
   position: relative;
   margin-top: 8px;

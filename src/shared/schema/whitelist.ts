@@ -13,6 +13,10 @@ export const NOTE_ID_PATTERN = /^n_[0-9a-f]{12}$/;
 export const IMAGE_ID_PATTERN = /^img_[0-9a-f]{12}$/;
 export const CODE_LANGUAGE_PATTERN = /^[a-z0-9+#.-]{1,24}$/;
 export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
+
+/** 이미지 표시 폭(본문 폭 대비 %). 없으면 원래 크기(본문보다 크면 본문 폭) */
+export const FIGURE_WIDTH_MIN = 20;
+export const FIGURE_WIDTH_MAX = 99;
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 
@@ -80,7 +84,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   td: { attributes: TABLE_CELL_ATTRIBUTES, children: inline, block: true },
 
   figure: {
-    attributes: ["data-img"],
+    attributes: ["data-img", "data-width"],
     requiredAttributes: ["data-img"],
     children: { kind: "elements", allowed: ["img", "figcaption"] },
     block: true,
