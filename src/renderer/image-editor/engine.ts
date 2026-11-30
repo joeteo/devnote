@@ -162,7 +162,7 @@ export function doubleClickAt(api: Api, host: HTMLElement, sceneX: number, scene
  * 텍스트 상자에 글을 쓰기 시작한다. 엔진은 상자를 두 번 누르면 상자 안 글을 고치므로, 같은 입력을 보낸다.
  * 새 글자의 색·크기는 지금 스타일을 따른다.
  */
-export function startTextEdit(api: Api, host: HTMLElement, container: Element, style: EditorStyle, scale: number): void {
+export function startTextEdit(api: Api, host: HTMLElement, container: Element, style: EditorStyle, scale: number, started: () => boolean): void {
   api.setActiveTool({ type: "selection" });
   api.updateScene({
     appState: { currentItemStrokeColor: style.color, currentItemFontSize: levelValue("textSize", style.textSize, scale), currentItemFontFamily: SANS, currentItemTextAlign: "left", selectedElementIds: {} },
@@ -171,10 +171,10 @@ export function startTextEdit(api: Api, host: HTMLElement, container: Element, s
   const centerX = container.x + container.width / 2;
   const centerY = container.y + container.height / 2;
   doubleClickAt(api, host, centerX, centerY);
-  // 바쁠 때 엔진이 첫 입력을 놓치면 한 번 더 보낸다
+  // 바쁠 때 엔진이 첫 입력을 놓쳐 글쓰기가 시작되지 않았으면 한 번 더 보낸다(이미 쓰고 마쳤으면 보내지 않는다)
   window.setTimeout(() => {
-    if (api.getAppState().editingTextElement === null) doubleClickAt(api, host, centerX, centerY);
-  }, 300);
+    if (!started() && api.getAppState().editingTextElement === null) doubleClickAt(api, host, centerX, centerY);
+  }, 400);
 }
 
 /** 지금 스타일로 텍스트 상자를 만든다. 폭이 없으면 글자 크기에 맞춘 기본 폭 */

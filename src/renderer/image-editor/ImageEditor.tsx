@@ -95,6 +95,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
   const selectionKey = useRef("");
   const wasEditingText = useRef(false);
+  /** 마지막으로 연 글쓰기 요청이 실제로 시작됐는가 */
+  const textEditStarted = useRef(true);
   const bakedKey = useRef("");
   const bakeSerial = useRef(0);
   const bakeTimer = useRef<number | undefined>(undefined);
@@ -267,6 +269,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
       // 글쓰기를 마치면 빈 상자를 지우고 텍스트 도구로 돌아간다
       const editing = appState.editingTextElement !== null;
+      if (editing) textEditStarted.current = true;
       if (wasEditingText.current && !editing) {
         removeEmptyTextBoxes(api);
         if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
@@ -309,7 +312,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         if (current === "text" && host !== null) {
           const drawn = finishNewElements(api, current, created, currentStyle, scale);
           const target = drawn ?? (origin === null ? undefined : textBoxAt(liveElements(api), origin.x, origin.y)) ?? (origin === null ? undefined : createTextBox(api, origin.x, origin.y, null, null, currentStyle, scale));
-          if (target !== undefined) startTextEdit(api, host, target, currentStyle, scale);
+          if (target !== undefined) {
+            textEditStarted.current = false;
+            startTextEdit(api, host, target, currentStyle, scale, () => textEditStarted.current);
+          }
           return;
         }
         if (created.length > 0) finishNewElements(api, current, created, currentStyle, scale);
