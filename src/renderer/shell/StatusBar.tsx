@@ -1,4 +1,5 @@
 import { useSaveStatusStore, type SaveStatus } from "../editor/save-status-store.js";
+import { X } from "lucide-react";
 import { useNoticeStore } from "./notice-store.js";
 
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -11,17 +12,26 @@ function SaveStatusText({ status }: { readonly status: SaveStatus }) {
 
 export function StatusBar() {
   const notice = useNoticeStore((state) => state.notice);
+  const clear = useNoticeStore((state) => state.clear);
+  const hold = useNoticeStore((state) => state.hold);
   const saveStatus = useSaveStatusStore((state) => state.status);
 
   if (saveStatus.kind === "idle" && notice === null) return null;
   return (
     <footer className="status-bar" role="status">
       <SaveStatusText status={saveStatus} />
-      {notice !== null && <span className={`status-notice ${notice.level}`}>{notice.text}</span>}
-      {notice?.action !== undefined && (
-        <button type="button" className="status-action" onClick={notice.action.run}>
-          {notice.action.label}
-        </button>
+      {notice !== null && (
+        <span className="status-notice-group" onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
+          <span className={`status-notice ${notice.level}`}>{notice.text}</span>
+          {notice.action !== undefined && (
+            <button type="button" className="status-action" onClick={notice.action.run}>
+              {notice.action.label}
+            </button>
+          )}
+          <button type="button" className="status-close" aria-label="알림 닫기" title="닫기" onClick={() => clear(notice)}>
+            <X size={12} aria-hidden />
+          </button>
+        </span>
       )}
     </footer>
   );

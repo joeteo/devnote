@@ -13,24 +13,48 @@ interface NoticeState {
   readonly notice: Notice | null;
   report(notice: Notice): void;
   clear(notice: Notice): void;
+  /** 마우스를 올린 동안은 사라지지 않는다. 내리면 시간을 처음부터 다시 잰다 */
+  hold(held: boolean): void;
 }
 
-/** 안내는 잠시 보이고 사라진다. 경고와 오류는 다음 알림이 올 때까지 남는다. */
-const INFO_VISIBLE_MS = 4000;
-/** 단추가 달린 안내는 누를 틈을 더 준다 */
-const ACTION_VISIBLE_MS = 10000;
+/** 안내는 잠시, 경고는 조금 더 보이고 사라진다. 오류는 닫을 때까지 남는다. */
+const VISIBLE_MS: Readonly<Record<NoticeLevel, number | null>> = { info: 6000, warn: 10000, error: null };
+/** 단추가 달린 알림은 누를 틈을 더 준다 */
+const ACTION_EXTRA_MS = 4000;
+
+let timer: number | undefined;
+
+function visibleMs(notice: Notice): number | null {
+  const base = VISIBLE_MS[notice.level];
+  return base === null ? null : base + (notice.action === undefined ? 0 : ACTION_EXTRA_MS);
+}
 
 /** 상태바 알림. 어느 패널이든 여기로 보고한다. */
-export const useNoticeStore = create<NoticeState>()((set, get) => ({
-  notice: null,
-  report: (notice) => {
-    set({ notice });
-    if (notice.level === "info") window.setTimeout(() => get().clear(notice), notice.action === undefined ? INFO_VISIBLE_MS : ACTION_VISIBLE_MS);
-  },
-  clear: (notice) => {
-    if (get().notice === notice) set({ notice: null });
-  },
-}));
+export const useNoticeStore = create<NoticeState>()((set, get) => {
+  const schedule = (notice: Notice): void => {
+    window.clearTimeout(timer);
+    const ms = visibleMs(notice);
+    if (ms !== null) timer = window.setTimeout(() => get().clear(notice), ms);
+  };
+  return {
+    notice: null,
+    report: (notice) => {
+      set({ notice });
+      schedule(notice);
+    },
+    clear: (notice) => {
+      if (get().notice !== notice) return;
+      window.clearTimeout(timer);
+      set({ notice: null });
+    },
+    hold: (held) => {
+      const notice = get().notice;
+      if (notice === null) return;
+      if (held) window.clearTimeout(timer);
+      else schedule(notice);
+    },
+  };
+});
 
 export function reportNotice(notice: Notice): void {
   useNoticeStore.getState().report(notice);

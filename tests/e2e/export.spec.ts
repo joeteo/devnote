@@ -24,6 +24,9 @@ test.describe("내보내기", () => {
     await expect(dialog).toHaveCount(0);
     await expect(statusBar(page)).toContainText("WSL2 세팅.html 파일로 내보냈습니다.", { timeout: 15000 });
     await expect(statusBar(page).getByRole("button", { name: "폴더 열기" })).toBeVisible();
+    // 알림은 저절로 사라지고, ✕ 로 바로 닫을 수도 있다
+    await statusBar(page).getByRole("button", { name: "알림 닫기" }).click();
+    await expect(statusBar(page)).not.toContainText("파일로 내보냈습니다");
 
     const html = await readFile(join(exportFolder(vault), "WSL2 세팅.html"), "utf8");
     expect(html).toContain('<h1 class="note-title">WSL2 세팅</h1>');
@@ -63,7 +66,7 @@ test.describe("내보내기", () => {
     expect(pdf.toString("latin1")).toContain("/Outlines");
   });
 
-  test("마크다운: 빠지는 서식을 미리 알리고, 이미지는 옆 폴더에 복사한다", async ({ page, vault }) => {
+  test("마크다운: 겉모양만 빠지면 알리지 않고, 이미지는 옆 폴더에 복사한다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '캡처 모음');");
     await openNote(page, "캡처 모음");
     await editorBody(page).click();
@@ -79,9 +82,10 @@ test.describe("내보내기", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "내보내기" });
     await dialog.getByRole("radio", { name: /마크다운/ }).check();
-    await expect(dialog.locator(".export-losses")).toHaveText("마크다운에 담기지 않는 것: 밑줄");
+    await expect(dialog.locator(".export-losses")).toHaveText("");
     await dialog.getByRole("button", { name: "내보내기…" }).click();
-    await expect(statusBar(page)).toContainText("캡처 모음.md 파일로 내보냈습니다. 밑줄은 마크다운에 담기지 않았습니다.", { timeout: 15000 });
+    await expect(statusBar(page)).toContainText("캡처 모음.md 파일로 내보냈습니다.", { timeout: 15000 });
+    await expect(statusBar(page)).not.toContainText("밑줄");
 
     const markdown = await readFile(join(exportFolder(vault), "캡처 모음.md"), "utf8");
     expect(markdown.startsWith("# 캡처 모음\n\n밑줄 칠 글")).toBe(true);
