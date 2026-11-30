@@ -1,190 +1,417 @@
-import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
+import { CaptureUpdateAction, Excalidraw, newElementWith } from "@excalidraw/excalidraw";
+import "@excalidraw/excalidraw/index.css";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
+import { ArrowLeft, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PALETTE_ROWS, type Scene, type SceneRect, type Shape } from "@shared/scene/index.js";
-import { commit, redo, startHistory, undo, type SceneHistory } from "./history.js";
+import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, renderComposite } from "./composite.js";
-import { SceneCanvas, type TextEdit } from "./SceneCanvas.js";
-import { loadToolSettings, saveToolSettings, type SettingsByTool } from "./settings-store.js";
-import { ToolPanel } from "./ToolPanel.js";
+import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
+import {
+  activateTool,
+  addCounter,
+  applyStyle,
+  createTextBox,
+  finishNewElements,
+  kindOf,
+  liveElements,
+  removeEmptyTextBoxes,
+  selectedElements,
+  doubleClickAt,
+  fitToStage,
+  sendKey,
+  setCounterNumber,
+  startTextEdit,
+  styleOf,
+  textBoxAt,
+  toolAppState,
+  type Api,
+  type PanelKind,
+} from "./engine.js";
+import { BASE_ID, baseImageElement, cropOf, imageFile, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { StylePanel } from "./StylePanel.js";
+import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
-import { LEVEL_COUNT, applySettings, levelKindOf, settingsOfShape, textStyle, toolByKey, toolOfShape, type ToolId, type ToolSettings } from "./tools.js";
+import { toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
 
 export interface ImageEditorProps {
   readonly imageId: string;
   readonly caption: string;
   readonly scene: Scene;
-  /** 바뀐 장면과 그 합성 결과를 저장한다. 실패하면 던진다. */
-  readonly onSave: (scene: Scene, compositePng: Uint8Array) => Promise<void>;
+  /** 바뀐 장면과 그 합성 결과를 저장한다. 실패하면 던진다 */
+  readonly onSave: (scene: SceneV2, compositePng: Uint8Array) => Promise<void>;
   readonly onClose: () => void;
   readonly onError: (message: string, cause: unknown) => void;
 }
 
-/** 글자 하나를 넣거나 고치거나(빈 글자면) 지운다. */
-function applyText(shapes: readonly Shape[], edit: TextEdit, text: string): readonly Shape[] {
-  if (edit.index === null) return [...shapes, { ...edit.shape, text }];
-  if (text === "") return shapes.filter((_, index) => index !== edit.index);
-  return shapes.map((shape, index) => (index === edit.index ? { ...edit.shape, text } : shape));
+interface Loaded {
+  readonly image: ImageBitmap;
+  readonly initialData: ExcalidrawInitialDataState;
 }
 
+/** 도구가 다룰 종류(고른 개체가 없을 때 패널이 보일 것) */
+const TOOL_KIND: Partial<Record<ToolId, PanelKind>> = {
+  rect: "shape",
+  ellipse: "shape",
+  arrow: "arrow",
+  line: "line",
+  pen: "pen",
+  highlight: "highlight",
+  text: "text",
+  counter: "counter",
+  mosaic: "mosaic",
+  blur: "blur",
+};
+
+const STAGE_BACKGROUND = "#1b1c20";
+
 /**
- * 이미지 편집 화면. 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
- * 표시는 원본 좌표로 scene.json 에 남고, 노트에는 합성 결과가 보인다.
+ * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
+ * 캔버스는 Excalidraw 이고, 도구 막대·설정 패널·상단 바는 앱 것이다.
  */
 export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
-  const [image, setImage] = useState<ImageBitmap | null>(null);
-  const [history, setHistory] = useState<SceneHistory>(() => startHistory(initial));
+  const base = initial.base;
+  const scale = imageScale(base);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [api, setApi] = useState<Api | null>(null);
   const [tool, setTool] = useState<ToolId>("rect");
-  const [settings, setSettings] = useState<SettingsByTool>(loadToolSettings);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [style, setStyle] = useState<EditorStyle>(loadStyle);
+  const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [cropping, setCropping] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
-  /** 자르는 중에 정하고 있는 범위. 자르기 도구일 때만 있다. */
-  const [cropDraft, setCropDraft] = useState<SceneRect | null>(null);
-  /** 자르기를 끝내면 돌아갈 도구 */
-  const toolBeforeCrop = useRef<ToolId>("rect");
   const rootRef = useRef<HTMLDivElement>(null);
-  const scene = history.present;
+  const hostRef = useRef<HTMLDivElement>(null);
+  // 엔진 콜백이 늘 최신 값을 읽게 둔다
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+  const styleRef = useRef(style);
+  styleRef.current = style;
+  const initialJson = useRef<string | null>(null);
+  /** 누르기 직전에 있던 요소. 떼었을 때 새로 생긴 것을 가린다 */
+  const knownIds = useRef(new Set<string>());
+  const toolAtDown = useRef<ToolId>("rect");
+  const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
+  const selectionKey = useRef("");
+  const wasEditingText = useRef(false);
+  const bakedKey = useRef("");
+  const bakeSerial = useRef(0);
+  const bakeTimer = useRef<number | undefined>(undefined);
+  const cropBefore = useRef<SceneRect | null>(null);
+  const wasCropping = useRef(false);
 
+  // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
   useEffect(() => {
     let cancelled = false;
-    loadOriginal(imageId)
-      .then((bitmap) => (cancelled ? bitmap.close() : setImage(bitmap)))
-      .catch((cause: unknown) => {
+    void (async () => {
+      try {
+        const image = await loadOriginal(imageId);
+        const elements = sceneElements(initial);
+        const regions = effectRegions(elements as never);
+        bakedKey.current = effectsKey(regions);
+        const dataURL = await canvasDataUrl(bakeEffects(image, regions));
+        if (cancelled) {
+          image.close();
+          return;
+        }
+        const fileId = "base-0";
+        const files: BinaryFiles = { [fileId]: imageFile(fileId, dataURL) };
+        setLoaded({
+          image,
+          initialData: {
+            elements: [baseImageElement(base, initial.crop, fileId), ...elements],
+            files,
+            appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("rect", styleRef.current, scale) } as AppState,
+          },
+        });
+      } catch (cause) {
         onError("이미지를 열지 못했습니다", cause);
         onClose();
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [imageId, onClose, onError]);
+  }, [imageId, initial, base, scale, onError, onClose]);
 
-  useEffect(() => rootRef.current?.focus(), []);
-  useEffect(() => saveToolSettings(settings), [settings]);
+  useEffect(() => saveStyle(style), [style]);
 
-  const selectedShape = selected === null ? undefined : scene.shapes[selected];
-  /** 패널이 보일 것: 쓰고 있는 글자, 고른 도형, 아니면 지금 도구. */
-  const panelShape = textEdit?.shape ?? selectedShape;
-  const panelTool: ToolId = panelShape === undefined ? tool : toolOfShape(panelShape.type);
-  const panelSettings: ToolSettings = { ...settings[panelTool], ...(panelShape === undefined ? {} : settingsOfShape(panelShape, scene)) };
+  // 엔진이 준비되면 화면에 맞추고 지금 도구를 켠다
+  useEffect(() => {
+    if (api === null) return;
+    const frame = requestAnimationFrame(() => {
+      const baseElement = api.getSceneElements().find((element) => element.id === BASE_ID);
+      if (baseElement !== undefined) fitToStage(api, baseElement);
+      activateTool(api, toolRef.current, styleRef.current, scale);
+      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted()));
+      rootRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [api, base, scale]);
 
-  const changeSettings = useCallback(
-    (patch: Partial<ToolSettings>): void => {
-      const next = { ...panelSettings, ...patch };
-      setSettings((current) => ({ ...current, [panelTool]: next }));
-      if (textEdit !== null) {
-        const { x, y, text } = textEdit.shape;
-        setTextEdit({ ...textEdit, shape: { ...textStyle(next, scene), x, y, text } });
+  const chooseTool = useCallback(
+    (next: ToolId): void => {
+      if (api === null) return;
+      if (cropping && next !== "crop") api.updateScene({ appState: { isCropping: false, croppingElementId: null }, captureUpdate: CaptureUpdateAction.NEVER });
+      if (next === "crop") {
+        startCrop();
         return;
       }
-      if (selected !== null && selectedShape !== undefined) {
-        const shapes = scene.shapes.map((shape, index) => (index === selected ? applySettings(shape, next, scene) : shape));
-        setHistory((current) => commit(current, { ...scene, shapes }));
-      }
+      api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+      activateTool(api, next, styleRef.current, scale);
+      setTool(next);
     },
-    [panelSettings, panelTool, selected, selectedShape, scene, textEdit],
+    // startCrop 는 api·base 만 읽는다
+    [api, cropping, scale],
   );
 
-  /** 쓰던 글자를 확정한다. 비우면 그 글자를 지운다. */
-  const commitText = (edit: TextEdit, value: string): void => {
-    setTextEdit((current) => (current === edit ? null : current));
-    const text = value.replace(/\s+$/, "");
-    if (edit.index === null && text === "") return;
-    setHistory((current) => commit(current, { ...current.present, shapes: applyText(current.present.shapes, edit, text) }));
+  /** 자르기: 원본 이미지를 잠시 풀어 엔진의 이미지 자르기로 범위를 정한다 */
+  const startCrop = (): void => {
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    const baseElement = all.find((element) => element.id === BASE_ID);
+    if (baseElement === undefined) return;
+    cropBefore.current = cropOf(base, baseElement);
+    api.setActiveTool({ type: "selection" });
+    api.updateScene({
+      elements: all.map((element) => (element.id === BASE_ID ? newElementWith(element, { locked: false }) : element)),
+      appState: { selectedElementIds: { [BASE_ID]: true } },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    setCropping(true);
+    setTool("crop");
+    // 엔진은 고른 이미지를 두 번 누르면 자르기를 시작한다
+    const host = hostRef.current;
+    if (host !== null) doubleClickAt(api, host, baseElement.x + baseElement.width / 2, baseElement.y + baseElement.height / 2);
   };
+
+  /** 자르기를 마쳤다(엔진이 바깥 누르기·Enter 로 끝냈거나 패널에서 적용·취소) */
+  const endCrop = useCallback(() => {
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    api.updateScene({
+      elements: all.map((element) => (element.id === BASE_ID ? newElementWith(element, { locked: true }) : element)),
+      appState: { selectedElementIds: {}, croppingElementId: null, isCropping: false },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    setCropping(false);
+    activateTool(api, "select", styleRef.current, scale);
+    setTool("select");
+  }, [api, scale]);
+
+  /** 자르기를 적용한다. 엔진이 자르기를 끝내면 onChange 가 endCrop 을 부른다 */
+  const finishCrop = (): void => {
+    if (api === null) return;
+    api.updateScene({ appState: { isCropping: false, croppingElementId: null }, captureUpdate: CaptureUpdateAction.NEVER });
+    if (!wasCropping.current) endCrop();
+  };
+
+  /** 원본 이미지 요소를 이 자르기 범위로 둔다(null 이면 전체) */
+  const setBaseCrop = (crop: SceneRect | null): void => {
+    if (api === null) return;
+    const area = crop ?? { x: 0, y: 0, w: base.w, h: base.h };
+    const all = api.getSceneElementsIncludingDeleted();
+    api.updateScene({
+      elements: all.map((element) =>
+        element.id === BASE_ID
+          ? newElementWith(element as ExcalidrawElement & { type: "image" }, {
+              x: area.x,
+              y: area.y,
+              width: area.w,
+              height: area.h,
+              crop: crop === null ? null : { x: crop.x, y: crop.y, width: crop.w, height: crop.h, naturalWidth: base.w, naturalHeight: base.h },
+            } as never)
+          : element,
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  // 가리기 영역이 바뀌면 원본에 다시 구워 바탕을 바꾼다. 되돌리기 기록에는 남기지 않는다
+  const scheduleBake = useCallback(() => {
+    if (api === null || loaded === null) return;
+    const regions = effectRegions(liveElements(api) as never);
+    const key = effectsKey(regions);
+    if (key === bakedKey.current) return;
+    bakedKey.current = key;
+    window.clearTimeout(bakeTimer.current);
+    bakeTimer.current = window.setTimeout(() => {
+      void (async () => {
+        const serial = (bakeSerial.current += 1);
+        const dataURL = await canvasDataUrl(bakeEffects(loaded.image, regions));
+        if (serial !== bakeSerial.current) return;
+        const fileId = `base-${serial}`;
+        api.addFiles([imageFile(fileId, dataURL)]);
+        api.updateScene({
+          elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === BASE_ID ? newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId } as never) : element)),
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      })();
+    }, 120);
+  }, [api, loaded]);
+
+  const onChange = useCallback(
+    (_elements: readonly ExcalidrawElement[], appState: AppState): void => {
+      if (api === null) return;
+      setZoom(appState.zoom.value);
+      // 고른 개체가 바뀌면 패널이 그 개체의 설정을 보인다
+      const ids = Object.keys(appState.selectedElementIds).filter((id) => appState.selectedElementIds[id]).sort().join(",");
+      if (ids !== selectionKey.current) {
+        selectionKey.current = ids;
+        const picked = ids === "" ? [] : selectedElements(api).filter((element) => element.id !== BASE_ID);
+        const live = liveElements(api);
+        const first = picked[0];
+        setSelection({ kind: first === undefined ? null : kindOf(first, live), count: picked.length });
+        if (first !== undefined) setStyle((current) => ({ ...current, ...styleOf(first, live, scale) }));
+      }
+      // 글쓰기를 마치면 빈 상자를 지우고 텍스트 도구로 돌아간다
+      const editing = appState.editingTextElement !== null;
+      if (wasEditingText.current && !editing) {
+        removeEmptyTextBoxes(api);
+        if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
+      }
+      wasEditingText.current = editing;
+      if (appState.isCropping) wasCropping.current = true;
+      else if (wasCropping.current) {
+        wasCropping.current = false;
+        endCrop();
+      }
+      scheduleBake();
+    },
+    [api, scale, cropping, endCrop, scheduleBake],
+  );
+
+  // 엔진의 누르기·떼기를 받아 도구의 뜻을 입힌다(번호 찍기, 글상자, 형광펜·가리기 표시)
+  useEffect(() => {
+    if (api === null) return;
+    const host = hostRef.current;
+    // 엔진보다 먼저(캡처 단계) 지금 요소를 적어 둔다. 엔진은 누르는 순간 새 요소를 만든다
+    const snapshot = (): void => {
+      knownIds.current = new Set(api.getSceneElementsIncludingDeleted().map((element) => element.id));
+      toolAtDown.current = toolRef.current;
+    };
+    host?.addEventListener("pointerdown", snapshot, true);
+    const stopDown = api.onPointerDown((_tool, state) => {
+      pointerOrigin.current = { x: state.origin.x, y: state.origin.y };
+    });
+    const stopUp = api.onPointerUp(() => {
+      window.setTimeout(() => {
+        // 떼자마자 다른 도구 키를 눌러도 누를 때의 도구로 마무리한다
+        const current = toolAtDown.current;
+        const origin = pointerOrigin.current;
+        const created = liveElements(api).filter((element) => !knownIds.current.has(element.id));
+        const currentStyle = styleRef.current;
+        if (current === "counter" && origin !== null && created.length === 0) {
+          addCounter(api, origin.x, origin.y, currentStyle, scale);
+          return;
+        }
+        if (current === "text" && host !== null) {
+          const drawn = finishNewElements(api, current, created, currentStyle, scale);
+          const target = drawn ?? (origin === null ? undefined : textBoxAt(liveElements(api), origin.x, origin.y)) ?? (origin === null ? undefined : createTextBox(api, origin.x, origin.y, null, null, currentStyle, scale));
+          if (target !== undefined) startTextEdit(api, host, target, currentStyle, scale);
+          return;
+        }
+        if (created.length > 0) finishNewElements(api, current, created, currentStyle, scale);
+      }, 0);
+    });
+    return () => {
+      host?.removeEventListener("pointerdown", snapshot, true);
+      stopDown();
+      stopUp();
+    };
+  }, [api, scale]);
+
+  const changeStyle = useCallback(
+    (patch: Partial<EditorStyle>): void => {
+      const color = patch.color ?? patch.fillColor ?? patch.highlightColor ?? patch.textBackground ?? patch.textBorder ?? null;
+      const next = color === null ? { ...styleRef.current, ...patch } : withRecentColor({ ...styleRef.current, ...patch }, color);
+      setStyle(next);
+      styleRef.current = next;
+      if (api === null) return;
+      const targets = selectedElements(api).filter((element) => element.id !== BASE_ID);
+      if (targets.length > 0) applyStyle(api, targets, patch, next, scale);
+      if (toolRef.current !== "select" && toolRef.current !== "crop") api.updateScene({ appState: toolAppState(toolRef.current, next, scale) as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+    },
+    [api, scale],
+  );
 
   const leave = useCallback(async (): Promise<void> => {
     if (saving) return;
-    if (scene === initial || image === null) {
+    if (api === null || loaded === null) {
+      onClose();
+      return;
+    }
+    removeEmptyTextBoxes(api);
+    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
+    if (JSON.stringify(scene) === initialJson.current) {
       onClose();
       return;
     }
     setSaving(true);
     try {
-      await onSave(scene, await renderComposite(image, scene));
+      await onSave(scene, await renderComposite(loaded.image, scene));
       onClose();
     } catch (cause) {
       onError("편집한 이미지를 저장하지 못했습니다", cause);
       setSaving(false);
     }
-  }, [saving, scene, initial, image, onSave, onClose, onError]);
+  }, [saving, api, loaded, base, onSave, onClose, onError]);
 
-  const chooseTool = (next: ToolId): void => {
-    setTextEdit(null);
-    setSelected(null);
-    if (next === "crop") {
-      if (tool !== "crop") toolBeforeCrop.current = tool;
-      setCropDraft(scene.crop ?? { x: 0, y: 0, w: scene.base.w, h: scene.base.h });
-    } else {
-      setCropDraft(null);
+  // 키: 도구 글자는 앱 도구로, Esc 는 한 단계씩 물러난다(설계서 5.2). 엔진의 다른 한 글자 단축키는 막는다
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (event: KeyboardEvent): void => {
+    if (!event.isTrusted || api === null) return;
+    const target = event.target as HTMLElement | null;
+    const typing = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || api.getAppState().editingTextElement !== null;
+    if (typing) return;
+    if (cropping) {
+      // 자르는 중: Enter·Esc 는 적용(엔진과 같다). 나머지는 엔진이 받는다
+      if (event.key === "Enter" || event.key === "Escape") {
+        finishCrop();
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
     }
-    setTool(next);
-  };
-
-  /** 자르기를 확정한다. 전체 범위면 자르기를 없앤다. 원본과 표시 좌표는 그대로다. */
-  const finishCrop = (apply: boolean): void => {
-    if (apply && cropDraft !== null) {
-      const full = cropDraft.x === 0 && cropDraft.y === 0 && cropDraft.w === scene.base.w && cropDraft.h === scene.base.h;
-      const crop = full ? null : cropDraft;
-      const same = JSON.stringify(crop) === JSON.stringify(scene.crop);
-      if (!same) setHistory((current) => commit(current, { ...current.present, crop }));
-    }
-    setCropDraft(null);
-    setTool(toolBeforeCrop.current);
-  };
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const control = event.ctrlKey || event.metaKey;
-    const key = event.key;
-    if (cropDraft !== null && (key === "Enter" || key === "Escape")) {
-      finishCrop(key === "Enter");
-    } else if (control && key.toLowerCase() === "z") {
-      setHistory((current) => (event.shiftKey ? redo(current) : undo(current)));
-      setSelected(null);
-    } else if (control && key.toLowerCase() === "y") {
-      setHistory(redo);
-      setSelected(null);
-    } else if (key === "Escape") {
-      if (selected !== null) setSelected(null);
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
+    if (event.key === "Escape") {
+      if (toolRef.current !== "select") chooseTool("select");
+      else if (picked.length > 0) api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
       else void leave();
-    } else if ((key === "Delete" || key === "Backspace") && selected !== null) {
-      setHistory((current) => commit(current, { ...scene, shapes: scene.shapes.filter((_, index) => index !== selected) }));
-      setSelected(null);
-    } else if (!control && !event.altKey && /^[1-8]$/.test(key)) {
-      const color = PALETTE_ROWS[0]?.[Number(key) - 1];
-      if (color !== undefined) changeSettings({ color: color.hex });
-    } else if (!control && !event.altKey && key.length === 1) {
-      const next = toolByKey(key);
-      if (next === undefined) return;
-      chooseTool(next.id);
+    } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
+      // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
+      setCounterNumber(api, picked[0], Number(event.key));
+    } else if (plain && !event.shiftKey && event.key.length === 1 && toolByKey(event.key) !== undefined) {
+      chooseTool(toolByKey(event.key)?.id ?? "select");
+    } else if (plain && event.key.length === 1 && event.key !== " ") {
+      // 엔진의 다른 도구 단축키(마름모·지우개·레이저 등)는 쓰지 않는다
     } else {
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
   };
-
-  // 편집 화면이 떠 있는 동안 키는 모두 여기서 받는다. 초점이 어디로 가도 뒤의 노트에 글자가 들어가지 않는다.
-  const keyHandler = useRef(onKeyDown);
-  keyHandler.current = onKeyDown;
   useEffect(() => {
-    const listener = (event: KeyboardEvent): void => {
-      if (event.target instanceof HTMLTextAreaElement) return;
-      if (!rootRef.current?.contains(document.activeElement)) rootRef.current?.focus();
-      keyHandler.current(event);
-      event.stopPropagation();
-    };
+    const listener = (event: KeyboardEvent): void => keyHandler.current(event);
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
   }, []);
 
-  const onWheel = (event: React.WheelEvent<HTMLDivElement>): void => {
-    if (levelKindOf(panelTool) === null || event.deltaY === 0) return;
-    const level = Math.max(0, Math.min(LEVEL_COUNT - 1, panelSettings.level + (event.deltaY < 0 ? 1 : -1)));
-    if (level !== panelSettings.level) changeSettings({ level });
-  };
+  const panelKind = selection.count > 0 ? selection.kind : (TOOL_KIND[tool] ?? null);
+  const host = hostRef.current;
 
   return (
-    <div ref={rootRef} className="image-editor" role="dialog" aria-label="이미지 편집" tabIndex={-1}>
+    <div
+      ref={rootRef}
+      className="image-editor"
+      role="dialog"
+      aria-label="이미지 편집"
+      tabIndex={-1}
+      // 노트 편집기·명령 팔레트의 단축키가 받지 않게 여기서 멈춘다
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       <div className="image-editor-bar">
         <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
           <ArrowLeft size={14} aria-hidden />
@@ -196,44 +423,85 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
         </div>
         <span className="image-editor-size">
-          원본 {scene.base.w} × {scene.base.h}
+          원본 {base.w} × {base.h}
         </span>
-        <button type="button" className="image-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
+        <button type="button" className="image-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true })}>
           <Undo2 size={15} aria-hidden />
         </button>
-        <button type="button" className="image-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
+        <button type="button" className="image-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true, shiftKey: true })}>
           <Redo2 size={15} aria-hidden />
         </button>
       </div>
-      <div className="image-editor-body" onWheel={onWheel}>
+      <div className="image-editor-body">
         <ToolRail tool={tool} onChange={chooseTool} />
-        {image === null ? (
-          <div className="image-stage" />
-        ) : (
-          <SceneCanvas
-            image={image}
-            scene={scene}
-            tool={tool}
-            settings={settings[tool]}
-            selected={selected}
-            onSelect={setSelected}
-            textEdit={textEdit}
-            onTextEdit={(edit) => {
-              setTextEdit(edit);
-              if (edit === null) rootRef.current?.focus();
-            }}
-            onTextCommit={commitText}
-            cropDraft={cropDraft}
-            onCropChange={setCropDraft}
-            onCommit={(next, select) => {
-              setHistory((current) => commit(current, next));
-              setSelected(select);
-            }}
-          />
-        )}
-        <ToolPanel
-          crop={cropDraft === null ? null : { onReset: () => setCropDraft({ x: 0, y: 0, w: scene.base.w, h: scene.base.h }), onApply: () => finishCrop(true), onCancel: () => finishCrop(false) }}
-          tool={panelTool} settings={panelSettings} scene={scene} hasSelection={selectedShape !== undefined} onChange={changeSettings} />
+        <div
+          ref={hostRef}
+          className="image-stage"
+          onContextMenuCapture={(event) => event.preventDefault()}
+          onDragOverCapture={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onDropCapture={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        >
+          {loaded !== null && (
+            <Excalidraw
+              initialData={loaded.initialData}
+              theme="light"
+              langCode="ko-KR"
+              excalidrawAPI={setApi}
+              onChange={onChange}
+              // 엔진끼리 복사한 개체만 붙여 넣는다. 이미지·글은 받지 않는다(장면에 원본 말고 이미지를 두지 않는다)
+              onPaste={(data) => data.elements !== undefined && data.elements !== null && (data.files === undefined || Object.keys(data.files).length === 0)}
+              UIOptions={{
+                canvasActions: { changeViewBackgroundColor: false, clearCanvas: false, export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: false },
+                tools: { image: false },
+              }}
+            />
+          )}
+          <div className="image-zoom" role="group" aria-label="배율">
+            <button
+              type="button"
+              title="화면에 맞춤"
+              aria-label="화면에 맞춤"
+              onClick={() => {
+                const baseElement = api?.getSceneElements().find((element) => element.id === BASE_ID);
+                if (api !== null && baseElement !== undefined) fitToStage(api, baseElement);
+              }}
+            >
+              <Maximize size={13} aria-hidden />
+            </button>
+            <button type="button" title="축소 (Ctrl+-)" aria-label="축소" onClick={() => host !== null && sendKey(host, { key: "-", code: "Minus", ctrlKey: true })}>
+              <Minus size={13} aria-hidden />
+            </button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" title="확대 (Ctrl++)" aria-label="확대" onClick={() => host !== null && sendKey(host, { key: "=", code: "Equal", ctrlKey: true })}>
+              <Plus size={13} aria-hidden />
+            </button>
+          </div>
+        </div>
+        <StylePanel
+          kind={panelKind}
+          tool={tool}
+          selectedCount={selection.count}
+          style={style}
+          onChange={changeStyle}
+          crop={
+            cropping
+              ? {
+                  onApply: finishCrop,
+                  onCancel: () => {
+                    setBaseCrop(cropBefore.current);
+                    finishCrop();
+                  },
+                  onReset: () => setBaseCrop(null),
+                }
+              : null
+          }
+        />
       </div>
     </div>
   );

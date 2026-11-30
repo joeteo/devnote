@@ -1,0 +1,139 @@
+import { PALETTE_ROWS } from "@shared/scene/index.js";
+
+/**
+ * 이미지 편집의 "지금 스타일"(설계서 5.3). 그리기 도구가 모두 같은 색·굵기를 쓰고, 형광펜만 따로 기억한다.
+ * 고른 개체가 있으면 그 개체에 적용하고, 다음에 그릴 것도 이 스타일로 그린다.
+ */
+
+export type FillMode = "none" | "translucent" | "solid";
+export type LineStyle = "solid" | "dashed";
+export type ArrowShape = "straight" | "curved";
+export type ArrowEnds = "end" | "both" | "none";
+
+export interface EditorStyle {
+  /** 선 색 · 글자 색 · 번호 색 */
+  readonly color: string;
+  readonly fill: FillMode;
+  readonly fillColor: string;
+  /** 굵기 단계 0~4 */
+  readonly width: number;
+  readonly lineStyle: LineStyle;
+  readonly arrowShape: ArrowShape;
+  readonly arrowEnds: ArrowEnds;
+  /** 글자 크기 단계 0~4 */
+  readonly textSize: number;
+  /** 텍스트 상자 배경·테두리. null 이면 없음 */
+  readonly textBackground: string | null;
+  readonly textBorder: string | null;
+  /** 번호 크기 단계 0~4 */
+  readonly counterSize: number;
+  readonly highlightColor: string;
+  readonly highlightWidth: number;
+  /** 모자이크·블러 세기 단계 0~4 */
+  readonly effect: number;
+  /** 최근 쓴 색(앞이 최근) */
+  readonly recentColors: readonly string[];
+}
+
+const [TOP_ROW = []] = PALETTE_ROWS;
+export const RED = TOP_ROW[0]?.hex ?? "#f03e3e";
+
+/** 형광펜 색. 아래 글자가 비치게 밝은 색만 둔다 */
+export const HIGHLIGHT_COLORS: readonly { readonly name: string; readonly hex: string }[] = [
+  { name: "형광노랑", hex: "#ffe600" },
+  { name: "형광연두", hex: "#94d82d" },
+  { name: "형광분홍", hex: "#f06595" },
+  { name: "하늘", hex: "#22b8cf" },
+  { name: "연한주황", hex: "#ffd8a8" },
+];
+
+export const DEFAULT_STYLE: EditorStyle = {
+  color: RED,
+  fill: "none",
+  fillColor: RED,
+  width: 1,
+  lineStyle: "solid",
+  arrowShape: "straight",
+  arrowEnds: "end",
+  textSize: 1,
+  textBackground: null,
+  textBorder: null,
+  counterSize: 1,
+  highlightColor: "#ffe600",
+  highlightWidth: 2,
+  effect: 2,
+  recentColors: [],
+};
+
+export const LEVEL_COUNT = 5;
+const RECENT_LIMIT = 8;
+
+/** 단계별 값(원본 1600px 기준). 큰 캡처에서도 같은 느낌이 나게 원본 크기에 비례한다 */
+const LEVEL_VALUES = {
+  width: [2, 3, 5, 8, 12],
+  textSize: [14, 18, 24, 32, 44],
+  counterRadius: [10, 13, 16, 20, 26],
+  highlightWidth: [10, 16, 24, 32, 44],
+  mosaic: [6, 10, 14, 20, 28],
+  blur: [4, 8, 12, 18, 26],
+} as const;
+
+export type LevelKind = keyof typeof LEVEL_VALUES;
+
+/** 원본 크기에 따른 배율. 1600px 이하면 1 */
+export function imageScale(base: { readonly w: number; readonly h: number }): number {
+  return Math.max(1, Math.max(base.w, base.h) / 1600);
+}
+
+export function levelValue(kind: LevelKind, level: number, scale: number): number {
+  const values = LEVEL_VALUES[kind];
+  const value = values[Math.max(0, Math.min(values.length - 1, Math.round(level)))] ?? values[0];
+  return Math.round(value * scale * 10) / 10;
+}
+
+/** 값에 가장 가까운 단계 */
+export function levelOf(kind: LevelKind, value: number, scale: number): number {
+  let best = 0;
+  for (let level = 1; level < LEVEL_COUNT; level += 1) {
+    if (Math.abs(levelValue(kind, level, scale) - value) < Math.abs(levelValue(kind, best, scale) - value)) best = level;
+  }
+  return best;
+}
+
+/** 반투명 채우기는 고른 색의 25% */
+export function translucent(hex: string): string {
+  return `${hex.slice(0, 7)}40`;
+}
+
+export function isTranslucent(color: string): boolean {
+  return /^#[0-9a-f]{6}40$/i.test(color);
+}
+
+/** 바탕색 위에서 읽히는 글자색(번호 숫자) */
+export function readableOn(hex: string): string {
+  const value = Number.parseInt(hex.slice(1, 7), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#212529" : "#ffffff";
+}
+
+export function withRecentColor(style: EditorStyle, hex: string): EditorStyle {
+  const color = hex.toLowerCase();
+  return { ...style, recentColors: [color, ...style.recentColors.filter((recent) => recent !== color)].slice(0, RECENT_LIMIT) };
+}
+
+const STORAGE_KEY = "devnote.imageEditor.style";
+
+export function loadStyle(): EditorStyle {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<EditorStyle>;
+    return { ...DEFAULT_STYLE, ...saved };
+  } catch {
+    return DEFAULT_STYLE;
+  }
+}
+
+export function saveStyle(style: EditorStyle): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(style));
+}

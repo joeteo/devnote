@@ -1,26 +1,46 @@
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test } from "./app.js";
 
 const imageFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
 
-/** 편집 화면 캔버스 위에서 비율 좌표(0~1)로 끈다. */
-async function dragOnCanvas(page: Page, from: [number, number], to: [number, number], shift = false): Promise<void> {
-  const box = await page.locator(".image-overlay").boundingBox();
-  if (box === null) throw new Error("캔버스가 없다");
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** 편집 화면에 맞춰 보이는 이미지의 자리. 엔진은 원본을 90% 안쪽에 맞추고, 원래 크기보다 키우지 않는다 */
+async function imageBox(page: Page, size: [number, number]): Promise<Box> {
+  const stage = await page.locator(".image-stage").boundingBox();
+  if (stage === null) throw new Error("캔버스가 없다");
+  const zoom = Math.min(1, (stage.width * 0.9) / size[0], (stage.height * 0.9) / size[1]);
+  const width = size[0] * zoom;
+  const height = size[1] * zoom;
+  return { x: stage.x + (stage.width - width) / 2, y: stage.y + (stage.height - height) / 2, width, height };
+}
+
+/** 이미지 위에서 비율 좌표(0~1)로 끈다 */
+async function drag(page: Page, box: Box, from: [number, number], to: [number, number]): Promise<void> {
   await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
-  if (shift) await page.keyboard.down("Shift");
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
   await page.mouse.up();
-  if (shift) await page.keyboard.up("Shift");
+  await page.waitForTimeout(100);
 }
 
-/** 이미지를 두 번 눌러 편집 화면을 연다. 원본을 다 읽어 캔버스가 뜬 뒤에 돌아온다. */
+async function click(page: Page, box: Box, at: [number, number]): Promise<void> {
+  await page.mouse.click(box.x + box.width * at[0], box.y + box.height * at[1]);
+  await page.waitForTimeout(100);
+}
+
+/** 이미지를 두 번 눌러 편집 화면을 연다. 엔진이 뜰 때까지 기다린다 */
 async function openImageEditor(page: Page, nth = 0): Promise<void> {
   await editorBody(page).locator("figure img").nth(nth).dblclick();
-  await page.locator(".image-overlay").waitFor();
+  await page.locator(".image-stage .excalidraw canvas").first().waitFor();
+  await page.waitForTimeout(400);
 }
 
 async function pastedNote(page: Page, title: string): Promise<void> {
@@ -31,60 +51,163 @@ async function pastedNote(page: Page, title: string): Promise<void> {
   await expect(editorBody(page).locator("figure img")).toHaveCount(1);
 }
 
+/** 편집기를 나간다(Esc 는 한 단계씩 물러난다) */
+async function leave(page: Page): Promise<void> {
+  const editor = page.getByRole("dialog", { name: "이미지 편집" });
+  for (let step = 0; step < 4 && (await editor.count()) > 0; step += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+  }
+  await expect(editor).toHaveCount(0);
+}
+
+interface SavedElement {
+  readonly type: string;
+  readonly text?: string;
+  readonly strokeColor: string;
+  readonly backgroundColor: string;
+  readonly customData?: { readonly devnote?: string };
+}
+
+async function savedScene(vault: string, folder: string): Promise<{ version: number; crop: { w: number } | null; elements: SavedElement[] }> {
+  return JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8"));
+}
+
 test.describe("이미지 편집", () => {
-  test("더블클릭으로 열어 사각형을 그리고 Esc 로 나가면 scene.json 과 합성 결과가 바뀐다", async ({ page, vault }) => {
+  test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "편집");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await expect(editor).toBeVisible();
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
-
-    await dragOnCanvas(page, [0.2, 0.2], [0.6, 0.7]);
-    await page.keyboard.press("Escape"); // 고른 표시 풀기
-    await page.keyboard.press("Escape"); // 노트로
-    await expect(editor).toHaveCount(0);
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
+    await leave(page);
 
     const [folder = ""] = await imageFolders(vault);
-    await expect
-      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes)
-      .toEqual([expect.objectContaining({ type: "rect", stroke: "#f03e3e", fill: null })]);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.type, element.strokeColor])).toEqual([["rectangle", "#f03e3e"]]);
+    expect((await savedScene(vault, folder)).version).toBe(2);
     const original = await readFile(join(vault, "assets", folder, "original.png"));
-    const composite = await readFile(join(vault, "assets", folder, "composite.png"));
-    expect(composite.equals(original)).toBe(false);
-    // 노트의 이미지는 새 합성 결과를 다시 읽는다
+    await expect.poll(async () => (await readFile(join(vault, "assets", folder, "composite.png"))).equals(original)).toBe(false);
     await expect(editorBody(page).locator("figure img")).toHaveAttribute("src", /\?v=1$/);
   });
 
-  test("Shift 를 누르고 그은 선은 45° 단위로 고정된다", async ({ page, vault }) => {
-    await pastedNote(page, "각도");
-    await openImageEditor(page);
-    await page.keyboard.press("l");
-    await dragOnCanvas(page, [0.1, 0.5], [0.6, 0.62], true);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+  test("그린 뒤에도 같은 도구가 남고 저절로 고르지 않는다. 바꾸지 않고 나가면 저장하지 않는다", async ({ page, vault }) => {
+    await pastedNote(page, "도구");
     const [folder = ""] = await imageFolders(vault);
-    await expect.poll(async () => (await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).includes('"line"')).toBe(true);
-    const [line] = JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes;
-    const [[x1, y1], [x2, y2]] = line.points;
-    expect(Math.abs(y2 - y1)).toBeLessThan(0.5);
-    expect(x2).toBeGreaterThan(x1);
+    const before = await readFile(join(vault, "assets", folder, "scene.json"), "utf8");
+    await openImageEditor(page);
+    await leave(page);
+    expect(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).toBe(before);
+
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("o");
+    await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
+    await drag(page, box, [0.5, 0.1], [0.7, 0.4]);
+    const panel = page.getByRole("complementary", { name: "설정" });
+    await expect(panel.getByRole("heading")).toHaveText("동그라미");
+    await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.type)).toEqual(["ellipse", "ellipse"]);
   });
 
-  test("단축키로 도구를 바꾸고, 숫자키로 색을 고르고, 고른 표시를 Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
-    await pastedNote(page, "단축키");
+  test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
+    await pastedNote(page, "고르기");
     await openImageEditor(page);
-    const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
     await page.keyboard.press("a");
-    await expect(editor.getByRole("button", { name: "화살표 (A)" })).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("4");
-    await dragOnCanvas(page, [0.1, 0.8], [0.7, 0.3]);
+    await drag(page, box, [0.5, 0.2], [0.8, 0.6]);
+    await page.keyboard.press("v");
+    await drag(page, box, [0.02, 0.05], [0.95, 0.9]);
+    const panel = page.getByRole("complementary", { name: "설정" });
+    await expect(panel.getByRole("heading")).toContainText("외 1개");
+    await panel.getByRole("radio", { name: "파랑" }).first().click();
     await page.keyboard.press("Delete");
     await page.keyboard.press("Control+z");
-    await page.keyboard.press("Escape");
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.type, element.strokeColor])).toEqual([
+      ["rectangle", "#1c7ed6"],
+      ["arrow", "#1c7ed6"],
+    ]);
+  });
+
+  test("번호: 1·2·3 을 찍고 3 을 지운 뒤 다시 찍으면 3, 번호를 고르고 숫자 키를 누르면 그 번호가 된다", async ({ page, vault }) => {
+    await pastedNote(page, "번호");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("n");
+    for (const x of [0.2, 0.5, 0.8]) await click(page, box, [x, 0.5]);
+    await page.keyboard.press("v");
+    await click(page, box, [0.8, 0.5]);
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("n");
+    await click(page, box, [0.8, 0.8]);
+    await page.keyboard.press("v");
+    await click(page, box, [0.2, 0.5]);
+    await page.keyboard.press("7");
+    await leave(page);
     const [folder = ""] = await imageFolders(vault);
     await expect
-      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes)
-      .toEqual([expect.objectContaining({ type: "arrow", stroke: "#37b24d" })]);
+      .poll(async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "text").map((element) => element.text).sort())
+      .toEqual(["2", "3", "7"]);
+  });
+
+  test("텍스트: 누르면 바로 쓰고, 패널에서 배경을 고르면 글상자 바탕이 칠해진다", async ({ page, vault }) => {
+    await pastedNote(page, "글자");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("t");
+    await click(page, box, [0.2, 0.4]);
+    await expect(page.locator(".image-stage textarea")).toBeFocused();
+    await page.keyboard.insertText("여기를 체크");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("v");
+    await click(page, box, [0.25, 0.4]);
+    const panel = page.getByRole("complementary", { name: "설정" });
+    await expect(panel.getByRole("heading")).toHaveText("텍스트");
+    await panel.getByRole("button", { name: "배경" }).click();
+    await panel.getByRole("radiogroup", { name: "배경" }).getByRole("radio", { name: "연한노랑" }).click();
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect
+      .poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.type, element.customData?.devnote ?? null, element.type === "text" ? element.text : element.backgroundColor]))
+      .toEqual([
+        ["rectangle", "textbox", "#ffec99"],
+        ["text", null, "여기를 체크"],
+      ]);
+  });
+
+  test("자르기: 모서리를 끌고 바깥을 누르면 적용되고 합성 결과가 잘린다. 다시 열어 원래 크기로 되돌린다", async ({ page, vault }) => {
+    await pastedNote(page, "자르기");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.8, 0.2], [0.95, 0.5]);
+    await page.keyboard.press("c");
+    await page.waitForTimeout(300);
+    await page.mouse.move(box.x + box.width, box.y + box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 10 });
+    await page.mouse.up();
+    const stage = await page.locator(".image-stage").boundingBox();
+    await page.mouse.click(stage!.x + 12, stage!.y + 12);
+    await page.waitForTimeout(200);
+    await leave(page);
+
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).crop?.w ?? 400).toBeLessThan(260);
+    const pngWidth = async () => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(16);
+    await expect.poll(pngWidth).toBe((await savedScene(vault, folder)).crop?.w);
+    expect((await readFile(join(vault, "assets", folder, "original.png"))).readUInt32BE(16)).toBe(400);
+
+    await openImageEditor(page);
+    await page.keyboard.press("c");
+    await page.getByRole("button", { name: "원래 크기로" }).click();
+    await page.getByRole("button", { name: /적용/ }).click();
+    await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).crop).toBeNull();
+    expect((await savedScene(vault, folder)).elements).toHaveLength(1);
+    await expect.poll(pngWidth).toBe(400);
   });
 
   test("노트 안에서 복사해 둘이 된 이미지를 편집하면 그 블록만 사본으로 떨어져 나간다", async ({ page, vault }) => {
@@ -97,125 +220,44 @@ test.describe("이미지 편집", () => {
     await expect(editorBody(page).locator("figure")).toHaveCount(2);
 
     await openImageEditor(page, 1);
-    await dragOnCanvas(page, [0.2, 0.2], [0.5, 0.5]);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.2], [0.5, 0.5]);
+    await leave(page);
     const ids = await editorBody(page).locator("figure").evaluateAll((figures) => figures.map((figure) => figure.getAttribute("data-img")));
     expect(ids[0]).toBe(original);
     expect(ids[1]).not.toBe(original);
     expect(await imageFolders(vault)).toHaveLength(2);
-    const untouched = JSON.parse(await readFile(join(vault, "assets", original ?? "", "scene.json"), "utf8"));
-    expect(untouched.shapes).toEqual([]);
+    expect((await savedScene(vault, original ?? "")).elements).toEqual([]);
     await expect.poll(() => readText(noteFile(vault, "복사.html")), { timeout: 6000 }).toContain(`data-img="${ids[1]}"`);
   });
 
-  test("텍스트: 눌러서 쓰고 Enter 로 확정, 다시 눌러 고치고, 비우면 지워진다", async ({ page, vault }) => {
-    await pastedNote(page, "글자");
-    await openImageEditor(page);
-    await page.keyboard.press("t");
-    const box = await page.locator(".image-overlay").boundingBox();
-    if (box === null) throw new Error("캔버스가 없다");
-    await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.3);
-    const input = page.getByRole("textbox", { name: "글자" });
-    await expect(input).toBeFocused();
-    await page.keyboard.insertText("여기를 체크");
-    await page.keyboard.press("Enter");
-    await expect(input).toHaveCount(0);
-
-    // 같은 글자를 다시 눌러 고친다
-    await page.mouse.click(box.x + box.width * 0.22, box.y + box.height * 0.32);
-    await expect(input).toHaveValue("여기를 체크");
-    await page.keyboard.press("Control+a");
-    await page.keyboard.insertText("두 번째");
-    await page.keyboard.press("Enter");
-
-    // 다른 곳에 하나 더 쓰고 비워서 지운다
-    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.7);
-    await page.keyboard.insertText("지울 글자");
-    await page.keyboard.press("Enter");
-    await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.72);
-    await page.keyboard.press("Control+a");
-    await page.keyboard.press("Delete");
-    await page.keyboard.press("Enter");
-
-    await page.keyboard.press("Escape");
-    const [folder = ""] = await imageFolders(vault);
-    await expect
-      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes)
-      .toEqual([expect.objectContaining({ type: "text", text: "두 번째", color: "#1c7ed6", background: null })]);
-  });
-
-  test("번호: 누를 때마다 1, 2, 3 이 차례로 찍힌다", async ({ page, vault }) => {
-    await pastedNote(page, "번호");
-    await openImageEditor(page);
-    await page.keyboard.press("n");
-    const box = await page.locator(".image-overlay").boundingBox();
-    if (box === null) throw new Error("캔버스가 없다");
-    for (const x of [0.2, 0.5, 0.8]) await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.5);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    const [folder = ""] = await imageFolders(vault);
-    await expect
-      .poll(async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).shapes.map((shape: { value: number }) => shape.value))
-      .toEqual([1, 2, 3]);
-  });
-
-  test("자르기: 범위를 줄이면 합성 결과가 잘리고, 다시 넓히면 숨었던 표시가 그대로 돌아온다", async ({ page, vault }) => {
-    await pastedNote(page, "자르기");
-    await openImageEditor(page);
-    await dragOnCanvas(page, [0.8, 0.2], [0.95, 0.5]); // 오른쪽 끝의 사각형
-    await page.keyboard.press("Escape");
-
-    await page.keyboard.press("c");
-    const east = page.locator('.image-crop-handle[data-edge="e"]');
-    const handle = await east.boundingBox();
-    const frame = await page.locator(".image-overlay").boundingBox();
-    if (handle === null || frame === null) throw new Error("손잡이가 없다");
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(frame.x + frame.width * 0.5, handle.y + handle.height / 2, { steps: 8 });
-    await page.mouse.up();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "이미지 편집" })).toHaveCount(0);
-
-    const [folder = ""] = await imageFolders(vault);
-    const sceneOf = async () => JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8"));
-    await expect.poll(async () => (await sceneOf()).crop?.w).toBeLessThan(260);
-    const pngWidth = async () => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(16);
-    await expect.poll(pngWidth).toBe((await sceneOf()).crop.w);
-    // 원본은 그대로다
-    expect((await readFile(join(vault, "assets", folder, "original.png"))).readUInt32BE(16)).toBe(400);
-
-    // 다시 열어 원래 크기로 넓힌다
-    await openImageEditor(page);
-    await page.keyboard.press("c");
-    await page.getByRole("button", { name: "원래 크기로" }).click();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Escape");
-    await expect.poll(async () => (await sceneOf()).crop).toBeNull();
-    expect((await sceneOf()).shapes).toHaveLength(1);
-    await expect.poll(pngWidth).toBe(400);
-  });
-
-  test("composite.png 를 지우면 원본과 scene.json 으로 다시 만들어진다", async ({ page, vault }) => {
+  test("composite.png 를 지우면 원본과 scene.json 으로 다시 만들어진다(버전 1 장면도)", async ({ page, vault }) => {
     await pastedNote(page, "되살리기");
-    await openImageEditor(page);
-    await dragOnCanvas(page, [0.2, 0.2], [0.6, 0.7]);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
     const [folder = ""] = await imageFolders(vault);
-    const composite = join(vault, "assets", folder, "composite.png");
-    await expect.poll(async () => (await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).includes("rect")).toBe(true);
-    const edited = await readFile(composite);
-
-    // 노트 파일에 이미지가 저장된 뒤에 다시 연다
     await expect.poll(() => readText(noteFile(vault, "되살리기.html")), { timeout: 6000 }).toContain(`data-img="${folder}"`);
+    // 앱이 직접 그리던 때의 장면(버전 1)
+    await writeFile(
+      join(vault, "assets", folder, "scene.json"),
+      JSON.stringify({ version: 1, base: { w: 400, h: 200 }, crop: null, shapes: [{ type: "rect", x: 40, y: 40, w: 120, h: 80, stroke: "#f03e3e", width: 3, fill: null }, { type: "counter", cx: 300, cy: 100, value: 4, fill: "#1c7ed6", textColor: "#ffffff", size: 16 }] }),
+    );
+    const composite = join(vault, "assets", folder, "composite.png");
+    const original = await readFile(join(vault, "assets", folder, "original.png"));
     await rm(composite);
     await page.evaluate("location.reload()");
     await openNote(page, "되살리기");
     await expect.poll(() => editorBody(page).locator("figure img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(400);
-    expect((await readFile(composite)).equals(edited)).toBe(true);
+    expect((await readFile(composite)).equals(original)).toBe(false);
+
+    // 버전 1 은 열어서 고치면 버전 2 로 저장되고, 번호는 이어서 5 다
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("n");
+    await click(page, box, [0.5, 0.8]);
+    await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).version).toBe(2);
+    const scene = await savedScene(vault, folder);
+    expect(scene.elements.filter((element) => element.type === "text").map((element) => element.text)).toEqual(["4", "5"]);
+    expect(scene.elements[0]).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e" });
   });
 
   test("모자이크 영역의 원본 픽셀은 합성 결과에서 되살릴 수 없다", async ({ page, vault }) => {
@@ -239,23 +281,23 @@ test.describe("이미지 편집", () => {
     });
     await expect(editorBody(page).locator("figure img")).toHaveCount(1);
     await openImageEditor(page);
+    const box = await imageBox(page, [200, 100]);
     await page.keyboard.press("m");
-    await dragOnCanvas(page, [0, 0], [1, 1]);
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await drag(page, box, [-0.1, -0.1], [1.1, 1.1]);
+    await leave(page);
     const [folder = ""] = await imageFolders(vault);
-    await expect.poll(async () => (await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).includes("mosaic")).toBe(true);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.customData?.devnote)).toEqual(["mosaic"]);
 
-    // scene.json 다음에 composite.png 를 쓴다. 다 쓸 때까지 기다린다
-    const distinctInFirstBlock = () => page.evaluate(async (imageId) => {
-      const blob = await (await fetch(`devnote-asset://${imageId}/composite.png?check=${Date.now()}`)).blob();
-      const bitmap = await createImageBitmap(blob);
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(bitmap, 0, 0);
-      const pixels = context.getImageData(0, 0, 6, 6).data; // 첫 블록 안
-      return new Set(Array.from({ length: 36 }, (_, index) => pixels[index * 4])).size;
-    }, folder);
+    const distinctInFirstBlock = () =>
+      page.evaluate(async (imageId) => {
+        const blob = await (await fetch(`devnote-asset://${imageId}/composite.png?check=${Date.now()}`)).blob();
+        const bitmap = await createImageBitmap(blob);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d")!;
+        context.drawImage(bitmap, 0, 0);
+        const pixels = context.getImageData(0, 0, 6, 6).data;
+        return new Set(Array.from({ length: 36 }, (_, index) => pixels[index * 4])).size;
+      }, folder);
     await expect.poll(distinctInFirstBlock).toBe(1);
   });
 

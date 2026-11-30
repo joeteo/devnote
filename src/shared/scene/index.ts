@@ -1,9 +1,11 @@
 /**
- * 이미지 편집의 저장 형식. `assets/<이미지 ID>/scene.json` 한 파일이다.
- * 도형 좌표는 언제나 원본 이미지 기준이다(설계서 5절). 자르기를 바꿔도 다시 계산하지 않는다.
+ * 이미지 편집의 저장 형식. `assets/<이미지 ID>/scene.json` 한 파일이다(설계서 5절).
+ * 버전 2 는 표시를 Excalidraw 요소로 둔다. 버전 1(앱이 직접 그리던 도형 목록)은 읽기만 하고, 편집기가 열 때 버전 2 로 바꾼다.
+ * 좌표는 언제나 원본 이미지 기준이다. 자르기를 바꿔도 다시 계산하지 않는다.
  */
 
-export const SCENE_VERSION = 1;
+export const SCENE_VERSION = 2;
+export const SCENE_V1 = 1;
 
 export interface SceneRect {
   readonly x: number;
@@ -81,16 +83,41 @@ export interface BlurShape extends SceneRect {
 export type Shape = RectShape | EllipseShape | PathShape | HighlightShape | TextShape | CounterShape | MosaicShape | BlurShape;
 export type ShapeType = Shape["type"];
 
-export interface Scene {
-  readonly version: typeof SCENE_VERSION;
-  readonly base: { readonly w: number; readonly h: number };
+export interface SceneSize {
+  readonly w: number;
+  readonly h: number;
+}
+
+/** 버전 1: 앱이 직접 그리던 도형 목록 */
+export interface SceneV1 {
+  readonly version: typeof SCENE_V1;
+  readonly base: SceneSize;
   /** 자르기 범위. null 이면 전체 이미지. */
   readonly crop: SceneRect | null;
   readonly shapes: readonly Shape[];
 }
 
-export function emptyScene(width: number, height: number): Scene {
-  return { version: SCENE_VERSION, base: { w: width, h: height }, crop: null, shapes: [] };
+/** Excalidraw 요소 하나(JSON). 앱이 덧붙인 의미는 customData.devnote 에 둔다 */
+export type SceneElement = Readonly<Record<string, unknown>> & { readonly id: string; readonly type: string };
+
+/** 버전 2: 표시는 Excalidraw 요소. 원본 이미지는 요소로 두지 않는다 */
+export interface SceneV2 {
+  readonly version: typeof SCENE_VERSION;
+  readonly base: SceneSize;
+  readonly crop: SceneRect | null;
+  readonly elements: readonly SceneElement[];
+}
+
+export type Scene = SceneV1 | SceneV2;
+
+/** 표시 요소에 쓸 수 있는 종류. 원본 이미지·프레임·임베드는 장면에 두지 않는다 */
+export const SCENE_ELEMENT_TYPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "freedraw", "text"] as const;
+
+/** 앱이 요소에 붙이는 의미(customData.devnote) */
+export type DevnoteRole = "counter" | "mosaic" | "blur" | "textbox" | "highlight";
+
+export function emptyScene(width: number, height: number): SceneV2 {
+  return { version: SCENE_VERSION, base: { w: width, h: height }, crop: null, elements: [] };
 }
 
 /** 같은 장면이면 늘 같은 바이트. git diff 로 읽을 수 있게 들여쓴다. */

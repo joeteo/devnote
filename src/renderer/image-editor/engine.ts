@@ -1,0 +1,439 @@
+import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, restoreElements, sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
+import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { centerCounterLabels, centered, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
+import { roleOf } from "./effects.js";
+import { BASE_ID } from "./excalidraw-scene.js";
+import { EFFECT_BACKGROUND } from "./migrate-v1.js";
+import { isTranslucent, levelOf, levelValue, readableOn, translucent, type EditorStyle } from "./style.js";
+import type { ToolId } from "./tools.js";
+
+/**
+ * 엔진(Excalidraw)을 앱의 도구·스타일로 다룬다. 화면은 앱 것이고, 그리기·고르기·되돌리기는 엔진이 한다(설계서 5절).
+ */
+
+export type Api = ExcalidrawImperativeAPI;
+type Element = ExcalidrawElement;
+
+const SANS = 2;
+/** 엔진은 자유 곡선을 굵기의 몇 배로 그린다. 펜·형광펜은 이만큼 나눠 다른 선과 같은 굵기로 보이게 한다 */
+const PEN_WIDTH_FACTOR = 3.5;
+const HIGHLIGHT_WIDTH_FACTOR = 5;
+/** 텍스트 상자·가리기 영역을 끄는 동안 보이는 안내 선 */
+const GUIDE = "#868e96";
+const HIGHLIGHT_OPACITY = 40;
+
+function fillOf(style: EditorStyle): string {
+  if (style.fill === "none") return "transparent";
+  return style.fill === "translucent" ? translucent(style.fillColor) : style.fillColor;
+}
+
+/** 도구마다 다음에 그릴 개체의 모양(엔진의 currentItem*) */
+export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): Partial<AppState> {
+  const common: Partial<AppState> = {
+    currentItemStrokeColor: style.color,
+    currentItemBackgroundColor: "transparent",
+    currentItemFillStyle: "solid",
+    currentItemStrokeWidth: levelValue("width", style.width, scale),
+    currentItemStrokeStyle: style.lineStyle,
+    currentItemRoughness: 0,
+    currentItemOpacity: 100,
+    currentItemFontFamily: SANS,
+    currentItemFontSize: levelValue("textSize", style.textSize, scale),
+    currentItemTextAlign: "left",
+    currentItemRoundness: "sharp",
+    currentItemArrowType: style.arrowShape === "curved" ? "round" : "sharp",
+    currentItemStartArrowhead: style.arrowEnds === "both" ? "arrow" : null,
+    currentItemEndArrowhead: style.arrowEnds === "none" ? null : "arrow",
+  };
+  switch (tool) {
+    case "rect":
+    case "ellipse":
+      return { ...common, currentItemBackgroundColor: fillOf(style) };
+    case "highlight":
+      return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: HIGHLIGHT_OPACITY, currentItemStrokeStyle: "solid" };
+    case "pen":
+      return { ...common, currentItemStrokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR, currentItemStrokeStyle: "solid" };
+    case "text":
+      return {
+        ...common,
+        currentItemStrokeColor: style.textBorder ?? GUIDE,
+        currentItemStrokeStyle: style.textBorder === null ? "dashed" : "solid",
+        currentItemStrokeWidth: Math.max(1, scale * 1.5),
+        currentItemBackgroundColor: style.textBackground ?? "transparent",
+      };
+    case "mosaic":
+    case "blur":
+      return { ...common, currentItemStrokeColor: GUIDE, currentItemStrokeStyle: "dashed", currentItemStrokeWidth: Math.max(1, scale * 1.5) };
+    default:
+      return common;
+  }
+}
+
+/** 앱의 도구를 엔진 도구로 켠다. 그린 뒤에도 같은 도구가 남는다(locked) */
+export function activateTool(api: Api, tool: ToolId, style: EditorStyle, scale: number): void {
+  api.updateScene({ appState: toolAppState(tool, style, scale) as AppState, captureUpdate: CaptureUpdateAction.NEVER });
+  switch (tool) {
+    case "select":
+    case "crop":
+      api.setActiveTool({ type: "selection" });
+      return;
+    case "rect":
+    case "text":
+    case "mosaic":
+    case "blur":
+      api.setActiveTool({ type: "rectangle", locked: true });
+      return;
+    case "ellipse":
+      api.setActiveTool({ type: "ellipse", locked: true });
+      return;
+    case "arrow":
+      api.setActiveTool({ type: "arrow", locked: true });
+      return;
+    case "line":
+      api.setActiveTool({ type: "line", locked: true });
+      return;
+    case "pen":
+    case "highlight":
+      api.setActiveTool({ type: "freedraw", locked: true });
+      return;
+    case "counter":
+      api.setActiveTool({ type: "custom", customType: "counter", locked: true });
+      return;
+  }
+}
+
+export function liveElements(api: Api): Element[] {
+  return api.getSceneElements().filter((element) => element.id !== BASE_ID && !element.isDeleted) as Element[];
+}
+
+function boundTextOf(elements: readonly Element[], container: Element): ExcalidrawTextElement | undefined {
+  const id = container.boundElements?.find((bound) => bound.type === "text")?.id;
+  return elements.find((element): element is ExcalidrawTextElement => element.id === id && element.type === "text");
+}
+
+function replaceElements(api: Api, changed: readonly Element[], capture: boolean): void {
+  const byId = new Map(changed.map((element) => [element.id, element]));
+  const all = api.getSceneElementsIncludingDeleted();
+  const added = changed.filter((element) => !all.some((existing) => existing.id === element.id));
+  api.updateScene({
+    elements: [...all.map((element) => byId.get(element.id) ?? element), ...added],
+    captureUpdate: capture ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+  });
+}
+
+export function addCounter(api: Api, x: number, y: number, style: EditorStyle, scale: number): void {
+  const radius = levelValue("counterRadius", style.counterSize, scale);
+  const group = `counter-${Date.now().toString(36)}-${Math.round(Math.random() * 1e6).toString(36)}`;
+  const made = convertToExcalidrawElements(counterSkeletons(x, y, radius, nextCounterNumber(liveElements(api)), style.color, readableOn(style.color), group) as never);
+  replaceElements(api, centerCounterLabels(made), true);
+}
+
+/** 고른 번호의 숫자를 바꾼다 */
+export function setCounterNumber(api: Api, counter: Element, value: number): void {
+  const elements = liveElements(api);
+  const circle = counter.type === "ellipse" ? counter : elements.find((element) => element.type === "ellipse" && roleOf(element) === "counter" && element.groupIds.some((group) => counter.groupIds.includes(group)));
+  if (circle === undefined) return;
+  const label = counterLabelOf(elements, circle);
+  if (label === undefined) return;
+  const [refreshed] = restoreElements([newElementWith(label, { text: String(value), originalText: String(value) })], null, { refreshDimensions: true });
+  if (refreshed !== undefined) replaceElements(api, [centered(refreshed as ExcalidrawTextElement, circle)], true);
+}
+
+/** 화면에 보이는 엔진 캔버스(마우스를 받는 쪽) */
+function interactiveCanvas(host: HTMLElement): HTMLCanvasElement | null {
+  return host.querySelector<HTMLCanvasElement>("canvas.interactive") ?? (Array.from(host.querySelectorAll<HTMLCanvasElement>(".excalidraw canvas")).at(-1) ?? null);
+}
+
+/** 장면 좌표 한 점을 엔진 캔버스에서 두 번 누른다(글상자 고치기·이미지 자르기 시작) */
+export function doubleClickAt(api: Api, host: HTMLElement, sceneX: number, sceneY: number): void {
+  // 엔진이 방금 바뀐 장면을 그린 뒤(두 프레임 뒤)에 보낸다
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const canvas = interactiveCanvas(host);
+      if (canvas === null) return;
+      const point = sceneCoordsToViewportCoords({ sceneX, sceneY }, api.getAppState());
+      canvas.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: point.x, clientY: point.y }));
+    }),
+  );
+}
+
+/**
+ * 텍스트 상자에 글을 쓰기 시작한다. 엔진은 상자를 두 번 누르면 상자 안 글을 고치므로, 같은 입력을 보낸다.
+ * 새 글자의 색·크기는 지금 스타일을 따른다.
+ */
+export function startTextEdit(api: Api, host: HTMLElement, container: Element, style: EditorStyle, scale: number): void {
+  api.setActiveTool({ type: "selection" });
+  api.updateScene({
+    appState: { currentItemStrokeColor: style.color, currentItemFontSize: levelValue("textSize", style.textSize, scale), currentItemFontFamily: SANS, currentItemTextAlign: "left", selectedElementIds: {} },
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+  const centerX = container.x + container.width / 2;
+  const centerY = container.y + container.height / 2;
+  doubleClickAt(api, host, centerX, centerY);
+  // 바쁠 때 엔진이 첫 입력을 놓치면 한 번 더 보낸다
+  window.setTimeout(() => {
+    if (api.getAppState().editingTextElement === null) doubleClickAt(api, host, centerX, centerY);
+  }, 300);
+}
+
+/** 지금 스타일로 텍스트 상자를 만든다. 폭이 없으면 글자 크기에 맞춘 기본 폭 */
+export function createTextBox(api: Api, x: number, y: number, width: number | null, height: number | null, style: EditorStyle, scale: number): Element | undefined {
+  const fontSize = levelValue("textSize", style.textSize, scale);
+  const boxHeight = height ?? fontSize * 1.25 + 10;
+  const [box] = convertToExcalidrawElements([
+    {
+      type: "rectangle",
+      x,
+      y: height === null ? y - boxHeight / 2 : y,
+      width: width ?? Math.max(160 * scale, fontSize * 12),
+      height: boxHeight,
+      strokeColor: style.textBorder ?? "transparent",
+      strokeWidth: Math.max(1, scale * 1.5),
+      backgroundColor: style.textBackground ?? "transparent",
+      fillStyle: "solid",
+      roughness: 0,
+      roundness: null,
+      customData: { devnote: "textbox" },
+    } as never,
+  ]);
+  if (box === undefined) return undefined;
+  replaceElements(api, [box], true);
+  return box;
+}
+
+/** 텍스트 도구로 막 끈 사각형을 텍스트 상자로 바꾼다 */
+function asTextBox(element: Element, style: EditorStyle, scale: number): Element {
+  return newElementWith(element, {
+    strokeColor: style.textBorder ?? "transparent",
+    strokeStyle: "solid",
+    strokeWidth: Math.max(1, scale * 1.5),
+    backgroundColor: style.textBackground ?? "transparent",
+    customData: { devnote: "textbox" },
+  } as never);
+}
+
+function asEffect(element: Element, kind: "mosaic" | "blur", style: EditorStyle, scale: number): Element {
+  return newElementWith(element, {
+    strokeColor: "transparent",
+    strokeStyle: "solid",
+    backgroundColor: EFFECT_BACKGROUND,
+    customData: { devnote: kind, strength: levelValue(kind, style.effect, scale) },
+  } as never);
+}
+
+/** 그리기를 마친 새 요소에 도구의 뜻을 입힌다. 글상자를 새로 만들었으면 그 상자를 돌려준다 */
+export function finishNewElements(api: Api, tool: ToolId, created: readonly Element[], style: EditorStyle, scale: number): Element | undefined {
+  const changed: Element[] = [];
+  let textBox: Element | undefined;
+  for (const element of created) {
+    if (tool === "highlight" && element.type === "freedraw") changed.push(newElementWith(element, { simulatePressure: false, customData: { devnote: "highlight" } } as never));
+    else if ((tool === "mosaic" || tool === "blur") && element.type === "rectangle") changed.push(asEffect(element, tool, style, scale));
+    else if (tool === "text" && element.type === "rectangle") {
+      textBox = asTextBox(element, style, scale);
+      changed.push(textBox);
+    }
+  }
+  if (changed.length > 0) replaceElements(api, changed, false);
+  return textBox;
+}
+
+export function textBoxAt(elements: readonly Element[], x: number, y: number): Element | undefined {
+  return [...elements].reverse().find((element) => roleOf(element) === "textbox" && x >= element.x && x <= element.x + element.width && y >= element.y && y <= element.y + element.height);
+}
+
+/** 글을 비운 채 마친 텍스트 상자는 지운다 */
+export function removeEmptyTextBoxes(api: Api): void {
+  const elements = liveElements(api);
+  const empty = elements.filter((element) => roleOf(element) === "textbox" && (boundTextOf(elements, element)?.text ?? "").trim() === "");
+  if (empty.length === 0) return;
+  const emptyIds = new Set(empty.map((element) => element.id));
+  const texts = elements.filter((element) => element.type === "text" && element.containerId !== null && emptyIds.has(element.containerId));
+  replaceElements(api, [...empty, ...texts].map((element) => newElementWith(element, { isDeleted: true })), false);
+}
+
+/** 설정 패널이 다룰 종류 */
+export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur";
+
+export function kindOf(element: Element, elements: readonly Element[]): PanelKind | null {
+  const role = roleOf(element);
+  if (role === "counter") return "counter";
+  if (role === "mosaic" || role === "blur") return role;
+  if (role === "textbox") return "text";
+  if (role === "highlight") return "highlight";
+  switch (element.type) {
+    case "rectangle":
+    case "ellipse":
+    case "diamond":
+      return "shape";
+    case "line":
+      return "line";
+    case "arrow":
+      return "arrow";
+    case "freedraw":
+      return "pen";
+    case "text": {
+      const container = element.containerId === null ? undefined : elements.find((candidate) => candidate.id === element.containerId);
+      return container === undefined ? "text" : kindOf(container, elements);
+    }
+    default:
+      return null;
+  }
+}
+
+/** 고른 개체(상자 안 글은 상자로 친다) */
+export function selectedElements(api: Api): Element[] {
+  const ids = api.getAppState().selectedElementIds;
+  const elements = liveElements(api);
+  const picked = elements.filter((element) => ids[element.id] === true);
+  const containers = new Set(picked.map((element) => (element.type === "text" && element.containerId !== null ? element.containerId : element.id)));
+  return elements.filter((element) => containers.has(element.id));
+}
+
+/** 고른 개체의 지금 모양을 스타일 값으로 읽는다(설정 패널이 보일 값) */
+export function styleOf(element: Element, elements: readonly Element[], scale: number): Partial<EditorStyle> {
+  const kind = kindOf(element, elements);
+  const text = boundTextOf(elements, element) ?? (element.type === "text" ? element : undefined);
+  switch (kind) {
+    case "shape":
+      return {
+        color: element.strokeColor,
+        width: levelOf("width", element.strokeWidth, scale),
+        lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed",
+        fill: element.backgroundColor === "transparent" ? "none" : isTranslucent(element.backgroundColor) ? "translucent" : "solid",
+        ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
+      };
+    case "line":
+      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed" };
+    case "pen":
+      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
+    case "arrow": {
+      const arrow = element as Element & { startArrowhead: string | null; endArrowhead: string | null };
+      return {
+        color: element.strokeColor,
+        width: levelOf("width", element.strokeWidth, scale),
+        lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed",
+        arrowShape: element.roundness === null ? "straight" : "curved",
+        arrowEnds: arrow.endArrowhead === null ? "none" : arrow.startArrowhead === null ? "end" : "both",
+      };
+    }
+    case "highlight":
+      return { highlightColor: element.strokeColor, highlightWidth: levelOf("highlightWidth", element.strokeWidth * HIGHLIGHT_WIDTH_FACTOR, scale) };
+    case "text":
+      return {
+        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale) }),
+        ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor }),
+      };
+    case "counter": {
+      const circle = element.type === "ellipse" ? element : elements.find((candidate) => candidate.type === "ellipse" && roleOf(candidate) === "counter" && candidate.groupIds.some((group) => element.groupIds.includes(group)));
+      return circle === undefined ? {} : { color: circle.backgroundColor, counterSize: levelOf("counterRadius", circle.width / 2, scale) };
+    }
+    case "mosaic":
+    case "blur": {
+      const strength = (element.customData as { strength?: number } | undefined)?.strength ?? 12;
+      return { effect: levelOf(kind, strength, scale) };
+    }
+    default:
+      return {};
+  }
+}
+
+/** 바뀐 스타일을 고른 개체에 입힌다 */
+export function applyStyle(api: Api, targets: readonly Element[], patch: Partial<EditorStyle>, style: EditorStyle, scale: number): void {
+  const elements = liveElements(api);
+  const changed: Element[] = [];
+  const texts: Element[] = [];
+  for (const element of targets) {
+    const kind = kindOf(element, elements);
+    const text = boundTextOf(elements, element);
+    switch (kind) {
+      case "shape":
+        changed.push(newElementWith(element, {
+          strokeColor: style.color,
+          strokeWidth: levelValue("width", style.width, scale),
+          strokeStyle: style.lineStyle,
+          backgroundColor: fillOf(style),
+        } as never));
+        break;
+      case "line":
+        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale), strokeStyle: style.lineStyle } as never));
+        break;
+      case "pen":
+        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR } as never));
+        break;
+      case "arrow":
+        changed.push(newElementWith(element, {
+          strokeColor: style.color,
+          strokeWidth: levelValue("width", style.width, scale),
+          strokeStyle: style.lineStyle,
+          roundness: style.arrowShape === "curved" ? { type: 2 } : null,
+          startArrowhead: style.arrowEnds === "both" ? "arrow" : null,
+          endArrowhead: style.arrowEnds === "none" ? null : "arrow",
+        } as never));
+        break;
+      case "highlight":
+        changed.push(newElementWith(element, { strokeColor: style.highlightColor, strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR } as never));
+        break;
+      case "text":
+        if (element.type !== "text") {
+          changed.push(newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never));
+        }
+        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch)) {
+          texts.push(newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale) } as never));
+        }
+        break;
+      case "counter": {
+        if (element.type !== "ellipse") break;
+        const radius = levelValue("counterRadius", style.counterSize, scale);
+        const centerX = element.x + element.width / 2;
+        const centerY = element.y + element.height / 2;
+        const circle = newElementWith(element, { strokeColor: style.color, backgroundColor: style.color, x: centerX - radius, y: centerY - radius, width: radius * 2, height: radius * 2 } as never);
+        changed.push(circle);
+        const label = counterLabelOf(elements, element);
+        if (label !== undefined) {
+          const [measured] = restoreElements([newElementWith(label, { strokeColor: readableOn(style.color), fontSize: radius * 1.1 } as never)], null, { refreshDimensions: true });
+          if (measured !== undefined) changed.push(centered(measured as ExcalidrawTextElement, circle));
+        }
+        break;
+      }
+      case "mosaic":
+      case "blur":
+        changed.push(newElementWith(element, { customData: { devnote: kind, strength: levelValue(kind, style.effect, scale) } } as never));
+        break;
+      default:
+        break;
+    }
+  }
+  // 글자 크기가 바뀌면 글자 칸 크기를 다시 잰다. 상자가 작으면 키운다
+  const measured = texts.length === 0 ? [] : restoreElements(texts, null, { refreshDimensions: true });
+  const grown = changed.map((element) => {
+    const label = measured.find((text) => text.type === "text" && text.containerId === element.id);
+    if (label === undefined || kindOf(element, elements) !== "text") return element;
+    const needed = label.height + 10;
+    return needed > element.height ? newElementWith(element, { height: needed }) : element;
+  });
+  replaceElements(api, [...grown, ...measured], true);
+}
+
+/** 엔진에 키를 보낸다(되돌리기·확대처럼 엔진만 가진 동작) */
+export function sendKey(host: HTMLElement, init: KeyboardEventInit): void {
+  const target = interactiveCanvas(host) ?? host;
+  target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+}
+
+/**
+ * 원본 이미지를 화면 90% 안에 맞춘다. 작은 캡처를 억지로 키우지 않는다(100% 까지만).
+ * 엔진 좌표: 화면 = (장면 + scroll) × zoom
+ */
+export function fitToStage(api: Api, area: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): void {
+  const { width: viewWidth, height: viewHeight } = api.getAppState();
+  const zoom = Math.max(0.1, Math.min(1, (viewWidth * 0.9) / area.width, (viewHeight * 0.9) / area.height));
+  api.updateScene({
+    appState: {
+      zoom: { value: zoom as AppState["zoom"]["value"] },
+      scrollX: (viewWidth / zoom - area.width) / 2 - area.x,
+      scrollY: (viewHeight / zoom - area.height) / 2 - area.y,
+    },
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}

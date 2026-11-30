@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { emptyScene, parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import { emptyScene, parseScene, serializeScene, type SceneV1, type SceneV2 } from "@shared/scene/index.js";
 
-const FULL: Scene = {
+const FULL: SceneV1 = {
   version: 1,
   base: { w: 1640, h: 920 },
   crop: { x: 120, y: 60, w: 1400, h: 800 },
@@ -40,7 +40,31 @@ describe("장면 읽기", () => {
   it("모르는 도형·색 형식·버전을 거부한다", () => {
     expect(parseScene(JSON.stringify({ ...FULL, shapes: [{ type: "star" }] })).ok).toBe(false);
     expect(parseScene(JSON.stringify({ ...FULL, shapes: [{ ...FULL.shapes[0], stroke: "red" }] })).ok).toBe(false);
-    expect(parseScene(JSON.stringify({ ...FULL, version: 2 })).ok).toBe(false);
+    expect(parseScene(JSON.stringify({ ...FULL, version: 3 })).ok).toBe(false);
     expect(parseScene("{").ok).toBe(false);
+  });
+});
+
+describe("장면 읽기(버전 2)", () => {
+  const V2: SceneV2 = {
+    version: 2,
+    base: { w: 800, h: 600 },
+    crop: null,
+    elements: [
+      { id: "a", type: "rectangle", x: 10, y: 20, width: 100, height: 50, strokeColor: "#f03e3e" },
+      { id: "b", type: "text", x: 30, y: 40, text: "글", customData: { devnote: "textbox" } },
+    ],
+  };
+
+  it("요소를 그대로 왕복하고, 빈 장면은 버전 2 다", () => {
+    const parsed = parseScene(serializeScene(V2));
+    expect(parsed.ok && parsed.scene).toEqual(V2);
+    expect(emptyScene(10, 20)).toEqual({ version: 2, base: { w: 10, h: 20 }, crop: null, elements: [] });
+  });
+
+  it("원본 이미지·모르는 종류·좌표 없는 요소를 거부한다", () => {
+    expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "i", type: "image", x: 0, y: 0 }] })).ok).toBe(false);
+    expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "x", type: "rectangle" }] })).ok).toBe(false);
+    expect(parseScene(JSON.stringify({ ...V2, elements: "x" })).ok).toBe(false);
   });
 });

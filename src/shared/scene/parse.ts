@@ -1,4 +1,4 @@
-import type { Point, Scene, SceneRect, Shape } from "./index.js";
+import { SCENE_ELEMENT_TYPES, type Point, type Scene, type SceneElement, type SceneRect, type Shape } from "./index.js";
 
 /**
  * scene.json 을 읽는다. 모양이 하나라도 틀리면 장면 전체를 거부한다.
@@ -57,6 +57,20 @@ function isShape(value: unknown): value is Shape {
   }
 }
 
+const MAX_ELEMENTS = 5000;
+
+/** Excalidraw 요소의 겉모양만 본다. 속까지는 엔진이 읽을 때 다시 맞춘다(restore) */
+function isElement(value: unknown): value is SceneElement {
+  return (
+    isObject(value) &&
+    typeof value["id"] === "string" &&
+    value["id"] !== "" &&
+    (SCENE_ELEMENT_TYPES as readonly unknown[]).includes(value["type"]) &&
+    isNumber(value["x"]) &&
+    isNumber(value["y"])
+  );
+}
+
 export type ParseSceneResult = { readonly ok: true; readonly scene: Scene } | { readonly ok: false; readonly reason: string };
 
 export function parseScene(text: string): ParseSceneResult {
@@ -66,11 +80,22 @@ export function parseScene(text: string): ParseSceneResult {
   } catch {
     return { ok: false, reason: "JSON 이 아니다" };
   }
-  if (!isObject(value) || value["version"] !== 1) return { ok: false, reason: "알 수 없는 버전" };
+  if (!isObject(value) || (value["version"] !== 1 && value["version"] !== 2)) return { ok: false, reason: "알 수 없는 버전" };
   const base = value["base"];
   if (!isObject(base) || !isPositive(base["w"]) || !isPositive(base["h"])) return { ok: false, reason: "원본 크기가 없다" };
   const crop = value["crop"];
   if (crop !== null && !(isObject(crop) && isRect(crop))) return { ok: false, reason: "자르기 범위가 틀렸다" };
+  if (value["version"] === 2) {
+    const elements = value["elements"];
+    if (!Array.isArray(elements)) return { ok: false, reason: "요소 목록이 없다" };
+    if (elements.length > MAX_ELEMENTS) return { ok: false, reason: `요소가 너무 많다(${MAX_ELEMENTS}개까지)` };
+    const broken = elements.findIndex((element) => !isElement(element));
+    if (broken !== -1) return { ok: false, reason: `${broken + 1}번째 요소가 틀렸다` };
+    return {
+      ok: true,
+      scene: { version: 2, base: { w: base["w"], h: base["h"] }, crop: crop as SceneRect | null, elements: elements as SceneElement[] },
+    };
+  }
   const shapes = value["shapes"];
   if (!Array.isArray(shapes)) return { ok: false, reason: "도형 목록이 없다" };
   const broken = shapes.findIndex((shape) => !isShape(shape));

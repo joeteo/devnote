@@ -1,5 +1,5 @@
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
@@ -42,7 +42,8 @@ import type { ImportedImage } from "./figure.js";
 import { toPngBytes } from "./image-file.js";
 import { ImageHoverActions, type FigureTarget } from "./ImageHoverActions.js";
 import { ImageViewer } from "./ImageViewer.js";
-import { ImageEditor } from "../image-editor/ImageEditor.js";
+/** 이미지 편집기(엔진 포함)는 처음 열 때 읽는다 */
+const ImageEditor = lazy(() => import("../image-editor/ImageEditor.js").then((module) => ({ default: module.ImageEditor })));
 import { useImageEditing } from "./useImageEditing.js";
 import "@shared/render/note-content.css";
 import "./editor.css";
@@ -376,7 +377,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       )}
       {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} onEdit={(pos) => editImageRef.current(pos)} />}
       {imageEditing.session !== null && (
-        <ImageEditor
+        <Suspense fallback={null}>
+          <ImageEditor
           key={imageEditing.session.imageId}
           imageId={imageEditing.session.imageId}
           caption={imageEditing.session.caption}
@@ -385,6 +387,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           onClose={imageEditing.close}
           onError={reportError}
         />
+        </Suspense>
       )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>

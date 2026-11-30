@@ -86,10 +86,10 @@ describe("이미지 넣기", () => {
     expect(new Uint8Array(await readFile(join(folder, "original.png")))).toEqual(PIXEL_PNG);
     expect(new Uint8Array(await readFile(join(folder, "composite.png")))).toEqual(PIXEL_PNG);
     expect(JSON.parse(await readFile(join(folder, "scene.json"), "utf8"))).toEqual({
-      version: 1,
+      version: 2,
       base: { w: 1, h: 1 },
       crop: null,
-      shapes: [],
+      elements: [],
     });
   });
 
