@@ -66,7 +66,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
   const recent = style.recentColors;
   const widthPreview = (
     <svg className="image-level-preview" viewBox="0 0 200 28" aria-hidden>
-      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? "8 6" : undefined} />
+      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", style.width, 1)}` : undefined} />
     </svg>
   );
   const lineStyle = (
