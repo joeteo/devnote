@@ -171,7 +171,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
         <span className="image-panel-label">키보드</span>
         <dl>
           <dt>Esc</dt>
-          <dd>선택 도구로 · 고르기 풀기 · 노트로</dd>
+          <dd>선택 도구로 · 고르기 풀기 · 완료</dd>
           <dt>Del</dt>
           <dd>고른 개체 지우기</dd>
           <dt>Ctrl Z</dt>

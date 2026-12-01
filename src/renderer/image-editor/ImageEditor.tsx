@@ -103,6 +103,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const cropBefore = useRef<SceneRect | null>(null);
   /** 깔아 둔 넓힌 바탕의 범위. 넓히지 않았으면 "" */
   const canvasKey = useRef("");
+  /** 저장될 그림 크기(자르기·넓히기 반영). 오른쪽 아래 배율 옆에 보인다 */
+  const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   const wasCropping = useRef(false);
 
   // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
@@ -158,6 +160,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const rest = all.filter((element) => element.id !== CANVAS_ID);
       api.updateScene({ elements: key === "" ? rest : [canvasElement(area), ...rest], captureUpdate: CaptureUpdateAction.NEVER });
     }
+    setResultSize(`${Math.round(area.w)} × ${Math.round(area.h)}`);
     return area;
   }, [api, base]);
 
@@ -459,9 +462,6 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           <span>이미지 편집</span>
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
         </div>
-        <span className="image-editor-size">
-          원본 {base.w} × {base.h}
-        </span>
         <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
           <Check size={14} aria-hidden />
           완료
@@ -499,6 +499,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             />
           )}
           <div className="image-zoom" role="group" aria-label="배율">
+            <span className="image-zoom-size" title="저장될 그림 크기(픽셀)">
+              {resultSize}
+            </span>
             <button
               type="button"
               title="화면에 맞춤"
