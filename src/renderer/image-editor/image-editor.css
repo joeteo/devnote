@@ -623,7 +623,7 @@
   -webkit-appearance: none;
 }
 
-/* 자르기: 틀 밖을 어둡게 덮고, 모서리는 액자 모서리(ㄱ자), 변 가운데는 막대 손잡이 */
+/* 자르기: 틀 밖을 어둡게 덮고, 모서리는 액자 모서리(ㄱ자), 변 가운데는 막대 손잡이. 색은 선택 파랑, 커서는 손잡이 모양 */
 .image-crop-layer {
   position: absolute;
   inset: 0;
@@ -633,7 +633,7 @@
 
 .image-crop-frame {
   position: absolute;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 100vmax rgba(10, 10, 12, 0.6);
+  box-shadow: 0 0 0 1px #4c8dff, 0 0 0 100vmax rgba(10, 10, 12, 0.6);
   cursor: move;
 }
 
@@ -651,7 +651,7 @@
   position: absolute;
   width: 18px;
   height: 18px;
-  border: 0 solid #ffffff;
+  border: 0 solid #4c8dff;
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
 }
 
@@ -666,7 +666,7 @@
   left: -4px;
   border-top-width: 4px;
   border-left-width: 4px;
-  cursor: nwse-resize;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%2019V5H19%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M5%2019V5H19%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 5 5, nwse-resize;
 }
 
 .image-crop-corner.ne {
@@ -674,7 +674,7 @@
   right: -4px;
   border-top-width: 4px;
   border-right-width: 4px;
-  cursor: nesw-resize;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%205H19V19%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M5%205H19V19%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 19 5, nesw-resize;
 }
 
 .image-crop-corner.se {
@@ -682,7 +682,7 @@
   bottom: -4px;
   border-right-width: 4px;
   border-bottom-width: 4px;
-  cursor: nwse-resize;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M19%205V19H5%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M19%205V19H5%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 19 19, nwse-resize;
 }
 
 .image-crop-corner.sw {
@@ -690,12 +690,12 @@
   left: -4px;
   border-bottom-width: 4px;
   border-left-width: 4px;
-  cursor: nesw-resize;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%205V19H19%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M5%205V19H19%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 5 19, nesw-resize;
 }
 
 .image-crop-edge {
   position: absolute;
-  background: #ffffff;
+  background: #4c8dff;
   border-radius: 2px;
   box-shadow: 0 0 1px rgba(0, 0, 0, 0.6);
 }
@@ -711,15 +711,16 @@
   left: calc(50% - 10px);
   width: 20px;
   height: 4px;
-  cursor: ns-resize;
 }
 
 .image-crop-edge.n {
   top: -4px;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%206H20M12%206V16%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M4%206H20M12%206V16%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 12 6, ns-resize;
 }
 
 .image-crop-edge.s {
   bottom: -4px;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%2018H20M12%2018V8%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M4%2018H20M12%2018V8%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 12 18, ns-resize;
 }
 
 .image-crop-edge.e,
@@ -727,15 +728,16 @@
   top: calc(50% - 10px);
   width: 4px;
   height: 20px;
-  cursor: ew-resize;
 }
 
 .image-crop-edge.e {
   right: -4px;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M18%204V20M18%2012H8%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M18%204V20M18%2012H8%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 18 12, ew-resize;
 }
 
 .image-crop-edge.w {
   left: -4px;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%204V20M6%2012H16%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%275%27%20stroke-linecap%3D%27square%27%2F%3E%3Cpath%20d%3D%27M6%204V20M6%2012H16%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27square%27%2F%3E%3C%2Fsvg%3E") 6 12, ew-resize;
 }
 
 /* 자른 뒤: 결과 범위 밖을 편집 화면 바탕색으로 가려 보이는 대로 저장된다 */
