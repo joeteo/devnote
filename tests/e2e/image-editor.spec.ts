@@ -130,6 +130,29 @@ test.describe("이미지 편집", () => {
     expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-30);
   });
 
+  test("편집하던 중 창을 닫으면 저장할지 묻고, 취소하면 그대로, 저장하고 닫으면 저장한다", async ({ app, page, vault }) => {
+    await pastedNote(page, "닫기");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("r");
+    await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
+    const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await requestClose();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("편집한 이미지를 저장할까요?");
+    await dialog.getByRole("button", { name: "취소" }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect(app.windows()).toHaveLength(1);
+
+    const closed = app.waitForEvent("close");
+    await requestClose();
+    await page.getByRole("alertdialog").getByRole("button", { name: "저장하고 닫기" }).click();
+    await closed;
+    expect((await savedScene(vault, folder)).elements).toHaveLength(1);
+  });
+
   test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "편집");
     await openImageEditor(page);

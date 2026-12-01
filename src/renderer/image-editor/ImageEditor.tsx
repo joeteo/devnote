@@ -35,6 +35,7 @@ import {
 } from "./engine.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { CloseEditDialog, type CloseEditChoice } from "./CloseEditDialog.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
@@ -100,6 +101,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 적용된 자르기 범위. 있으면 그 밖을 가린다 */
   const [appliedCrop, setAppliedCrop] = useState<SceneRect | null>(null);
   const [saving, setSaving] = useState(false);
+  /** 창을 닫으려 할 때 바꾼 것이 있으면 묻는다. 답을 기다리는 동안 그 답을 받을 함수 */
+  const [askClose, setAskClose] = useState<((choice: CloseEditChoice) => void) | null>(null);
+  const askingClose = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   // 엔진 콜백이 늘 최신 값을 읽게 둔다
@@ -522,10 +526,32 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
   }, [saving, api, loaded, base, imageId, initial, onSave, onClose, onError]);
 
+  // 창을 닫으려 하면(X·Alt+F4) 바꾼 것이 있을 때 저장할지 묻는다
+  useEffect(() => {
+    if (api === null || loaded === null) return;
+    return window.devnote.app.onBeforeClose(async () => {
+      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
+      if (JSON.stringify(scene) === initialJson.current) return true;
+      askingClose.current = true;
+      const choice = await new Promise<CloseEditChoice>((resolve) => setAskClose(() => resolve));
+      askingClose.current = false;
+      setAskClose(null);
+      if (choice === "cancel") return false;
+      if (choice === "discard") return true;
+      try {
+        await onSave(scene, await renderComposite(loaded.image, scene));
+        return true;
+      } catch (cause) {
+        onError("편집한 이미지를 저장하지 못했습니다", cause);
+        return false;
+      }
+    });
+  }, [api, loaded, base, onSave, onError]);
+
   // 키: 도구 글자는 앱 도구로, Esc 는 한 단계씩 물러난다(설계서 5.2). 엔진의 다른 한 글자 단축키는 막는다
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   keyHandler.current = (event: KeyboardEvent): void => {
-    if (!event.isTrusted || api === null) return;
+    if (!event.isTrusted || api === null || askingClose.current) return;
     const target = event.target as HTMLElement | null;
     const typing = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || api.getAppState().editingTextElement !== null;
     if (typing) {
@@ -684,6 +710,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             </button>
           </div>
         </div>
+        {askClose !== null && <CloseEditDialog onChoose={askClose} />}
         <StylePanel
           kind={panelKind}
           tool={tool}
