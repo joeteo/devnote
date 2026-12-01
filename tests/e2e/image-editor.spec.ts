@@ -224,7 +224,6 @@ test.describe("이미지 편집", () => {
     await click(page, box, [0.25, 0.4]);
     const panel = page.getByRole("complementary", { name: "설정" });
     await expect(panel.getByRole("heading")).toHaveText("텍스트");
-    await panel.getByRole("button", { name: "배경" }).click();
     await panel.getByRole("radiogroup", { name: "배경" }).getByRole("radio", { name: "연한노랑" }).click();
     await leave(page);
     const [folder = ""] = await imageFolders(vault);

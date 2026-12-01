@@ -1,6 +1,5 @@
 import { ChevronDown, Keyboard } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { ColorField } from "./ColorField.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
@@ -116,7 +115,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
               <Segmented<FillMode> label="채우기" value={style.fill} options={[["none", "없음"], ["translucent", "반투명"], ["solid", "채움"]]} onPick={(fill) => onChange({ fill })} />
               {style.fill !== "none" && (
                 <div className="image-panel-subsection">
-                  <ColorField label="채우기 색" value={style.fillColor} recent={recent} onPick={(fillColor) => fillColor !== null && onChange({ fillColor })} />
+                  <ColorPicker label="채우기 색" value={style.fillColor} recent={recent} onPick={(fillColor) => fillColor !== null && onChange({ fillColor })} />
                 </div>
               )}
             </Section>
@@ -150,14 +149,12 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
             <ColorPicker label="글자 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
           <Level label="크기" value={style.textSize} onPick={(textSize) => onChange({ textSize })} />
-          <div className="image-panel-pair">
-            <Section label="배경">
-              <ColorField label="배경" value={style.textBackground} recent={recent} allowNone onPick={(textBackground) => onChange({ textBackground })} />
-            </Section>
-            <Section label="테두리">
-              <ColorField label="테두리" value={style.textBorder} recent={recent} allowNone onPick={(textBorder) => onChange({ textBorder })} />
-            </Section>
-          </div>
+          <Section label="배경">
+            <ColorPicker label="배경" value={style.textBackground} recent={recent} allowNone onPick={(textBackground) => onChange({ textBackground })} />
+          </Section>
+          <Section label="테두리">
+            <ColorPicker label="테두리" value={style.textBorder} recent={recent} allowNone onPick={(textBorder) => onChange({ textBorder })} />
+          </Section>
         </>
       )}
 

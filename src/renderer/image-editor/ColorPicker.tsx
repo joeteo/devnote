@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PALETTE_ROWS } from "@shared/scene/index.js";
+import { ColorSpectrum } from "./ColorSpectrum.js";
 
 interface ColorPickerProps {
   readonly label: string;
@@ -13,12 +14,10 @@ interface ColorPickerProps {
   readonly colors?: readonly { readonly name: string; readonly hex: string }[];
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
 
-/** 색 고르기: 팔레트 24색 · 최근 쓴 색 · 다른 색(색상판과 #코드). 모든 색 옵션이 이 하나를 쓴다(설계서 5.3) */
+/** 색 고르기: 팔레트 24색 · 최근 쓴 색 · 다른 색(색상판). 모든 색 옵션이 이 하나를 쓴다(설계서 5.3) */
 export function ColorPicker({ label, value, onPick, recent, allowNone = false, colors }: ColorPickerProps) {
   const [custom, setCustom] = useState(false);
-  const [draft, setDraft] = useState(value ?? "#");
   const current = value?.toLowerCase() ?? null;
   const swatch = (hex: string, name: string) => (
     <button key={name + hex} type="button" role="radio" aria-checked={current === hex.toLowerCase()} aria-label={name} title={name} style={{ background: hex }} onClick={() => onPick(hex.toLowerCase())} />
@@ -40,21 +39,7 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
           </button>
         </div>
       )}
-      {custom && (
-        <div className="image-color-custom">
-          <input type="color" aria-label={`${label} 색상판`} value={current !== null && HEX.test(current) ? current : "#f03e3e"} onChange={(event) => onPick(event.target.value.toLowerCase())} />
-          <input
-            type="text"
-            aria-label={`${label} 색 코드`}
-            spellCheck={false}
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              if (HEX.test(event.target.value)) onPick(event.target.value.toLowerCase());
-            }}
-          />
-        </div>
-      )}
+      {custom && <ColorSpectrum label={label} value={value} onPick={onPick} />}
     </div>
   );
 }

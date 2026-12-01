@@ -481,86 +481,42 @@
   border-color: #6b6f78;
 }
 
-.image-color-custom {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.image-color-custom input[type="color"] {
-  width: 32px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--image-control-line);
-  border-radius: 3px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.image-color-custom input[type="text"] {
-  width: 96px;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--image-control-line);
-  border-radius: 3px;
-  background: var(--image-bg);
-  color: #e4e4e7;
-  font-family: var(--font-code);
-  font-size: 12px;
-}
-
-/* 보조 색: 색 칸 단추 + 펼침 목록 */
-.image-panel-pair {
+/* 다른 색: 채도·밝기 사각형과 색상 막대 */
+.image-spectrum {
   display: grid;
-  gap: 0;
+  gap: 8px;
+  margin-top: 10px;
 }
 
-.image-color-field {
-  max-width: 228px;
-}
-
-.image-color-trigger {
-  width: 100%;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 8px;
-  border: 1px solid var(--image-control-line);
+.image-spectrum-sv {
+  position: relative;
+  height: 120px;
   border-radius: 4px;
-  background: var(--image-control);
-  color: #d4d4d8;
-  font: inherit;
-  font-family: var(--font-code);
-  font-size: 11.5px;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.image-spectrum-hue {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   cursor: pointer;
+  touch-action: none;
 }
 
-.image-color-trigger > span:nth-child(2) {
-  flex: 1 1 auto;
-  text-align: left;
-}
-
-.image-color-chip {
-  flex: 0 0 auto;
+.image-spectrum-thumb {
+  position: absolute;
   width: 14px;
   height: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
-.image-color-chip.none {
-  background:
-    linear-gradient(to top right, transparent calc(50% - 0.75px), #f03e3e calc(50% - 0.75px), #f03e3e calc(50% + 0.75px), transparent calc(50% + 0.75px)),
-    var(--image-bg);
-}
-
-/* 펼친 색 목록은 패널 안에서 아래로 열린다(패널 밖으로 잘리지 않게) */
-.image-color-popover {
-  margin-top: 8px;
-  padding: 10px;
-  border: 1px solid var(--image-control-line);
-  border-radius: 4px;
-  background: var(--image-bg);
+.image-spectrum-hue .image-spectrum-thumb {
+  top: 50%;
 }
