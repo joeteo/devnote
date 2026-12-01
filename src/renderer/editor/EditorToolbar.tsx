@@ -124,7 +124,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         compact
         face={
           <span className="toolbar-select">
-            {state.highlight === null ? <span className="swatch none" /> : <span className="swatch" style={{ background: `var(--mark-${state.highlight})` }} />}
+            {state.highlight === null ? <span className="highlight-face none">A</span> : <span className="highlight-face" style={{ background: `var(--mark-${state.highlight})` }}>A</span>}
             <ChevronDown size={11} aria-hidden />
           </span>
         }
@@ -141,7 +141,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 close();
               }}
             >
-              <span className="swatch none" />
+              <span className="color-chip none">A</span>
             </button>
             {HIGHLIGHT_CHOICES.map((choice) => (
               <button

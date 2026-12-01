@@ -92,7 +92,7 @@ test.describe("색 고르기", () => {
     await page.keyboard.insertText("초록 글");
     await page.keyboard.press("Shift+Home");
     await page.getByRole("button", { name: "형광" }).click();
-    await expect(page.getByRole("button", { name: "형광 없음" })).toHaveText("");
+    await expect(page.getByRole("button", { name: "형광 없음" })).toHaveText("A");
     const marks = page.locator(".color-grid .swatch-button");
     await expect(marks).toHaveCount(12);
     await page.getByRole("button", { name: "형광 청록" }).click();

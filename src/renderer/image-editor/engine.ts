@@ -18,7 +18,7 @@ type Element = ExcalidrawElement;
 
 const SANS = 2;
 /** 엔진은 자유 곡선을 굵기의 몇 배로 그린다. 펜·형광펜은 이만큼 나눠 다른 선과 같은 굵기로 보이게 한다 */
-const PEN_WIDTH_FACTOR = 6;
+const PEN_WIDTH_FACTOR = 3.5;
 const HIGHLIGHT_WIDTH_FACTOR = 5;
 /** 텍스트 상자·가리기 영역을 끄는 동안 보이는 안내 선 */
 const GUIDE = "#868e96";
@@ -285,14 +285,9 @@ export function textBoxAt(elements: readonly Element[], x: number, y: number): E
   return [...elements].reverse().find((element) => roleOf(element) === "textbox" && x >= element.x && x <= element.x + element.width && y >= element.y && y <= element.y + element.height);
 }
 
-/**
- * 펜: 마우스로 그으면 엔진은 속도로 필압을 흉내 내 천천히 그은 곳을 두껍게 그린다. 굵기를 일정하게 둔다(펜 태블릿의 실제 필압은 그대로).
- * 손떨림 보정을 켰으면 점을 살짝 고른다
- */
+/** 펜: 엔진이 그린 그대로 둔다(Excalidraw 와 같은 필기감). 손떨림 보정을 켰으면 다 그은 뒤 점만 살짝 고른다 */
 function asPenStroke(element: Element, style: EditorStyle): Element {
-  const simulated = (element as Element & { simulatePressure: boolean }).simulatePressure;
-  const points = style.smoothPen ? { points: smoothPoints(pointsOf(element)) } : {};
-  return refreshLinear(newElementWith(element, { ...points, ...(simulated ? { simulatePressure: false, pressures: [] } : {}) } as never));
+  return style.smoothPen ? refreshLinear(newElementWith(element, { points: smoothPoints(pointsOf(element)) } as never)) : element;
 }
 
 /** 개체를 지운다(되돌리기 기록에 남기지 않는다) */

@@ -291,6 +291,28 @@
   color: #18181b;
 }
 
+/* 형광(글자 배경) 버튼 얼굴: 고른 색 위의 A. 없으면 옅은 체크무늬(투명) 위의 A */
+.highlight-face {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.highlight-face.none,
+.color-chip.none {
+  color: var(--text);
+  background:
+    repeating-conic-gradient(rgba(127, 127, 127, 0.16) 0% 25%, transparent 0% 50%) 0 0 / 6px 6px,
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
 /* 글자색의 기본색은 테마 글자색 */
 .color-chip.default {
   color: var(--text);
