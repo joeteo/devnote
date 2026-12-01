@@ -102,7 +102,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [appliedCrop, setAppliedCrop] = useState<SceneRect | null>(null);
   const [saving, setSaving] = useState(false);
   /** 창을 닫으려 할 때 바꾼 것이 있으면 묻는다. 답을 기다리는 동안 그 답을 받을 함수 */
-  const [askClose, setAskClose] = useState<((choice: CloseEditChoice) => void) | null>(null);
+  const [askClose, setAskClose] = useState<{ readonly changed: boolean; readonly answer: (choice: CloseEditChoice) => void } | null>(null);
   const askingClose = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -526,18 +526,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
   }, [saving, api, loaded, base, imageId, initial, onSave, onClose, onError]);
 
-  // 창을 닫으려 하면(X·Alt+F4) 바꾼 것이 있을 때 저장할지 묻는다
+  // 편집기가 열린 채 창을 닫으려 하면(X·Alt+F4) 늘 묻는다. 종료하면 바꾼 것은 저장한다([완료]와 같다)
   useEffect(() => {
     if (api === null || loaded === null) return;
     return window.devnote.app.onBeforeClose(async () => {
       const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
-      if (JSON.stringify(scene) === initialJson.current) return true;
+      const changed = JSON.stringify(scene) !== initialJson.current;
       askingClose.current = true;
-      const choice = await new Promise<CloseEditChoice>((resolve) => setAskClose(() => resolve));
+      const choice = await new Promise<CloseEditChoice>((resolve) => setAskClose({ changed, answer: resolve }));
       askingClose.current = false;
       setAskClose(null);
       if (choice === "cancel") return false;
-      if (choice === "discard") return true;
+      if (!changed) return true;
       try {
         await onSave(scene, await renderComposite(loaded.image, scene));
         return true;
@@ -710,7 +710,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             </button>
           </div>
         </div>
-        {askClose !== null && <CloseEditDialog onChoose={askClose} />}
+        {askClose !== null && <CloseEditDialog changed={askClose.changed} onChoose={askClose.answer} />}
         <StylePanel
           kind={panelKind}
           tool={tool}

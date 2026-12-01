@@ -130,7 +130,7 @@ test.describe("이미지 편집", () => {
     expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-30);
   });
 
-  test("편집하던 중 창을 닫으면 저장할지 묻고, 취소하면 그대로, 저장하고 닫으면 저장한다", async ({ app, page, vault }) => {
+  test("편집기가 열린 채 창을 닫으면 종료할지 묻고, 취소하면 그대로, 종료하면 바꾼 것을 저장하고 닫는다", async ({ app, page, vault }) => {
     await pastedNote(page, "닫기");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
@@ -140,7 +140,8 @@ test.describe("이미지 편집", () => {
     const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
     await requestClose();
     const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("편집한 이미지를 저장할까요?");
+    await expect(dialog).toContainText("DevNote 를 종료할까요?");
+    await expect(dialog).toContainText("저장하고 종료합니다");
     await dialog.getByRole("button", { name: "취소" }).click();
     await expect(dialog).toHaveCount(0);
     await page.waitForTimeout(500);
@@ -148,7 +149,7 @@ test.describe("이미지 편집", () => {
 
     const closed = app.waitForEvent("close");
     await requestClose();
-    await page.getByRole("alertdialog").getByRole("button", { name: "저장하고 닫기" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "종료" }).click();
     await closed;
     expect((await savedScene(vault, folder)).elements).toHaveLength(1);
   });
@@ -407,5 +408,7 @@ test.describe("이미지 편집", () => {
     await editorBody(page).locator("figure img").hover();
     await page.getByRole("button", { name: "편집" }).click();
     await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeVisible();
+    // 편집기가 열린 채 앱을 닫으면 종료할지 묻는다. 닫고 끝낸다
+    await leave(page);
   });
 });
