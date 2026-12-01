@@ -1,8 +1,8 @@
-import { ChevronDown, Keyboard } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type ArrowHead, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type ArrowHead, type TextAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
 import { toolInfo, type ToolId } from "./tools.js";
 
 /** 한 줄 선택. 이름 대신 그림을 쓰면 셋째 값이 설명(마우스를 올리면 보이는 이름)이다 */
@@ -192,6 +192,18 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
             <ColorPicker label="글자 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
           <Level label="크기" value={style.textSize} onPick={(textSize) => onChange({ textSize })} />
+          <Section label="정렬">
+            <Segmented<TextAlign>
+              label="글 정렬"
+              value={style.textAlign}
+              options={[
+                ["left", <AlignLeft size={15} aria-hidden />, "왼쪽"],
+                ["center", <AlignCenter size={15} aria-hidden />, "가운데"],
+                ["right", <AlignRight size={15} aria-hidden />, "오른쪽"],
+              ]}
+              onPick={(textAlign) => onChange({ textAlign })}
+            />
+          </Section>
           <Section label="배경">
             <ColorPicker label="배경" value={style.textBackground} recent={recent} allowNone onPick={(textBackground) => onChange({ textBackground })} />
           </Section>

@@ -6,7 +6,7 @@ import { roleOf } from "./effects.js";
 import { isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
-import { isTranslucent, levelOf, levelValue, readableOn, translucent, type EditorStyle } from "./style.js";
+import { isTranslucent, levelOf, levelValue, readableOn, translucent, type EditorStyle, type TextAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
 
 /**
@@ -18,7 +18,7 @@ type Element = ExcalidrawElement;
 
 const SANS = 2;
 /** 엔진은 자유 곡선을 굵기의 몇 배로 그린다. 펜·형광펜은 이만큼 나눠 다른 선과 같은 굵기로 보이게 한다 */
-const PEN_WIDTH_FACTOR = 7;
+const PEN_WIDTH_FACTOR = 6;
 const HIGHLIGHT_WIDTH_FACTOR = 5;
 /** 텍스트 상자·가리기 영역을 끄는 동안 보이는 안내 선 */
 const GUIDE = "#868e96";
@@ -169,7 +169,7 @@ export function doubleClickAt(api: Api, host: HTMLElement, sceneX: number, scene
 export function startTextEdit(api: Api, host: HTMLElement, container: Element, style: EditorStyle, scale: number, started: () => boolean): void {
   api.setActiveTool({ type: "selection" });
   api.updateScene({
-    appState: { currentItemStrokeColor: style.color, currentItemFontSize: levelValue("textSize", style.textSize, scale), currentItemFontFamily: SANS, currentItemTextAlign: "left", selectedElementIds: {} },
+    appState: { currentItemStrokeColor: style.color, currentItemFontSize: levelValue("textSize", style.textSize, scale), currentItemFontFamily: SANS, currentItemTextAlign: style.textAlign, selectedElementIds: {} },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
   const centerX = container.x + container.width / 2;
@@ -179,6 +179,58 @@ export function startTextEdit(api: Api, host: HTMLElement, container: Element, s
   window.setTimeout(() => {
     if (!started() && api.getAppState().editingTextElement === null) doubleClickAt(api, host, centerX, centerY);
   }, 400);
+}
+
+/** 글상자이거나 글상자 안의 글인가 */
+export function isTextBoxPart(element: Element, elements: readonly Element[]): boolean {
+  if (roleOf(element) === "textbox") return true;
+  if (element.type !== "text" || element.containerId === null) return false;
+  const container = elements.find((candidate) => candidate.id === element.containerId);
+  return container !== undefined && roleOf(container) === "textbox";
+}
+
+/** 글을 쓰고 있는 글상자의 화면 위치(편집 화면 기준 px). 화면 = (장면 + scroll) × zoom */
+export function textBoxFrame(api: Api): { left: number; top: number; width: number; height: number } | null {
+  const appState = api.getAppState();
+  const editing = appState.editingTextElement;
+  if (editing === null || editing.type !== "text" || editing.containerId === null) return null;
+  const container = liveElements(api).find((element) => element.id === editing.containerId);
+  if (container === undefined || roleOf(container) !== "textbox") return null;
+  const zoom = appState.zoom.value;
+  return {
+    left: (container.x + appState.scrollX) * zoom,
+    top: (container.y + appState.scrollY) * zoom,
+    width: container.width * zoom,
+    height: container.height * zoom,
+  };
+}
+
+/** 상자 안 글의 여백(엔진과 같다) */
+const BOUND_TEXT_PADDING = 5;
+
+/** 상자 안 글을 정렬에 맞춰 놓는다. 위에서부터 쓴다(상용 도구처럼). 엔진이 글을 고칠 때 쓰는 위치 계산과 같다 */
+export function placeBoundText(container: Element, text: ExcalidrawTextElement): Element {
+  const inner = container.width - BOUND_TEXT_PADDING * 2;
+  const x =
+    text.textAlign === "center"
+      ? container.x + (container.width - text.width) / 2
+      : text.textAlign === "right"
+        ? container.x + BOUND_TEXT_PADDING + inner - text.width
+        : container.x + BOUND_TEXT_PADDING;
+  return newElementWith(text, { x, y: container.y + BOUND_TEXT_PADDING } as never);
+}
+
+/** 쓰기 시작한 상자 글에 지금 정렬을 입힌다(엔진은 상자 글을 가운데·세로 가운데로 시작한다) */
+export function alignEditingText(api: Api, style: EditorStyle): void {
+  const editing = api.getAppState().editingTextElement;
+  if (editing === null || editing.type !== "text" || editing.containerId === null) return;
+  const elements = liveElements(api);
+  const container = elements.find((element) => element.id === editing.containerId);
+  const text = elements.find((element): element is ExcalidrawTextElement => element.id === editing.id && element.type === "text");
+  if (container === undefined || roleOf(container) !== "textbox" || text === undefined) return;
+  if (text.textAlign === style.textAlign && text.verticalAlign === "top") return;
+  const aligned = newElementWith(text, { textAlign: style.textAlign, verticalAlign: "top" } as never) as ExcalidrawTextElement;
+  replaceElements(api, [placeBoundText(container, aligned)], false);
 }
 
 /** 지금 스타일로 텍스트 상자를 만든다. 폭이 없으면 글자 크기에 맞춘 기본 폭 */
@@ -375,7 +427,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       return { highlightColor: element.strokeColor, highlightWidth: levelOf("highlightWidth", element.strokeWidth * (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1), scale) };
     case "text":
       return {
-        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale) }),
+        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale), textAlign: text.textAlign as TextAlign }),
         ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor }),
       };
     case "counter": {
@@ -431,8 +483,9 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         if (element.type !== "text") {
           changed.push(newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never));
         }
-        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch)) {
-          texts.push(newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale) } as never));
+        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch)) {
+          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale), textAlign: style.textAlign, verticalAlign: "top" } as never);
+          texts.push(element.type === "text" ? updated : placeBoundText(element, updated as ExcalidrawTextElement));
         }
         break;
       case "counter": {

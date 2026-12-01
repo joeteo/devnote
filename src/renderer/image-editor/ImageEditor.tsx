@@ -17,6 +17,9 @@ import {
   kindOf,
   liveElements,
   removeElements,
+  textBoxFrame,
+  isTextBoxPart,
+  alignEditingText,
   removeEmptyTextBoxes,
   selectedElements,
   doubleClickAt,
@@ -108,6 +111,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const bakeTimer = useRef<number | undefined>(undefined);
   const cropBefore = useRef<SceneRect | null>(null);
   /** 저장될 그림 크기(자르기·넓히기 반영). 오른쪽 아래 배율 옆에 보인다 */
+  /** 글을 쓰는 글상자의 화면 위치(점선 틀). 쓰지 않으면 null */
+  const [textFrame, setTextFrame] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly height: number } | null>(null);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   const wasCropping = useRef(false);
 
@@ -339,7 +344,19 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
       // 글쓰기를 마치면 빈 상자를 지우고 텍스트 도구로 돌아간다
       const editing = appState.editingTextElement !== null;
-      if (editing) textEditStarted.current = true;
+      if (editing) {
+        textEditStarted.current = true;
+        alignEditingText(api, styleRef.current);
+      }
+      const frame = editing ? textBoxFrame(api) : null;
+      // 같은 위치면 그대로 둔다(새 값을 넣으면 엔진이 다시 그리고 onChange 가 또 불려 끝없이 돈다)
+      setTextFrame((current) =>
+        frame === null || current === null
+          ? frame
+          : current.left === frame.left && current.top === frame.top && current.width === frame.width && current.height === frame.height
+            ? current
+            : frame,
+      );
       if (wasEditingText.current && !editing) {
         removeEmptyTextBoxes(api);
         if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
@@ -371,18 +388,23 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     };
     host?.addEventListener("pointerdown", snapshot, true);
     // 화살표·선을 두 번 누르면 점 편집(엔진은 글자 넣기를 연다). 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다
+    // 글상자를 두 번 누르면 글을 고친다. 그 밖(도형 안 글 넣기, 빈 곳 글 넣기, 번호 숫자 고치기)은 엔진에 넘기지 않는다.
+    // 글은 텍스트 도구로만 넣는다. 앱이 글쓰기를 열 때 보내는 두 번 누르기(isTrusted 아님)는 그대로 둔다
     const pointEdit = (event: MouseEvent): void => {
-      if (host === null || toolRef.current !== "select") return;
-      const appState = api.getAppState();
-      if (appState.editingLinearElement !== null) {
+      if (host === null || !event.isTrusted || toolRef.current !== "select") return;
+      if (api.getAppState().editingLinearElement !== null) {
         event.stopPropagation();
         return;
       }
       const picked = selectedElements(api);
       const target = picked[0];
-      if (picked.length !== 1 || target === undefined || (target.type !== "arrow" && target.type !== "line") || roleOf(target) === "highlight") return;
+      if (picked.length === 1 && target !== undefined && (target.type === "arrow" || target.type === "line") && roleOf(target) !== "highlight") {
+        event.stopPropagation();
+        sendKey(host, { key: "Enter", code: "Enter", ctrlKey: true });
+        return;
+      }
+      if (target !== undefined && isTextBoxPart(target, liveElements(api))) return;
       event.stopPropagation();
-      sendKey(host, { key: "Enter", code: "Enter", ctrlKey: true });
     };
     host?.addEventListener("dblclick", pointEdit, true);
     // 펜은 필압 흉내를 끈다(마우스로 쓰는 앱이다). 엔진은 필압이 0.5(마우스)면 속도로 필압을 흉내 내 천천히 그은 곳을 굵게 그린다.
@@ -497,6 +519,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
     const appNow = api.getAppState();
     if ((appNow.editingLinearElement !== null || appNow.multiElement !== null) && (event.key === "Escape" || event.key === "Enter")) return;
+    // 고른 도형에서 Enter 는 엔진이 도형 안 글 넣기를 연다. 글상자만 Enter 로 고친다
+    if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+      const selected = selectedElements(api);
+      const only = selected[0];
+      if (selected.length > 0 && !(only !== undefined && isTextBoxPart(only, liveElements(api)))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
       void leave();
     } else if (event.key === "Escape") {
@@ -584,6 +616,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               }}
             />
           )}
+          {textFrame !== null && <div className="image-text-frame" style={textFrame} aria-hidden />}
           <div className="image-zoom" role="group" aria-label="배율">
             <span className="image-zoom-size" title="저장될 그림 크기(픽셀)">
               {resultSize}

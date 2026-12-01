@@ -567,3 +567,11 @@
 .image-panel-switch button[aria-checked="true"] > span {
   transform: translateX(14px);
 }
+
+/* 글을 쓰는 동안 글상자 범위를 점선 틀로 보인다(그림판·PowerPoint 처럼) */
+.image-text-frame {
+  position: absolute;
+  z-index: 4;
+  border: 1px dashed rgba(76, 141, 255, 0.95);
+  pointer-events: none;
+}

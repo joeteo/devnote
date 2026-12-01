@@ -8,6 +8,8 @@ import { PALETTE_ROWS } from "@shared/scene/index.js";
 export type FillMode = "none" | "translucent" | "solid";
 export type LineStyle = "solid" | "dashed" | "dotted";
 export type ArrowEnds = "end" | "both";
+/** 텍스트 상자 안 글 정렬 */
+export type TextAlign = "left" | "center" | "right";
 /** 화살표 머리: 열린 화살표 · 꽉 찬 삼각형(더 크고 묵직하다) */
 export type ArrowHead = "arrow" | "triangle";
 
@@ -26,6 +28,7 @@ export interface EditorStyle {
   /** 텍스트 상자 배경·테두리. null 이면 없음 */
   readonly textBackground: string | null;
   readonly textBorder: string | null;
+  readonly textAlign: TextAlign;
   /** 번호 크기 단계 0~4 */
   readonly counterSize: number;
   readonly highlightColor: string;
@@ -64,6 +67,7 @@ export const DEFAULT_STYLE: EditorStyle = {
   textSize: 1,
   textBackground: null,
   textBorder: null,
+  textAlign: "left",
   counterSize: 1,
   highlightColor: "#ffe600",
   highlightWidth: 1,
