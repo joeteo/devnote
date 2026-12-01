@@ -33,10 +33,7 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
       {colors === undefined && (
       <div className="image-palette-actions">
         {allowNone && (
-          <button type="button" role="radio" aria-checked={current === null} aria-label={`${label} 없음`} className="image-color-none" onClick={() => onPick(null)}>
-            <span aria-hidden />
-            없음
-          </button>
+          <button type="button" role="radio" aria-checked={current === null} aria-label={`${label} 없음`} title="없음" className="image-color-none" onClick={() => onPick(null)} />
         )}
         <button type="button" className="image-color-more" aria-expanded={custom} onClick={() => setCustom((open) => !open)}>
           다른 색

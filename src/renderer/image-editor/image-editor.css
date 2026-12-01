@@ -454,32 +454,19 @@
   margin-top: 8px;
 }
 
-/* 없음(투명): 투명을 뜻하는 체크무늬 */
+/* 없음(투명): 다른 색 칸과 같은 크기의 체크무늬 칸 */
 .image-color-none {
+  width: 22px;
   height: 22px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 3px;
-  border: 1px solid var(--image-control-line);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 3px;
-  background: var(--image-control);
-  color: #d4d4d8;
-  font: inherit;
-  font-size: 11.5px;
+  background: repeating-conic-gradient(#d4d4d8 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px;
   cursor: pointer;
 }
 
-.image-color-none > span {
-  width: 16px;
-  height: 16px;
-  border-radius: 2px;
-  background: repeating-conic-gradient(#d4d4d8 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px;
-}
-
 .image-color-none[aria-checked="true"] {
-  border-color: #e4e4e7;
-  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--image-bar), 0 0 0 4px #e4e4e7;
 }
 
 .image-color-more {
