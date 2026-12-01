@@ -41,16 +41,24 @@ export interface EditorStyle {
 const [TOP_ROW = []] = PALETTE_ROWS;
 export const RED = TOP_ROW[0]?.hex ?? "#f03e3e";
 
-/** 형광펜 색. 반투명으로 칠하므로 진한 형광 계열만 둔다(연한 색은 칠해도 거의 안 보인다) */
+/** 형광펜 색. 8색 2줄: 윗줄은 부드러운 형광(기본 노랑), 아랫줄은 쨍한 형광 */
 export const HIGHLIGHT_COLORS: readonly { readonly name: string; readonly hex: string }[] = [
   { name: "노랑", hex: "#ffe600" },
-  { name: "주황", hex: "#ff9f1a" },
-  { name: "빨강", hex: "#ff5a5a" },
-  { name: "분홍", hex: "#f06595" },
-  { name: "보라", hex: "#9775fa" },
-  { name: "파랑", hex: "#4dabf7" },
-  { name: "하늘", hex: "#22d3ee" },
   { name: "연두", hex: "#94d82d" },
+  { name: "분홍", hex: "#f06595" },
+  { name: "하늘", hex: "#22b8cf" },
+  { name: "연한주황", hex: "#ffd8a8" },
+  { name: "연보라", hex: "#b197fc" },
+  { name: "민트", hex: "#63e6be" },
+  { name: "코랄", hex: "#ff8787" },
+  { name: "형광 레몬", hex: "#e6ff00" },
+  { name: "쨍한 초록", hex: "#39ff14" },
+  { name: "쨍한 분홍", hex: "#ff2fd6" },
+  { name: "쨍한 하늘", hex: "#00e5ff" },
+  { name: "쨍한 주황", hex: "#ff8a00" },
+  { name: "쨍한 보라", hex: "#b026ff" },
+  { name: "쨍한 빨강", hex: "#ff3131" },
+  { name: "쨍한 민트", hex: "#00ff9c" },
 ];
 
 export const DEFAULT_STYLE: EditorStyle = {
