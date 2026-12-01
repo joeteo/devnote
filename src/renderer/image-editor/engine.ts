@@ -18,7 +18,7 @@ type Element = ExcalidrawElement;
 
 const SANS = 2;
 /** 엔진은 자유 곡선을 굵기의 몇 배로 그린다. 펜·형광펜은 이만큼 나눠 다른 선과 같은 굵기로 보이게 한다 */
-const PEN_WIDTH_FACTOR = 3.5;
+const PEN_WIDTH_FACTOR = 7;
 const HIGHLIGHT_WIDTH_FACTOR = 5;
 /** 텍스트 상자·가리기 영역을 끄는 동안 보이는 안내 선 */
 const GUIDE = "#868e96";
@@ -285,7 +285,7 @@ export function textBoxAt(elements: readonly Element[], x: number, y: number): E
   return [...elements].reverse().find((element) => roleOf(element) === "textbox" && x >= element.x && x <= element.x + element.width && y >= element.y && y <= element.y + element.height);
 }
 
-/** 펜: 엔진이 그린 그대로 둔다(Excalidraw 와 같은 필기감). 손떨림 보정을 켰으면 다 그은 뒤 점만 살짝 고른다 */
+/** 펜: 손떨림 보정을 켰으면 다 그은 뒤 점만 살짝 고른다(굵기는 그리는 동안부터 일정하다. ImageEditor 의 고정 필압) */
 function asPenStroke(element: Element, style: EditorStyle): Element {
   return style.smoothPen ? refreshLinear(newElementWith(element, { points: smoothPoints(pointsOf(element)) } as never)) : element;
 }

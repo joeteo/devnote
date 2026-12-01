@@ -69,6 +69,8 @@ const TOOL_KIND: Partial<Record<ToolId, PanelKind>> = {
 };
 
 const STAGE_BACKGROUND = "#1b1c20";
+/** 마우스로 그은 펜의 고정 필압. 0.5 면 엔진이 필압을 흉내 낸다 */
+const MOUSE_PEN_PRESSURE = 0.5001;
 
 /**
  * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
@@ -383,6 +385,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       sendKey(host, { key: "Enter", code: "Enter", ctrlKey: true });
     };
     host?.addEventListener("dblclick", pointEdit, true);
+    // 펜은 필압 흉내를 끈다(마우스로 쓰는 앱이다). 엔진은 필압이 0.5(마우스)면 속도로 필압을 흉내 내 천천히 그은 곳을 굵게 그린다.
+    // 누르는 순간부터 0.5 가 아닌 값을 넘겨, 그리는 동안과 놓은 뒤의 굵기가 같고 일정하게 한다. 펜 태블릿의 실제 필압은 그대로 쓴다
+    const steadyPen = (event: PointerEvent): void => {
+      if (toolRef.current !== "pen" || event.pointerType !== "mouse" || host === null || !(event.target instanceof Node) || !host.contains(event.target)) return;
+      Object.defineProperty(event, "pressure", { value: MOUSE_PEN_PRESSURE });
+    };
+    window.addEventListener("pointerdown", steadyPen, true);
+    window.addEventListener("pointermove", steadyPen, true);
     const stopDown = api.onPointerDown((_tool, state) => {
       pointerOrigin.current = { x: state.origin.x, y: state.origin.y };
     });
@@ -422,6 +432,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     return () => {
       host?.removeEventListener("pointerdown", snapshot, true);
       host?.removeEventListener("dblclick", pointEdit, true);
+      window.removeEventListener("pointerdown", steadyPen, true);
+      window.removeEventListener("pointermove", steadyPen, true);
       stopDown();
       stopUp();
     };
