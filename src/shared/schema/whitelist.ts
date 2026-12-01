@@ -17,7 +17,7 @@ export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 
 /** 이미지 표시 폭(본문 폭 대비 %). 없으면 원래 크기(본문보다 크면 본문 폭) */
 export const FIGURE_WIDTH_MIN = 20;
-export const FIGURE_WIDTH_MAX = 99;
+export const FIGURE_WIDTH_MAX = 100;
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 

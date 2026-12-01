@@ -105,6 +105,8 @@ function setDisplayWidth(figure: HTMLElement, width: number | null): void {
 }
 
 const RESIZE_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+/** 끄는 폭이 원래 크기에서 이만큼 안쪽이면 원래 크기에 붙는다 */
+const ORIGINAL_SNAP_PX = 6;
 
 function setImageSource(image: HTMLImageElement, node: ProseMirrorNode): void {
   const imageId = node.attrs["imageId"] as string;
@@ -207,19 +209,22 @@ export const Figure = Node.create<FigureOptions>({
         event.stopPropagation();
         const available = dom.clientWidth;
         const natural = (node.attrs["width"] as number | null) ?? image.naturalWidth;
-        const largest = Math.max(1, Math.min(available, natural));
-        const smallest = Math.min(largest, (available * FIGURE_WIDTH_MIN) / 100);
+        // 원본보다 작은 이미지도 본문 폭까지 키울 수 있다. 크기를 지우면 원래 크기(본문보다 크면 본문 폭)로 보인다
+        const largest = Math.max(1, available);
+        const original = Math.max(1, Math.min(available, natural));
+        const smallest = Math.min(original, (available * FIGURE_WIDTH_MIN) / 100);
         const startWidth = image.getBoundingClientRect().width;
         const startX = event.clientX;
         let chosen = displayWidthOf(node.attrs["displayWidth"]);
         dom.classList.add("is-resizing");
         const onMove = (move: MouseEvent): void => {
-          const width = Math.min(largest, Math.max(smallest, startWidth + outward * 2 * (move.clientX - startX)));
+          const dragged = Math.min(largest, Math.max(smallest, startWidth + outward * 2 * (move.clientX - startX)));
+          // 원래 크기 근처에서는 원래 크기에 붙고 크기를 지운다
+          const width = Math.abs(dragged - original) <= ORIGINAL_SNAP_PX ? original : dragged;
           const percent = Math.round((width / available) * 100);
-          // 원래 크기(또는 본문 폭)까지 키우면 크기를 지운다
-          chosen = width >= largest - 0.5 ? null : Math.min(FIGURE_WIDTH_MAX, Math.max(FIGURE_WIDTH_MIN, percent));
+          chosen = width === original ? null : Math.min(FIGURE_WIDTH_MAX, Math.max(FIGURE_WIDTH_MIN, percent));
           frame.style.width = `${width}px`;
-          badge.textContent = `${chosen ?? Math.round((largest / available) * 100)}%`;
+          badge.textContent = `${chosen ?? Math.round((original / available) * 100)}%`;
         };
         const onUp = (): void => {
           window.removeEventListener("mousemove", onMove);

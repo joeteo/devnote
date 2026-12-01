@@ -253,8 +253,8 @@ describe("구조 검증", () => {
     );
   });
 
-  it("이미지 표시 폭은 20~99 사이 정수만 받는다", () => {
-    for (const width of ["19", "100", "50.5", "abc"]) {
+  it("이미지 표시 폭은 20~100 사이 정수만 받는다", () => {
+    for (const width of ["19", "101", "50.5", "abc"]) {
       expectRejected(`<figure data-img="img_111111111111" data-width="${width}"><img src="../a.png"></figure>`, "invalidAttributeValue");
     }
   });
