@@ -147,9 +147,9 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
           {kind === "pen" && smoothing}
           {kind === "arrow" && (
             <>
-              <Section label="방향">
+              <Section label="머리">
                 <Segmented<ArrowEnds>
-                  label="화살표 방향"
+                  label="화살표 머리"
                   value={style.arrowEnds}
                   options={[
                     ["end", <LineIcon end={style.arrowHead} />, "한쪽"],
@@ -158,13 +158,13 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
                   onPick={(arrowEnds) => onChange({ arrowEnds })}
                 />
               </Section>
-              <Section label="머리">
+              <Section label="머리 모양">
                 <Segmented<ArrowHead>
-                  label="화살표 머리"
+                  label="화살표 머리 모양"
                   value={style.arrowHead}
                   options={[
+                    ["triangle", <LineIcon end="triangle" />, "채운 삼각형"],
                     ["arrow", <LineIcon end="arrow" />, "열린 화살표"],
-                    ["triangle", <LineIcon end="triangle" />, "삼각형(크게)"],
                   ]}
                   onPick={(arrowHead) => onChange({ arrowHead })}
                 />

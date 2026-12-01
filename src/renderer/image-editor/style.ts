@@ -60,7 +60,7 @@ export const DEFAULT_STYLE: EditorStyle = {
   width: 1,
   lineStyle: "solid",
   arrowEnds: "end",
-  arrowHead: "arrow",
+  arrowHead: "triangle",
   textSize: 1,
   textBackground: null,
   textBorder: null,
