@@ -22,6 +22,19 @@ function countFigures(editor: Editor, imageId: string): number {
   return count;
 }
 
+/** 자르기·캔버스 넓히기로 합성 결과 크기가 바뀌면 이미지 블록의 크기(img width·height)도 맞춘다 */
+function resizeFigures(editor: Editor, imageId: string, width: number, height: number): void {
+  if (editor.isDestroyed) return;
+  const tr = editor.state.tr;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "figure" && node.attrs["imageId"] === imageId && (node.attrs["width"] !== width || node.attrs["height"] !== height)) {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, width, height });
+    }
+    return node.type.name !== "figure";
+  });
+  if (tr.docChanged) editor.view.dispatch(tr);
+}
+
 /**
  * 노트의 이미지 블록에서 이미지 편집을 열고 닫는다.
  * 같은 이미지를 가리키는 블록이 따로 있으면 main 이 사본을 만들고, 이 블록만 사본을 가리키게 바꾼다.
@@ -56,12 +69,13 @@ export function useImageEditing(editor: Editor, noteId: string) {
   );
 
   const save = useCallback(
-    async (scene: Scene, compositePng: Uint8Array): Promise<void> => {
+    async (scene: Scene, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }): Promise<void> => {
       if (session === null) return;
-      await window.devnote.vault.saveImageEdit(session.imageId, scene, compositePng);
+      await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png);
+      resizeFigures(editor, session.imageId, composite.width, composite.height);
       bumpImageVersion(session.imageId);
     },
-    [session],
+    [editor, session],
   );
 
   const close = useCallback(() => setSession(null), []);

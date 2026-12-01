@@ -3,7 +3,7 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excal
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
-import { BASE_ID } from "./excalidraw-scene.js";
+import { isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { isTranslucent, levelOf, levelValue, readableOn, translucent, type EditorStyle } from "./style.js";
 import type { ToolId } from "./tools.js";
@@ -104,7 +104,7 @@ export function activateTool(api: Api, tool: ToolId, style: EditorStyle, scale: 
 }
 
 export function liveElements(api: Api): Element[] {
-  return api.getSceneElements().filter((element) => element.id !== BASE_ID && !element.isDeleted) as Element[];
+  return api.getSceneElements().filter((element) => !isFrameElement(element) && !element.isDeleted) as Element[];
 }
 
 function boundTextOf(elements: readonly Element[], container: Element): ExcalidrawTextElement | undefined {

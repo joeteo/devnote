@@ -1,9 +1,11 @@
-import { convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements, getCommonBounds, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import { SCENE_VERSION, type Scene, type SceneElement, type SceneRect, type SceneSize, type SceneV2 } from "@shared/scene/index.js";
 import { centerCounterLabels } from "./counter-labels.js";
+import { isEffect } from "./effects.js";
 import { migrateV1 } from "./migrate-v1.js";
+import { imageScale } from "./style.js";
 
 /**
  * scene.json ↔ Excalidraw 장면(설계서 5절). 원본 이미지는 요소로 저장하지 않고, 열 때 (0,0) 에 잠근 이미지로 깐다.
@@ -11,6 +13,16 @@ import { migrateV1 } from "./migrate-v1.js";
  */
 
 export const BASE_ID = "devnote-base";
+/** 넓힌 캔버스의 바탕. 표시가 사진 밖으로 나가면 편집 화면에 깔고, 저장하지 않는다 */
+export const CANVAS_ID = "devnote-canvas";
+export const CANVAS_BACKGROUND = "#ffffff";
+/** 넓힐 때 바깥 표시와 가장자리 사이 여백(1600px 기준) */
+const CANVAS_PADDING = 16;
+
+/** 앱이 까는 요소(원본 이미지·넓힌 바탕). 표시가 아니다 */
+export function isFrameElement(element: { readonly id: string }): boolean {
+  return element.id === BASE_ID || element.id === CANVAS_ID;
+}
 
 type Elements = readonly ExcalidrawElement[];
 
@@ -67,6 +79,53 @@ export function sceneFromElements(base: SceneSize, elements: Elements): SceneV2 
     version: SCENE_VERSION,
     base,
     crop: cropOf(base, baseElement),
-    elements: elements.filter((element) => element.id !== BASE_ID && !element.isDeleted) as unknown as SceneElement[],
+    elements: elements.filter((element) => !isFrameElement(element) && !element.isDeleted) as unknown as SceneElement[],
   };
+}
+
+/**
+ * 결과 그림의 범위. 표시가 보이는 사진 범위(image)를 벗어나면 그 표시까지 여백을 두고 넓힌다.
+ * 자른 쪽 가장자리는 넓히지 않는다(그쪽 표시는 사진과 함께 잘린다). 가리기는 사진에만 걸리므로 넓히지 않는다.
+ */
+export function canvasArea(base: SceneSize, image: SceneRect, elements: Elements): SceneRect {
+  const marks = elements.filter((element) => !element.isDeleted && !isFrameElement(element) && !isEffect(element as never));
+  if (marks.length === 0) return image;
+  const [minX, minY, maxX, maxY] = getCommonBounds(marks);
+  const padding = CANVAS_PADDING * imageScale(base);
+  const right0 = image.x + image.w;
+  const bottom0 = image.y + image.h;
+  const left = image.x <= 0 && minX < image.x ? Math.floor(minX - padding) : image.x;
+  const top = image.y <= 0 && minY < image.y ? Math.floor(minY - padding) : image.y;
+  const right = right0 >= base.w && maxX > right0 ? Math.ceil(maxX + padding) : right0;
+  const bottom = bottom0 >= base.h && maxY > bottom0 ? Math.ceil(maxY + padding) : bottom0;
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+export function sameRect(a: SceneRect, b: SceneRect): boolean {
+  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+}
+
+/** 넓힌 캔버스의 흰 바탕. 원본 아래에 잠가 깐다 */
+export function canvasElement(area: SceneRect): ExcalidrawElement {
+  const [element] = restoreElements(
+    [
+      {
+        type: "rectangle",
+        id: CANVAS_ID,
+        x: area.x,
+        y: area.y,
+        width: area.w,
+        height: area.h,
+        locked: true,
+        strokeColor: "transparent",
+        backgroundColor: CANVAS_BACKGROUND,
+        fillStyle: "solid",
+        strokeWidth: 0,
+        roughness: 0,
+        roundness: null,
+      } as never,
+    ],
+    null,
+  );
+  return element as ExcalidrawElement;
 }

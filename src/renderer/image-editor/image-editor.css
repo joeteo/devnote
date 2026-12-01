@@ -54,6 +54,14 @@
   background: #33363e;
 }
 
+/* 되돌리기·다시 실행. 제목과는 세로선으로 가른다 */
+.image-editor-history {
+  display: flex;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid var(--image-line);
+}
+
 .image-editor-title {
   flex: 1 1 auto;
   min-width: 0;

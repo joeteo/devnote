@@ -2,7 +2,7 @@ import { CaptureUpdateAction, Excalidraw, newElementWith } from "@excalidraw/exc
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
-import { ArrowLeft, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, renderComposite } from "./composite.js";
@@ -28,7 +28,7 @@ import {
   type Api,
   type PanelKind,
 } from "./engine.js";
-import { BASE_ID, baseImageElement, cropOf, imageFile, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, baseImageElement, canvasArea, canvasElement, cropOf, imageFile, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
@@ -39,8 +39,8 @@ export interface ImageEditorProps {
   readonly imageId: string;
   readonly caption: string;
   readonly scene: Scene;
-  /** 바뀐 장면과 그 합성 결과를 저장한다. 실패하면 던진다 */
-  readonly onSave: (scene: SceneV2, compositePng: Uint8Array) => Promise<void>;
+  /** 바뀐 장면과 그 합성 결과(크기 포함)를 저장한다. 실패하면 던진다 */
+  readonly onSave: (scene: SceneV2, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }) => Promise<void>;
   readonly onClose: () => void;
   readonly onError: (message: string, cause: unknown) => void;
 }
@@ -101,6 +101,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const bakeSerial = useRef(0);
   const bakeTimer = useRef<number | undefined>(undefined);
   const cropBefore = useRef<SceneRect | null>(null);
+  /** 깔아 둔 넓힌 바탕의 범위. 넓히지 않았으면 "" */
+  const canvasKey = useRef("");
   const wasCropping = useRef(false);
 
   // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
@@ -139,18 +141,43 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
 
   useEffect(() => saveStyle(style), [style]);
 
+  /**
+   * 표시가 사진 밖으로 나가면 결과 그림과 같은 범위에 흰 바탕을 깐다(설계서 5.5). 범위가 그대로면 건드리지 않는다.
+   * 되돌리기 기록에는 남기지 않는다 — 표시를 되돌리면 다시 맞춰진다. 지금 캔버스 범위를 돌려준다
+   */
+  const syncCanvas = useCallback((): SceneRect | null => {
+    if (api === null) return null;
+    const all = api.getSceneElementsIncludingDeleted();
+    const baseElement = all.find((element) => element.id === BASE_ID);
+    if (baseElement === undefined) return null;
+    const shown = { x: baseElement.x, y: baseElement.y, w: baseElement.width, h: baseElement.height };
+    const area = canvasArea(base, shown, all);
+    const key = sameRect(area, shown) ? "" : `${area.x},${area.y},${area.w},${area.h}`;
+    if (key !== canvasKey.current) {
+      canvasKey.current = key;
+      const rest = all.filter((element) => element.id !== CANVAS_ID);
+      api.updateScene({ elements: key === "" ? rest : [canvasElement(area), ...rest], captureUpdate: CaptureUpdateAction.NEVER });
+    }
+    return area;
+  }, [api, base]);
+
+  /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다 */
+  const fitCanvas = useCallback((): void => {
+    const area = syncCanvas();
+    if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h });
+  }, [api, syncCanvas]);
+
   // 엔진이 준비되면 화면에 맞추고 지금 도구를 켠다
   useEffect(() => {
     if (api === null) return;
     const frame = requestAnimationFrame(() => {
-      const baseElement = api.getSceneElements().find((element) => element.id === BASE_ID);
-      if (baseElement !== undefined) fitToStage(api, baseElement);
+      fitCanvas();
       activateTool(api, toolRef.current, styleRef.current, scale);
       initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted()));
       rootRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [api, base, scale]);
+  }, [api, base, scale, fitCanvas]);
 
   const chooseTool = useCallback(
     (next: ToolId): void => {
@@ -280,9 +307,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         wasCropping.current = false;
         endCrop();
       }
+      syncCanvas();
       scheduleBake();
     },
-    [api, scale, cropping, endCrop, scheduleBake],
+    [api, scale, cropping, endCrop, scheduleBake, syncCanvas],
   );
 
   // 엔진의 누르기·떼기를 받아 도구의 뜻을 입힌다(번호 찍기, 글상자, 형광펜·가리기 표시)
@@ -419,11 +447,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="image-editor-bar">
-        <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
-          <ArrowLeft size={14} aria-hidden />
-          노트로
-          <kbd>Esc</kbd>
-        </button>
+        <div className="image-editor-history">
+          <button type="button" className="image-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true })}>
+            <Undo2 size={15} aria-hidden />
+          </button>
+          <button type="button" className="image-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true, shiftKey: true })}>
+            <Redo2 size={15} aria-hidden />
+          </button>
+          </div>
         <div className="image-editor-title">
           <span>이미지 편집</span>
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
@@ -431,11 +462,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         <span className="image-editor-size">
           원본 {base.w} × {base.h}
         </span>
-        <button type="button" className="image-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true })}>
-          <Undo2 size={15} aria-hidden />
-        </button>
-        <button type="button" className="image-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true, shiftKey: true })}>
-          <Redo2 size={15} aria-hidden />
+        <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
+          <Check size={14} aria-hidden />
+          완료
+          <kbd>Esc</kbd>
         </button>
       </div>
       <div className="image-editor-body">
@@ -473,10 +503,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               type="button"
               title="화면에 맞춤"
               aria-label="화면에 맞춤"
-              onClick={() => {
-                const baseElement = api?.getSceneElements().find((element) => element.id === BASE_ID);
-                if (api !== null && baseElement !== undefined) fitToStage(api, baseElement);
-              }}
+              onClick={fitCanvas}
             >
               <Maximize size={13} aria-hidden />
             </button>

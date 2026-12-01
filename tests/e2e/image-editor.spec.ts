@@ -74,6 +74,24 @@ async function savedScene(vault: string, folder: string): Promise<{ version: num
 }
 
 test.describe("이미지 편집", () => {
+  test("사진 밖으로 나간 표시는 캔버스를 넓히고, 노트의 이미지 크기도 따라 바뀐다", async ({ page, vault }) => {
+    await pastedNote(page, "넓히기");
+    const [folder] = await imageFolders(vault);
+    if (folder === undefined) throw new Error("이미지 폴더가 없다");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.6, 0.4], [1.3, 0.8]);
+    await leave(page);
+
+    const pngWidth = async (): Promise<number> => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(16);
+    const pngHeight = async (): Promise<number> => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(20);
+    await expect.poll(pngWidth, { timeout: 6000 }).toBeGreaterThan(520);
+    expect(await pngHeight()).toBe(200);
+    const width = await pngWidth();
+    await expect(editorBody(page).locator("figure img")).toHaveAttribute("width", String(width));
+    await expect.poll(() => readText(noteFile(vault, "넓히기.html")), { timeout: 6000 }).toContain(`width="${width}" height="200"`);
+  });
+
   test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "편집");
     await openImageEditor(page);
