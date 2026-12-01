@@ -15,13 +15,15 @@ import { imageScale } from "./style.js";
 export const BASE_ID = "devnote-base";
 /** 넓힌 캔버스의 바탕. 표시가 사진 밖으로 나가면 편집 화면에 깔고, 저장하지 않는다 */
 export const CANVAS_ID = "devnote-canvas";
+/** 가리기를 다시 구울 때 새 바탕이 다 읽힐 때까지 아래에 남겨 두는 옛 바탕 */
+export const PREVIOUS_BASE_ID = "devnote-base-previous";
 export const CANVAS_BACKGROUND = "#ffffff";
 /** 넓힐 때 바깥 표시와 가장자리 사이 여백(1600px 기준) */
 const CANVAS_PADDING = 16;
 
 /** 앱이 까는 요소(원본 이미지·넓힌 바탕). 표시가 아니다 */
 export function isFrameElement(element: { readonly id: string }): boolean {
-  return element.id === BASE_ID || element.id === CANVAS_ID;
+  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID;
 }
 
 type Elements = readonly ExcalidrawElement[];

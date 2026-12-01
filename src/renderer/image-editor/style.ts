@@ -1,4 +1,5 @@
 import { PALETTE_ROWS } from "@shared/scene/index.js";
+import type { Smoothing } from "./stroke-smoothing.js";
 
 /**
  * 이미지 편집의 "지금 스타일"(설계서 5.3). 그리기 도구가 모두 같은 색·굵기를 쓰고, 형광펜만 따로 기억한다.
@@ -7,7 +8,6 @@ import { PALETTE_ROWS } from "@shared/scene/index.js";
 
 export type FillMode = "none" | "translucent" | "solid";
 export type LineStyle = "solid" | "dashed";
-export type ArrowShape = "straight" | "curved";
 export type ArrowEnds = "end" | "both" | "none";
 
 export interface EditorStyle {
@@ -18,7 +18,6 @@ export interface EditorStyle {
   /** 굵기 단계 0~4 */
   readonly width: number;
   readonly lineStyle: LineStyle;
-  readonly arrowShape: ArrowShape;
   readonly arrowEnds: ArrowEnds;
   /** 글자 크기 단계 0~4 */
   readonly textSize: number;
@@ -29,6 +28,8 @@ export interface EditorStyle {
   readonly counterSize: number;
   readonly highlightColor: string;
   readonly highlightWidth: number;
+  /** 펜·형광펜 손떨림 보정 0 약 · 1 중 · 2 강 */
+  readonly smoothing: Smoothing;
   /** 모자이크·블러 세기 단계 0~4 */
   readonly effect: number;
   /** 최근 쓴 색(앞이 최근) */
@@ -38,13 +39,16 @@ export interface EditorStyle {
 const [TOP_ROW = []] = PALETTE_ROWS;
 export const RED = TOP_ROW[0]?.hex ?? "#f03e3e";
 
-/** 형광펜 색. 아래 글자가 비치게 밝은 색만 둔다 */
+/** 형광펜 색. 반투명으로 칠하므로 진한 형광 계열만 둔다(연한 색은 칠해도 거의 안 보인다) */
 export const HIGHLIGHT_COLORS: readonly { readonly name: string; readonly hex: string }[] = [
-  { name: "형광노랑", hex: "#ffe600" },
-  { name: "형광연두", hex: "#94d82d" },
-  { name: "형광분홍", hex: "#f06595" },
-  { name: "하늘", hex: "#22b8cf" },
-  { name: "연한주황", hex: "#ffd8a8" },
+  { name: "노랑", hex: "#ffe600" },
+  { name: "주황", hex: "#ff9f1a" },
+  { name: "빨강", hex: "#ff5a5a" },
+  { name: "분홍", hex: "#f06595" },
+  { name: "보라", hex: "#9775fa" },
+  { name: "파랑", hex: "#4dabf7" },
+  { name: "하늘", hex: "#22d3ee" },
+  { name: "연두", hex: "#94d82d" },
 ];
 
 export const DEFAULT_STYLE: EditorStyle = {
@@ -53,14 +57,14 @@ export const DEFAULT_STYLE: EditorStyle = {
   fillColor: RED,
   width: 1,
   lineStyle: "solid",
-  arrowShape: "straight",
   arrowEnds: "end",
   textSize: 1,
   textBackground: null,
   textBorder: null,
   counterSize: 1,
   highlightColor: "#ffe600",
-  highlightWidth: 2,
+  highlightWidth: 1,
+  smoothing: 1,
   effect: 2,
   recentColors: [],
 };

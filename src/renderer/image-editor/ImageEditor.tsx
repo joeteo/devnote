@@ -29,7 +29,7 @@ import {
   type Api,
   type PanelKind,
 } from "./engine.js";
-import { BASE_ID, CANVAS_ID, baseImageElement, canvasArea, canvasElement, cropOf, imageFile, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, PREVIOUS_BASE_ID, baseImageElement, canvasArea, canvasElement, cropOf, imageFile, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
@@ -290,9 +290,29 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const dataURL = await canvasDataUrl(bakeEffects(loaded.image, regions));
         if (serial !== bakeSerial.current) return;
         const fileId = `base-${serial}`;
-        api.addFiles([imageFile(fileId, dataURL)]);
+        // 엔진은 새 이미지를 읽는 동안 그 자리를 빈 칸으로 그린다. 새 바탕은 투명하게 겹쳐 두고
+        // 옛 바탕을 아래에 남겼다가, 다 읽힌 뒤에 바꾼다(깜빡이지 않게).
+        // 파일은 그 파일을 쓰는 요소를 둔 뒤에 넘긴다. 엔진은 넘겨받는 순간 쓰는 요소가 있어야 바로 읽는다
         api.updateScene({
-          elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === BASE_ID ? newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId } as never) : element)),
+          elements: api.getSceneElementsIncludingDeleted().flatMap((element) => {
+            if (element.id === PREVIOUS_BASE_ID) return [];
+            if (element.id !== BASE_ID) return [element];
+            const previous = { ...element, id: PREVIOUS_BASE_ID } as ExcalidrawElement;
+            return [previous, newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId, opacity: 0 } as never)];
+          }),
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+        api.addFiles([imageFile(fileId, dataURL)]);
+        const preload = new Image();
+        preload.src = dataURL;
+        await preload.decode().catch(() => undefined);
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (serial !== bakeSerial.current) return;
+        api.updateScene({
+          elements: api
+            .getSceneElementsIncludingDeleted()
+            .filter((element) => element.id !== PREVIOUS_BASE_ID)
+            .map((element) => (element.id === BASE_ID ? newElementWith(element, { opacity: 100 }) : element)),
           captureUpdate: CaptureUpdateAction.NEVER,
         });
       })();
@@ -345,7 +365,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     const stopDown = api.onPointerDown((_tool, state) => {
       pointerOrigin.current = { x: state.origin.x, y: state.origin.y };
     });
-    const stopUp = api.onPointerUp(() => {
+    const stopUp = api.onPointerUp((_tool, _state, event) => {
+      const straight = event.shiftKey;
       window.setTimeout(() => {
         // 떼자마자 다른 도구 키를 눌러도 누를 때의 도구로 마무리한다
         const current = toolAtDown.current;
@@ -365,7 +386,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           }
           return;
         }
-        if (created.length > 0) finishNewElements(api, current, created, currentStyle, scale);
+        if (created.length > 0) finishNewElements(api, current, created, currentStyle, scale, straight);
       }, 0);
     });
     return () => {

@@ -29,7 +29,7 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
   return (
     <div className="image-color" role="radiogroup" aria-label={label}>
       <div className="image-palette">{(colors ?? PALETTE_ROWS.flat()).map((color) => swatch(color.hex, color.name))}</div>
-      {colors === undefined && (
+      {(
         <div className="image-palette-extra">
           {allowNone && (
             <button type="button" role="radio" aria-checked={current === null} aria-label={`${label} 없음`} title="없음" className="none" onClick={() => onPick(null)} />
@@ -40,7 +40,7 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
           </button>
         </div>
       )}
-      {colors === undefined && custom && (
+      {custom && (
         <div className="image-color-custom">
           <input type="color" aria-label={`${label} 색상판`} value={current !== null && HEX.test(current) ? current : "#f03e3e"} onChange={(event) => onPick(event.target.value.toLowerCase())} />
           <input

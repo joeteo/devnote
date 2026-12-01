@@ -112,30 +112,22 @@ test.describe("이미지 편집", () => {
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(0);
   });
 
-  test("곡선으로 고르고 화살표를 끌면 휜 화살표가 되고, 직선으로 바꾸면 곧게 펴진다", async ({ page, vault }) => {
+  test("화살표는 곧게 그려지고, 고른 뒤 가운데 점을 끌면 휜다", async ({ page, vault }) => {
     await pastedNote(page, "곡선");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
-    const editor = page.getByRole("dialog", { name: "이미지 편집" });
     await page.keyboard.press("a");
-    await editor.getByRole("radio", { name: "곡선" }).click();
     const box = await imageBox(page, [400, 200]);
-    await drag(page, box, [0.2, 0.5], [0.8, 0.5]);
+    await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
+    await page.keyboard.press("v");
+    await click(page, box, [0.5, 0.6]);
+    await drag(page, box, [0.5, 0.6], [0.5, 0.25]);
     await leave(page);
     const arrow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow") as unknown as { points: number[][]; roundness: unknown } | undefined;
     await expect.poll(async () => (await arrow())?.points.length, { timeout: 6000 }).toBe(3);
     const curved = await arrow();
     expect(curved?.roundness).not.toBeNull();
-    // 오른쪽으로 그으면 위로 휜다
-    expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-10);
-
-    await openImageEditor(page);
-    await page.keyboard.press("v");
-    await click(page, box, [0.5, 0.5 - (0.2 * 0.6 * 400) / 200]);
-    await editor.getByRole("radio", { name: "직선" }).click();
-    await leave(page);
-    await expect.poll(async () => (await arrow())?.points.length, { timeout: 6000 }).toBe(2);
-    expect((await arrow())?.roundness).toBeNull();
+    expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-30);
   });
 
   test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {

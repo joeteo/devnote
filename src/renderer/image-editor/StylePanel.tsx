@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import { ColorField } from "./ColorField.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type ArrowShape, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import type { Smoothing } from "./stroke-smoothing.js";
 import { toolInfo, type ToolId } from "./tools.js";
 
 function Segmented<T extends string>({ label, value, options, onPick }: { readonly label: string; readonly value: T; readonly options: readonly (readonly [T, string])[]; readonly onPick: (value: T) => void }) {
@@ -71,6 +72,11 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
       <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", style.width, 1)}` : undefined} />
     </svg>
   );
+  const smoothing = (
+    <Section label="손떨림 보정">
+      <Segmented<"0" | "1" | "2"> label="손떨림 보정" value={String(style.smoothing) as "0" | "1" | "2"} options={[["0", "약"], ["1", "중"], ["2", "강"]]} onPick={(level) => onChange({ smoothing: Number(level) as Smoothing })} />
+    </Section>
+  );
   const lineStyle = (
     <Section label="선 종류">
       <Segmented<LineStyle> label="선 종류" value={style.lineStyle} options={[["solid", "실선"], ["dashed", "점선"]]} onPick={(lineStyle) => onChange({ lineStyle })} />
@@ -117,11 +123,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
           )}
           <Level label="굵기" value={style.width} onPick={(width) => onChange({ width })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
-          {(kind === "arrow" || kind === "line") && (
-            <Section label="모양">
-              <Segmented<ArrowShape> label="모양" value={style.arrowShape} options={[["straight", "직선"], ["curved", "곡선"]]} onPick={(arrowShape) => onChange({ arrowShape })} />
-            </Section>
-          )}
+          {kind === "pen" && smoothing}
           {kind === "arrow" && (
             <>
               <Section label="촉">
@@ -138,6 +140,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
             <ColorPicker label="형광 색" value={style.highlightColor} recent={recent} colors={HIGHLIGHT_COLORS} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
           </Section>
           <Level label="굵기" value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
+          {smoothing}
         </>
       )}
 
