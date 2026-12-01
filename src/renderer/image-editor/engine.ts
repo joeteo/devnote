@@ -227,6 +227,19 @@ export function placeBoundText(container: Element, text: ExcalidrawTextElement):
   return newElementWith(text, { x, y } as never);
 }
 
+/**
+ * 글 크기·정렬을 바꾼 뒤 엔진처럼 글을 다시 잰다(상자 폭에서 줄을 바꾸고 폭·높이를 새로 잰다. 안 하면 예전 크기로 그려 흐리고 잘린다).
+ * 글이 상자보다 길면 상자 높이를 늘린다(PowerPoint 의 "도형을 텍스트 크기에 맞춤")
+ */
+export function fitBoundText(container: Element, text: ExcalidrawTextElement): { container: Element; text: Element } {
+  const restored = restoreElements([container, text] as never, null, { refreshDimensions: true, repairBindings: true });
+  const box = (restored.find((element) => element.id === container.id) ?? container) as Element;
+  const measured = (restored.find((element) => element.id === text.id) ?? text) as ExcalidrawTextElement;
+  const needed = measured.height + BOUND_TEXT_PADDING * 2;
+  const grown = needed > box.height ? newElementWith(box, { height: needed }) : box;
+  return { container: grown, text: placeBoundText(grown, measured) };
+}
+
 /** 쓰기 시작한 상자 글에 지금 정렬을 입힌다(엔진은 상자 글을 가운데·세로 가운데로 시작한다. 기본은 왼쪽 위) */
 export function alignEditingText(api: Api, style: EditorStyle): void {
   const editing = api.getAppState().editingTextElement;
@@ -494,15 +507,20 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
       case "highlight":
         changed.push(newElementWith(element, { strokeColor: style.highlightColor, strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1) } as never));
         break;
-      case "text":
-        if (element.type !== "text") {
-          changed.push(newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never));
-        }
-        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
-          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never);
-          texts.push(element.type === "text" ? updated : placeBoundText(element, updated as ExcalidrawTextElement));
-        }
+      case "text": {
+        const container = element.type === "text" ? undefined : newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never);
+        const target = text ?? element;
+        if (target.type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
+          const updated = newElementWith(target, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
+          if (container === undefined) texts.push(updated);
+          else {
+            const fitted = fitBoundText(container, updated);
+            changed.push(fitted.container);
+            texts.push(fitted.text);
+          }
+        } else if (container !== undefined) changed.push(container);
         break;
+      }
       case "counter": {
         if (element.type !== "ellipse") break;
         const radius = levelValue("counterRadius", style.counterSize, scale);
