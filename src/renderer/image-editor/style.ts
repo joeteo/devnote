@@ -25,7 +25,7 @@ export interface EditorStyle {
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
-  /** 글자 크기 단계 0~4 */
+  /** 글자 크기(px, 1600px 기준). 큰 캡처에서는 비례해 커진다 */
   readonly textSize: number;
   /** 텍스트 상자 배경·테두리. null 이면 없음 */
   readonly textBackground: string | null;
@@ -71,7 +71,7 @@ export const DEFAULT_STYLE: EditorStyle = {
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
-  textSize: 1,
+  textSize: 18,
   textBackground: null,
   textBorder: null,
   textAlign: "left",
@@ -93,7 +93,6 @@ const RECENT_LIMIT = 8;
 /** 단계별 값(원본 1600px 기준). 큰 캡처에서도 같은 느낌이 나게 원본 크기에 비례한다 */
 const LEVEL_VALUES = {
   width: [2, 3, 5, 8, 12],
-  textSize: [14, 18, 24, 32, 44],
   counterRadius: [10, 13, 16, 20, 26],
   highlightWidth: [10, 16, 24, 32, 44],
   mosaic: [6, 10, 14, 20, 28],
@@ -105,6 +104,22 @@ export type LevelKind = keyof typeof LEVEL_VALUES;
 /** 원본 크기에 따른 배율. 1600px 이하면 1 */
 export function imageScale(base: { readonly w: number; readonly h: number }): number {
   return Math.max(1, Math.max(base.w, base.h) / 1600);
+}
+
+/** 글자 크기 목록. −·+ 는 이 목록을 따라 움직인다(PowerPoint 처럼) */
+export const TEXT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 72, 80, 96] as const;
+export const TEXT_SIZE_MIN = 6;
+export const TEXT_SIZE_MAX = 200;
+
+/** 글자 크기를 그림 크기에 맞춘 실제 px */
+export function textPx(style: Pick<EditorStyle, "textSize">, scale: number): number {
+  return Math.round(style.textSize * scale * 10) / 10;
+}
+
+/** 목록에서 한 칸 작게(-1)·크게(+1) */
+export function stepTextSize(size: number, direction: -1 | 1): number {
+  if (direction > 0) return TEXT_SIZES.find((candidate) => candidate > size) ?? Math.min(TEXT_SIZE_MAX, size + 8);
+  return [...TEXT_SIZES].reverse().find((candidate) => candidate < size) ?? Math.max(TEXT_SIZE_MIN, size - 1);
 }
 
 export function levelValue(kind: LevelKind, level: number, scale: number): number {
@@ -146,7 +161,9 @@ export function loadStyle(): EditorStyle {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<EditorStyle>;
     // 예전에 저장한 "머리 없음"은 끝 화살표로 읽는다
     const arrowEnds = saved.arrowEnds === "both" ? "both" : "end";
-    return { ...DEFAULT_STYLE, ...saved, arrowEnds };
+    // 예전에는 글자 크기를 단계(0~4)로 저장했다
+    const textSize = typeof saved.textSize === "number" && saved.textSize <= 4 ? ([14, 18, 24, 32, 44][Math.round(saved.textSize)] ?? DEFAULT_STYLE.textSize) : saved.textSize;
+    return { ...DEFAULT_STYLE, ...saved, arrowEnds, ...(textSize === undefined ? {} : { textSize }) };
   } catch {
     return DEFAULT_STYLE;
   }

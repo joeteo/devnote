@@ -1,8 +1,8 @@
-import { AlignCenter, AlignCenterHorizontal, AlignEndHorizontal, AlignLeft, AlignRight, AlignStartHorizontal, ChevronDown, Keyboard, Minus, Plus } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
 import { toolInfo, type ToolId } from "./tools.js";
 
 /** 한 줄 선택. 이름 대신 그림을 쓰면 셋째 값이 설명(마우스를 올리면 보이는 이름)이다 */
@@ -15,6 +15,43 @@ function Segmented<T extends string>({ label, value, options, onPick }: { readon
         </button>
       ))}
     </div>
+  );
+}
+
+/** − [숫자] + . 숫자는 직접 넣어도 된다 */
+function Stepper({ label, value, min, max, onStep, onPick }: { readonly label: string; readonly value: number; readonly min: number; readonly max: number; readonly onStep: (direction: -1 | 1) => void; readonly onPick: (value: number) => void }) {
+  return (
+    <div className="image-stepper">
+      <button type="button" aria-label={`${label} 줄이기`} disabled={value <= min} onClick={() => onStep(-1)}>
+        <Minus size={13} aria-hidden />
+      </button>
+      <input
+        type="number"
+        aria-label={label}
+        min={min}
+        max={max}
+        value={value}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (Number.isFinite(next) && next >= min && next <= max) onPick(Math.round(next));
+        }}
+      />
+      <button type="button" aria-label={`${label} 늘리기`} disabled={value >= max} onClick={() => onStep(1)}>
+        <Plus size={13} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** 세로 정렬 그림: 틀 안의 글줄이 위·가운데·아래에 놓인다(PowerPoint·Word 처럼) */
+function VerticalAlignIcon({ at }: { readonly at: "top" | "middle" | "bottom" }) {
+  const first = at === "top" ? 5.5 : at === "middle" ? 6.8 : 8.1;
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+      <rect x="2" y="2" width="12" height="12" rx="1.5" strokeWidth="1.2" opacity="0.55" />
+      <line x1="5" y1={first} x2="11" y2={first} />
+      <line x1="5" y1={first + 2.5} x2="9" y2={first + 2.5} />
+    </svg>
   );
 }
 
@@ -193,7 +230,9 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
           <Section label="글자 색">
             <ColorPicker label="글자 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
-          <Level label="크기" value={style.textSize} onPick={(textSize) => onChange({ textSize })} />
+          <Section label="크기">
+            <Stepper label="글자 크기" value={style.textSize} min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} onStep={(direction) => onChange({ textSize: stepTextSize(style.textSize, direction) })} onPick={(textSize) => onChange({ textSize })} />
+          </Section>
           <Section label="정렬">
             <Segmented<TextAlign>
               label="글 정렬"
@@ -210,9 +249,9 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
                 label="글 세로 정렬"
                 value={style.textVerticalAlign}
                 options={[
-                  ["top", <AlignStartHorizontal size={15} aria-hidden />, "위"],
-                  ["middle", <AlignCenterHorizontal size={15} aria-hidden />, "가운데"],
-                  ["bottom", <AlignEndHorizontal size={15} aria-hidden />, "아래"],
+                  ["top", <VerticalAlignIcon at="top" />, "위"],
+                  ["middle", <VerticalAlignIcon at="middle" />, "가운데"],
+                  ["bottom", <VerticalAlignIcon at="bottom" />, "아래"],
                 ]}
                 onPick={(textVerticalAlign) => onChange({ textVerticalAlign })}
               />
@@ -231,25 +270,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         <>
           {selectedCount === 0 && (
             <Section label="다음 번호">
-              <div className="image-stepper">
-                <button type="button" aria-label="다음 번호 줄이기" disabled={counter.next <= 1} onClick={() => counter.onNext(counter.next - 1)}>
-                  <Minus size={13} aria-hidden />
-                </button>
-                <input
-                  type="number"
-                  aria-label="다음 번호"
-                  min={1}
-                  max={999}
-                  value={counter.next}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    if (Number.isFinite(value) && value >= 1) counter.onNext(value);
-                  }}
-                />
-                <button type="button" aria-label="다음 번호 늘리기" onClick={() => counter.onNext(counter.next + 1)}>
-                  <Plus size={13} aria-hidden />
-                </button>
-              </div>
+              <Stepper label="다음 번호" value={counter.next} min={1} max={999} onStep={(direction) => counter.onNext(counter.next + direction)} onPick={counter.onNext} />
             </Section>
           )}
           <Section label="숫자 색">

@@ -6,7 +6,7 @@ import { roleOf } from "./effects.js";
 import { isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
-import { isTranslucent, levelOf, levelValue, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
+import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
 
 /**
@@ -40,7 +40,7 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
     currentItemRoughness: 0,
     currentItemOpacity: 100,
     currentItemFontFamily: SANS,
-    currentItemFontSize: levelValue("textSize", style.textSize, scale),
+    currentItemFontSize: textPx(style, scale),
     currentItemTextAlign: "left",
     currentItemRoundness: "sharp",
     // 엔진 방식: 곧게 그려지고, 고른 뒤 가운데 점을 끌면 매끄럽게 휜다
@@ -170,7 +170,7 @@ export function doubleClickAt(api: Api, host: HTMLElement, sceneX: number, scene
 export function startTextEdit(api: Api, host: HTMLElement, container: Element, style: EditorStyle, scale: number, started: () => boolean): void {
   api.setActiveTool({ type: "selection" });
   api.updateScene({
-    appState: { currentItemStrokeColor: style.color, currentItemFontSize: levelValue("textSize", style.textSize, scale), currentItemFontFamily: SANS, currentItemTextAlign: style.textAlign, selectedElementIds: {} },
+    appState: { currentItemStrokeColor: style.color, currentItemFontSize: textPx(style, scale), currentItemFontFamily: SANS, currentItemTextAlign: style.textAlign, selectedElementIds: {} },
     captureUpdate: CaptureUpdateAction.NEVER,
   });
   const centerX = container.x + container.width / 2;
@@ -242,7 +242,7 @@ export function alignEditingText(api: Api, style: EditorStyle): void {
 
 /** 지금 스타일로 텍스트 상자를 만든다. 폭이 없으면 글자 크기에 맞춘 기본 폭 */
 export function createTextBox(api: Api, x: number, y: number, width: number | null, height: number | null, style: EditorStyle, scale: number): Element | undefined {
-  const fontSize = levelValue("textSize", style.textSize, scale);
+  const fontSize = textPx(style, scale);
   const boxHeight = height ?? fontSize * 1.25 + 10;
   const [box] = convertToExcalidrawElements([
     {
@@ -434,7 +434,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       return { highlightColor: element.strokeColor, highlightWidth: levelOf("highlightWidth", element.strokeWidth * (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1), scale) };
     case "text":
       return {
-        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
+        ...(text === undefined ? {} : { color: text.strokeColor, textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
         ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor }),
       };
     case "counter": {
@@ -499,7 +499,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           changed.push(newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never));
         }
         if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
-          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never);
+          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never);
           texts.push(element.type === "text" ? updated : placeBoundText(element, updated as ExcalidrawTextElement));
         }
         break;
