@@ -45,8 +45,8 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
     currentItemRoundness: "sharp",
     // 엔진 방식: 곧게 그려지고, 고른 뒤 가운데 점을 끌면 매끄럽게 휜다
     currentItemArrowType: "round",
-    currentItemStartArrowhead: style.arrowEnds === "both" ? "arrow" : null,
-    currentItemEndArrowhead: style.arrowEnds === "none" ? null : "arrow",
+    currentItemStartArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
+    currentItemEndArrowhead: style.arrowHead,
   };
   switch (tool) {
     case "rect":
@@ -232,7 +232,7 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
   let textBox: Element | undefined;
   for (const element of created) {
     if (tool === "highlight" && element.type === "freedraw") changed.push(asHighlight(element, style, scale, straight));
-    else if (tool === "pen" && element.type === "freedraw") changed.push(refreshLinear(newElementWith(element, { points: smoothPoints(pointsOf(element), style.smoothing) } as never)));
+    else if (tool === "pen" && element.type === "freedraw" && style.smoothPen) changed.push(refreshLinear(newElementWith(element, { points: smoothPoints(pointsOf(element)) } as never)));
     else if ((tool === "mosaic" || tool === "blur") && element.type === "rectangle") changed.push(asEffect(element, tool, style, scale));
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
@@ -248,12 +248,12 @@ function pointsOf(element: Element): Point[] {
 }
 
 /**
- * 형광펜: 그은 자취(펜 개체)를 굵기가 일정한 반투명 띠(선 개체)로 바꾼다. 손떨림을 다듬고 점을 줄인다.
+ * 형광펜: 그은 자취(펜 개체)를 굵기가 일정한 반투명 띠(선 개체)로 바꾼다. 그은 모양은 그대로 두고 겹친 점만 줄인다.
  * Shift 로 그었으면 수평·수직으로 곧게 편다. 같은 ID 를 써서 되돌리기 한 번에 사라진다
  */
 function asHighlight(element: Element, style: EditorStyle, scale: number, straight: boolean): Element {
   const points = pointsOf(element);
-  const path = straight ? straightStroke(points) : simplifyPoints(smoothPoints(points, style.smoothing), 0.75 * scale);
+  const path = straight ? straightStroke(points) : simplifyPoints(points, 0.5 * scale);
   const [line] = restoreElements(
     [
       {
@@ -342,12 +342,12 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       return {
         color: element.strokeColor,
         width: levelOf("width", element.strokeWidth, scale),
-        lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed",
+        lineStyle: element.strokeStyle,
         fill: element.backgroundColor === "transparent" ? "none" : isTranslucent(element.backgroundColor) ? "translucent" : "solid",
         ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
       };
     case "line":
-      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed" };
+      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle };
     case "pen":
       return { color: element.strokeColor, width: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
     case "arrow": {
@@ -355,8 +355,9 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       return {
         color: element.strokeColor,
         width: levelOf("width", element.strokeWidth, scale),
-        lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed",
-        arrowEnds: arrow.endArrowhead === null ? "none" : arrow.startArrowhead === null ? "end" : "both",
+        lineStyle: element.strokeStyle,
+        arrowEnds: arrow.startArrowhead === null ? "end" : "both",
+        arrowHead: arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
       };
     }
     case "highlight":
@@ -409,8 +410,8 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           strokeColor: style.color,
           strokeWidth: levelValue("width", style.width, scale),
           strokeStyle: style.lineStyle,
-          startArrowhead: style.arrowEnds === "both" ? "arrow" : null,
-          endArrowhead: style.arrowEnds === "none" ? null : "arrow",
+          startArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
+          endArrowhead: style.arrowHead,
         } as never));
         break;
       case "highlight":

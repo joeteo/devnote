@@ -2,19 +2,32 @@ import { ChevronDown, Keyboard } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
-import type { Smoothing } from "./stroke-smoothing.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, levelValue, type ArrowEnds, type ArrowHead, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
 import { toolInfo, type ToolId } from "./tools.js";
 
-function Segmented<T extends string>({ label, value, options, onPick }: { readonly label: string; readonly value: T; readonly options: readonly (readonly [T, string])[]; readonly onPick: (value: T) => void }) {
+/** 한 줄 선택. 이름 대신 그림을 쓰면 셋째 값이 설명(마우스를 올리면 보이는 이름)이다 */
+function Segmented<T extends string>({ label, value, options, onPick }: { readonly label: string; readonly value: T; readonly options: readonly (readonly [T, ReactNode, string?])[]; readonly onPick: (value: T) => void }) {
   return (
     <div className="image-segmented" role="radiogroup" aria-label={label}>
-      {options.map(([option, name]) => (
-        <button key={option} type="button" role="radio" aria-checked={value === option} onClick={() => onPick(option)}>
-          {name}
+      {options.map(([option, content, title]) => (
+        <button key={option} type="button" role="radio" aria-checked={value === option} aria-label={title} title={title} className={title === undefined ? undefined : "icon"} onClick={() => onPick(option)}>
+          {content}
         </button>
       ))}
     </div>
+  );
+}
+
+/** 선 모양 그림(28×14). 선 종류·화살표 방향·머리에 쓴다 */
+function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string; readonly dotted?: boolean; readonly start?: "arrow" | "triangle"; readonly end?: "arrow" | "triangle" }) {
+  const head = (kind: "arrow" | "triangle", tip: number, back: number) =>
+    kind === "arrow" ? <polyline points={`${back},3 ${tip},7 ${back},11`} fill="none" /> : <polygon points={`${back},2.5 ${tip},7 ${back},11.5`} fill="currentColor" stroke="none" />;
+  return (
+    <svg width="28" height="14" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <line x1={start === undefined ? 2 : 4} y1="7" x2={end === undefined ? 26 : 24} y2="7" strokeDasharray={dotted ? "0.1 4.4" : dash} strokeWidth={dotted ? 2.6 : undefined} />
+      {start !== undefined && head(start, 2, 8)}
+      {end !== undefined && head(end, 26, 20)}
+    </svg>
   );
 }
 
@@ -68,17 +81,26 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
   const recent = style.recentColors;
   const widthPreview = (
     <svg className="image-level-preview" viewBox="0 0 200 28" aria-hidden>
-      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", style.width, 1)}` : undefined} />
+      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", style.width, 1)}` : style.lineStyle === "dotted" ? `1.5 ${6 + levelValue("width", style.width, 1)}` : undefined} />
     </svg>
   );
   const smoothing = (
     <Section label="손떨림 보정">
-      <Segmented<"0" | "1" | "2"> label="손떨림 보정" value={String(style.smoothing) as "0" | "1" | "2"} options={[["0", "약"], ["1", "중"], ["2", "강"]]} onPick={(level) => onChange({ smoothing: Number(level) as Smoothing })} />
+      <Segmented<"off" | "on"> label="손떨림 보정" value={style.smoothPen ? "on" : "off"} options={[["off", "끔"], ["on", "켬"]]} onPick={(state) => onChange({ smoothPen: state === "on" })} />
     </Section>
   );
   const lineStyle = (
     <Section label="선 종류">
-      <Segmented<LineStyle> label="선 종류" value={style.lineStyle} options={[["solid", "실선"], ["dashed", "점선"]]} onPick={(lineStyle) => onChange({ lineStyle })} />
+      <Segmented<LineStyle>
+        label="선 종류"
+        value={style.lineStyle}
+        options={[
+          ["solid", <LineIcon />, "실선"],
+          ["dashed", <LineIcon dash="5 3.5" />, "긴 점선"],
+          ["dotted", <LineIcon dotted />, "짧은 점선"],
+        ]}
+        onPick={(lineStyle) => onChange({ lineStyle })}
+      />
     </Section>
   );
 
@@ -125,8 +147,27 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
           {kind === "pen" && smoothing}
           {kind === "arrow" && (
             <>
-              <Section label="촉">
-                <Segmented<ArrowEnds> label="화살표 촉" value={style.arrowEnds} options={[["end", "끝"], ["both", "양쪽"], ["none", "없음"]]} onPick={(arrowEnds) => onChange({ arrowEnds })} />
+              <Section label="방향">
+                <Segmented<ArrowEnds>
+                  label="화살표 방향"
+                  value={style.arrowEnds}
+                  options={[
+                    ["end", <LineIcon end={style.arrowHead} />, "한쪽"],
+                    ["both", <LineIcon start={style.arrowHead} end={style.arrowHead} />, "양쪽"],
+                  ]}
+                  onPick={(arrowEnds) => onChange({ arrowEnds })}
+                />
+              </Section>
+              <Section label="머리">
+                <Segmented<ArrowHead>
+                  label="화살표 머리"
+                  value={style.arrowHead}
+                  options={[
+                    ["arrow", <LineIcon end="arrow" />, "열린 화살표"],
+                    ["triangle", <LineIcon end="triangle" />, "삼각형(크게)"],
+                  ]}
+                  onPick={(arrowHead) => onChange({ arrowHead })}
+                />
               </Section>
             </>
           )}
@@ -139,7 +180,6 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
             <ColorPicker label="형광 색" value={style.highlightColor} recent={recent} colors={HIGHLIGHT_COLORS} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
           </Section>
           <Level label="굵기" value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
-          {smoothing}
         </>
       )}
 

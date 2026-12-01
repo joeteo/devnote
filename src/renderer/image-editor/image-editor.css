@@ -351,6 +351,12 @@
   background: var(--image-bg);
 }
 
+.image-segmented button.icon {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+}
+
 .image-segmented button {
   height: 26px;
   padding: 0 12px;

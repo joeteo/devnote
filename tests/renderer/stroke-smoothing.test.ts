@@ -7,15 +7,11 @@ const roughness = (points: readonly Point[]): number =>
   points.slice(1).reduce((sum, point, index) => sum + Math.abs(point[1] - (points[index]?.[1] ?? 0)), 0);
 
 describe("손떨림 보정", () => {
-  it("점 수와 시작점은 그대로 두고, 단계가 높을수록 떨림이 줄어든다", () => {
-    const [weak, medium, strong] = ([0, 1, 2] as const).map((level) => smoothPoints(jagged, level));
-    for (const smoothed of [weak, medium, strong]) {
-      expect(smoothed).toHaveLength(jagged.length);
-      expect(smoothed?.[0]).toEqual(jagged[0]);
-    }
-    expect(roughness(weak ?? [])).toBeLessThan(roughness(jagged));
-    expect(roughness(medium ?? [])).toBeLessThan(roughness(weak ?? []));
-    expect(roughness(strong ?? [])).toBeLessThan(roughness(medium ?? []));
+  it("점 수와 시작점은 그대로 두고 떨림을 줄인다", () => {
+    const smoothed = smoothPoints(jagged);
+    expect(smoothed).toHaveLength(jagged.length);
+    expect(smoothed[0]).toEqual(jagged[0]);
+    expect(roughness(smoothed)).toBeLessThan(roughness(jagged) / 2);
   });
 
   it("일직선 위의 점은 빼고 꺾인 곳은 남긴다", () => {

@@ -1,5 +1,4 @@
 import { PALETTE_ROWS } from "@shared/scene/index.js";
-import type { Smoothing } from "./stroke-smoothing.js";
 
 /**
  * 이미지 편집의 "지금 스타일"(설계서 5.3). 그리기 도구가 모두 같은 색·굵기를 쓰고, 형광펜만 따로 기억한다.
@@ -7,8 +6,10 @@ import type { Smoothing } from "./stroke-smoothing.js";
  */
 
 export type FillMode = "none" | "translucent" | "solid";
-export type LineStyle = "solid" | "dashed";
-export type ArrowEnds = "end" | "both" | "none";
+export type LineStyle = "solid" | "dashed" | "dotted";
+export type ArrowEnds = "end" | "both";
+/** 화살표 머리: 열린 화살표 · 꽉 찬 삼각형(더 크고 묵직하다) */
+export type ArrowHead = "arrow" | "triangle";
 
 export interface EditorStyle {
   /** 선 색 · 글자 색 · 번호 색 */
@@ -19,6 +20,7 @@ export interface EditorStyle {
   readonly width: number;
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
+  readonly arrowHead: ArrowHead;
   /** 글자 크기 단계 0~4 */
   readonly textSize: number;
   /** 텍스트 상자 배경·테두리. null 이면 없음 */
@@ -28,8 +30,8 @@ export interface EditorStyle {
   readonly counterSize: number;
   readonly highlightColor: string;
   readonly highlightWidth: number;
-  /** 펜·형광펜 손떨림 보정 0 약 · 1 중 · 2 강 */
-  readonly smoothing: Smoothing;
+  /** 펜 손떨림 보정. 기본은 끔 */
+  readonly smoothPen: boolean;
   /** 모자이크·블러 세기 단계 0~4 */
   readonly effect: number;
   /** 최근 쓴 색(앞이 최근) */
@@ -58,13 +60,14 @@ export const DEFAULT_STYLE: EditorStyle = {
   width: 1,
   lineStyle: "solid",
   arrowEnds: "end",
+  arrowHead: "arrow",
   textSize: 1,
   textBackground: null,
   textBorder: null,
   counterSize: 1,
   highlightColor: "#ffe600",
   highlightWidth: 1,
-  smoothing: 1,
+  smoothPen: false,
   effect: 2,
   recentColors: [],
 };
@@ -132,7 +135,9 @@ const STORAGE_KEY = "devnote.imageEditor.style";
 export function loadStyle(): EditorStyle {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<EditorStyle>;
-    return { ...DEFAULT_STYLE, ...saved };
+    // 예전에 저장한 "머리 없음"은 끝 화살표로 읽는다
+    const arrowEnds = saved.arrowEnds === "both" ? "both" : "end";
+    return { ...DEFAULT_STYLE, ...saved, arrowEnds };
   } catch {
     return DEFAULT_STYLE;
   }

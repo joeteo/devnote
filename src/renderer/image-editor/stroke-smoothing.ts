@@ -1,20 +1,17 @@
 /**
- * 손으로 그은 선의 점 다듬기(설계서 5.2). 엔진에 넘기기 전에 앱이 한 번 더 고른다.
+ * 손으로 그은 선의 점 다듬기(설계서 5.2). 펜의 손떨림 보정을 켜면 엔진에 넘기기 전에 앱이 한 번 더 고른다.
  * 점 수는 그대로 두므로 펜의 필압 목록과 짝이 맞는다. 시작점은 움직이지 않는다(개체 위치의 기준이다).
  */
 
 export type Point = readonly [number, number];
 
-/** 손떨림 보정 단계: 0 약 · 1 중 · 2 강 */
-export type Smoothing = 0 | 1 | 2;
-
-/** 단계별 이동 평균 반경(점 수)과 반복 횟수 */
-const RADIUS: Record<Smoothing, number> = { 0: 2, 1: 4, 2: 8 };
+/** 이동 평균 반경(점 수)과 반복 횟수. 그린 모양을 바꾸지 않을 만큼만 다듬는다 */
+const RADIUS = 2;
 const PASSES = 2;
 
-export function smoothPoints(points: readonly Point[], level: Smoothing): Point[] {
+export function smoothPoints(points: readonly Point[]): Point[] {
   let current: Point[] = points.map(([x, y]) => [x, y]);
-  for (let pass = 0; pass < PASSES; pass += 1) current = averagePass(current, RADIUS[level]);
+  for (let pass = 0; pass < PASSES; pass += 1) current = averagePass(current, RADIUS);
   return current;
 }
 
