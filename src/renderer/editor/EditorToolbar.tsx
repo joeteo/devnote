@@ -155,7 +155,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                   close();
                 }}
               >
-                <span className="color-chip" style={{ background: `var(--mark-${choice.color})` }}>가</span>
+                <span className="color-chip" style={{ background: `var(--mark-${choice.color})` }}>A</span>
               </button>
             ))}
           </div>
@@ -183,7 +183,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 close();
               }}
             >
-              <span className="color-chip default">가</span>
+              <span className="color-chip default">A</span>
             </button>
             {TEXT_COLORS.map((choice) => (
               <button
@@ -197,7 +197,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                   close();
                 }}
               >
-                <span className="color-chip" style={{ color: choice.value }}>가</span>
+                <span className="color-chip" style={{ color: choice.value }}>A</span>
               </button>
             ))}
           </div>

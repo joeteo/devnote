@@ -177,13 +177,21 @@
   cursor: pointer;
 }
 
-/* 작은 글자에서도 밑줄·취소선이 보이게 굵게 긋는다 */
-.toolbar-button u,
-.toolbar-button s {
-  text-decoration-thickness: 1.5px;
+/* 서식 글자 B·I·U·S 는 같은 크기로 보이게 맞춘다. 밑줄은 가늘게, 취소선은 글자 가운데를 지나 글자가 작아 보이므로 한 단계 키운다 */
+.toolbar-button strong,
+.toolbar-button em,
+.toolbar-button u {
+  font-size: 14px;
+}
+
+.toolbar-button u {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2.5px;
 }
 
 .toolbar-button s {
+  font-size: 15px;
+  text-decoration-thickness: 1.25px;
   text-decoration-color: currentColor;
 }
 
@@ -317,10 +325,10 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
-/* 색 없음·기본색. 빈 칸에 빗금 하나 */
+/* 색 없음: 투명을 뜻하는 체크무늬 */
 .swatch.none {
   background:
-    linear-gradient(to top right, transparent calc(50% - 0.5px), #e03131 calc(50% - 0.5px), #e03131 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    repeating-conic-gradient(rgba(127, 127, 127, 0.38) 0% 25%, transparent 0% 50%) 0 0 / 8px 8px,
     var(--surface);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
@@ -1000,7 +1008,9 @@
 }
 
 .table-menu-swatch.none {
-  background: linear-gradient(to bottom left, transparent calc(50% - 0.5px), #e03131 calc(50% - 0.5px), #e03131 calc(50% + 0.5px), transparent calc(50% + 0.5px)), var(--surface);
+  background:
+    repeating-conic-gradient(rgba(127, 127, 127, 0.38) 0% 25%, transparent 0% 50%) 0 0 / 8px 8px,
+    var(--surface);
 }
 
 .table-menu-swatch.active,

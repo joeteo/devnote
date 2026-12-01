@@ -97,7 +97,7 @@ test.describe("색 고르기", () => {
     await expect(marks).toHaveCount(12);
     await page.getByRole("button", { name: "형광 청록" }).click();
     await page.getByRole("button", { name: "글자색" }).click();
-    await expect(page.getByRole("button", { name: "기본색" })).toHaveText("가");
+    await expect(page.getByRole("button", { name: "기본색" })).toHaveText("A");
     await expect(page.locator(".color-grid .swatch-button")).toHaveCount(12);
     await page.getByRole("button", { name: "초록", exact: true }).click();
     await expect.poll(() => readText(noteFile(vault, "색.html")), { timeout: 6000 }).toContain('<span style="color: #37b24d"><mark data-color="teal">초록 글</mark></span>');
