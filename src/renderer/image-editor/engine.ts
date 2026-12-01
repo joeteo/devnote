@@ -6,7 +6,7 @@ import { roleOf } from "./effects.js";
 import { isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
-import { isTranslucent, levelOf, levelValue, translucent, type EditorStyle, type TextAlign } from "./style.js";
+import { isTranslucent, levelOf, levelValue, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
 
 /**
@@ -209,7 +209,7 @@ export function textBoxFrame(api: Api): { left: number; top: number; width: numb
 /** 상자 안 글의 여백(엔진과 같다) */
 const BOUND_TEXT_PADDING = 5;
 
-/** 상자 안 글을 정렬에 맞춰 놓는다. 위에서부터 쓴다(상용 도구처럼). 엔진이 글을 고칠 때 쓰는 위치 계산과 같다 */
+/** 상자 안 글을 가로·세로 정렬에 맞춰 놓는다. 엔진이 글을 고칠 때 쓰는 위치 계산과 같다 */
 export function placeBoundText(container: Element, text: ExcalidrawTextElement): Element {
   const inner = container.width - BOUND_TEXT_PADDING * 2;
   const x =
@@ -218,10 +218,16 @@ export function placeBoundText(container: Element, text: ExcalidrawTextElement):
       : text.textAlign === "right"
         ? container.x + BOUND_TEXT_PADDING + inner - text.width
         : container.x + BOUND_TEXT_PADDING;
-  return newElementWith(text, { x, y: container.y + BOUND_TEXT_PADDING } as never);
+  const y =
+    text.verticalAlign === "middle"
+      ? container.y + (container.height - text.height) / 2
+      : text.verticalAlign === "bottom"
+        ? container.y + container.height - BOUND_TEXT_PADDING - text.height
+        : container.y + BOUND_TEXT_PADDING;
+  return newElementWith(text, { x, y } as never);
 }
 
-/** 쓰기 시작한 상자 글에 지금 정렬을 입힌다(엔진은 상자 글을 가운데·세로 가운데로 시작한다) */
+/** 쓰기 시작한 상자 글에 지금 정렬을 입힌다(엔진은 상자 글을 가운데·세로 가운데로 시작한다. 기본은 왼쪽 위) */
 export function alignEditingText(api: Api, style: EditorStyle): void {
   const editing = api.getAppState().editingTextElement;
   if (editing === null || editing.type !== "text" || editing.containerId === null) return;
@@ -229,8 +235,8 @@ export function alignEditingText(api: Api, style: EditorStyle): void {
   const container = elements.find((element) => element.id === editing.containerId);
   const text = elements.find((element): element is ExcalidrawTextElement => element.id === editing.id && element.type === "text");
   if (container === undefined || roleOf(container) !== "textbox" || text === undefined) return;
-  if (text.textAlign === style.textAlign && text.verticalAlign === "top") return;
-  const aligned = newElementWith(text, { textAlign: style.textAlign, verticalAlign: "top" } as never) as ExcalidrawTextElement;
+  if (text.textAlign === style.textAlign && text.verticalAlign === style.textVerticalAlign) return;
+  const aligned = newElementWith(text, { textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
   replaceElements(api, [placeBoundText(container, aligned)], false);
 }
 
@@ -428,7 +434,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       return { highlightColor: element.strokeColor, highlightWidth: levelOf("highlightWidth", element.strokeWidth * (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1), scale) };
     case "text":
       return {
-        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale), textAlign: text.textAlign as TextAlign }),
+        ...(text === undefined ? {} : { color: text.strokeColor, textSize: levelOf("textSize", text.fontSize, scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
         ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor }),
       };
     case "counter": {
@@ -492,8 +498,8 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         if (element.type !== "text") {
           changed.push(newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never));
         }
-        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch)) {
-          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale), textAlign: style.textAlign, verticalAlign: "top" } as never);
+        if ((text ?? element).type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
+          const updated = newElementWith((text ?? element) as Element, { strokeColor: style.color, fontSize: levelValue("textSize", style.textSize, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never);
           texts.push(element.type === "text" ? updated : placeBoundText(element, updated as ExcalidrawTextElement));
         }
         break;

@@ -105,6 +105,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
   const selectionKey = useRef("");
   const wasEditingText = useRef(false);
+  /** 지금 쓰고 있는 글상자. 글쓰기를 Esc 로 마치면 이 상자를 골라 둔다 */
+  const editingBox = useRef<string | null>(null);
+  const textEscape = useRef(false);
   /** 마지막으로 연 글쓰기 요청이 실제로 시작됐는가 */
   const textEditStarted = useRef(true);
   const bakedKey = useRef("");
@@ -363,9 +366,20 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             ? current
             : frame,
       );
+      if (editing) {
+        const editingText = appState.editingTextElement;
+        editingBox.current = editingText !== null && editingText.type === "text" ? editingText.containerId : null;
+      }
       if (wasEditingText.current && !editing) {
         removeEmptyTextBoxes(api);
-        if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
+        const box = editingBox.current;
+        const kept = box !== null && liveElements(api).some((element) => element.id === box);
+        if (textEscape.current) {
+          textEscape.current = false;
+          setTool("select");
+          activateTool(api, "select", styleRef.current, scale);
+          if (kept) api.updateScene({ appState: { selectedElementIds: { [box]: true } }, captureUpdate: CaptureUpdateAction.NEVER });
+        } else if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
       }
       wasEditingText.current = editing;
       if (appState.isCropping) wasCropping.current = true;
@@ -514,7 +528,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (!event.isTrusted || api === null) return;
     const target = event.target as HTMLElement | null;
     const typing = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || api.getAppState().editingTextElement !== null;
-    if (typing) return;
+    if (typing) {
+      // 글쓰기를 Esc 로 마치면(엔진이 마친다) 선택 도구로 바꾸고 그 상자를 고른다(Figma·PowerPoint 처럼)
+      if (event.key === "Escape") textEscape.current = true;
+      return;
+    }
     if (cropping) {
       // 자르는 중: Enter·Esc 는 적용(엔진과 같다). 나머지는 엔진이 받는다
       if (event.key === "Enter" || event.key === "Escape") {

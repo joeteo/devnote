@@ -10,6 +10,8 @@ export type LineStyle = "solid" | "dashed" | "dotted";
 export type ArrowEnds = "end" | "both";
 /** 텍스트 상자 안 글 정렬 */
 export type TextAlign = "left" | "center" | "right";
+/** 텍스트 상자 안 글 세로 정렬 */
+export type TextVerticalAlign = "top" | "middle" | "bottom";
 /** 화살표 머리: 열린 화살표 · 꽉 찬 삼각형(더 크고 묵직하다) */
 export type ArrowHead = "arrow" | "triangle";
 
@@ -29,6 +31,7 @@ export interface EditorStyle {
   readonly textBackground: string | null;
   readonly textBorder: string | null;
   readonly textAlign: TextAlign;
+  readonly textVerticalAlign: TextVerticalAlign;
   /** 번호 크기 단계 0~4 */
   readonly counterSize: number;
   /** 번호 숫자 색 · 동그라미 색 · 테두리(null 이면 없음) */
@@ -72,6 +75,7 @@ export const DEFAULT_STYLE: EditorStyle = {
   textBackground: null,
   textBorder: null,
   textAlign: "left",
+  textVerticalAlign: "top",
   counterSize: 1,
   counterText: "#ffffff",
   counterFill: RED,
