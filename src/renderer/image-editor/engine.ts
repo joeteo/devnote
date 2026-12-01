@@ -54,10 +54,12 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
       return { ...common, currentItemBackgroundColor: fillOf(style) };
     case "highlight":
       return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: HIGHLIGHT_OPACITY, currentItemStrokeStyle: "solid" };
+    case "arrow":
+      return { ...common, currentItemStrokeWidth: levelValue("width", style.arrowWidth, scale) };
     case "line":
-      return { ...common, currentItemRoundness: "round" };
+      return { ...common, currentItemRoundness: "round", currentItemStrokeWidth: levelValue("width", style.lineWidth, scale) };
     case "pen":
-      return { ...common, currentItemStrokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR, currentItemStrokeStyle: "solid" };
+      return { ...common, currentItemStrokeWidth: levelValue("width", style.penWidth, scale) / PEN_WIDTH_FACTOR, currentItemStrokeStyle: "solid" };
     case "text":
       return {
         ...common,
@@ -127,11 +129,12 @@ function replaceElements(api: Api, changed: readonly Element[], capture: boolean
 }
 
 /** 번호를 찍는다. value 를 주지 않으면 남은 번호 중 가장 큰 것 + 1 */
-export function addCounter(api: Api, x: number, y: number, style: EditorStyle, scale: number, value = nextCounterNumber(liveElements(api))): void {
+export function addCounter(api: Api, x: number, y: number, style: EditorStyle, scale: number, value = nextCounterNumber(liveElements(api))): string[] {
   const radius = levelValue("counterRadius", style.counterSize, scale);
   const group = `counter-${Date.now().toString(36)}-${Math.round(Math.random() * 1e6).toString(36)}`;
   const made = convertToExcalidrawElements(counterSkeletons(x, y, radius, value, style.counterFill, style.counterText, group, style.counterBorder) as never);
   replaceElements(api, centerCounterLabels(made), true);
+  return made.map((element) => element.id);
 }
 
 /** 고른 번호의 숫자를 바꾼다 */
@@ -429,14 +432,14 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
       };
     case "line":
-      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle };
+      return { color: element.strokeColor, lineWidth: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle };
     case "pen":
-      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
+      return { color: element.strokeColor, penWidth: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
     case "arrow": {
       const arrow = element as Element & { startArrowhead: string | null; endArrowhead: string | null };
       return {
         color: element.strokeColor,
-        width: levelOf("width", element.strokeWidth, scale),
+        arrowWidth: levelOf("width", element.strokeWidth, scale),
         lineStyle: element.strokeStyle,
         arrowEnds: arrow.startArrowhead === null ? "end" : "both",
         arrowHead: arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
@@ -490,15 +493,15 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         } as never));
         break;
       case "line":
-        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale), strokeStyle: style.lineStyle } as never));
+        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.lineWidth, scale), strokeStyle: style.lineStyle } as never));
         break;
       case "pen":
-        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR } as never));
+        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.penWidth, scale) / PEN_WIDTH_FACTOR } as never));
         break;
       case "arrow":
         changed.push(newElementWith(element, {
           strokeColor: style.color,
-          strokeWidth: levelValue("width", style.width, scale),
+          strokeWidth: levelValue("width", style.arrowWidth, scale),
           strokeStyle: style.lineStyle,
           startArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
           endArrowhead: style.arrowHead,

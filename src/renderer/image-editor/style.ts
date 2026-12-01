@@ -20,8 +20,11 @@ export interface EditorStyle {
   readonly color: string;
   readonly fill: FillMode;
   readonly fillColor: string;
-  /** 굵기 단계 0~4 */
+  /** 굵기 단계 0~4. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
   readonly width: number;
+  readonly arrowWidth: number;
+  readonly lineWidth: number;
+  readonly penWidth: number;
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
@@ -68,6 +71,9 @@ export const DEFAULT_STYLE: EditorStyle = {
   fill: "none",
   fillColor: RED,
   width: 1,
+  arrowWidth: 1,
+  lineWidth: 1,
+  penWidth: 1,
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
@@ -104,6 +110,13 @@ export type LevelKind = keyof typeof LEVEL_VALUES;
 /** 원본 크기에 따른 배율. 1600px 이하면 1 */
 export function imageScale(base: { readonly w: number; readonly h: number }): number {
   return Math.max(1, Math.max(base.w, base.h) / 1600);
+}
+
+/** 선을 쓰는 도구의 굵기 칸 */
+export type WidthKey = "width" | "arrowWidth" | "lineWidth" | "penWidth";
+
+export function widthKeyOf(kind: "shape" | "arrow" | "line" | "pen"): WidthKey {
+  return kind === "arrow" ? "arrowWidth" : kind === "line" ? "lineWidth" : kind === "pen" ? "penWidth" : "width";
 }
 
 /** 글자 크기 목록. −·+ 는 이 목록을 따라 움직인다(PowerPoint 처럼) */
@@ -163,7 +176,10 @@ export function loadStyle(): EditorStyle {
     const arrowEnds = saved.arrowEnds === "both" ? "both" : "end";
     // 예전에는 글자 크기를 단계(0~4)로 저장했다
     const textSize = typeof saved.textSize === "number" && saved.textSize <= 4 ? ([14, 18, 24, 32, 44][Math.round(saved.textSize)] ?? DEFAULT_STYLE.textSize) : saved.textSize;
-    return { ...DEFAULT_STYLE, ...saved, arrowEnds, ...(textSize === undefined ? {} : { textSize }) };
+    // 예전에는 굵기 하나를 모든 도구가 같이 썼다
+    const shared = typeof saved.width === "number" ? saved.width : DEFAULT_STYLE.width;
+    const widths = { arrowWidth: saved.arrowWidth ?? shared, lineWidth: saved.lineWidth ?? shared, penWidth: saved.penWidth ?? shared };
+    return { ...DEFAULT_STYLE, ...saved, ...widths, arrowEnds, ...(textSize === undefined ? {} : { textSize }) };
   } catch {
     return DEFAULT_STYLE;
   }

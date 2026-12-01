@@ -115,6 +115,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 누르기 직전에 있던 요소. 떼었을 때 새로 생긴 것을 가린다 */
   const knownIds = useRef(new Set<string>());
   const toolAtDown = useRef<ToolId>("select");
+  /** 지금 도구로 방금 그린 개체. 패널에서 바꾼 설정이 여기에도 들어간다. 도구를 바꾸면 비운다 */
+  const lastDrawn = useRef<{ readonly tool: ToolId; readonly ids: readonly string[] } | null>(null);
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
   const selectionKey = useRef("");
   const wasEditingText = useRef(false);
@@ -245,6 +247,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         return;
       }
       api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+      lastDrawn.current = null;
       activateTool(api, next, styleRef.current, scale);
       setTool(next);
     },
@@ -463,7 +466,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         if (current === "counter" && origin !== null && created.length === 0) {
           // 정해 둔 다음 번호가 있으면 그 번호를 찍고 하나 올린다
           const chosen = counterNextRef.current;
-          addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
+          const counterIds = addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
+          lastDrawn.current = { tool: current, ids: counterIds };
           if (chosen !== null) setCounterNext(chosen + 1);
           return;
         }
@@ -471,12 +475,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           const drawn = finishNewElements(api, current, created, currentStyle, scale);
           const target = drawn ?? (origin === null ? undefined : textBoxAt(liveElements(api), origin.x, origin.y)) ?? (origin === null ? undefined : createTextBox(api, origin.x, origin.y, null, null, currentStyle, scale));
           if (target !== undefined) {
+            lastDrawn.current = { tool: current, ids: [target.id] };
             textEditStarted.current = false;
             startTextEdit(api, host, target, currentStyle, scale, () => textEditStarted.current);
           }
           return;
         }
-        if (created.length > 0) finishNewElements(api, current, created, currentStyle, scale, straight);
+        if (created.length > 0) {
+          finishNewElements(api, current, created, currentStyle, scale, straight);
+          lastDrawn.current = { tool: current, ids: created.map((element) => element.id) };
+        }
       }, 0);
     });
     return () => {
@@ -489,6 +497,24 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     };
   }, [api, scale]);
 
+  /**
+   * 패널에서 바꾼 설정이 들어갈 개체: 고른 개체, 없으면 쓰고 있는 글상자, 없으면 지금 도구로 방금 그린 개체(PowerPoint 에서 그린 도형이 골라진 채 남는 것과 같다).
+   * 아무것도 없으면 앞으로 그릴 것에만 들어간다
+   */
+  const styleTargets = (engine: Api): ExcalidrawElement[] => {
+    const picked = selectedElements(engine).filter((element) => element.id !== BASE_ID);
+    if (picked.length > 0) return picked;
+    const live = liveElements(engine);
+    const editing = engine.getAppState().editingTextElement;
+    if (editing !== null && editing.type === "text" && editing.containerId !== null) {
+      const box = live.find((element) => element.id === editing.containerId);
+      if (box !== undefined) return [box];
+    }
+    const drawn = lastDrawn.current;
+    if (drawn === null || drawn.tool !== toolRef.current) return [];
+    return live.filter((element) => drawn.ids.includes(element.id));
+  };
+
   const changeStyle = useCallback(
     (patch: Partial<EditorStyle>): void => {
       const color = patch.color ?? patch.fillColor ?? patch.highlightColor ?? patch.textBackground ?? patch.textBorder ?? null;
@@ -496,7 +522,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       setStyle(next);
       styleRef.current = next;
       if (api === null) return;
-      const targets = selectedElements(api).filter((element) => element.id !== BASE_ID);
+      const targets = styleTargets(api);
       if (targets.length > 0) applyStyle(api, targets, patch, next, scale);
       if (toolRef.current !== "select" && toolRef.current !== "crop") api.updateScene({ appState: toolAppState(toolRef.current, next, scale) as AppState, captureUpdate: CaptureUpdateAction.NEVER });
     },
@@ -553,7 +579,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   keyHandler.current = (event: KeyboardEvent): void => {
     if (!event.isTrusted || api === null || askingClose.current) return;
     const target = event.target as HTMLElement | null;
-    const typing = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || api.getAppState().editingTextElement !== null;
+    // 글을 치는 칸(글상자·숫자 칸)에서만 키를 넘긴다. 슬라이더·버튼에 포커스가 있어도 도구 단축키는 먹는다
+    const typing =
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type)) ||
+      api.getAppState().editingTextElement !== null;
     if (typing) {
       // 글쓰기를 Esc 로 마치면(엔진이 마친다) 선택 도구로 바꾸고 그 상자를 고른다(Figma·PowerPoint 처럼)
       if (event.key === "Escape") textEscape.current = true;

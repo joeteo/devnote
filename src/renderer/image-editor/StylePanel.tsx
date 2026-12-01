@@ -2,7 +2,7 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus 
 import { useState, type ReactNode } from "react";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
 import { toolInfo, type ToolId } from "./tools.js";
 
 /** 한 줄 선택. 이름 대신 그림을 쓰면 셋째 값이 설명(마우스를 올리면 보이는 이름)이다 */
@@ -119,9 +119,12 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   const [showKeys, setShowKeys] = useState(false);
   const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? `${KIND_NAME[kind]} 외 ${selectedCount - 1}개` : KIND_NAME[kind]) : info.name;
   const recent = style.recentColors;
+  // 굵기는 도구마다 따로 기억한다
+  const widthKey = widthKeyOf(kind === "arrow" || kind === "line" || kind === "pen" ? kind : "shape");
+  const widthLevel = style[widthKey];
   const widthPreview = (
     <svg className="image-level-preview" viewBox="0 0 200 28" aria-hidden>
-      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", style.width, 1)} strokeLinecap="round" strokeDasharray={style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", style.width, 1)}` : style.lineStyle === "dotted" ? `1.5 ${6 + levelValue("width", style.width, 1)}` : undefined} />
+      <line x1="16" y1="14" x2="184" y2="14" stroke={style.color} strokeWidth={levelValue("width", widthLevel, 1)} strokeLinecap="round" strokeDasharray={kind === "pen" ? undefined : style.lineStyle === "dashed" ? `8 ${8 + levelValue("width", widthLevel, 1)}` : style.lineStyle === "dotted" ? `1.5 ${6 + levelValue("width", widthLevel, 1)}` : undefined} />
     </svg>
   );
   const smoothing = (
@@ -148,7 +151,14 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   );
 
   return (
-    <aside className="image-tool-panel" aria-label="설정">
+    <aside
+      className="image-tool-panel"
+      aria-label="설정"
+      // 패널 버튼은 포커스를 가져가지 않는다. 글을 쓰다 크기·색을 바꿔도 글쓰기가 이어진다(PowerPoint 처럼)
+      onMouseDown={(event) => {
+        if (event.target instanceof Element && event.target.closest("button") !== null) event.preventDefault();
+      }}
+    >
       <div className="image-panel-title">
         <h2>{title}</h2>
         {selectedCount === 0 && <kbd>{info.key}</kbd>}
@@ -185,7 +195,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
               )}
             </Section>
           )}
-          <Level label="굵기" value={style.width} onPick={(width) => onChange({ width })} preview={widthPreview} />
+          <Level label="굵기" value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
           {kind === "pen" && smoothing}
           {kind === "arrow" && (

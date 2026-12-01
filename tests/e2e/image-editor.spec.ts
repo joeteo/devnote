@@ -154,6 +154,48 @@ test.describe("이미지 편집", () => {
     expect((await savedScene(vault, folder)).elements).toHaveLength(1);
   });
 
+  test("방금 그린 개체에는 패널 설정이 바로 들어가고, 도구를 바꾸면 앞으로 그릴 것에만 들어간다. 쓰는 중 글자 크기도 바로 바뀐다", async ({ page, vault }) => {
+    await pastedNote(page, "바로 반영");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const panel = page.locator(".image-tool-panel");
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("a");
+    await drag(page, box, [0.1, 0.2], [0.6, 0.2]);
+    await panel.getByRole("radio", { name: "열린 화살표" }).click();
+    await page.keyboard.press("r");
+    await panel.getByRole("radio", { name: "긴 점선" }).click();
+    await page.keyboard.press("t");
+    await click(page, box, [0.1, 0.6]);
+    await page.keyboard.insertText("크기");
+    await panel.getByRole("button", { name: "글자 크기 늘리기" }).click();
+    await page.keyboard.insertText(" 바로");
+    await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
+    await leave(page);
+    const scene = async () => (await savedScene(vault, folder)).elements as unknown as { type: string; endArrowhead?: string; strokeStyle: string; fontSize?: number; text?: string }[];
+    await expect.poll(async () => (await scene()).length, { timeout: 6000 }).toBe(3);
+    const arrow = (await scene()).find((element) => element.type === "arrow");
+    expect(arrow?.endArrowhead).toBe("arrow");
+    expect(arrow?.strokeStyle).toBe("solid");
+    const text = (await scene()).find((element) => element.type === "text");
+    expect(text?.text).toBe("크기 바로");
+    expect(text?.fontSize).toBe(20);
+  });
+
+  test("굵기는 도구마다 따로 기억한다", async ({ page }) => {
+    await pastedNote(page, "도구별 굵기");
+    await openImageEditor(page);
+    const panel = page.locator(".image-tool-panel");
+    const level = panel.getByRole("slider", { name: "굵기" });
+    await page.keyboard.press("r");
+    await level.fill("4");
+    await page.keyboard.press("a");
+    await expect(level).toHaveValue("2");
+    await page.keyboard.press("r");
+    await expect(level).toHaveValue("4");
+    await leave(page);
+  });
+
   test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "편집");
     await openImageEditor(page);
