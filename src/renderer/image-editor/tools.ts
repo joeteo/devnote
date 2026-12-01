@@ -17,7 +17,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   { id: "ellipse", name: "동그라미", key: "O", hint: "끌어서 그립니다. Shift 를 누르면 정원입니다." },
   { id: "arrow", name: "화살표", key: "A", hint: "끌어서 그립니다. 고른 뒤 가운데 점을 끌면 휘어집니다." },
   { id: "line", name: "선", key: "L", hint: "끌어서 그립니다. 고른 뒤 가운데 점을 끌면 휘어집니다. Shift 를 누르면 15° 단위로 고정됩니다." },
-  { id: "pen", name: "펜", key: "P", hint: "자유롭게 그립니다. 손떨림은 다듬어집니다." },
+  { id: "pen", name: "펜", key: "P", hint: "자유롭게 그립니다." },
   { id: "highlight", name: "형광펜", key: "H", hint: "반투명하게 칠해 아래 글자가 비칩니다." },
   { id: "text", name: "텍스트", key: "T", hint: "누르면 바로 씁니다. 끌면 그 폭에서 줄을 바꿉니다. 있는 글상자를 누르면 고칩니다." },
   { id: "counter", name: "번호", key: "N", hint: "누를 때마다 다음 번호를 찍습니다. 번호를 고르고 숫자 키를 누르면 그 번호로 바뀝니다." },

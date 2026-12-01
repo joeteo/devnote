@@ -85,9 +85,12 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
     </svg>
   );
   const smoothing = (
-    <Section label="손떨림 보정">
-      <Segmented<"off" | "on"> label="손떨림 보정" value={style.smoothPen ? "on" : "off"} options={[["off", "끔"], ["on", "켬"]]} onPick={(state) => onChange({ smoothPen: state === "on" })} />
-    </Section>
+    <div className="image-panel-switch">
+      <span id="pen-smoothing-label">손떨림 보정</span>
+      <button type="button" role="switch" aria-checked={style.smoothPen} aria-labelledby="pen-smoothing-label" title="다 그은 뒤 선을 살짝 다듬습니다" onClick={() => onChange({ smoothPen: !style.smoothPen })}>
+        <span aria-hidden />
+      </button>
+    </div>
   );
   const lineStyle = (
     <Section label="선 종류">

@@ -16,6 +16,7 @@ import {
   finishNewElements,
   kindOf,
   liveElements,
+  removeElements,
   removeEmptyTextBoxes,
   selectedElements,
   doubleClickAt,
@@ -347,6 +348,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         wasCropping.current = false;
         endCrop();
       }
+      // 엔진은 화살표 끝을 도형 가까이 가져가면 도형에 붙이고 연회색으로 표시한다. 캡처 표시에는 맞지 않아 늘 끈다
+      if (appState.isBindingEnabled || appState.suggestedBindings.length > 0) {
+        api.updateScene({ appState: { isBindingEnabled: false, suggestedBindings: [] }, captureUpdate: CaptureUpdateAction.NEVER });
+      }
       syncCanvas();
       scheduleBake();
     },
@@ -387,6 +392,15 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         // 떼자마자 다른 도구 키를 눌러도 누를 때의 도구로 마무리한다
         const current = toolAtDown.current;
         const origin = pointerOrigin.current;
+        // 화살표·선은 끌어서만 그린다. 누르기만 하면 엔진이 점을 이어 찍는 모드로 들어가 끝없이 그려지므로 바로 마치고, 점처럼 짧은 선은 지운다
+        if ((current === "arrow" || current === "line") && host !== null && api.getAppState().multiElement !== null) {
+          sendKey(host, { key: "Escape", code: "Escape" });
+          window.setTimeout(() => {
+            const stray = liveElements(api).filter((element) => !knownIds.current.has(element.id) && (element.type === "arrow" || element.type === "line") && Math.hypot(element.width, element.height) < 4);
+            removeElements(api, stray);
+          }, 0);
+          return;
+        }
         const created = liveElements(api).filter((element) => !knownIds.current.has(element.id));
         const currentStyle = styleRef.current;
         if (current === "counter" && origin !== null && created.length === 0) {
@@ -469,7 +483,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
-    if (api.getAppState().editingLinearElement !== null && (event.key === "Escape" || event.key === "Enter")) return;
+    const appNow = api.getAppState();
+    if ((appNow.editingLinearElement !== null || appNow.multiElement !== null) && (event.key === "Escape" || event.key === "Enter")) return;
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
       void leave();
     } else if (event.key === "Escape") {
