@@ -1,12 +1,12 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, restoreElements, sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { centerCounterLabels, centered, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
+import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
 import { isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
-import { isTranslucent, levelOf, levelValue, readableOn, translucent, type EditorStyle, type TextAlign } from "./style.js";
+import { isTranslucent, levelOf, levelValue, translucent, type EditorStyle, type TextAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
 
 /**
@@ -126,10 +126,11 @@ function replaceElements(api: Api, changed: readonly Element[], capture: boolean
   });
 }
 
-export function addCounter(api: Api, x: number, y: number, style: EditorStyle, scale: number): void {
+/** 번호를 찍는다. value 를 주지 않으면 남은 번호 중 가장 큰 것 + 1 */
+export function addCounter(api: Api, x: number, y: number, style: EditorStyle, scale: number, value = nextCounterNumber(liveElements(api))): void {
   const radius = levelValue("counterRadius", style.counterSize, scale);
   const group = `counter-${Date.now().toString(36)}-${Math.round(Math.random() * 1e6).toString(36)}`;
-  const made = convertToExcalidrawElements(counterSkeletons(x, y, radius, nextCounterNumber(liveElements(api)), style.color, readableOn(style.color), group) as never);
+  const made = convertToExcalidrawElements(counterSkeletons(x, y, radius, value, style.counterFill, style.counterText, group, style.counterBorder) as never);
   replaceElements(api, centerCounterLabels(made), true);
 }
 
@@ -432,7 +433,15 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
       };
     case "counter": {
       const circle = element.type === "ellipse" ? element : elements.find((candidate) => candidate.type === "ellipse" && roleOf(candidate) === "counter" && candidate.groupIds.some((group) => element.groupIds.includes(group)));
-      return circle === undefined ? {} : { color: circle.backgroundColor, counterSize: levelOf("counterRadius", circle.width / 2, scale) };
+      const label = circle === undefined ? undefined : counterLabelOf(elements, circle);
+      return circle === undefined
+        ? {}
+        : {
+            counterFill: circle.backgroundColor,
+            counterBorder: circle.strokeColor === circle.backgroundColor ? null : circle.strokeColor,
+            counterSize: levelOf("counterRadius", circle.width / 2, scale),
+            ...(label === undefined ? {} : { counterText: label.strokeColor }),
+          };
     }
     case "mosaic":
     case "blur": {
@@ -493,11 +502,11 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         const radius = levelValue("counterRadius", style.counterSize, scale);
         const centerX = element.x + element.width / 2;
         const centerY = element.y + element.height / 2;
-        const circle = newElementWith(element, { strokeColor: style.color, backgroundColor: style.color, x: centerX - radius, y: centerY - radius, width: radius * 2, height: radius * 2 } as never);
+        const circle = newElementWith(element, { ...counterCircleStyle(style.counterFill, style.counterBorder, radius), x: centerX - radius, y: centerY - radius, width: radius * 2, height: radius * 2 } as never);
         changed.push(circle);
         const label = counterLabelOf(elements, element);
         if (label !== undefined) {
-          const [measured] = restoreElements([newElementWith(label, { strokeColor: readableOn(style.color), fontSize: radius * 1.1 } as never)], null, { refreshDimensions: true });
+          const [measured] = restoreElements([newElementWith(label, { strokeColor: style.counterText, fontSize: radius * 1.1 } as never)], null, { refreshDimensions: true });
           if (measured !== undefined) changed.push(centered(measured as ExcalidrawTextElement, circle));
         }
         break;

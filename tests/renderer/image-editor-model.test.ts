@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SceneV1 } from "../../src/shared/scene/index.js";
 import { effectRegions, effectsKey } from "../../src/renderer/image-editor/effects.js";
 import { EFFECT_BACKGROUND, migrateV1 } from "../../src/renderer/image-editor/migrate-v1.js";
-import { imageScale, levelOf, levelValue, readableOn, translucent, withRecentColor, DEFAULT_STYLE } from "../../src/renderer/image-editor/style.js";
+import { imageScale, levelOf, levelValue, translucent, withRecentColor, DEFAULT_STYLE } from "../../src/renderer/image-editor/style.js";
 
 const V1: SceneV1 = {
   version: 1,
@@ -64,10 +64,8 @@ describe("스타일 값", () => {
     expect(levelOf("width", 6, 2)).toBe(1);
   });
 
-  it("반투명은 25%, 번호 숫자색은 바탕 밝기를 따른다, 최근 색은 앞에 8개까지", () => {
+  it("반투명은 25%, 최근 색은 앞에 8개까지", () => {
     expect(translucent("#f03e3e")).toBe("#f03e3e40");
-    expect(readableOn("#ffe600")).toBe("#212529");
-    expect(readableOn("#1c7ed6")).toBe("#ffffff");
     let style = DEFAULT_STYLE;
     for (let index = 0; index < 10; index += 1) style = withRecentColor(style, `#00000${index}`);
     style = withRecentColor(style, "#000003");

@@ -34,7 +34,10 @@ export function ToolRail({ tool, onChange }: { readonly tool: ToolId; readonly o
         if (info === null) return <div key={`gap-${index}`} className="image-tool-gap" />;
         const Icon = info.id === "counter" ? null : ICONS[info.id];
         return (
-          <button key={info.id} type="button" aria-label={`${info.name} (${info.key})`} title={`${info.name} (${info.key})`} aria-pressed={tool === info.id} onClick={() => onChange(info.id)}>
+          <button key={info.id} type="button" aria-label={`${info.name} (${info.key})`} title={`${info.name} (${info.key})`} aria-pressed={tool === info.id}
+            // 눌러도 포커스를 가져가지 않는다. 남은 포커스가 Esc 같은 키 뒤에 키보드 선택 테두리로 그려진다
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onChange(info.id)}>
             {Icon === null ? <CounterGlyph /> : <Icon size={17} aria-hidden />}
             <span className="image-tool-key">{info.key}</span>
           </button>

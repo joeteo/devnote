@@ -31,6 +31,10 @@ export interface EditorStyle {
   readonly textAlign: TextAlign;
   /** 번호 크기 단계 0~4 */
   readonly counterSize: number;
+  /** 번호 숫자 색 · 동그라미 색 · 테두리(null 이면 없음) */
+  readonly counterText: string;
+  readonly counterFill: string;
+  readonly counterBorder: string | null;
   readonly highlightColor: string;
   readonly highlightWidth: number;
   /** 펜 손떨림 보정. 기본은 끔 */
@@ -69,6 +73,9 @@ export const DEFAULT_STYLE: EditorStyle = {
   textBorder: null,
   textAlign: "left",
   counterSize: 1,
+  counterText: "#ffffff",
+  counterFill: RED,
+  counterBorder: null,
   highlightColor: "#ffe600",
   highlightWidth: 1,
   smoothPen: false,
@@ -118,15 +125,6 @@ export function translucent(hex: string): string {
 
 export function isTranslucent(color: string): boolean {
   return /^#[0-9a-f]{6}40$/i.test(color);
-}
-
-/** 바탕색 위에서 읽히는 글자색(번호 숫자) */
-export function readableOn(hex: string): string {
-  const value = Number.parseInt(hex.slice(1, 7), 16);
-  const r = (value >> 16) & 255;
-  const g = (value >> 8) & 255;
-  const b = value & 255;
-  return (r * 299 + g * 587 + b * 114) / 1000 > 160 ? "#212529" : "#ffffff";
 }
 
 /** 다른 색으로 고른 색을 최근 색 맨 앞에 둔다. 팔레트·형광펜 색은 늘 보이므로 기록하지 않는다(8칸을 다른 색만 쓴다) */

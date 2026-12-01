@@ -33,6 +33,7 @@ import {
   type Api,
   type PanelKind,
 } from "./engine.js";
+import { nextCounterNumber } from "./counter-labels.js";
 import { BASE_ID, CANVAS_ID, PREVIOUS_BASE_ID, baseImageElement, canvasArea, canvasElement, cropOf, imageFile, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
@@ -113,6 +114,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 저장될 그림 크기(자르기·넓히기 반영). 오른쪽 아래 배율 옆에 보인다 */
   /** 글을 쓰는 글상자의 화면 위치(점선 틀). 쓰지 않으면 null */
   const [textFrame, setTextFrame] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly height: number } | null>(null);
+  /** 번호: 사용자가 정한 다음 번호(정하지 않았으면 null — 남은 번호 중 가장 큰 것 + 1) */
+  const [counterNext, setCounterNext] = useState<number | null>(null);
+  const counterNextRef = useRef(counterNext);
+  counterNextRef.current = counterNext;
+  const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   const wasCropping = useRef(false);
 
@@ -371,6 +377,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (appState.isBindingEnabled || appState.suggestedBindings.length > 0) {
         api.updateScene({ appState: { isBindingEnabled: false, suggestedBindings: [] }, captureUpdate: CaptureUpdateAction.NEVER });
       }
+      setAutoCounterNext(nextCounterNumber(liveElements(api)));
       syncCanvas();
       scheduleBake();
     },
@@ -436,7 +443,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const created = liveElements(api).filter((element) => !knownIds.current.has(element.id));
         const currentStyle = styleRef.current;
         if (current === "counter" && origin !== null && created.length === 0) {
-          addCounter(api, origin.x, origin.y, currentStyle, scale);
+          // 정해 둔 다음 번호가 있으면 그 번호를 찍고 하나 올린다
+          const chosen = counterNextRef.current;
+          addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
+          if (chosen !== null) setCounterNext(chosen + 1);
           return;
         }
         if (current === "text" && host !== null) {
@@ -644,6 +654,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           selectedCount={selection.count}
           style={style}
           onChange={changeStyle}
+          counter={{ next: counterNext ?? autoCounterNext, onNext: (value) => setCounterNext(Math.min(999, Math.max(1, Math.round(value)))) }}
           crop={
             cropping
               ? {

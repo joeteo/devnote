@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
@@ -57,6 +57,8 @@ interface StylePanelProps {
   readonly selectedCount: number;
   readonly style: EditorStyle;
   readonly onChange: (patch: Partial<EditorStyle>) => void;
+  /** 번호 도구의 다음 번호 */
+  readonly counter: { readonly next: number; readonly onNext: (value: number) => void };
   /** 자르는 중이면 */
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
 }
@@ -74,7 +76,7 @@ const KIND_NAME: Readonly<Record<PanelKind, string>> = {
 };
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop }: StylePanelProps) {
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
   const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? `${KIND_NAME[kind]} 외 ${selectedCount - 1}개` : KIND_NAME[kind]) : info.name;
@@ -215,8 +217,37 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
 
       {kind === "counter" && (
         <>
-          <Section label="색">
-            <ColorPicker label="번호 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
+          {selectedCount === 0 && (
+            <Section label="다음 번호">
+              <div className="image-stepper">
+                <button type="button" aria-label="다음 번호 줄이기" disabled={counter.next <= 1} onClick={() => counter.onNext(counter.next - 1)}>
+                  <Minus size={13} aria-hidden />
+                </button>
+                <input
+                  type="number"
+                  aria-label="다음 번호"
+                  min={1}
+                  max={999}
+                  value={counter.next}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isFinite(value) && value >= 1) counter.onNext(value);
+                  }}
+                />
+                <button type="button" aria-label="다음 번호 늘리기" onClick={() => counter.onNext(counter.next + 1)}>
+                  <Plus size={13} aria-hidden />
+                </button>
+              </div>
+            </Section>
+          )}
+          <Section label="숫자 색">
+            <ColorPicker label="숫자 색" value={style.counterText} recent={recent} onPick={(counterText) => counterText !== null && onChange({ counterText })} />
+          </Section>
+          <Section label="배경">
+            <ColorPicker label="번호 배경" value={style.counterFill} recent={recent} onPick={(counterFill) => counterFill !== null && onChange({ counterFill })} />
+          </Section>
+          <Section label="테두리">
+            <ColorPicker label="번호 테두리" value={style.counterBorder} recent={recent} allowNone onPick={(counterBorder) => onChange({ counterBorder })} />
           </Section>
           <Level label="크기" value={style.counterSize} onPick={(counterSize) => onChange({ counterSize })} />
         </>

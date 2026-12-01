@@ -575,3 +575,50 @@
   border: 1px dashed rgba(76, 141, 255, 0.95);
   pointer-events: none;
 }
+
+/* 다음 번호: − [숫자] + */
+.image-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--image-control-line);
+  border-radius: 4px;
+  background: var(--image-bg);
+}
+
+.image-stepper button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d4d4d8;
+  cursor: pointer;
+}
+
+.image-stepper button:disabled {
+  color: #5a5d65;
+  cursor: default;
+}
+
+.image-stepper input {
+  width: 48px;
+  height: 28px;
+  border: 0;
+  border-left: 1px solid var(--image-control-line);
+  border-right: 1px solid var(--image-control-line);
+  background: transparent;
+  color: var(--image-text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.image-stepper input::-webkit-inner-spin-button,
+.image-stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
