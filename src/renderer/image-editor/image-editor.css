@@ -443,10 +443,9 @@
 }
 
 /* 색 고르기: 팔레트 아래 최근 쓴 색과 다른 색 */
-/* 없음(투명): 투명을 뜻하는 체크무늬 위에 가는 빨간 사선. 사선은 칸 안쪽에서 끝나 모서리에 남지 않는다 */
+/* 없음(투명): 투명을 뜻하는 체크무늬 */
 .image-palette-extra button.none {
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' preserveAspectRatio='none'%3E%3Cline x1='4' y1='20' x2='20' y2='4' stroke='%23e03131' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
     repeating-conic-gradient(#d4d4d8 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px;
 }
 
