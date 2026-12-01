@@ -92,7 +92,7 @@ export interface SceneSize {
 export interface SceneV1 {
   readonly version: typeof SCENE_V1;
   readonly base: SceneSize;
-  /** 자르기 범위. null 이면 전체 이미지. */
+  /** 자르기 범위(원본 기준 좌표, 사진 밖으로 넓힌 캔버스까지 걸칠 수 있다). null 이면 자르지 않음. */
   readonly crop: SceneRect | null;
   readonly shapes: readonly Shape[];
 }
@@ -125,10 +125,6 @@ export function serializeScene(scene: Scene): string {
   return `${JSON.stringify(scene, null, 2)}\n`;
 }
 
-/** 보이는 범위. 자르기가 없으면 원본 전체. */
-export function visibleArea(scene: Scene): SceneRect {
-  return scene.crop ?? { x: 0, y: 0, w: scene.base.w, h: scene.base.h };
-}
 
 export { parseScene } from "./parse.js";
 export { PALETTE, PALETTE_ROWS, isPaletteColor, type PaletteColor } from "./palette.js";

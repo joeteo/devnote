@@ -25,7 +25,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   { id: "mosaic", name: "모자이크", key: "M", hint: "끌어서 가릴 영역을 정합니다. 저장하면 원본 픽셀이 실제로 뭉개집니다." },
   { id: "blur", name: "블러", key: "B", hint: "끌어서 흐릴 영역을 정합니다. 저장하면 원본 픽셀이 실제로 흐려집니다." },
   null,
-  { id: "crop", name: "자르기", key: "C", hint: "가장자리 손잡이를 끌어 범위를 정합니다. 바깥을 누르거나 Enter 로 적용합니다." },
+  { id: "crop", name: "자르기", key: "C", hint: "모서리·변 손잡이를 끌어 범위를 정하고, 틀 안을 끌면 옮깁니다. 바깥을 누르거나 Enter 로 적용하고 Esc 로 취소합니다." },
 ];
 
 export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null);

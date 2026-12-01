@@ -160,7 +160,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
               적용 <kbd>Enter</kbd>
             </button>
             <button type="button" onClick={crop.onCancel}>
-              취소
+              취소 <kbd>Esc</kbd>
             </button>
           </div>
           <button type="button" className="image-panel-link" onClick={crop.onReset}>

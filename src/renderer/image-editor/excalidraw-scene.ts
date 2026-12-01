@@ -15,6 +15,8 @@ import { imageScale } from "./style.js";
 export const BASE_ID = "devnote-base";
 /** 넓힌 캔버스의 바탕. 표시가 사진 밖으로 나가면 편집 화면에 깔고, 저장하지 않는다 */
 export const CANVAS_ID = "devnote-canvas";
+/** 자르기 범위(장면 좌표). 엔진의 되돌리기 기록에 남도록 보이지 않는 잠근 요소로 둔다 */
+export const CROP_ID = "devnote-crop";
 /** 가리기를 다시 구울 때 새 바탕이 다 읽힐 때까지 아래에 남겨 두는 옛 바탕 */
 export const PREVIOUS_BASE_ID = "devnote-base-previous";
 export const CANVAS_BACKGROUND = "#ffffff";
@@ -23,7 +25,7 @@ const CANVAS_PADDING = 16;
 
 /** 앱이 까는 요소(원본 이미지·넓힌 바탕). 표시가 아니다 */
 export function isFrameElement(element: { readonly id: string }): boolean {
-  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID;
+  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID || element.id === CROP_ID;
 }
 
 type Elements = readonly ExcalidrawElement[];
@@ -35,9 +37,9 @@ export function sceneElements(scene: Scene): ExcalidrawElement[] {
   return centerCounterLabels(convertToExcalidrawElements(migrated.skeletons as never, { regenerateIds: true }));
 }
 
-/** 원본 이미지 요소. 자르기가 있으면 그 범위만 보인다 */
-export function baseImageElement(base: SceneSize, crop: SceneRect | null, fileId: string): ExcalidrawImageElement {
-  const area = crop ?? { x: 0, y: 0, w: base.w, h: base.h };
+/** 원본 이미지 요소. (0,0) 에 원본 크기 그대로 잠가 깐다. 자르기는 결과 범위로 따로 다룬다 */
+export function baseImageElement(base: SceneSize, fileId: string): ExcalidrawImageElement {
+  const area = { x: 0, y: 0, w: base.w, h: base.h };
   const [element] = restoreElements(
     [
       {
@@ -54,7 +56,7 @@ export function baseImageElement(base: SceneSize, crop: SceneRect | null, fileId
         strokeColor: "transparent",
         backgroundColor: "transparent",
         roughness: 0,
-        crop: crop === null ? null : { x: crop.x, y: crop.y, width: crop.w, height: crop.h, naturalWidth: base.w, naturalHeight: base.h },
+        crop: null,
       } as never,
     ],
     null,
@@ -66,41 +68,70 @@ export function imageFile(id: string, dataURL: string): BinaryFileData {
   return { id: id as BinaryFileData["id"], dataURL: dataURL as BinaryFileData["dataURL"], mimeType: "image/png", created: Date.now() };
 }
 
-/** 원본 이미지 요소의 자르기를 원본 좌표 범위로. 전체면 null */
-export function cropOf(base: SceneSize, element: ExcalidrawElement | undefined): SceneRect | null {
-  if (element?.type !== "image" || element.crop === null) return null;
-  const { x, y, width, height } = element.crop;
-  const crop = { x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
-  return crop.x <= 0 && crop.y <= 0 && crop.w >= base.w && crop.h >= base.h ? null : crop;
+/** 장면의 자르기 범위. 없으면 null */
+export function cropOf(elements: Elements): SceneRect | null {
+  const crop = elements.find((element) => element.id === CROP_ID && !element.isDeleted);
+  return crop === undefined ? null : { x: Math.round(crop.x), y: Math.round(crop.y), w: Math.max(1, Math.round(crop.width)), h: Math.max(1, Math.round(crop.height)) };
+}
+
+/** 자르기 범위를 담는 보이지 않는 잠근 요소 */
+export function cropElement(rect: SceneRect): ExcalidrawElement {
+  const [element] = restoreElements(
+    [{ type: "rectangle", id: CROP_ID, x: rect.x, y: rect.y, width: rect.w, height: rect.h, locked: true, opacity: 0, strokeColor: "transparent", backgroundColor: "transparent", roughness: 0, roundness: null } as never],
+    null,
+  );
+  return element as ExcalidrawElement;
+}
+
+/** 장면을 열 때 깔 앱 요소들: 원본 이미지와(있으면) 자르기 범위 */
+export function frameElements(base: SceneSize, crop: SceneRect | null, fileId: string): ExcalidrawElement[] {
+  return [baseImageElement(base, fileId), ...(crop === null ? [] : [cropElement(crop)])];
 }
 
 /** 엔진의 요소 목록 → 저장할 장면 */
 export function sceneFromElements(base: SceneSize, elements: Elements): SceneV2 {
-  const baseElement = elements.find((element) => element.id === BASE_ID);
   return {
     version: SCENE_VERSION,
     base,
-    crop: cropOf(base, baseElement),
+    crop: cropOf(elements),
     elements: elements.filter((element) => !isFrameElement(element) && !element.isDeleted) as unknown as SceneElement[],
   };
 }
 
 /**
- * 결과 그림의 범위. 표시가 보이는 사진 범위(image)를 벗어나면 그 표시까지 여백을 두고 넓힌다.
- * 자른 쪽 가장자리는 넓히지 않는다(그쪽 표시는 사진과 함께 잘린다). 가리기는 사진에만 걸리므로 넓히지 않는다.
+ * 결과 그림의 범위. 자르기가 있으면 그 범위, 없으면 원본에 표시가 밖으로 나간 만큼 여백을 두고 넓힌 범위.
+ * 가리기는 사진에만 걸리므로 넓히지 않는다.
  */
-export function canvasArea(base: SceneSize, image: SceneRect, elements: Elements): SceneRect {
+export function resultArea(base: SceneSize, elements: Elements, crop: SceneRect | null): SceneRect {
+  return crop ?? canvasArea(base, elements);
+}
+
+/** 자르기 전 캔버스: 원본에 표시가 밖으로 나간 만큼 여백을 두고 넓힌 범위 */
+export function canvasArea(base: SceneSize, elements: Elements): SceneRect {
+  const image = { x: 0, y: 0, w: base.w, h: base.h };
   const marks = elements.filter((element) => !element.isDeleted && !isFrameElement(element) && !isEffect(element as never));
   if (marks.length === 0) return image;
   const [minX, minY, maxX, maxY] = getCommonBounds(marks);
   const padding = CANVAS_PADDING * imageScale(base);
-  const right0 = image.x + image.w;
-  const bottom0 = image.y + image.h;
-  const left = image.x <= 0 && minX < image.x ? Math.floor(minX - padding) : image.x;
-  const top = image.y <= 0 && minY < image.y ? Math.floor(minY - padding) : image.y;
-  const right = right0 >= base.w && maxX > right0 ? Math.ceil(maxX + padding) : right0;
-  const bottom = bottom0 >= base.h && maxY > bottom0 ? Math.ceil(maxY + padding) : bottom0;
+  const left = minX < 0 ? Math.floor(minX - padding) : 0;
+  const top = minY < 0 ? Math.floor(minY - padding) : 0;
+  const right = maxX > base.w ? Math.ceil(maxX + padding) : base.w;
+  const bottom = maxY > base.h ? Math.ceil(maxY + padding) : base.h;
   return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** 범위가 원본 사진 안에 들어가는가(넓힌 흰 바탕이 필요 없는가) */
+export function insideImage(base: SceneSize, area: SceneRect): boolean {
+  return area.x >= 0 && area.y >= 0 && area.x + area.w <= base.w && area.y + area.h <= base.h;
+}
+
+/** 두 범위가 겹치는 부분. 겹치지 않으면 null */
+export function intersect(a: SceneRect, b: SceneRect): SceneRect | null {
+  const left = Math.max(a.x, b.x);
+  const top = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.w, b.x + b.w);
+  const bottom = Math.min(a.y + a.h, b.y + b.h);
+  return right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : null;
 }
 
 export function sameRect(a: SceneRect, b: SceneRect): boolean {

@@ -3,7 +3,7 @@ import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, renderComposite } from "./composite.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
@@ -34,7 +34,8 @@ import {
   type PanelKind,
 } from "./engine.js";
 import { nextCounterNumber } from "./counter-labels.js";
-import { BASE_ID, CANVAS_ID, PREVIOUS_BASE_ID, baseImageElement, canvasArea, canvasElement, cropOf, imageFile, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
@@ -89,7 +90,15 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [style, setStyle] = useState<EditorStyle>(loadStyle);
   const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
   const [zoom, setZoom] = useState(1);
-  const [cropping, setCropping] = useState(false);
+  /** 자르는 중이면 지금 틀과 자를 수 있는 범위 */
+  const [cropMode, setCropMode] = useState<{ readonly rect: SceneRect; readonly bounds: SceneRect } | null>(null);
+  const cropping = cropMode !== null;
+  const cropModeRef = useRef(cropMode);
+  cropModeRef.current = cropMode;
+  /** 엔진 화면 변환(자르기 틀·결과 가림막 위치) */
+  const [view, setView] = useState<StageView>({ scrollX: 0, scrollY: 0, zoom: 1 });
+  /** 적용된 자르기 범위. 있으면 그 밖을 가린다 */
+  const [appliedCrop, setAppliedCrop] = useState<SceneRect | null>(null);
   const [saving, setSaving] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -113,7 +122,6 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const bakedKey = useRef("");
   const bakeSerial = useRef(0);
   const bakeTimer = useRef<number | undefined>(undefined);
-  const cropBefore = useRef<SceneRect | null>(null);
   /** 저장될 그림 크기(자르기·넓히기 반영). 오른쪽 아래 배율 옆에 보인다 */
   /** 글을 쓰는 글상자의 화면 위치(점선 틀). 쓰지 않으면 null */
   const [textFrame, setTextFrame] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly height: number } | null>(null);
@@ -123,7 +131,6 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   counterNextRef.current = counterNext;
   const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
-  const wasCropping = useRef(false);
 
   // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
   useEffect(() => {
@@ -147,7 +154,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         setLoaded({
           image,
           initialData: {
-            elements: [baseImageElement(base, first.crop, fileId), ...elements],
+            elements: [...frameElements(base, first.crop, fileId), ...elements],
             files,
             appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("select", styleRef.current, scale) } as AppState,
           },
@@ -172,11 +179,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const syncCanvas = useCallback((): SceneRect | null => {
     if (api === null) return null;
     const all = api.getSceneElementsIncludingDeleted();
-    const baseElement = all.find((element) => element.id === BASE_ID);
-    if (baseElement === undefined) return null;
-    const shown = { x: baseElement.x, y: baseElement.y, w: baseElement.width, h: baseElement.height };
-    const area = canvasArea(base, shown, all);
-    const expanded = !sameRect(area, shown);
+    if (!all.some((element) => element.id === BASE_ID)) return null;
+    const crop = cropOf(all);
+    const mode = cropModeRef.current;
+    // 흰 바탕은 보이는 범위에 깐다: 자르는 중이면 자를 수 있는 범위 전체, 아니면 결과 범위
+    const area = mode !== null ? mode.bounds : resultArea(base, all, crop);
+    const expanded = !insideImage(base, area);
     // 되돌리기·장면 바꾸기가 바탕을 지울 수 있으니, 기억한 범위가 아니라 장면에 실제로 있는 바탕과 비교한다
     const present = all.find((element) => element.id === CANVAS_ID && !element.isDeleted);
     const presentRect = present === undefined ? null : { x: present.x, y: present.y, w: present.width, h: present.height };
@@ -185,9 +193,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const rest = all.filter((element) => element.id !== CANVAS_ID);
       api.updateScene({ elements: expanded ? [canvasElement(area), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
     }
-    setResultSize(`${Math.round(area.w)} × ${Math.round(area.h)}`);
+    const result = mode !== null ? mode.rect : area;
+    setResultSize(`${Math.round(result.w)} × ${Math.round(result.h)}`);
+    setAppliedCrop((current) => (crop === null ? null : current !== null && sameRect(current, crop) ? current : crop));
     return area;
   }, [api, base]);
+
+  // 자르기를 켜고 끄면 흰 바탕 범위가 바뀐다
+  useEffect(() => {
+    syncCanvas();
+  }, [cropMode, syncCanvas]);
 
   /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다 */
   const fitCanvas = useCallback((): void => {
@@ -203,7 +218,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const all = api.getSceneElementsIncludingDeleted();
         const baseElement = all.find((element) => element.id === BASE_ID) as (ExcalidrawElement & { fileId: string }) | undefined;
         if (baseElement === undefined) break;
-        const next: ExcalidrawElement[] = [baseImageElement(base, scene.crop, baseElement.fileId), ...sceneElements(scene)];
+        const next: ExcalidrawElement[] = [...frameElements(base, scene.crop, baseElement.fileId), ...sceneElements(scene)];
         const kept = new Set(next.map((element) => element.id));
         const removed = all.filter((element) => !kept.has(element.id) && element.id !== CANVAS_ID && !element.isDeleted).map((element) => newElementWith(element, { isDeleted: true }));
         api.updateScene({ elements: [...next, ...removed], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
@@ -219,9 +234,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const chooseTool = useCallback(
     (next: ToolId): void => {
       if (api === null) return;
-      if (cropping && next !== "crop") api.updateScene({ appState: { isCropping: false, croppingElementId: null }, captureUpdate: CaptureUpdateAction.NEVER });
+      // 자르는 중에 다른 도구를 고르면 자르기를 적용한다
+      if (cropModeRef.current !== null && next !== "crop") finishCrop(true);
       if (next === "crop") {
-        startCrop();
+        if (cropModeRef.current === null) startCrop();
         return;
       }
       api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
@@ -232,66 +248,53 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     [api, cropping, scale],
   );
 
-  /** 자르기: 원본 이미지를 잠시 풀어 엔진의 이미지 자르기로 범위를 정한다 */
+  /** 자르기를 켠다. 틀은 지금 결과 범위(자르기가 없으면 넓힌 캔버스 전체), 자를 수 있는 범위는 자르기 전 캔버스 */
   const startCrop = (): void => {
     if (api === null) return;
     const all = api.getSceneElementsIncludingDeleted();
-    const baseElement = all.find((element) => element.id === BASE_ID);
-    if (baseElement === undefined) return;
-    cropBefore.current = cropOf(base, baseElement);
+    const bounds = canvasArea(base, all);
+    const current = cropOf(all);
+    const rect = current === null ? bounds : intersect(current, bounds) ?? bounds;
     api.setActiveTool({ type: "selection" });
-    api.updateScene({
-      elements: all.map((element) => (element.id === BASE_ID ? newElementWith(element, { locked: false }) : element)),
-      appState: { selectedElementIds: { [BASE_ID]: true } },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    setCropping(true);
+    api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+    setCropMode({ rect, bounds });
     setTool("crop");
-    // 엔진은 고른 이미지를 두 번 누르면 자르기를 시작한다
-    const host = hostRef.current;
-    if (host !== null) doubleClickAt(api, host, baseElement.x + baseElement.width / 2, baseElement.y + baseElement.height / 2);
   };
 
-  /** 자르기를 마쳤다(엔진이 바깥 누르기·Enter 로 끝냈거나 패널에서 적용·취소) */
-  const endCrop = useCallback(() => {
-    if (api === null) return;
-    const all = api.getSceneElementsIncludingDeleted();
-    api.updateScene({
-      elements: all.map((element) => (element.id === BASE_ID ? newElementWith(element, { locked: true }) : element)),
-      appState: { selectedElementIds: {}, croppingElementId: null, isCropping: false },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    setCropping(false);
+  /** 자르기를 마친다. 적용하면 범위를 장면에 남긴다(되돌리기 기록에 남는다). 캔버스 전체면 자르기를 없앤다 */
+  const finishCrop = (apply: boolean): void => {
+    const mode = cropModeRef.current;
+    if (api === null || mode === null) return;
+    if (apply) {
+      const all = api.getSceneElementsIncludingDeleted();
+      const next = sameRect(mode.rect, mode.bounds) ? null : mode.rect;
+      const before = cropOf(all);
+      const unchanged = next === null ? before === null : before !== null && sameRect(before, next);
+      if (!unchanged) {
+        const existing = all.find((element) => element.id === CROP_ID);
+        const elements =
+          existing === undefined
+            ? next === null
+              ? all
+              : all.flatMap((element) => (element.id === BASE_ID ? [element, cropElement(next)] : [element]))
+            : all.map((element) =>
+                element.id === CROP_ID ? newElementWith(element, next === null ? { isDeleted: true } : { x: next.x, y: next.y, width: next.w, height: next.h, isDeleted: false }) : element,
+              );
+        api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      }
+    }
+    cropModeRef.current = null;
+    setCropMode(null);
     activateTool(api, "select", styleRef.current, scale);
     setTool("select");
-  }, [api, scale]);
-
-  /** 자르기를 적용한다. 엔진이 자르기를 끝내면 onChange 가 endCrop 을 부른다 */
-  const finishCrop = (): void => {
-    if (api === null) return;
-    api.updateScene({ appState: { isCropping: false, croppingElementId: null }, captureUpdate: CaptureUpdateAction.NEVER });
-    if (!wasCropping.current) endCrop();
   };
 
-  /** 원본 이미지 요소를 이 자르기 범위로 둔다(null 이면 전체) */
-  const setBaseCrop = (crop: SceneRect | null): void => {
-    if (api === null) return;
-    const area = crop ?? { x: 0, y: 0, w: base.w, h: base.h };
-    const all = api.getSceneElementsIncludingDeleted();
-    api.updateScene({
-      elements: all.map((element) =>
-        element.id === BASE_ID
-          ? newElementWith(element as ExcalidrawElement & { type: "image" }, {
-              x: area.x,
-              y: area.y,
-              width: area.w,
-              height: area.h,
-              crop: crop === null ? null : { x: crop.x, y: crop.y, width: crop.w, height: crop.h, naturalWidth: base.w, naturalHeight: base.h },
-            } as never)
-          : element,
-      ),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+  /** 휠은 엔진(확대·화면 이동)에 넘긴다. 자르기 틀이 캔버스를 덮고 있어서다 */
+  const forwardWheel = (event: ReactWheelEvent<HTMLDivElement>): void => {
+    const canvas = hostRef.current?.querySelector("canvas.interactive");
+    canvas?.dispatchEvent(
+      new WheelEvent("wheel", { deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, clientX: event.clientX, clientY: event.clientY, bubbles: true, cancelable: true }),
+    );
   };
 
   // 가리기 영역이 바뀌면 원본에 다시 구워 바탕을 바꾼다. 되돌리기 기록에는 남기지 않는다
@@ -382,11 +385,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         } else if (toolRef.current === "text") activateTool(api, "text", styleRef.current, scale);
       }
       wasEditingText.current = editing;
-      if (appState.isCropping) wasCropping.current = true;
-      else if (wasCropping.current) {
-        wasCropping.current = false;
-        endCrop();
-      }
+      const nextView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom.value };
+      setView((current) => (current.scrollX === nextView.scrollX && current.scrollY === nextView.scrollY && current.zoom === nextView.zoom ? current : nextView));
       // 엔진은 화살표 끝을 도형 가까이 가져가면 도형에 붙이고 연회색으로 표시한다. 캡처 표시에는 맞지 않아 늘 끈다
       if (appState.isBindingEnabled || appState.suggestedBindings.length > 0) {
         api.updateScene({ appState: { isBindingEnabled: false, suggestedBindings: [] }, captureUpdate: CaptureUpdateAction.NEVER });
@@ -395,7 +395,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       syncCanvas();
       scheduleBake();
     },
-    [api, scale, cropping, endCrop, scheduleBake, syncCanvas],
+    [api, scale, scheduleBake, syncCanvas],
   );
 
   // 엔진의 누르기·떼기를 받아 도구의 뜻을 입힌다(번호 찍기, 글상자, 형광펜·가리기 표시)
@@ -533,13 +533,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (event.key === "Escape") textEscape.current = true;
       return;
     }
-    if (cropping) {
-      // 자르는 중: Enter·Esc 는 적용(엔진과 같다). 나머지는 엔진이 받는다
-      if (event.key === "Enter" || event.key === "Escape") {
-        finishCrop();
-        event.preventDefault();
-        event.stopPropagation();
-      }
+    if (cropModeRef.current !== null) {
+      // 자르는 중: Enter 는 적용, Esc 는 취소. 다른 키는 받지 않는다(도구 글자로 다른 도구를 고르면 적용한다)
+      if (event.key === "Enter") finishCrop(true);
+      else if (event.key === "Escape") finishCrop(false);
+      else if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1 && toolByKey(event.key) !== undefined) chooseTool(toolByKey(event.key)?.id ?? "select");
+      else if (!(event.ctrlKey && (event.key === "=" || event.key === "-" || event.key === "0"))) return;
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -645,6 +646,23 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             />
           )}
           {textFrame !== null && <div className="image-text-frame" style={textFrame} aria-hidden />}
+          {appliedCrop !== null && cropMode === null && (
+            <div
+              className="image-result-mask"
+              aria-hidden
+              style={{ left: (appliedCrop.x + view.scrollX) * view.zoom, top: (appliedCrop.y + view.scrollY) * view.zoom, width: appliedCrop.w * view.zoom, height: appliedCrop.h * view.zoom }}
+            />
+          )}
+          {cropMode !== null && (
+            <CropOverlay
+              rect={cropMode.rect}
+              bounds={cropMode.bounds}
+              view={view}
+              onChange={(rect) => setCropMode((current) => (current === null ? null : { ...current, rect }))}
+              onApply={() => finishCrop(true)}
+              onWheel={forwardWheel}
+            />
+          )}
           <div className="image-zoom" role="group" aria-label="배율">
             <span className="image-zoom-size" title="저장될 그림 크기(픽셀)">
               {resultSize}
@@ -676,12 +694,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           crop={
             cropping
               ? {
-                  onApply: finishCrop,
-                  onCancel: () => {
-                    setBaseCrop(cropBefore.current);
-                    finishCrop();
-                  },
-                  onReset: () => setBaseCrop(null),
+                  onApply: () => finishCrop(true),
+                  onCancel: () => finishCrop(false),
+                  onReset: () => setCropMode((current) => (current === null ? null : { ...current, rect: current.bounds })),
                 }
               : null
           }

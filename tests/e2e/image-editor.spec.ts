@@ -235,25 +235,28 @@ test.describe("이미지 편집", () => {
       ]);
   });
 
-  test("자르기: 모서리를 끌고 바깥을 누르면 적용되고 합성 결과가 잘린다. 다시 열어 원래 크기로 되돌린다", async ({ page, vault }) => {
+  test("자르기: 액자 모서리를 끌고 바깥을 누르면 적용되고 합성 결과가 잘린다. 다시 열어 원래 크기로 되돌린다", async ({ page, vault }) => {
     await pastedNote(page, "자르기");
     await openImageEditor(page);
-    await page.keyboard.press("r");
     const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("r");
     await drag(page, box, [0.8, 0.2], [0.95, 0.5]);
     await page.keyboard.press("c");
-    await page.waitForTimeout(300);
-    await page.mouse.move(box.x + box.width, box.y + box.height);
+    const corner = page.locator('[data-crop-handle="se"]');
+    await expect(corner).toBeVisible();
+    const grip = await corner.boundingBox();
+    if (grip === null) throw new Error("손잡이가 없다");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 10 });
     await page.mouse.up();
     const stage = await page.locator(".image-stage").boundingBox();
     await page.mouse.click(stage!.x + 12, stage!.y + 12);
-    await page.waitForTimeout(200);
+    await expect(corner).toHaveCount(0);
     await leave(page);
 
     const [folder = ""] = await imageFolders(vault);
-    await expect.poll(async () => (await savedScene(vault, folder)).crop?.w ?? 400).toBeLessThan(260);
+    await expect.poll(async () => (await savedScene(vault, folder)).crop?.w ?? 400, { timeout: 6000 }).toBeLessThan(220);
     const pngWidth = async () => (await readFile(join(vault, "assets", folder, "composite.png"))).readUInt32BE(16);
     await expect.poll(pngWidth).toBe((await savedScene(vault, folder)).crop?.w);
     expect((await readFile(join(vault, "assets", folder, "original.png"))).readUInt32BE(16)).toBe(400);
@@ -263,9 +266,26 @@ test.describe("이미지 편집", () => {
     await page.getByRole("button", { name: "원래 크기로" }).click();
     await page.getByRole("button", { name: /적용/ }).click();
     await leave(page);
-    await expect.poll(async () => (await savedScene(vault, folder)).crop).toBeNull();
+    await expect.poll(async () => (await savedScene(vault, folder)).crop, { timeout: 6000 }).toBeNull();
     expect((await savedScene(vault, folder)).elements).toHaveLength(1);
     await expect.poll(pngWidth).toBe(400);
+  });
+
+  test("캔버스를 넓혔으면 자르기 틀이 넓힌 캔버스 전체로 잡히고, Esc 는 자르기를 취소한다", async ({ page, vault }) => {
+    await pastedNote(page, "넓혀 자르기");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("r");
+    await drag(page, box, [0.7, 0.3], [1.3, 0.7]);
+    await page.keyboard.press("c");
+    const frame = await page.locator('[data-crop-handle="move"]').boundingBox();
+    expect(frame?.width ?? 0).toBeGreaterThan(box.width * 1.25);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-crop-handle="move"]')).toHaveCount(0);
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(1);
+    expect((await savedScene(vault, folder)).crop).toBeNull();
   });
 
   test("노트 안에서 복사해 둘이 된 이미지를 편집하면 그 블록만 사본으로 떨어져 나간다", async ({ page, vault }) => {
