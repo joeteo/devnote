@@ -10,7 +10,7 @@ interface ColorPickerProps {
   readonly recent: readonly string[];
   /** 없음(투명)을 고를 수 있는가 */
   readonly allowNone?: boolean;
-  /** 팔레트 대신 쓸 색 목록 */
+  /** 팔레트 대신 쓸 색 목록. 주면 그 안에서만 고른다(최근 색·다른 색 없음) */
   readonly colors?: readonly { readonly name: string; readonly hex: string }[];
 }
 
@@ -29,7 +29,8 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
     <div className="image-color" role="radiogroup" aria-label={label}>
       <div className="image-palette">{(colors ?? PALETTE_ROWS.flat()).map((color) => swatch(color.hex, color.name))}</div>
       {/* 최근 색은 팔레트와 같은 8칸 격자에 한 줄 */}
-      {extras.length > 0 && <div className="image-palette image-palette-recent">{extras.map((hex) => swatch(hex, hex))}</div>}
+      {colors === undefined && extras.length > 0 && <div className="image-palette image-palette-recent">{extras.map((hex) => swatch(hex, hex))}</div>}
+      {colors === undefined && (
       <div className="image-palette-actions">
         {allowNone && (
           <button type="button" role="radio" aria-checked={current === null} aria-label={`${label} 없음`} className="image-color-none" onClick={() => onPick(null)}>
@@ -41,6 +42,7 @@ export function ColorPicker({ label, value, onPick, recent, allowNone = false, c
           다른 색
         </button>
       </div>
+      )}
       {custom && <ColorSpectrum label={label} value={value} onPick={onPick} />}
     </div>
   );

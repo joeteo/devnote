@@ -104,8 +104,6 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const bakeSerial = useRef(0);
   const bakeTimer = useRef<number | undefined>(undefined);
   const cropBefore = useRef<SceneRect | null>(null);
-  /** 깔아 둔 넓힌 바탕의 범위. 넓히지 않았으면 "" */
-  const canvasKey = useRef("");
   /** 저장될 그림 크기(자르기·넓히기 반영). 오른쪽 아래 배율 옆에 보인다 */
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   const wasCropping = useRef(false);
@@ -161,11 +159,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (baseElement === undefined) return null;
     const shown = { x: baseElement.x, y: baseElement.y, w: baseElement.width, h: baseElement.height };
     const area = canvasArea(base, shown, all);
-    const key = sameRect(area, shown) ? "" : `${area.x},${area.y},${area.w},${area.h}`;
-    if (key !== canvasKey.current) {
-      canvasKey.current = key;
+    const expanded = !sameRect(area, shown);
+    // 되돌리기·장면 바꾸기가 바탕을 지울 수 있으니, 기억한 범위가 아니라 장면에 실제로 있는 바탕과 비교한다
+    const present = all.find((element) => element.id === CANVAS_ID && !element.isDeleted);
+    const presentRect = present === undefined ? null : { x: present.x, y: present.y, w: present.width, h: present.height };
+    const settled = expanded ? presentRect !== null && sameRect(presentRect, area) : present === undefined;
+    if (!settled) {
       const rest = all.filter((element) => element.id !== CANVAS_ID);
-      api.updateScene({ elements: key === "" ? rest : [canvasElement(area), ...rest], captureUpdate: CaptureUpdateAction.NEVER });
+      api.updateScene({ elements: expanded ? [canvasElement(area), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
     }
     setResultSize(`${Math.round(area.w)} × ${Math.round(area.h)}`);
     return area;
@@ -362,6 +363,21 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       toolAtDown.current = toolRef.current;
     };
     host?.addEventListener("pointerdown", snapshot, true);
+    // 화살표·선을 두 번 누르면 점 편집(엔진은 글자 넣기를 연다). 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다
+    const pointEdit = (event: MouseEvent): void => {
+      if (host === null || toolRef.current !== "select") return;
+      const appState = api.getAppState();
+      if (appState.editingLinearElement !== null) {
+        event.stopPropagation();
+        return;
+      }
+      const picked = selectedElements(api);
+      const target = picked[0];
+      if (picked.length !== 1 || target === undefined || (target.type !== "arrow" && target.type !== "line") || roleOf(target) === "highlight") return;
+      event.stopPropagation();
+      sendKey(host, { key: "Enter", code: "Enter", ctrlKey: true });
+    };
+    host?.addEventListener("dblclick", pointEdit, true);
     const stopDown = api.onPointerDown((_tool, state) => {
       pointerOrigin.current = { x: state.origin.x, y: state.origin.y };
     });
@@ -391,6 +407,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     });
     return () => {
       host?.removeEventListener("pointerdown", snapshot, true);
+      host?.removeEventListener("dblclick", pointEdit, true);
       stopDown();
       stopUp();
     };
@@ -451,6 +468,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
+    // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
+    if (api.getAppState().editingLinearElement !== null && (event.key === "Escape" || event.key === "Enter")) return;
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
       void leave();
     } else if (event.key === "Escape") {
