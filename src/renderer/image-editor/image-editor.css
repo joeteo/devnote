@@ -281,6 +281,8 @@
 /* 도구 설정 */
 .image-tool-panel {
   flex: 0 0 260px;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   padding: 16px;
   border-left: 1px solid var(--image-line);
@@ -380,7 +382,42 @@
   accent-color: #e4e4e7;
 }
 
+/* 패널 맨 아래에 붙는 접힌 단축키 목록 */
+.image-panel-keys {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--image-line);
+}
+
+.image-panel-keys-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--image-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.image-panel-keys-toggle:hover {
+  color: var(--image-text);
+}
+
+.image-panel-keys-toggle .chevron {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+
+.image-panel-keys-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
 .image-panel-keys dl {
+  margin-top: 8px !important;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 6px 10px;

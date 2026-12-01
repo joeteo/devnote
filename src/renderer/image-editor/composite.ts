@@ -5,6 +5,9 @@ import { visibleArea, type Scene } from "@shared/scene/index.js";
 import { bakeEffects, effectRegions, isEffect } from "./effects.js";
 import { CANVAS_BACKGROUND, canvasArea, sameRect, sceneElements } from "./excalidraw-scene.js";
 
+/** 표시를 그린 캔버스 둘레 여백. 선 굵기·화살촉이 범위 밖으로 나가는 만큼 */
+const OVERLAY_PADDING = 64;
+
 /** 원본을 캔버스에 그릴 수 있게 읽는다. */
 export async function loadOriginal(imageId: string): Promise<ImageBitmap> {
   const response = await fetch(assetUrl(imageId, "original.png"));
@@ -35,10 +38,11 @@ export async function renderComposite(image: ImageBitmap, scene: Scene): Promise
       elements: marks as readonly ExcalidrawElement[],
       appState: { exportBackground: false, viewBackgroundColor: "transparent", exportScale: 1 },
       files: null,
-      exportPadding: 0,
+      // 수평·수직 직선은 범위의 폭이나 높이가 0 이다. 여백을 둬 선 굵기까지 담는다
+      exportPadding: OVERLAY_PADDING,
     });
     const [minX, minY] = getCommonBounds(marks as readonly ExcalidrawElement[]);
-    context.drawImage(overlay, Math.round(minX - area.x), Math.round(minY - area.y));
+    context.drawImage(overlay, Math.round(minX - OVERLAY_PADDING - area.x), Math.round(minY - OVERLAY_PADDING - area.y));
   }
   const blob = await canvas.convertToBlob({ type: "image/png" });
   return { png: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };

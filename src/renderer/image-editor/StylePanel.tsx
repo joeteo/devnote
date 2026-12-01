@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { ChevronDown, Keyboard } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { ColorField } from "./ColorField.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
@@ -62,6 +63,7 @@ const KIND_NAME: Readonly<Record<PanelKind, string>> = {
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
 export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }: StylePanelProps) {
   const info = toolInfo(tool);
+  const [showKeys, setShowKeys] = useState(false);
   const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? `${KIND_NAME[kind]} 외 ${selectedCount - 1}개` : KIND_NAME[kind]) : info.name;
   const recent = style.recentColors;
   const widthPreview = (
@@ -70,8 +72,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
     </svg>
   );
   const lineStyle = (
-    <Section label="선 모양">
-      <Segmented<LineStyle> label="선 모양" value={style.lineStyle} options={[["solid", "실선"], ["dashed", "점선"]]} onPick={(lineStyle) => onChange({ lineStyle })} />
+    <Section label="선 종류">
+      <Segmented<LineStyle> label="선 종류" value={style.lineStyle} options={[["solid", "실선"], ["dashed", "점선"]]} onPick={(lineStyle) => onChange({ lineStyle })} />
     </Section>
   );
 
@@ -115,11 +117,13 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
           )}
           <Level label="굵기" value={style.width} onPick={(width) => onChange({ width })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
+          {(kind === "arrow" || kind === "line") && (
+            <Section label="모양">
+              <Segmented<ArrowShape> label="모양" value={style.arrowShape} options={[["straight", "직선"], ["curved", "곡선"]]} onPick={(arrowShape) => onChange({ arrowShape })} />
+            </Section>
+          )}
           {kind === "arrow" && (
             <>
-              <Section label="모양">
-                <Segmented<ArrowShape> label="화살표 모양" value={style.arrowShape} options={[["straight", "직선"], ["curved", "곡선"]]} onPick={(arrowShape) => onChange({ arrowShape })} />
-              </Section>
               <Section label="촉">
                 <Segmented<ArrowEnds> label="화살표 촉" value={style.arrowEnds} options={[["end", "끝"], ["both", "양쪽"], ["none", "없음"]]} onPick={(arrowEnds) => onChange({ arrowEnds })} />
               </Section>
@@ -167,11 +171,19 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
 
       {selectedCount === 0 && <p className="image-panel-hint">{info.hint}</p>}
 
+      {/* 단축키는 접어 둔다. 도구 단축키는 도구 막대의 글자와 설명에 있다 */}
       <section className="image-panel-keys">
-        <span className="image-panel-label">키보드</span>
+        <button type="button" className="image-panel-keys-toggle" aria-expanded={showKeys} onClick={() => setShowKeys((shown) => !shown)}>
+          <Keyboard size={13} aria-hidden />
+          단축키
+          <ChevronDown size={13} aria-hidden className="chevron" />
+        </button>
+        {showKeys && (
         <dl>
           <dt>Esc</dt>
-          <dd>선택 도구로 · 고르기 풀기 · 완료</dd>
+          <dd>선택 도구로 · 고르기 풀기</dd>
+          <dt>Ctrl Enter</dt>
+          <dd>완료(노트로)</dd>
           <dt>Del</dt>
           <dd>고른 개체 지우기</dd>
           <dt>Ctrl Z</dt>
@@ -183,6 +195,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, crop }:
           <dt>Ctrl 휠</dt>
           <dd>확대 · 축소</dd>
         </dl>
+        )}
       </section>
     </aside>
   );

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, renderComposite } from "./composite.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
+import { pastScenes, rememberEdit } from "./edit-history.js";
 import {
   activateTool,
   addCounter,
@@ -48,6 +49,8 @@ export interface ImageEditorProps {
 interface Loaded {
   readonly image: ImageBitmap;
   readonly initialData: ExcalidrawInitialDataState;
+  /** 처음 장면 위에 되돌리기 기록으로 차례로 쌓을 장면(앱을 켜 둔 동안의 지난 편집). 마지막이 지금 장면이다 */
+  readonly replay: readonly Scene[];
 }
 
 /** 도구가 다룰 종류(고른 개체가 없을 때 패널이 보일 것) */
@@ -75,7 +78,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const scale = imageScale(base);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [api, setApi] = useState<Api | null>(null);
-  const [tool, setTool] = useState<ToolId>("rect");
+  const [tool, setTool] = useState<ToolId>("select");
   const [style, setStyle] = useState<EditorStyle>(loadStyle);
   const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
   const [zoom, setZoom] = useState(1);
@@ -91,7 +94,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const initialJson = useRef<string | null>(null);
   /** 누르기 직전에 있던 요소. 떼었을 때 새로 생긴 것을 가린다 */
   const knownIds = useRef(new Set<string>());
-  const toolAtDown = useRef<ToolId>("rect");
+  const toolAtDown = useRef<ToolId>("select");
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
   const selectionKey = useRef("");
   const wasEditingText = useRef(false);
@@ -113,7 +116,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     void (async () => {
       try {
         const image = await loadOriginal(imageId);
-        const elements = sceneElements(initial);
+        // 지난 편집이 있으면 가장 오래된 장면으로 열고, 나머지를 되돌리기 기록으로 쌓는다
+        const history = pastScenes(imageId, initial);
+        const first = history[0] ?? initial;
+        const elements = sceneElements(first);
         const regions = effectRegions(elements as never);
         bakedKey.current = effectsKey(regions);
         const dataURL = await canvasDataUrl(bakeEffects(image, regions));
@@ -126,10 +132,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         setLoaded({
           image,
           initialData: {
-            elements: [baseImageElement(base, initial.crop, fileId), ...elements],
+            elements: [baseImageElement(base, first.crop, fileId), ...elements],
             files,
-            appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("rect", styleRef.current, scale) } as AppState,
+            appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("select", styleRef.current, scale) } as AppState,
           },
+          replay: history.length === 0 ? [] : [...history.slice(1), initial],
         });
       } catch (cause) {
         onError("이미지를 열지 못했습니다", cause);
@@ -170,17 +177,26 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h });
   }, [api, syncCanvas]);
 
-  // 엔진이 준비되면 화면에 맞추고 지금 도구를 켠다
+  // 엔진이 준비되면 지난 편집을 되돌리기 기록으로 쌓고, 화면에 맞추고, 지금 도구를 켠다
   useEffect(() => {
-    if (api === null) return;
+    if (api === null || loaded === null) return;
     const frame = requestAnimationFrame(() => {
+      for (const scene of loaded.replay) {
+        const all = api.getSceneElementsIncludingDeleted();
+        const baseElement = all.find((element) => element.id === BASE_ID) as (ExcalidrawElement & { fileId: string }) | undefined;
+        if (baseElement === undefined) break;
+        const next: ExcalidrawElement[] = [baseImageElement(base, scene.crop, baseElement.fileId), ...sceneElements(scene)];
+        const kept = new Set(next.map((element) => element.id));
+        const removed = all.filter((element) => !kept.has(element.id) && element.id !== CANVAS_ID && !element.isDeleted).map((element) => newElementWith(element, { isDeleted: true }));
+        api.updateScene({ elements: [...next, ...removed], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      }
       fitCanvas();
       activateTool(api, toolRef.current, styleRef.current, scale);
       initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted()));
       rootRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [api, base, scale, fitCanvas]);
+  }, [api, loaded, base, scale, fitCanvas]);
 
   const chooseTool = useCallback(
     (next: ToolId): void => {
@@ -388,12 +404,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     setSaving(true);
     try {
       await onSave(scene, await renderComposite(loaded.image, scene));
+      rememberEdit(imageId, initial, scene);
       onClose();
     } catch (cause) {
       onError("편집한 이미지를 저장하지 못했습니다", cause);
       setSaving(false);
     }
-  }, [saving, api, loaded, base, onSave, onClose, onError]);
+  }, [saving, api, loaded, base, imageId, initial, onSave, onClose, onError]);
 
   // 키: 도구 글자는 앱 도구로, Esc 는 한 단계씩 물러난다(설계서 5.2). 엔진의 다른 한 글자 단축키는 막는다
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
@@ -413,10 +430,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
-    if (event.key === "Escape") {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
+      void leave();
+    } else if (event.key === "Escape") {
+      // 물러나기만 한다. 편집기는 [완료]·Ctrl+Enter 로 닫는다(실수로 두 번 눌러 나가지 않게)
       if (toolRef.current !== "select") chooseTool("select");
       else if (picked.length > 0) api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
-      else void leave();
     } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
       setCounterNumber(api, picked[0], Number(event.key));
@@ -465,7 +484,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
           <Check size={14} aria-hidden />
           완료
-          <kbd>Esc</kbd>
+          <kbd>Ctrl+Enter</kbd>
         </button>
       </div>
       <div className="image-editor-body">

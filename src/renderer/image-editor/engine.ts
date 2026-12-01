@@ -52,6 +52,8 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
       return { ...common, currentItemBackgroundColor: fillOf(style) };
     case "highlight":
       return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: HIGHLIGHT_OPACITY, currentItemStrokeStyle: "solid" };
+    case "line":
+      return { ...common, currentItemRoundness: style.arrowShape === "curved" ? "round" : "sharp" };
     case "pen":
       return { ...common, currentItemStrokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR, currentItemStrokeStyle: "solid" };
     case "text":
@@ -228,6 +230,7 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
   let textBox: Element | undefined;
   for (const element of created) {
     if (tool === "highlight" && element.type === "freedraw") changed.push(newElementWith(element, { simulatePressure: false, customData: { devnote: "highlight" } } as never));
+    else if ((tool === "arrow" || tool === "line") && (element.type === "arrow" || element.type === "line") && style.arrowShape === "curved") changed.push(shapeLine(element, true));
     else if ((tool === "mosaic" || tool === "blur") && element.type === "rectangle") changed.push(asEffect(element, tool, style, scale));
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
@@ -236,6 +239,36 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
   }
   if (changed.length > 0) replaceElements(api, changed, false);
   return textBox;
+}
+
+/** 곡선으로 그린 두 점짜리 선을 길이의 이만큼 휘게 한다. 가운데 점을 끌어 고친다 */
+const CURVE_BOW = 0.2;
+
+type LinearPoint = readonly [number, number];
+
+/** 선·화살표의 모양. 곡선이면 두 점짜리 선에 휜 가운데 점을 넣고, 직선이면 그 가운데 점을 뺀다(여러 번 꺾은 선은 점을 그대로 둔다) */
+export function shapeLine(element: Element, curved: boolean): Element {
+  const points = (element as Element & { points: readonly LinearPoint[] }).points;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined) return element;
+  if (!curved) {
+    const flattened = points.length === 3 ? { points: [first, last] } : {};
+    return refreshLinear(newElementWith(element, { roundness: null, ...flattened } as never));
+  }
+  const dx = last[0] - first[0];
+  const dy = last[1] - first[1];
+  const length = Math.hypot(dx, dy);
+  if (points.length !== 2 || length < 1) return newElementWith(element, { roundness: { type: 2 } } as never);
+  // 진행 방향의 왼쪽(오른쪽으로 그으면 위)으로 휜다
+  const middle: LinearPoint = [(first[0] + last[0]) / 2 + (dy / length) * length * CURVE_BOW, (first[1] + last[1]) / 2 - (dx / length) * length * CURVE_BOW];
+  return refreshLinear(newElementWith(element, { roundness: { type: 2 }, points: [first, middle, last] } as never));
+}
+
+/** 점을 바꾼 선의 폭·높이를 다시 잰다 */
+function refreshLinear(element: Element): Element {
+  const [restored] = restoreElements([element], null);
+  return (restored ?? element) as Element;
 }
 
 export function textBoxAt(elements: readonly Element[], x: number, y: number): Element | undefined {
@@ -304,7 +337,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
       };
     case "line":
-      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed" };
+      return { color: element.strokeColor, width: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle === "solid" ? "solid" : "dashed", arrowShape: element.roundness === null ? "straight" : "curved" };
     case "pen":
       return { color: element.strokeColor, width: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
     case "arrow": {
@@ -355,22 +388,25 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           backgroundColor: fillOf(style),
         } as never));
         break;
-      case "line":
-        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale), strokeStyle: style.lineStyle } as never));
+      case "line": {
+        const line = newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale), strokeStyle: style.lineStyle } as never);
+        changed.push("arrowShape" in patch ? shapeLine(line, style.arrowShape === "curved") : line);
         break;
+      }
       case "pen":
         changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.width, scale) / PEN_WIDTH_FACTOR } as never));
         break;
-      case "arrow":
-        changed.push(newElementWith(element, {
+      case "arrow": {
+        const arrow = newElementWith(element, {
           strokeColor: style.color,
           strokeWidth: levelValue("width", style.width, scale),
           strokeStyle: style.lineStyle,
-          roundness: style.arrowShape === "curved" ? { type: 2 } : null,
           startArrowhead: style.arrowEnds === "both" ? "arrow" : null,
           endArrowhead: style.arrowEnds === "none" ? null : "arrow",
-        } as never));
+        } as never);
+        changed.push("arrowShape" in patch ? shapeLine(arrow, style.arrowShape === "curved") : arrow);
         break;
+      }
       case "highlight":
         changed.push(newElementWith(element, { strokeColor: style.highlightColor, strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR } as never));
         break;

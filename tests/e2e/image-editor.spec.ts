@@ -54,10 +54,10 @@ async function pastedNote(page: Page, title: string): Promise<void> {
 /** 편집기를 나간다(Esc 는 한 단계씩 물러난다) */
 async function leave(page: Page): Promise<void> {
   const editor = page.getByRole("dialog", { name: "이미지 편집" });
-  for (let step = 0; step < 4 && (await editor.count()) > 0; step += 1) {
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(150);
-  }
+  // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(Esc 는 편집기를 닫지 않는다)
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  await page.keyboard.press("Control+Enter");
   await expect(editor).toHaveCount(0);
 }
 
@@ -79,6 +79,7 @@ test.describe("이미지 편집", () => {
     const [folder] = await imageFolders(vault);
     if (folder === undefined) throw new Error("이미지 폴더가 없다");
     await openImageEditor(page);
+    await page.keyboard.press("r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.6, 0.4], [1.3, 0.8]);
     await leave(page);
@@ -92,10 +93,56 @@ test.describe("이미지 편집", () => {
     await expect.poll(() => readText(noteFile(vault, "넓히기.html")), { timeout: 6000 }).toContain(`width="${width}" height="200"`);
   });
 
+  test("처음 열면 선택 도구다. 다시 열어도 앱을 켜 둔 동안은 지난 편집을 되돌릴 수 있다", async ({ page, vault }) => {
+    await pastedNote(page, "이어 되돌리기");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    await expect(editor.getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
+    const box = await imageBox(page, [400, 200]);
+    await page.keyboard.press("r");
+    await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
+    await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(1);
+
+    await openImageEditor(page);
+    await editor.getByRole("button", { name: "되돌리기" }).click();
+    await page.waitForTimeout(200);
+    await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(0);
+  });
+
+  test("곡선으로 고르고 화살표를 끌면 휜 화살표가 되고, 직선으로 바꾸면 곧게 펴진다", async ({ page, vault }) => {
+    await pastedNote(page, "곡선");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    await page.keyboard.press("a");
+    await editor.getByRole("radio", { name: "곡선" }).click();
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.5], [0.8, 0.5]);
+    await leave(page);
+    const arrow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow") as unknown as { points: number[][]; roundness: unknown } | undefined;
+    await expect.poll(async () => (await arrow())?.points.length, { timeout: 6000 }).toBe(3);
+    const curved = await arrow();
+    expect(curved?.roundness).not.toBeNull();
+    // 오른쪽으로 그으면 위로 휜다
+    expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-10);
+
+    await openImageEditor(page);
+    await page.keyboard.press("v");
+    await click(page, box, [0.5, 0.5 - (0.2 * 0.6 * 400) / 200]);
+    await editor.getByRole("radio", { name: "직선" }).click();
+    await leave(page);
+    await expect.poll(async () => (await arrow())?.points.length, { timeout: 6000 }).toBe(2);
+    expect((await arrow())?.roundness).toBeNull();
+  });
+
   test("더블클릭으로 열어 사각형을 그리고 나가면 scene.json(버전 2)과 합성 결과가 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "편집");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    await page.keyboard.press("r");
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
@@ -131,6 +178,7 @@ test.describe("이미지 편집", () => {
   test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
     await pastedNote(page, "고르기");
     await openImageEditor(page);
+    await page.keyboard.press("r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
     await page.keyboard.press("a");
@@ -199,6 +247,7 @@ test.describe("이미지 편집", () => {
   test("자르기: 모서리를 끌고 바깥을 누르면 적용되고 합성 결과가 잘린다. 다시 열어 원래 크기로 되돌린다", async ({ page, vault }) => {
     await pastedNote(page, "자르기");
     await openImageEditor(page);
+    await page.keyboard.press("r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.8, 0.2], [0.95, 0.5]);
     await page.keyboard.press("c");
