@@ -36,6 +36,7 @@ describe("허용 요소", () => {
     "<table><thead><tr><th>머리</th></tr></thead><tbody><tr><td>값</td></tr></tbody></table>",
     '<table><tbody><tr><td colspan="2" rowspan="3" data-align="center" data-valign="bottom" data-bg="yellow" data-width="60,40">칸</td></tr></tbody></table>',
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png"></figure>',
+    '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre><figcaption>흐름</figcaption></figure>',
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png" width="800" height="600" alt="설명"><figcaption>캡션</figcaption></figure>',
     '<div data-callout="info"><p>안내</p></div>',
     '<div data-callout="tip"><p>팁</p></div>',
@@ -133,6 +134,12 @@ describe("속성 값 검증", () => {
     expectRejected('<table><tbody><tr><td data-width="101">x</td></tr></tbody></table>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td data-valign="top">x</td></tr></tbody></table>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td data-colwidth="120">x</td></tr></tbody></table>', "disallowedAttribute");
+  });
+
+  it("다이어그램은 엔진 이름과 pre 하나(+캡션)만 받는다", () => {
+    expectRejected('<figure data-diagram="plantuml"><pre><code data-lang="x">a</code></pre></figure>', "invalidAttributeValue");
+    expectRejected('<figure data-diagram="mermaid"><figcaption>캡션만</figcaption></figure>', "invalidStructure");
+    expectRejected('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">a</code></pre><img src="../a.png"></figure>', "invalidStructure");
   });
 
   it("형식에 맞지 않는 이미지 ID 를 거부한다", () => {

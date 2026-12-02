@@ -1,0 +1,332 @@
+/* 다이어그램 편집 화면. 앱 상단 바는 가리지 않는다. 틀은 앱 테마를 따르고 캔버스는 늘 흰 종이다 */
+.diagram-editor {
+  position: fixed;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.diagram-editor kbd {
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.diagram-editor-bar {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diagram-editor-history {
+  display: flex;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+
+.diagram-editor-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.diagram-editor-icon:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.diagram-editor-icon:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.diagram-editor-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diagram-editor-title > span:first-child {
+  font-weight: 600;
+}
+
+.diagram-editor-caption {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.diagram-editor-toggle,
+.diagram-editor-done {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagram-editor-toggle:hover,
+.diagram-editor-done:hover {
+  background: var(--hover);
+}
+
+.diagram-editor-toggle.active {
+  border-color: var(--callout-info-border);
+  background: var(--callout-info-bg);
+  color: var(--callout-info);
+}
+
+.diagram-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* 도구 막대 */
+.diagram-tool-rail {
+  flex: 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diagram-tool-rail button {
+  width: 38px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.diagram-tool-rail button:hover {
+  background: var(--hover);
+}
+
+.diagram-tool-rail button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.diagram-tool-divider {
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--border);
+}
+
+/* 캔버스: 흰 종이. Visimer 의 메뉴·확대 단추를 앱의 밝은 모양으로 */
+.diagram-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  background: #ffffff;
+}
+
+.diagram-canvas {
+  --mw-chrome-bg: #ffffff;
+  --mw-chrome-border: #d4d4d8;
+  --mw-chrome-hover: #f0f0f2;
+  --mw-chrome-fg: #18181b;
+  --mw-chrome-dim: #52525b;
+  --mw-accent: #2563eb;
+
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #18181b;
+}
+
+.diagram-canvas .mw-popover,
+.diagram-canvas .mw-popover-panel {
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  font-family: var(--font-body);
+}
+
+.diagram-canvas .mw-popover-panel-title,
+.diagram-canvas .mw-popover-section-title {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* 색은 앱의 강조 색(아래 막대)으로만 칠한다. 선 흐름 움직임·곡선 고르기도 내놓지 않는다 */
+.diagram-canvas .mw-popover-btn[title="Colors"],
+.diagram-canvas .mw-popover-btn[title="Edge color"],
+.diagram-canvas .mw-popover-btn[title="Animate edge"],
+.diagram-canvas .mw-popover-btn[title^="Edge curve"] {
+  display: none;
+}
+
+.diagram-canvas .mw-zoom-btn {
+  border-radius: 4px;
+}
+
+/* 고른 도형의 강조 색 */
+.diagram-accent-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  transform: translateX(-50%);
+  color: #52525b;
+  font-size: 12px;
+}
+
+.diagram-accent-bar > span {
+  margin-right: 2px;
+}
+
+.diagram-accent {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.diagram-accent.active {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.diagram-accent.none {
+  display: grid;
+  place-items: center;
+  border-color: #d4d4d8;
+  background: #ffffff;
+  color: #71717a;
+}
+
+/* 코드 칸 */
+.diagram-code {
+  flex: 0 0 min(420px, 38%);
+  padding: 14px 16px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  outline: none;
+  resize: none;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+/* 종류 고르기 */
+.diagram-kind-picker {
+  width: min(760px, calc(100vw - 48px));
+  padding: 20px 22px 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.diagram-kind-picker h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.diagram-kind-picker p {
+  margin: 0 0 14px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.diagram-kind-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.diagram-kind-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diagram-kind-card:hover,
+.diagram-kind-card:focus-visible {
+  border-color: var(--callout-info-border);
+  background: var(--callout-info-bg);
+  outline: none;
+}
+
+.diagram-kind-preview {
+  height: 110px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+
+.diagram-kind-preview svg {
+  max-width: 92%;
+  max-height: 98px;
+}
+
+.diagram-kind-name {
+  font-weight: 600;
+}
+
+.diagram-kind-description {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}

@@ -825,6 +825,27 @@
   pointer-events: none;
 }
 
+/* 다이어그램: 고르면 파란 테두리, 빈 캡션은 고르거나 커서가 들 때만 */
+.note-body figure[data-diagram] .diagram-frame {
+  cursor: default;
+}
+
+.note-body figure[data-diagram].ProseMirror-selectednode .diagram-frame {
+  box-shadow: 0 0 0 2px var(--link);
+}
+
+.note-body figure[data-diagram]:not(.has-caption):not(.ProseMirror-selectednode) figcaption {
+  display: none;
+}
+
+.note-body figure[data-diagram]:not(.has-caption) figcaption::before {
+  content: "캡션을 입력하세요";
+  position: absolute;
+  inset: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
 .code-block-picker {
   position: relative;
 }

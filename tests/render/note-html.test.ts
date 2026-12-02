@@ -12,11 +12,16 @@ beforeAll(async () => {
   highlighter = await codeHighlighter();
 });
 
+function diagramNote(): string {
+  return '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>그림</h1><figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre><figcaption>캡션</figcaption></figure></article>';
+}
+
 function services(overrides: Partial<RenderServices> = {}): RenderServices {
   return {
     idPrefix: "",
     highlight: (code, language) => (highlighter.getLoadedLanguages().includes(language) ? highlightedHtml(highlighter, code, language) : null),
     imageSource: (imageId) => `data:image/png;base64,${imageId}`,
+    diagramSvg: (source) => `<svg data-source="${source.length}"></svg>`,
     noteHref: () => null,
     noteExists: () => true,
     ...overrides,
@@ -83,5 +88,12 @@ describe("renderNote", () => {
   it("체크 목록은 편집기처럼 상자와 글을 나눈다", () => {
     const html = renderNote(referenceNoteHtml(IMAGE), services())!.bodyHtml;
     expect(html).toContain('<ul data-type="taskList"><li data-checked="true"><label><input type="checkbox" disabled checked></label><div>끝낸 일</div></li>');
+  });
+  it("다이어그램은 그린 SVG 를 흰 카드에 넣고, 그림이 없으면 코드블록으로 보인다", () => {
+    const drawn = renderNote(diagramNote(), services());
+    expect(drawn?.bodyHtml).toContain('<figure data-diagram="mermaid" class="has-caption"><div class="diagram-frame"><svg data-source="22"></svg></div><figcaption>캡션</figcaption></figure>');
+    const plain = renderNote(diagramNote(), services({ diagramSvg: () => null }));
+    expect(plain?.bodyHtml).toContain('class="code-block"');
+    expect(plain?.bodyHtml).toContain("flowchart TD");
   });
 });

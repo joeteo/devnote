@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table } from "lucide-react";
+import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 연다.
@@ -43,6 +43,14 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     keywords: ["table", "grid", "테이블", "도표"],
     icon: Table,
     insert: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  {
+    id: "diagram",
+    name: "다이어그램",
+    description: "흐름도·상태·시퀀스·패킷·블록을 그리고 그림 위에서 고칩니다",
+    keywords: ["diagram", "mermaid", "flowchart", "state", "sequence", "packet", "block", "흐름도", "순서도", "상태", "상태머신", "시퀀스", "패킷", "블록", "메모리 맵"],
+    icon: Workflow,
+    insert: (chain) => chain.pickDiagramKind().run(),
   },
   {
     id: "note-link",

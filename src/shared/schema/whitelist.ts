@@ -18,6 +18,9 @@ export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 /** 이미지 표시 폭(본문 폭 대비 %). 없으면 원래 크기(본문보다 크면 본문 폭) */
 export const FIGURE_WIDTH_MIN = 20;
 export const FIGURE_WIDTH_MAX = 100;
+/** 다이어그램을 그리는 엔진. 코드는 figure 안 pre>code 에 그 언어로 둔다. */
+export const DIAGRAM_ENGINES = ["mermaid"] as const;
+
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 
@@ -91,6 +94,13 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
     attributes: ["data-img", "data-width"],
     requiredAttributes: ["data-img"],
     children: { kind: "elements", allowed: ["img", "figcaption"] },
+    block: true,
+  },
+  /** 다이어그램. 코드(pre>code)가 정본이고 그림은 보일 때 그린다. */
+  "figure[data-diagram]": {
+    attributes: ["data-diagram"],
+    requiredAttributes: ["data-diagram"],
+    children: { kind: "elements", allowed: ["pre", "figcaption"] },
     block: true,
   },
   img: {
@@ -187,6 +197,7 @@ export const BLOCK_KEYS = [
   "pre",
   "table",
   "figure",
+  "figure[data-diagram]",
   "div[data-figgroup]",
   "div[data-callout]",
   "div[data-math]",
@@ -197,7 +208,7 @@ export const BLOCK_KEYS = [
 /** 인라인을 담는 문맥은 공백 텍스트도 의미를 가진다. */
 export function policyKeepsWhitespace(policy: ChildPolicy): boolean {
   const kind = policy.kind;
-  return "inline" === kind || "text" === kind || "mixed" === kind;
+  return kind === "inline" || kind === "text" || kind === "mixed";
 }
 
 const VOID_TAGS = new Set(["img", "br", "hr"]);
@@ -223,21 +234,24 @@ export function resolveElementKey(
   tagName: string,
   attributeNames: readonly string[],
 ): string | null {
-  if ("div" === tagName) {
+  if (tagName === "div") {
     if (attributeNames.includes("data-figgroup")) return "div[data-figgroup]";
     if (attributeNames.includes("data-callout")) return "div[data-callout]";
     if (attributeNames.includes("data-math")) return "div[data-math]";
     return null;
   }
-  if ("span" === tagName) {
+  if (tagName === "span") {
     if (attributeNames.includes("data-math")) return "span[data-math]";
     if (attributeNames.includes("style")) return "span[style]";
     return null;
   }
-  if ("section" === tagName) {
+  if (tagName === "section") {
     return attributeNames.includes("data-footnotes") ? "section[data-footnotes]" : null;
   }
-  if ("sup" === tagName) {
+  if (tagName === "figure") {
+    return attributeNames.includes("data-diagram") ? "figure[data-diagram]" : "figure";
+  }
+  if (tagName === "sup") {
     return attributeNames.includes("data-fn") ? "sup[data-fn]" : null;
   }
   return Object.hasOwn(ELEMENT_RULES, tagName) ? tagName : null;

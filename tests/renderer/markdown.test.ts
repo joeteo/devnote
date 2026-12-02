@@ -61,6 +61,10 @@ describe("마크다운 붙여넣기", () => {
     }
   });
 
+  it("```mermaid 코드블록은 다이어그램이 된다", () => {
+    expect(imported("```mermaid\nflowchart TD\n  A --> B\n```")).toBe('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre></figure>');
+  });
+
   it("코드 안의 $ 와 == 는 그대로 둔다", () => {
     const html = imported("`a == b` 와 `$x$`");
     expect(html).toContain("<code>a == b</code>");
@@ -82,6 +86,12 @@ describe("마크다운으로 복사", () => {
     expect(markdown).toContain("| 합침 |  |\n| --- | --- |\n| a | b |");
     // 겉모양(밑줄·글자색)은 말없이 버리고 구조가 바뀌는 것만 알린다
     expect(losses).toEqual(["병합한 셀"]);
+  });
+
+  it("다이어그램은 ```mermaid 코드블록, 캡션은 아래 문단", () => {
+    const result = exported('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  M-&gt;&gt;S: 요청</code></pre><figcaption>통신 순서</figcaption></figure>');
+    expect(result.markdown).toBe("```mermaid\nsequenceDiagram\n  M->>S: 요청\n```\n\n통신 순서");
+    expect(result.losses).toEqual([]);
   });
 
   it("콜아웃·수식·각주", () => {

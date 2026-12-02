@@ -28,6 +28,8 @@ export interface RenderServices {
   readonly highlight: (code: string, language: string) => string | null;
   /** 이미지 주소. 찾지 못하면 null */
   readonly imageSource: (imageId: string) => string | null;
+  /** 다이어그램 코드를 그린 SVG. 없으면 null(코드블록으로 보인다) */
+  readonly diagramSvg: (source: string) => string | null;
   /** 노트 링크의 갈 곳. 같은 파일에 든 노트면 "#…", 아니면 null(글자로만 남긴다) */
   readonly noteHref: (noteId: string) => string | null;
   /** 가리키는 노트가 Vault 에 있는가. 없으면 깨진 링크다 */
@@ -136,7 +138,7 @@ class NoteRenderer {
       case "table":
         return this.table(element);
       case "figure":
-        return this.figure(element);
+        return attributeValueOf(element, "data-diagram") === undefined ? this.figure(element) : this.diagram(element);
       case "div":
         return this.division(element);
       case "section":
@@ -228,6 +230,17 @@ class NoteRenderer {
       })
       .join("");
     return `<div class="table-block"><table><colgroup>${columns}</colgroup><tbody>${body}</tbody></table></div>`;
+  }
+
+  /** 다이어그램: 그린 SVG 를 편집기와 같은 흰 카드에. 그림이 없으면 코드블록으로 */
+  private diagram(figure: ParsedElement): string {
+    const children = childNodesOf(figure).filter(isElement);
+    const pre = children.find((child) => child.tagName === "pre");
+    const caption = children.find((child) => child.tagName === "figcaption");
+    const svg = this.services.diagramSvg(pre === undefined ? "" : textOf(pre));
+    if (svg === null) return pre === undefined ? "" : this.codeBlock(pre);
+    const captionHtml = caption === undefined ? "" : this.inline(caption);
+    return `<figure data-diagram="mermaid"${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   private figure(figure: ParsedElement): string {

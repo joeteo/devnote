@@ -27,7 +27,7 @@ function noteEntry(id: string, depth: number, trail: readonly string[] = []): Ex
 describe("buildExportDocument", () => {
   it("노트 하나: 외부 파일 없이 글꼴·이미지·수식을 품고, 목차를 고르면 그 노트의 제목들이 목차가 된다", async () => {
     const built = await buildExportDocument(
-      { title: "내보내기 기준 노트", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], includeToc: true, forPrint: false },
+      { title: "내보내기 기준 노트", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], includeToc: true, forPrint: false, diagrams: {} },
       sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE) }),
     );
     const html = built.html;
@@ -46,7 +46,7 @@ describe("buildExportDocument", () => {
 
   it("목차를 고르지 않으면 본문만 담는다", async () => {
     const built = await buildExportDocument(
-      { title: "내보내기 기준 노트", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], includeToc: false, forPrint: false },
+      { title: "내보내기 기준 노트", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], includeToc: false, forPrint: false, diagrams: {} },
       sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE) }),
     );
     expect(built.html).not.toContain('<nav class="export-toc"');
@@ -60,6 +60,7 @@ describe("buildExportDocument", () => {
         entries: [{ kind: "folder", title: "폴더", depth: 0 }, noteEntry(REFERENCE_NOTE_ID, 1, ["폴더"]), noteEntry(REFERENCE_LINKED_ID, 1, ["폴더"])],
         includeToc: true,
         forPrint: true,
+        diagrams: {},
       },
       sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE), [REFERENCE_LINKED_ID]: linked }),
     );

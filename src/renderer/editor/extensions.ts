@@ -21,6 +21,7 @@ import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { Figure, type ImportImage } from "./figure.js";
 import { FigureGroup } from "./figure-group.js";
+import { Diagram } from "./diagram.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
@@ -150,6 +151,10 @@ export interface EditorExtensionOptions {
   readonly importImage?: ImportImage;
   /** 이미지를 더블클릭하면 편집을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editImage?: (pos: number) => void;
+  /** 다이어그램 편집 화면을 연다. 화면이 있는 편집기만 넘긴다. */
+  readonly editDiagram?: (pos: number) => void;
+  /** 다이어그램 종류 고르기 창을 연다. 화면이 있는 편집기만 넘긴다. */
+  readonly pickDiagramKind?: () => void;
   /** Ctrl+Shift+C 결과를 받는다. 화면이 있는 편집기만 넘긴다. */
   readonly copyMarkdown?: (result: MarkdownResult) => void;
 }
@@ -347,6 +352,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     StoredLink,
     Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),
     FigureGroup,
+    Diagram.configure({ onEdit: options.editDiagram ?? null, onPickKind: options.pickDiagramKind ?? null }),
     Footnote.configure({ onEdit: options.editFootnote ?? null }),
     MathInline.configure({ onEdit: options.editMath ?? null }),
     MathBlock.configure({ onEdit: options.editMath ?? null }),

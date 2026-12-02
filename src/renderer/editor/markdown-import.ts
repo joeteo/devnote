@@ -3,7 +3,7 @@ import { resolveCodeLanguage } from "@shared/render/code-languages.js";
 
 /**
  * 마크다운 → 편집기 HTML. AI 출력·README·블로그 스크랩을 붙여 넣을 때 쓴다.
- * GFM(표·취소선·체크박스) 위에 각주 [^1], 수식 $…$ · $$…$$, 콜아웃 > [!NOTE], 형광 ==…== 을 읽는다.
+ * GFM(표·취소선·체크박스) 위에 각주 [^1], 수식 $…$ · $$…$$, 콜아웃 > [!NOTE], 형광 ==…==, ```mermaid 다이어그램을 읽는다.
  * 마크다운 안의 HTML 은 글자로 둔다.
  */
 
@@ -123,12 +123,29 @@ function shiftHeadings(root: DocumentFragment): void {
 }
 
 function markCodeLanguages(root: DocumentFragment): void {
-  for (const code of Array.from(root.querySelectorAll("pre > code"))) {
+  for (const code of Array.from(root.querySelectorAll("pre > code:not([data-lang])"))) {
     const language = /language-(\S+)/.exec(code.className)?.[1];
     code.removeAttribute("class");
     code.setAttribute("data-lang", resolveCodeLanguage(language));
     // 마크다운 코드블록은 끝에 줄바꿈이 붙는다
     if (code.textContent?.endsWith("\n")) code.textContent = code.textContent.slice(0, -1);
+  }
+}
+
+/** ```mermaid 코드블록은 다이어그램이다. 바로 다음 문단은 그대로 둔다(캡션인지 알 수 없다) */
+function liftMermaidDiagrams(root: DocumentFragment): void {
+  for (const code of Array.from(root.querySelectorAll("pre > code.language-mermaid"))) {
+    const pre = code.parentElement;
+    if (pre === null) continue;
+    const figure = document.createElement("figure");
+    figure.setAttribute("data-diagram", "mermaid");
+    const source = document.createElement("code");
+    source.setAttribute("data-lang", "mermaid");
+    source.textContent = (code.textContent ?? "").replace(/\n$/, "");
+    const holder = document.createElement("pre");
+    holder.appendChild(source);
+    figure.appendChild(holder);
+    pre.replaceWith(figure);
   }
 }
 
@@ -179,6 +196,7 @@ export function markdownToEditorHtml(source: string): string {
   restoreInline(root, kept);
   liftMathBlocks(root);
   shiftHeadings(root);
+  liftMermaidDiagrams(root);
   markCodeLanguages(root);
   markTaskLists(root);
   markCallouts(root);

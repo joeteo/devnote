@@ -45,6 +45,10 @@ import { ImageViewer } from "./ImageViewer.js";
 /** 이미지 편집기(엔진 포함)는 처음 열 때 읽는다 */
 const ImageEditor = lazy(() => import("../image-editor/ImageEditor.js").then((module) => ({ default: module.ImageEditor })));
 import { useImageEditing } from "./useImageEditing.js";
+import { useDiagramEditing } from "./useDiagramEditing.js";
+import { DiagramHoverActions } from "./DiagramHoverActions.js";
+import { DiagramKindPicker } from "../diagram/DiagramKindPicker.js";
+const DiagramEditor = lazy(() => import("../diagram/DiagramEditor.js").then((module) => ({ default: module.DiagramEditor })));
 import "@shared/render/note-content.css";
 import "./editor.css";
 import { focusEditorNow } from "./focus-now.js";
@@ -139,6 +143,9 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const [viewing, setViewing] = useState<FigureTarget | null>(null);
   /** 편집기 확장이 더블클릭에서 부른다. 편집기가 생긴 뒤에 채운다. */
   const editImageRef = useRef<(pos: number) => void>(() => undefined);
+  const editDiagramRef = useRef<(pos: number) => void>(() => undefined);
+  /** 다이어그램 종류 고르기 창 */
+  const [pickingDiagram, setPickingDiagram] = useState(false);
 
   const editor = useEditor({
     extensions: editorExtensions({
@@ -150,6 +157,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       copyMarkdown,
       importImage: importImageFile,
       editImage: (pos) => editImageRef.current(pos),
+      editDiagram: (pos) => editDiagramRef.current(pos),
+      pickDiagramKind: () => setPickingDiagram(true),
     }),
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false", class: "note-content" } },
@@ -232,6 +241,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   }, [editor]);
 
   const imageEditing = useImageEditing(editor, noteId);
+  const diagramEditing = useDiagramEditing(editor);
+  editDiagramRef.current = diagramEditing.begin;
   editImageRef.current = (pos) => {
     setViewing(null);
     void imageEditing.begin(pos);
@@ -345,6 +356,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       <div className="editor-scroll" ref={scrollRef}>
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
+          <DiagramHoverActions editor={editor} sheetRef={sheetRef} onEdit={(pos) => editDiagramRef.current(pos)} />
           <Breadcrumb trail={trail} />
           <NoteTitle
             title={note.title}
@@ -387,6 +399,23 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           onClose={imageEditing.close}
           onError={reportError}
         />
+        </Suspense>
+      )}
+      {pickingDiagram && (
+        <DiagramKindPicker
+          onClose={() => {
+            setPickingDiagram(false);
+            focusEditorNow(editor);
+          }}
+          onPick={(kind) => {
+            setPickingDiagram(false);
+            editor.chain().focus().insertDiagram(kind.sample).run();
+          }}
+        />
+      )}
+      {diagramEditing.session !== null && (
+        <Suspense fallback={null}>
+          <DiagramEditor source={diagramEditing.session.source} caption={diagramEditing.session.caption} onDone={diagramEditing.finish} />
         </Suspense>
       )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}

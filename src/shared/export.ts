@@ -37,6 +37,8 @@ export interface ExportDocumentRequest {
   /** 목차. HTML 은 왼쪽, PDF 는 첫 장(쪽 번호). PDF 책갈피는 이와 상관없이 늘 들어간다 */
   readonly includeToc: boolean;
   readonly pdfMargin: PdfMargin;
+  /** 다이어그램 코드 → 그린 SVG. 그림은 화면 쪽(Mermaid)이 그려 넘긴다. 없는 코드는 코드블록으로 나간다 */
+  readonly diagrams: Readonly<Record<string, string>>;
 }
 
 export interface ExportReport {

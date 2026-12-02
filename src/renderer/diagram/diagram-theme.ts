@@ -1,0 +1,57 @@
+/**
+ * 다이어그램 모양(설계서 9.5절). Mermaid base 테마에 앱 색을 입힌다.
+ * 노트 안 그림·편집 화면·내보내기가 모두 이 설정으로 그린다.
+ */
+
+const FONT = '"Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif';
+const FILL = "#ECFEFF";
+const BORDER = "#06B6D4";
+const TEXT = "#0F172A";
+const LINE = "#334155";
+
+export const MERMAID_CONFIG = {
+  startOnLoad: false,
+  securityLevel: "strict",
+  theme: "base",
+  fontFamily: FONT,
+  themeVariables: {
+    fontFamily: FONT,
+    fontSize: "14px",
+    primaryColor: FILL,
+    primaryBorderColor: BORDER,
+    primaryTextColor: TEXT,
+    secondaryColor: FILL,
+    secondaryBorderColor: BORDER,
+    tertiaryColor: FILL,
+    tertiaryBorderColor: BORDER,
+    lineColor: LINE,
+    textColor: TEXT,
+    edgeLabelBackground: "#FFFFFF",
+    clusterBkg: "#F8FAFC",
+    clusterBorder: "#CBD5E1",
+    actorBkg: FILL,
+    actorBorder: BORDER,
+    actorTextColor: TEXT,
+    actorLineColor: LINE,
+    signalColor: LINE,
+    signalTextColor: TEXT,
+    labelBoxBkgColor: FILL,
+    labelBoxBorderColor: BORDER,
+    labelTextColor: TEXT,
+    loopTextColor: TEXT,
+    noteBkgColor: "#FEF9C3",
+    noteBorderColor: "#EAB308",
+    noteTextColor: TEXT,
+    packet: { blockFillColor: FILL, blockStrokeColor: BORDER, labelColor: TEXT, titleColor: TEXT, startByteColor: "#64748B", endByteColor: "#64748B" },
+  },
+} as const;
+
+/** 강조 색. 옅은 채우기와 진한 테두리의 짝으로만 칠한다 */
+export const DIAGRAM_ACCENTS = [
+  { name: "노랑", fill: "#FEF9C3", stroke: "#EAB308" },
+  { name: "초록", fill: "#DCFCE7", stroke: "#22C55E" },
+  { name: "빨강", fill: "#FEE2E2", stroke: "#EF4444" },
+  { name: "주황", fill: "#FFEDD5", stroke: "#F97316" },
+  { name: "보라", fill: "#F3E8FF", stroke: "#A855F7" },
+  { name: "회색", fill: "#F1F5F9", stroke: "#94A3B8" },
+] as const;

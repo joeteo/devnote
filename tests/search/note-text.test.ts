@@ -19,6 +19,19 @@ describe("노트 글자 뽑기", () => {
     expect(text.captions).toBe("파형 캡처");
   });
 
+  it("다이어그램 글자와 캡션은 캡션 칸에, 문법 낱말은 빼고 코드 칸에는 넣지 않는다", () => {
+    const text = extractNoteText(
+      html(
+        '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A([전원 인가]) --&gt; B{센서 응답?}\n  style B fill:#FEF9C3,stroke:#EAB308</code></pre><figcaption>부팅 흐름</figcaption></figure>',
+      ),
+    );
+    expect(text.captions).toContain("전원 인가");
+    expect(text.captions).toContain("센서 응답?");
+    expect(text.captions).toContain("부팅 흐름");
+    expect(text.captions).not.toMatch(/flowchart|style|FEF9C3/);
+    expect(text.code).toBe("");
+  });
+
   it("블록 경계에서 줄을 바꿔 앞뒤 글자가 붙지 않는다", () => {
     const text = extractNoteText(html("<ul><li><p>첫째</p></li><li><p>둘째</p></li></ul><table><tbody><tr><td><p>칸</p></td><td><p>값</p></td></tr></tbody></table>"));
     expect(text.body.split("\n")).toEqual(["첫째", "둘째", "칸", "값"]);

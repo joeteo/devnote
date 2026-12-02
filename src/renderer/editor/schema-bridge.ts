@@ -163,6 +163,10 @@ function restoreStoredFigure(figure: Element): void {
       if (!STORED_IMAGE_ATTRIBUTES.has(attribute.name)) image.removeAttribute(attribute.name);
     }
   }
+  removeEmptyCaption(figure);
+}
+
+function removeEmptyCaption(figure: Element): void {
   for (const caption of directChildren(figure, "FIGCAPTION")) {
     if (caption.innerHTML.trim() === "") caption.remove();
   }
@@ -171,6 +175,7 @@ function restoreStoredFigure(figure: Element): void {
 export function editorToStoredHtml(editorHtml: string): string {
   const root = containerOf(editorHtml).content;
   for (const figure of Array.from(root.querySelectorAll("figure[data-img]"))) restoreStoredFigure(figure);
+  for (const figure of Array.from(root.querySelectorAll("figure[data-diagram]"))) removeEmptyCaption(figure);
 
   for (const element of Array.from(root.querySelectorAll("[style]"))) restorePaletteColors(element);
 

@@ -136,6 +136,12 @@ class Writer {
       case "figureGroup":
         this.lose("이미지 나란히 배치");
         return this.blocks(node);
+      case "diagram": {
+        const source = node.attrs["source"] as string;
+        const fence = source.includes("```") ? "~~~" : "```";
+        const caption = this.inline(node);
+        return `${fence}mermaid\n${source}\n${fence}${caption === "" ? "" : `\n\n${caption}`}`;
+      }
       case "figure": {
         const imageId = node.attrs["imageId"] as string;
         this.imageIds.push(imageId);

@@ -32,6 +32,8 @@ export interface DocumentRequest {
   readonly includeToc: boolean;
   /** PDF 로 찍을 HTML 인가. 글꼴 넣는 방식이 다르다 */
   readonly forPrint: boolean;
+  /** 다이어그램 코드 → 그린 SVG */
+  readonly diagrams: Readonly<Record<string, string>>;
 }
 
 export interface BuiltDocument {
@@ -118,6 +120,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
       idPrefix: bundle ? `${index + 1}-` : "",
       highlight: (code, language) => (highlighter !== null && highlighter.getLoadedLanguages().includes(language) ? highlightedHtml(highlighter, code, language) : null),
       imageSource: (imageId) => images.get(imageId) ?? null,
+      diagramSvg: (source) => request.diagrams[source] ?? null,
       noteHref: (noteId) => (included.has(noteId) ? `#${noteId}` : null),
       noteExists: (noteId) => sources.noteExists(noteId),
     }),

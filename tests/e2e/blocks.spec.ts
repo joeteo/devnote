@@ -10,7 +10,7 @@ test.describe("블록 삽입", () => {
 
     const menu = page.getByRole("listbox", { name: "삽입" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("option")).toHaveCount(9);
+    await expect(menu.getByRole("option")).toHaveCount(10);
     // 자주 쓰는 것부터. 이미지는 거의 Ctrl+V 로 넣으므로 맨 뒤
     await expect(menu.getByRole("option").first()).toContainText("코드블록");
     await expect(menu.getByRole("option").last()).toContainText("이미지");

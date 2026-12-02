@@ -10,6 +10,7 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { exportScope } from "./export-scope.js";
 import { useExportStore } from "./export-store.js";
 import { notesToMarkdown } from "./markdown-file.js";
+import { diagramSvgsOf } from "./export-diagrams.js";
 import "./export.css";
 
 const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string; readonly tocLabel: string }[] = [
@@ -135,6 +136,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
           format: choice.format,
           includeToc: choice.toc[choice.format],
           pdfMargin: choice.pdfMargin,
+          diagrams: await diagramSvgsOf(scope.notes),
         });
         if (report.brokenLinks > 0) warnings.push("가리키는 노트가 없는 링크 " + report.brokenLinks + "개는 글자로만 남겼습니다.");
         if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");

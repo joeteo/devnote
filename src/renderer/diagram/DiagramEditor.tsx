@@ -1,0 +1,291 @@
+import type { Mermaid } from "mermaid";
+import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
+import type { Tool } from "@visimer/dom";
+import type { ShapeId } from "@visimer/core";
+import { ArrowDown, ArrowRight, Check, Circle, Code2, Database, Diamond, MousePointer2, Plus, Redo2, RectangleHorizontal, Spline, Square, Undo2, UserPlus, X, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
+import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
+import { DIAGRAM_ACCENTS, MERMAID_CONFIG } from "./diagram-theme.js";
+import { loadMermaid } from "./mermaid-render.js";
+import { localizeVisimer } from "./visimer-adapter.js";
+import "./diagram-editor.css";
+
+/**
+ * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
+ * 닫을 때([완료]·Ctrl+Enter·창 닫기) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
+ */
+
+interface DiagramEditorProps {
+  readonly source: string;
+  readonly caption: string;
+  readonly onDone: (source: string) => void;
+}
+
+interface AddButton {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly run: (engine: Engine, code: string) => void;
+}
+
+interface Engine {
+  readonly editor: MermaidWysiwygEditor;
+  readonly view: MermaidCanvasView;
+}
+
+const ACCENT_COLOR = "#2563EB";
+
+const addShape = (shape: ShapeId, label: string, icon: LucideIcon): AddButton => ({
+  label,
+  icon,
+  run: ({ view }) => view.addNode(shape, label),
+});
+
+/** 쓰지 않은 id: 접두어 뒤에 번호 */
+function freshId(code: string, prefix: string): string {
+  for (let number = 1; ; number += 1) {
+    const id = `${prefix}${number}`;
+    if (!new RegExp(`\\b${id}\\b`).test(code)) return id;
+  }
+}
+
+/** 패킷의 다음 칸: 마지막 비트 뒤로 8비트 */
+function nextPacketField(code: string): string {
+  const ends = [...code.matchAll(/^\s*(\d+)(?:-(\d+))?\s*:/gm)].map((match) => Number(match[2] ?? match[1]));
+  const start = ends.length === 0 ? 0 : Math.max(...ends) + 1;
+  return `  ${start}-${start + 7}: "새 필드"`;
+}
+
+const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
+  flowchart: [
+    addShape("rect", "처리", Square),
+    addShape("diamond", "판단", Diamond),
+    addShape("stadium", "시작·끝", RectangleHorizontal),
+    addShape("cylinder", "저장소", Database),
+    addShape("circle", "원", Circle),
+  ],
+  state: [{ label: "상태", icon: Square, run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) }],
+  sequence: [{ label: "참여자", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: "새 참여자" }) }],
+  packet: [{ label: "필드", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: nextPacketField(code) }) }],
+  block: [{ label: "칸", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: `  ${freshId(code, "B")}["새 칸"]` }) }],
+};
+
+/** 흐름도·상태의 배치 방향 */
+function directionOf(code: string, kind: DiagramKindId): "TD" | "LR" | null {
+  if (kind === "flowchart") return /^\s*(?:flowchart|graph)\s+(LR|RL)\b/m.test(code) ? "LR" : "TD";
+  if (kind === "state") return /^\s*direction\s+(LR|RL)\s*$/m.test(code) ? "LR" : "TD";
+  return null;
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || (target instanceof HTMLElement && target.isContentEditable);
+}
+
+export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
+  const [mermaid, setMermaid] = useState<Mermaid | null>(null);
+  const [code, setCode] = useState(source);
+  const [tool, setTool] = useState<Tool>("select");
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [selection, setSelection] = useState<readonly string[]>([]);
+  /** 블록 다이어그램에서 누른 칸 id. Visimer 는 줄 단위로 고르므로 그림에서 직접 찾는다 */
+  const [blockPick, setBlockPick] = useState<string | null>(null);
+  const [engine, setEngine] = useState<Engine | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const accentBarRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef(code);
+  codeRef.current = code;
+
+  useEffect(() => {
+    void loadMermaid().then(setMermaid);
+  }, []);
+
+  const finish = useCallback(() => onDone(codeRef.current), [onDone]);
+
+  // 편집 화면이 열린 채 창을 닫으면 고친 것을 노트에 넣고 닫는다([완료]와 같다)
+  useEffect(
+    () =>
+      window.devnote.app.onBeforeClose(async () => {
+        finish();
+        return true;
+      }),
+    [finish],
+  );
+
+  // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
+  useEffect(() => {
+    const keepSelection = (event: PointerEvent): void => {
+      if (event.target instanceof Node && accentBarRef.current?.contains(event.target) === true) event.stopPropagation();
+    };
+    window.addEventListener("pointerdown", keepSelection, true);
+    return () => window.removeEventListener("pointerdown", keepSelection, true);
+  }, []);
+
+  // 블록 칸을 누르면 그 칸 id 를 기억한다(강조 막대가 칠할 대상)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (diagramKindOf(codeRef.current)?.id !== "block") return;
+      const node = event.target instanceof Element ? event.target.closest("g.node") : null;
+      setBlockPick(node === null ? null : blockIdOfNode(node.id, codeRef.current));
+    };
+    canvas.addEventListener("pointerdown", onPointerDown, true);
+    return () => canvas.removeEventListener("pointerdown", onPointerDown, true);
+  }, [mermaid]);
+
+  useEffect(() => {
+    rootRef.current?.focus();
+    const canvas = canvasRef.current;
+    return canvas === null ? undefined : localizeVisimer(canvas);
+  }, [mermaid]);
+
+  const kind = diagramKindOf(code);
+  const direction = kind === null ? null : directionOf(code, kind.id);
+  const target: AccentTarget | null =
+    kind?.id === "block" ? (blockPick === null ? null : { via: "style", id: blockPick }) : selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
+  const currentAccent = target === null ? null : accentOf(code, target);
+
+  const paint = (accent: Accent | null): void => {
+    if (engine === null || target === null) return;
+    engine.editor.setCode(withAccent(code, target, accent));
+  };
+
+  const setDirection = (next: "TD" | "LR"): void => {
+    if (engine === null || kind === null) return;
+    if (kind.id === "flowchart") engine.editor.dispatch({ type: "setDirection", direction: next });
+    else engine.editor.dispatch({ type: "st.setDirection", direction: next });
+  };
+
+  const chooseTool = (next: Tool): void => {
+    setTool(next);
+    engine?.view.setTool(next);
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    // 노트 편집기·명령 팔레트의 단축키가 받지 않게 여기서 멈춘다
+    event.stopPropagation();
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      finish();
+      return;
+    }
+    if (isTyping(event.target) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "v" || event.key === "V") chooseTool("select");
+    else if (event.key === "c" || event.key === "C") chooseTool("connect");
+    else if (event.key === "Escape" && tool === "connect") chooseTool("select");
+  };
+
+  const title = kind?.name ?? "다이어그램";
+  return (
+    <div ref={rootRef} className="diagram-editor" role="dialog" aria-label="다이어그램 편집" tabIndex={-1} onKeyDown={onKeyDown}>
+      <div className="diagram-editor-bar">
+        <div className="diagram-editor-history">
+          <button type="button" className="diagram-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
+            <Undo2 size={15} aria-hidden />
+          </button>
+          <button type="button" className="diagram-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
+            <Redo2 size={15} aria-hidden />
+          </button>
+        </div>
+        <div className="diagram-editor-title">
+          <span>{title}</span>
+          {caption !== "" && <span className="diagram-editor-caption">{caption}</span>}
+        </div>
+        <button type="button" className={codeOpen ? "diagram-editor-toggle active" : "diagram-editor-toggle"} aria-pressed={codeOpen} onClick={() => setCodeOpen((open) => !open)}>
+          <Code2 size={14} aria-hidden />
+          코드
+        </button>
+        <button type="button" className="diagram-editor-done" onClick={finish}>
+          <Check size={14} aria-hidden />
+          완료
+          <kbd>Ctrl+Enter</kbd>
+        </button>
+      </div>
+      <div className="diagram-editor-body">
+        <div className="diagram-tool-rail" role="toolbar" aria-label="도구" aria-orientation="vertical">
+          <button type="button" aria-label="선택" title="선택 (V)" aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
+            <MousePointer2 size={17} aria-hidden />
+          </button>
+          {kind !== null && kind.id !== "packet" && kind.id !== "block" && (
+            <button type="button" aria-label="연결" title="연결 (C) · 선택 도구에서 Alt 를 누르고 끌어도 됩니다" aria-pressed={tool === "connect"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("connect")}>
+              <Spline size={17} aria-hidden />
+            </button>
+          )}
+          {kind !== null && <span className="diagram-tool-divider" aria-hidden />}
+          {kind !== null &&
+            ADD_BUTTONS[kind.id].map((button) => (
+              <button
+                key={button.label}
+                type="button"
+                aria-label={`${button.label} 넣기`}
+                title={`${button.label} 넣기`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => engine !== null && button.run(engine, code)}
+              >
+                <button.icon size={17} aria-hidden />
+              </button>
+            ))}
+          {direction !== null && (
+            <>
+              <span className="diagram-tool-divider" aria-hidden />
+              <button type="button" aria-label="위에서 아래로" title="위에서 아래로" aria-pressed={direction === "TD"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("TD")}>
+                <ArrowDown size={17} aria-hidden />
+              </button>
+              <button type="button" aria-label="왼쪽에서 오른쪽으로" title="왼쪽에서 오른쪽으로" aria-pressed={direction === "LR"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("LR")}>
+                <ArrowRight size={17} aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+        <div className="diagram-stage">
+          <div ref={canvasRef} className="diagram-canvas">
+            {mermaid !== null && (
+              <MermaidWysiwyg
+                code={code}
+                onCodeChange={setCode}
+                mermaid={mermaid}
+                mermaidConfig={MERMAID_CONFIG as unknown as Record<string, unknown>}
+                accentColor={ACCENT_COLOR}
+                panZoom
+                tool={tool}
+                onSelectionChange={setSelection}
+                onReady={(editor, view) => setEngine({ editor, view })}
+                style={{ width: "100%", height: "100%" }}
+              />
+            )}
+          </div>
+          {target !== null && (
+            <div ref={accentBarRef} className="diagram-accent-bar" role="group" aria-label="강조 색">
+              <span>강조</span>
+              {DIAGRAM_ACCENTS.map((accent) => (
+                <button
+                  key={accent.name}
+                  type="button"
+                  className={accent === currentAccent ? "diagram-accent active" : "diagram-accent"}
+                  aria-label={`강조 ${accent.name}`}
+                  title={accent.name}
+                  style={{ background: accent.fill, borderColor: accent.stroke }}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => paint(accent)}
+                />
+              ))}
+              <button type="button" className="diagram-accent none" aria-label="강조 없음" title="강조 없음" onMouseDown={(event) => event.preventDefault()} onClick={() => paint(null)}>
+                <X size={12} aria-hidden />
+              </button>
+            </div>
+          )}
+        </div>
+        {codeOpen && (
+          <textarea
+            className="diagram-code"
+            aria-label="Mermaid 코드"
+            spellCheck={false}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

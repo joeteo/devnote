@@ -9,6 +9,7 @@ import {
   type ParsedNode,
 } from "@shared/schema/index.js";
 import { parseNoteLink } from "@shared/vault-model/index.js";
+import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 
 /** 검색에 쓰는 노트의 글자. 필드마다 가중치가 다르다(설계서 6.2절). */
 export interface NoteText {
@@ -17,6 +18,7 @@ export interface NoteText {
   /** 문단·목록·표·인용·콜아웃·각주·수식(LaTeX). 코드블록과 캡션은 뺀다. */
   readonly body: string;
   readonly code: string;
+  /** 이미지·다이어그램 캡션과 다이어그램 글자(Mermaid 문법 낱말은 뺀다) */
   readonly captions: string;
   /** 이 노트가 가리키는 노트 ID(note:// 링크). 백링크에 쓴다. */
   readonly links: readonly string[];
@@ -62,11 +64,33 @@ function walk(node: ParsedNode, collected: Collected, field: Field): void {
     if (!isElement(child)) continue;
     // 각주 참조의 번호(¹)는 글이 아니다. 각주 내용은 문서 끝 목록에서 읽는다
     if (child.tagName === "sup" && attributeValueOf(child, "data-fn") !== undefined) continue;
+    if (child.tagName === "figure" && attributeValueOf(child, "data-diagram") !== undefined) {
+      collectDiagram(child, collected);
+      continue;
+    }
     const childField = fieldOf(child, field);
     collectAttributes(child, collected, childField);
     walk(child, collected, childField);
     if (BLOCK_TAGS.has(child.tagName)) collected[childField].push("\n");
   }
+}
+
+/** 다이어그램: 코드에서 사람이 쓴 글자와 캡션을 캡션 필드에 넣는다 */
+function collectDiagram(figure: ParsedElement, collected: Collected): void {
+  for (const child of childNodesOf(figure)) {
+    if (!isElement(child)) continue;
+    if (child.tagName === "pre") collected.captions.push(diagramSearchText(textOf(child)), "\n");
+    else if (child.tagName === "figcaption") {
+      walk(child, collected, "captions");
+      collected.captions.push("\n");
+    }
+  }
+}
+
+function textOf(node: ParsedNode): string {
+  return childNodesOf(node)
+    .map((child) => (isTextNode(child) ? child.value : isElement(child) ? textOf(child) : ""))
+    .join("");
 }
 
 function fieldOf(element: ParsedElement, parent: Field): Field {

@@ -4,6 +4,7 @@ import {
   BLOCK_ALIGNMENTS,
   CALLOUT_KINDS,
   CELL_VERTICAL_ALIGNMENTS,
+  DIAGRAM_ENGINES,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
   FIGURE_WIDTH_MAX,
@@ -61,7 +62,7 @@ function validateLinkHref(value: string): AttributeProblem | null {
 
 /** 저장 시점의 이미지 경로는 Vault 내부 상대 경로여야 한다. */
 function validateImageSource(value: string): AttributeProblem | null {
-  if ("" === value) return invalid("src 가 비어 있다");
+  if (value === "") return invalid("src 가 비어 있다");
   if (URL_SCHEME_PATTERN.test(value)) {
     return invalid(`저장된 문서의 src 는 상대 경로여야 한다: "${value}"`);
   }
@@ -70,7 +71,7 @@ function validateImageSource(value: string): AttributeProblem | null {
 }
 
 function validateMathSource(value: string): AttributeProblem | null {
-  if ("" === value.trim()) return invalid("수식이 비어 있다");
+  if (value.trim() === "") return invalid("수식이 비어 있다");
   if (MAX_MATH_LENGTH < value.length) {
     return invalid(`수식이 너무 길다 (${value.length} > ${MAX_MATH_LENGTH})`);
   }
@@ -79,16 +80,16 @@ function validateMathSource(value: string): AttributeProblem | null {
 
 function validateStyle(value: string): AttributeProblem | null {
   const parsed = parseStyleAttribute(value);
-  if (0 < parsed.disallowedProperties.length) {
+  if (parsed.disallowedProperties.length > 0) {
     return {
       kind: "disallowedStyleProperty",
       detail: `허용되지 않은 스타일 속성: ${parsed.disallowedProperties.join(", ")}`,
     };
   }
-  if (0 < parsed.invalidValues.length) {
+  if (parsed.invalidValues.length > 0) {
     return invalid(`잘못된 스타일 값: ${parsed.invalidValues.join(", ")}`);
   }
-  if (0 === parsed.declarations.size) return invalid("스타일 선언이 비어 있다");
+  if (parsed.declarations.size === 0) return invalid("스타일 선언이 비어 있다");
   return null;
 }
 
@@ -111,6 +112,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-created": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
 
+  "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
   "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, "이미지 ID"),
   "figure.data-width": (value) => {
     const width = Number(value);
@@ -160,7 +162,7 @@ export function validateAttributeValue(
   const validator = inFootnotes
     ? FOOTNOTE_VALIDATORS[lookup] ?? VALIDATORS[lookup]
     : VALIDATORS[lookup];
-  return undefined === validator ? null : validator(value);
+  return validator === undefined ? null : validator(value);
 }
 
 export { FOOTNOTE_ID_PATTERN, FOOTNOTE_NUMBER_PATTERN };

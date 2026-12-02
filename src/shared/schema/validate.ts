@@ -67,7 +67,7 @@ function checkAttributes(
       continue;
     }
     const problem = validateAttributeValue(key, attribute.name, attribute.value, inFootnotes);
-    if (null !== problem) {
+    if (problem !== null) {
       violations.push({
         kind: problem.kind,
         path,
@@ -89,7 +89,7 @@ function checkAttributes(
 
 function textAllowedIn(rule: ElementRule): boolean {
   const kind = rule.children.kind;
-  return "text" === kind || "inline" === kind || "mixed" === kind;
+  return kind === "text" || kind === "inline" || kind === "mixed";
 }
 
 function childElementAllowed(rule: ElementRule, childKey: string): boolean {
@@ -132,13 +132,13 @@ function checkStructure(
   childKeys: readonly (string | null)[],
   violations: Violation[],
 ): void {
-  const present = childKeys.filter((childKey): childKey is string => null !== childKey);
+  const present = childKeys.filter((childKey): childKey is string => childKey !== null);
 
-  if ("figure" === key) {
+  if (key === "figure") {
     const valid =
-      1 === present.length
-        ? "img" === present[0]
-        : 2 === present.length && "img" === present[0] && "figcaption" === present[1];
+      present.length === 1
+        ? present[0] === "img"
+        : present.length === 2 && present[0] === "img" && present[1] === "figcaption";
     if (!valid) {
       violations.push({
         kind: "invalidStructure",
@@ -149,9 +149,24 @@ function checkStructure(
     return;
   }
 
-  if ("div[data-figgroup]" === key) {
+  if (key === "figure[data-diagram]") {
+    const valid =
+      present.length === 1
+        ? present[0] === "pre"
+        : present.length === 2 && present[0] === "pre" && present[1] === "figcaption";
+    if (!valid) {
+      violations.push({
+        kind: "invalidStructure",
+        path,
+        detail: "다이어그램은 pre 하나와 선택적 figcaption 으로만 구성된다",
+      });
+    }
+    return;
+  }
+
+  if (key === "div[data-figgroup]") {
     const declared = Number(attributeValueOf(element, "data-figgroup") ?? "0");
-    const actual = present.filter((childKey) => "figure" === childKey).length;
+    const actual = present.filter((childKey) => childKey === "figure").length;
     if (declared !== actual) {
       violations.push({
         kind: "invalidStructure",
@@ -162,10 +177,10 @@ function checkStructure(
     return;
   }
 
-  if ("table" === key) {
+  if (key === "table") {
     const valid =
-      (1 === present.length && "tbody" === present[0]) ||
-      (2 === present.length && "thead" === present[0] && "tbody" === present[1]);
+      (present.length === 1 && present[0] === "tbody") ||
+      (present.length === 2 && present[0] === "thead" && present[1] === "tbody");
     if (!valid) {
       violations.push({
         kind: "invalidStructure",
@@ -176,8 +191,8 @@ function checkStructure(
     return;
   }
 
-  if ("pre" === key) {
-    if (1 !== present.length || "code" !== present[0]) {
+  if (key === "pre") {
+    if (present.length !== 1 || present[0] !== "code") {
       violations.push({
         kind: "invalidStructure",
         path,
@@ -187,8 +202,8 @@ function checkStructure(
     return;
   }
 
-  if ("section[data-footnotes]" === key) {
-    if (1 !== present.length || "ol" !== present[0]) {
+  if (key === "section[data-footnotes]") {
+    if (present.length !== 1 || present[0] !== "ol") {
       violations.push({
         kind: "invalidStructure",
         path,
@@ -198,9 +213,9 @@ function checkStructure(
     return;
   }
 
-  if ("article" === key) {
-    const headingCount = present.filter((childKey) => "h1" === childKey).length;
-    if (1 !== headingCount) {
+  if (key === "article") {
+    const headingCount = present.filter((childKey) => childKey === "h1").length;
+    if (headingCount !== 1) {
       violations.push({
         kind: "invalidStructure",
         path,
@@ -208,7 +223,7 @@ function checkStructure(
       });
       return;
     }
-    if ("h1" !== present[0]) {
+    if (present[0] !== "h1") {
       violations.push({
         kind: "invalidStructure",
         path,
@@ -226,7 +241,7 @@ function checkElement(
   violations: Violation[],
 ): void {
   const key = resolveElementKey(element.tagName, attributeNamesOf(element));
-  if (null === key) {
+  if (key === null) {
     violations.push({
       kind: "disallowedElement",
       path,
@@ -236,7 +251,7 @@ function checkElement(
   }
 
   const rule = ruleFor(key, inFootnotes);
-  if (undefined === rule) {
+  if (rule === undefined) {
     violations.push({
       kind: "disallowedElement",
       path,
@@ -247,7 +262,7 @@ function checkElement(
 
   checkAttributes(element, key, rule, path, inFootnotes, violations);
 
-  if ("h1" === key && "article" !== parentKey) {
+  if (key === "h1" && parentKey !== "article") {
     violations.push({
       kind: "invalidStructure",
       path,
@@ -255,8 +270,8 @@ function checkElement(
     });
   }
 
-  if ("code" === key && "pre" === parentKey) {
-    if (undefined === attributeValueOf(element, "data-lang")) {
+  if (key === "code" && parentKey === "pre") {
+    if (attributeValueOf(element, "data-lang") === undefined) {
       violations.push({
         kind: "missingAttribute",
         path,
@@ -268,7 +283,7 @@ function checkElement(
   const children = childrenFor(element, policyKeepsWhitespace(rule.children));
   const paths = childPathsOf(path, children);
   const childKeys: (string | null)[] = [];
-  const nextInFootnotes = inFootnotes || "section[data-footnotes]" === key;
+  const nextInFootnotes = inFootnotes || key === "section[data-footnotes]";
 
   children.forEach((child, index) => {
     const childPath = paths[index] ?? path;
@@ -292,7 +307,7 @@ function checkElement(
     const childKey = resolveElementKey(child.tagName, attributeNamesOf(child));
     childKeys.push(childKey);
 
-    if (null !== childKey && !childElementAllowed(rule, childKey)) {
+    if (childKey !== null && !childElementAllowed(rule, childKey)) {
       violations.push({
         kind: "invalidStructure",
         path: childPath,
@@ -303,7 +318,7 @@ function checkElement(
     checkElement(child, childPath, key, nextInFootnotes, violations);
   });
 
-  if ("empty" === rule.children.kind && 0 < children.length) {
+  if (rule.children.kind === "empty" && children.length > 0) {
     violations.push({
       kind: "invalidStructure",
       path,
@@ -318,7 +333,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
   const violations: Violation[] = [];
   const elements = childElementsOf(fragment);
 
-  if (0 === elements.length) {
+  if (elements.length === 0) {
     violations.push({
       kind: "invalidStructure",
       path: "",
@@ -326,7 +341,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
     });
     return violations;
   }
-  if (1 < elements.length) {
+  if (elements.length > 1) {
     violations.push({
       kind: "invalidStructure",
       path: "",
@@ -335,7 +350,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
   }
 
   const article = findArticle(fragment);
-  if (null === article) {
+  if (article === null) {
     violations.push({
       kind: "invalidStructure",
       path: "",
@@ -347,12 +362,12 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
   checkElement(article, "article", null, false, violations);
 
   // 요소 검증이 통과한 뒤에만 각주 짝을 본다. 구조가 깨진 상태의 짝 검사는 의미가 없다.
-  if (0 === violations.length) violations.push(...validateFootnotes(article));
+  if (violations.length === 0) violations.push(...validateFootnotes(article));
 
   return violations;
 }
 
 export function validateDocument(html: string): ValidationResult {
   const violations = validateFragment(parseDocumentFragment(html));
-  return 0 === violations.length ? { ok: true } : { ok: false, violations };
+  return violations.length === 0 ? { ok: true } : { ok: false, violations };
 }
