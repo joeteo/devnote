@@ -3,6 +3,7 @@ import type { ViolationKind } from "./types.js";
 import {
   BLOCK_ALIGNMENTS,
   CALLOUT_KINDS,
+  CELL_VERTICAL_ALIGNMENTS,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
   FIGURE_WIDTH_MAX,
@@ -16,7 +17,7 @@ const TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d{0,4}$/;
 const CELL_SPAN_PATTERN = /^[1-9]\d?$/;
-const COLUMN_WIDTHS_PATTERN = /^[1-9]\d{0,3}(?:,[1-9]\d{0,3})*$/;
+const COLUMN_PERCENTS_PATTERN = /^(?:100|[1-9]\d?)(?:,(?:100|[1-9]\d?))*$/;
 const FOOTNOTE_NUMBER_PATTERN = /^[1-9]\d{0,2}$/;
 const FOOTNOTE_ID_PATTERN = /^fn-[1-9]\d{0,2}$/;
 const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
@@ -98,8 +99,9 @@ function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
     [`${tag}.colspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
     [`${tag}.rowspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
     [`${tag}.data-align`]: (value) => oneOf(value, BLOCK_ALIGNMENTS),
+    [`${tag}.data-valign`]: (value) => oneOf(value, CELL_VERTICAL_ALIGNMENTS),
     [`${tag}.data-bg`]: (value) => oneOf(value, HIGHLIGHT_COLORS),
-    [`${tag}.data-colwidth`]: (value) => matching(value, COLUMN_WIDTHS_PATTERN, "쉼표로 나눈 px 정수"),
+    [`${tag}.data-width`]: (value) => matching(value, COLUMN_PERCENTS_PATTERN, "쉼표로 나눈 1~100 정수(%)"),
   };
 }
 

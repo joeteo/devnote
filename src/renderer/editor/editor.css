@@ -855,60 +855,29 @@
   pointer-events: none;
 }
 
-.note-body .column-resize-handle {
+/* 열 경계 손잡이: 경계에 마우스를 올리면 파란 선 */
+.note-body .table-column-handle {
   position: absolute;
-  top: -1px;
-  right: -2px;
-  bottom: -1px;
   z-index: 2;
+  display: none;
   width: 3px;
   background: var(--callout-info);
   pointer-events: none;
 }
 
-.note-body .ProseMirror.resize-cursor {
-  cursor: col-resize;
+.note-body .table-block.column-resize-hover .table-column-handle {
+  display: block;
 }
 
-/* 표 아래·오른쪽 가장자리 막대: 마우스를 올렸을 때만 보인다 */
-.table-add-row,
-.table-add-column {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: var(--hover);
-  color: var(--muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms;
+.note-body .table-block.column-resize-hover,
+.note-body .table-block.column-resize-hover *,
+body.table-column-dragging,
+body.table-column-dragging * {
+  cursor: col-resize !important;
 }
 
-.table-add-row {
-  left: 0;
-  right: 0;
-  top: calc(100% + 3px);
-  height: 14px;
-}
-
-.table-add-column {
-  top: 0;
-  bottom: 0;
-  left: calc(100% + 3px);
-  width: 14px;
-}
-
-.table-block:hover .table-add-row,
-.table-block:hover .table-add-column {
-  opacity: 1;
-}
-
-.table-add-row:hover,
-.table-add-column:hover {
-  background: var(--selected);
-  color: var(--text);
+body.table-column-dragging {
+  user-select: none;
 }
 
 /* 표 우클릭 메뉴 */

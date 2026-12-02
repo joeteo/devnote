@@ -25,7 +25,7 @@ export function referenceNoteHtml(imageId: string, pairIds: readonly [string, st
     "<h4>2.1 세 번째 단계 제목</h4>",
     '<p data-align="right">오른쪽 정렬 문단</p>',
     "<h2>3. 표</h2>",
-    '<table><thead><tr><th>이름</th><th data-align="center">값</th></tr></thead><tbody><tr><td data-bg="yellow">전압</td><td data-align="right">3.3V</td></tr><tr><td colspan="2">병합한 칸</td></tr></tbody></table>',
+    '<table><thead><tr><th data-width="40">이름</th><th data-align="center" data-width="60">값</th></tr></thead><tbody><tr><td data-valign="middle" data-bg="yellow" data-width="40">전압</td><td data-align="right" data-valign="bottom" data-width="60">3.3V</td></tr><tr><td colspan="2" data-width="40,60">병합한 칸</td></tr></tbody></table>',
     "<h2>4. 수식·각주·이미지</h2>",
     '<p>전류는 <span data-math="I = V/R"></span> 로 구한다<sup data-fn="1">1</sup>.</p>',
     '<div data-math="P = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',

@@ -349,10 +349,6 @@ mark {
   margin: 1em 0 1.4em;
 }
 
-.note-body .table-scroll {
-  overflow-x: auto;
-}
-
 .note-body table {
   width: 100%;
   border-collapse: collapse;
@@ -364,11 +360,11 @@ mark {
 .note-body th,
 .note-body td {
   position: relative;
-  min-width: 60px;
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
   vertical-align: top;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .note-body th {
@@ -389,6 +385,16 @@ mark {
 .note-body th[data-align="right"],
 .note-body td[data-align="right"] {
   text-align: right;
+}
+
+.note-body th[data-valign="middle"],
+.note-body td[data-valign="middle"] {
+  vertical-align: middle;
+}
+
+.note-body th[data-valign="bottom"],
+.note-body td[data-valign="bottom"] {
+  vertical-align: bottom;
 }
 
 /* 칸 배경색. 표 우클릭 메뉴의 색 칸도 같은 색(tokens.css)을 쓴다 */

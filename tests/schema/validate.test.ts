@@ -34,7 +34,7 @@ describe("허용 요소", () => {
     '<pre><code data-lang="c">int x;</code></pre>',
     "<table><tbody><tr><td>값</td></tr></tbody></table>",
     "<table><thead><tr><th>머리</th></tr></thead><tbody><tr><td>값</td></tr></tbody></table>",
-    '<table><tbody><tr><td colspan="2" rowspan="3" data-align="center" data-bg="yellow" data-colwidth="120,80">칸</td></tr></tbody></table>',
+    '<table><tbody><tr><td colspan="2" rowspan="3" data-align="center" data-valign="bottom" data-bg="yellow" data-width="60,40">칸</td></tr></tbody></table>',
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png"></figure>',
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png" width="800" height="600" alt="설명"><figcaption>캡션</figcaption></figure>',
     '<div data-callout="info"><p>안내</p></div>',
@@ -128,7 +128,11 @@ describe("속성 값 검증", () => {
     expectRejected('<div data-callout="bogus"><p>x</p></div>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td data-bg="cyan">x</td></tr></tbody></table>', "invalidAttributeValue");
     expectRejected('<table><tbody><tr><td colspan="0">x</td></tr></tbody></table>', "invalidAttributeValue");
-    expectRejected('<table><tbody><tr><td data-colwidth="12px">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-width="12px">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-width="0">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-width="101">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-valign="top">x</td></tr></tbody></table>', "invalidAttributeValue");
+    expectRejected('<table><tbody><tr><td data-colwidth="120">x</td></tr></tbody></table>', "disallowedAttribute");
   });
 
   it("형식에 맞지 않는 이미지 ID 를 거부한다", () => {

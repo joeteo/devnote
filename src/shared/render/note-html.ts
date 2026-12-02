@@ -13,6 +13,7 @@ import { parseNoteLink } from "../vault-model/index.js";
 import { codeLanguageName } from "./code-languages.js";
 import { CALLOUT_NAMES, COPY_ICON, calloutIconSvg, iconSvg, type CalloutKind } from "./icons.js";
 import { mathToHtml } from "./math.js";
+import { columnPercents, parseColumnWidths } from "./table-columns.js";
 import { visibleText } from "./visible-text.js";
 
 /**
@@ -79,7 +80,6 @@ function isCalloutKind(value: string | undefined): value is CalloutKind {
 }
 
 const PASS_THROUGH_INLINE = new Set(["strong", "em", "u", "s"]);
-const TABLE_MIN_COLUMN = 60;
 
 class NoteRenderer {
   readonly headings: RenderedHeading[] = [];
@@ -197,23 +197,18 @@ class NoteRenderer {
     const rows = childNodesOf(table)
       .filter(isElement)
       .flatMap((section) => childNodesOf(section).filter(isElement));
-    // 열 너비: 편집기(TipTap TableView)와 같이 정한 열은 그 폭, 아니면 최소 폭. 모두 정했으면 표 폭을 합으로 고정한다
+    // 열 너비: 편집기와 같이 표는 본문 폭, 열은 %. 정한 적 없으면 균등
     const widths: (number | null)[] = [];
     const firstRow = rows[0];
     if (firstRow !== undefined) {
       for (const cell of childNodesOf(firstRow).filter(isElement)) {
         const span = Number(attributeValueOf(cell, "colspan") ?? "1");
-        const listed = (attributeValueOf(cell, "data-colwidth") ?? "").split(",").map(Number);
-        for (let index = 0; index < span; index += 1) {
-          const width = listed[index];
-          widths.push(width !== undefined && width > 0 ? width : null);
-        }
+        const listed = parseColumnWidths(attributeValueOf(cell, "data-width")) ?? [];
+        for (let index = 0; index < span; index += 1) widths.push(listed[index] ?? null);
       }
     }
-    const total = widths.reduce<number>((sum, width) => sum + (width ?? TABLE_MIN_COLUMN), 0);
-    const fixed = widths.length > 0 && widths.every((width) => width !== null);
-    const columns = widths.map((width) => (width === null ? `<col style="min-width: ${TABLE_MIN_COLUMN}px">` : `<col style="width: ${width}px">`)).join("");
-    const style = fixed ? `width: ${total}px` : `min-width: ${total}px`;
+    const percents = columnPercents(widths);
+    const columns = widths.map((_, index) => (percents === null ? "<col>" : `<col style="width: ${percents[index]}%">`)).join("");
     const body = rows
       .map((row) => {
         const cells = childNodesOf(row)
@@ -223,6 +218,7 @@ class NoteRenderer {
               ["colspan", attributeValueOf(cell, "colspan")],
               ["rowspan", attributeValueOf(cell, "rowspan")],
               ["data-align", attributeValueOf(cell, "data-align")],
+              ["data-valign", attributeValueOf(cell, "data-valign")],
               ["data-bg", attributeValueOf(cell, "data-bg")],
             ];
             return `<${cell.tagName}${attributes(pairs)}>${this.inline(cell)}</${cell.tagName}>`;
@@ -231,7 +227,7 @@ class NoteRenderer {
         return `<tr>${cells}</tr>`;
       })
       .join("");
-    return `<div class="table-block"><div class="table-scroll"><table style="${style}"><colgroup>${columns}</colgroup><tbody>${body}</tbody></table></div></div>`;
+    return `<div class="table-block"><table><colgroup>${columns}</colgroup><tbody>${body}</tbody></table></div>`;
   }
 
   private figure(figure: ParsedElement): string {

@@ -2,7 +2,8 @@ import type { Editor } from "@tiptap/core";
 import { AlignCenter, AlignLeft, AlignRight, Check } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { BlockAlignment } from "./extensions.js";
-import type { CellBackground } from "./table.js";
+import type { CellBackground, CellVerticalAlign } from "./table.js";
+import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { HIGHLIGHT_CHOICES } from "./text-format.js";
 import { focusEditorNow } from "./focus-now.js";
 
@@ -17,6 +18,12 @@ const ALIGNS: readonly { readonly align: BlockAlignment | null; readonly name: s
   { align: null, name: "왼쪽 정렬", icon: <AlignLeft size={14} aria-hidden /> },
   { align: "center", name: "가운데 정렬", icon: <AlignCenter size={14} aria-hidden /> },
   { align: "right", name: "오른쪽 정렬", icon: <AlignRight size={14} aria-hidden /> },
+];
+
+const VERTICAL_ALIGNS: readonly { readonly valign: CellVerticalAlign | null; readonly name: string; readonly at: "top" | "middle" | "bottom" }[] = [
+  { valign: null, name: "위쪽 맞춤", at: "top" },
+  { valign: "middle", name: "가운데 맞춤", at: "middle" },
+  { valign: "bottom", name: "아래쪽 맞춤", at: "bottom" },
 ];
 
 /** 표 칸 우클릭 메뉴. 고른 칸(여럿이면 모두)에 적용한다. */
@@ -71,6 +78,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
 
   const cell = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
   const currentAlign = (cell["align"] as BlockAlignment | null | undefined) ?? null;
+  const currentVerticalAlign = (cell["valign"] as CellVerticalAlign | null | undefined) ?? null;
   const currentBackground = (cell["background"] as CellBackground | null | undefined) ?? null;
   const headerRow = firstRowIsHeader(editor);
 
@@ -118,6 +126,23 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
             onClick={run((e) => e.chain().setCellAttribute("align", choice.align).run())}
           >
             {choice.icon}
+          </button>
+        ))}
+      </div>
+      <div className="table-menu-row" role="group" aria-label="맞춤">
+        <span className="table-menu-label">맞춤</span>
+        {VERTICAL_ALIGNS.map((choice) => (
+          <button
+            key={choice.name}
+            type="button"
+            role="menuitemradio"
+            aria-checked={choice.valign === currentVerticalAlign}
+            aria-label={choice.name}
+            title={choice.name}
+            className={choice.valign === currentVerticalAlign ? "table-menu-icon active" : "table-menu-icon"}
+            onClick={run((e) => e.chain().setCellAttribute("valign", choice.valign).run())}
+          >
+            <VerticalAlignIcon at={choice.at} />
           </button>
         ))}
       </div>
