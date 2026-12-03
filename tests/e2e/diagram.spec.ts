@@ -213,6 +213,7 @@ test.describe("다이어그램", () => {
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await dialog.getByText("처리 B", { exact: true }).first().click();
     await expect(dialog.getByRole("button", { name: "색", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "복제" })).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(1);
     await page.keyboard.press("Escape");
