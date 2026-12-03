@@ -10,7 +10,7 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { exportScope } from "./export-scope.js";
 import { useExportStore } from "./export-store.js";
 import { notesToMarkdown } from "./markdown-file.js";
-import { diagramSvgsOf } from "./export-diagrams.js";
+import { runExport } from "./export-run.js";
 import "./export.css";
 
 const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string; readonly tocLabel: string }[] = [
@@ -54,10 +54,6 @@ function loadChoice(): ExportChoice {
 
 function fileNameOf(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
-}
-
-function baseNameOf(path: string): string {
-  return fileNameOf(path).replace(/\.[^.]+$/, "");
 }
 
 /** 내보내기 창. 범위는 트리에서 받아 요약만 보이고, 형식과 옵션을 고른다(설계서 10절) */
@@ -124,23 +120,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
       await flushAllPendingSaves();
       const path = await window.devnote.export.pickTarget(choice.format, scope.title);
       if (path === null) return;
-      const warnings: string[] = [];
-      if (choice.format === "markdown") {
-        const file = await notesToMarkdown(scope.notes, baseNameOf(path), choice.toc.markdown);
-        const report = await window.devnote.export.markdown(path, { markdown: file.markdown, imageIds: file.imageIds });
-        if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
-      } else {
-        const report = await window.devnote.export.document(path, {
-          title: scope.title,
-          entries: scope.entries,
-          format: choice.format,
-          includeToc: choice.toc[choice.format],
-          pdfMargin: choice.pdfMargin,
-          diagrams: await diagramSvgsOf(scope.notes),
-        });
-        if (report.brokenLinks > 0) warnings.push("가리키는 노트가 없는 링크 " + report.brokenLinks + "개는 글자로만 남겼습니다.");
-        if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
-      }
+      const { warnings } = await runExport({ scope, format: choice.format, includeToc: choice.toc[choice.format], pdfMargin: choice.pdfMargin, path });
       close();
       reportNotice({
         level: warnings.length > 0 ? "warn" : "info",

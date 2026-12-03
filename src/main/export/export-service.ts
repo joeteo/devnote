@@ -64,6 +64,11 @@ export class ExportService {
     return target;
   }
 
+  /** 저장 창 없이 쓸 곳을 정한다. 창 없는 내보내기(MCP 가 맡긴 일)가 받은 경로를 쓴다 */
+  approve(path: string): void {
+    this.approved.add(path);
+  }
+
   private claim(path: string): void {
     if (!this.approved.delete(path)) throw new Error("저장 창에서 고른 곳이 아니다");
   }

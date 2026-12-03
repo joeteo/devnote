@@ -12,8 +12,13 @@ registerBundledFonts();
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root 가 없다");
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// 창 없는 내보내기(MCP 가 맡긴 일)면 앱 화면 없이 그 일만 한다
+if (new URLSearchParams(window.location.search).get("job") === "export") {
+  void import("./export/export-job.js").then((job) => job.runExportJob());
+} else {
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

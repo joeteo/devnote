@@ -3,6 +3,7 @@ import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { LinkedNote, SearchHit, SearchOptions } from "../search.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
+import type { AppJobResult, ExportJobRequest } from "../app-job.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -54,6 +55,12 @@ export const EXPORT_CHANNEL = {
   document: "export:document",
   markdown: "export:markdown",
   reveal: "export:reveal",
+} as const;
+
+/** 창 없는 내보내기(MCP 가 맡긴 일). 화면이 할 일을 받고 결과를 돌려준다 */
+export const JOB_CHANNEL = {
+  exportRequest: "job:export-request",
+  done: "job:done",
 } as const;
 
 export const SEARCH_EVENT = {
@@ -279,5 +286,10 @@ export interface DevNoteApi {
     markdown(path: string, request: MarkdownExportRequest): Promise<ExportReport>;
     /** 내보낸 파일을 탐색기에서 고른 채 연다 */
     reveal(path: string): Promise<void>;
+  };
+  /** 창 없는 내보내기 화면만 쓴다 */
+  readonly job: {
+    exportRequest(): Promise<ExportJobRequest>;
+    done(result: AppJobResult): Promise<void>;
   };
 }

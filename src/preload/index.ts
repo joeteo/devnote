@@ -3,6 +3,7 @@ import {
   APP_CHANNEL,
   APP_EVENT,
   EXPORT_CHANNEL,
+  JOB_CHANNEL,
   SEARCH_CHANNEL,
   SEARCH_EVENT,
   VAULT_CHANNEL,
@@ -105,6 +106,10 @@ const api: DevNoteApi = {
     document: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.document, path, request),
     markdown: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.markdown, path, request),
     reveal: (path) => ipcRenderer.invoke(EXPORT_CHANNEL.reveal, path),
+  },
+  job: {
+    exportRequest: () => ipcRenderer.invoke(JOB_CHANNEL.exportRequest),
+    done: (result) => ipcRenderer.invoke(JOB_CHANNEL.done, result),
   },
 };
 
