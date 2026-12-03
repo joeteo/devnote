@@ -76,7 +76,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [mermaid, setMermaid] = useState<Mermaid | null>(null);
   const [code, setCode] = useState(source);
   const [tool, setTool] = useState<Tool>("select");
-  const [codeOpen, setCodeOpen] = useState(false);
+  // 그림 위 편집이 없는 종류(상태도·클래스도 등 AI 가 만든 것)는 코드 칸을 펼친 채 연다
+  const [codeOpen, setCodeOpen] = useState(() => diagramKindOf(source) === null);
   const [selection, setSelection] = useState<readonly string[]>([]);
   /** 블록 다이어그램에서 누른 칸 id. Visimer 는 줄 단위로 고르므로 그림에서 직접 찾는다 */
   const [engine, setEngine] = useState<Engine | null>(null);

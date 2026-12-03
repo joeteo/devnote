@@ -20,7 +20,8 @@ import { useShallow } from "zustand/react/shallow";
 import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { selectOnly, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
-import { TreeContextMenu, type TreeMenuItem } from "./TreeContextMenu.js";
+import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu.js";
+import { copyId } from "../shell/copy-id.js";
 import {
   buildRows,
   categoryKey,
@@ -266,8 +267,8 @@ export function CategoryTree() {
     setMenu({ x: event.clientX, y: event.clientY, target });
   };
 
-  const menuItems = (target: TreeNode | null): readonly TreeMenuItem[] => {
-    const items: TreeMenuItem[] = [];
+  const menuItems = (target: TreeNode | null): readonly ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [];
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
       items.push(
@@ -297,6 +298,7 @@ export function CategoryTree() {
     const count = itemCount(trashed);
     items.push(
       { label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) },
+      ...(target.kind === "note" && targetKeys.length === 1 ? [{ label: "ID 복사", detail: target.id, run: () => copyId(target.id) }] : []),
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
         label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",
@@ -573,7 +575,7 @@ export function CategoryTree() {
       </div>
 
       {menu !== null && (
-        <TreeContextMenu x={menu.x} y={menu.y} items={menuItems(menu.target)} onClose={() => setMenu(null)} />
+        <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.target)} onClose={() => setMenu(null)} />
       )}
     </nav>
   );

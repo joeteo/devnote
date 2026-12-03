@@ -1,0 +1,122 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createDispatcher, ToolError, type ToolSpec } from "../../src/mcp/protocol.js";
+import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
+import { noteMaterial } from "../../src/mcp/note-material.js";
+import { VaultAccess } from "../../src/mcp/vault-access.js";
+import type { AppJobs } from "../../src/mcp/app-jobs.js";
+import type { ToolContext } from "../../src/mcp/tool-context.js";
+import { readTools } from "../../src/mcp/tools/read-tools.js";
+import { writeTools } from "../../src/mcp/tools/write-tools.js";
+
+const INFO = { name: "devnote", version: "0", instructions: "안내" };
+
+describe("MCP 프로토콜", () => {
+  const echo: ToolSpec = { name: "echo", title: "따라 하기", description: "", inputSchema: { type: "object" }, readOnly: true, run: async (args) => String(args["text"]) };
+  const fail: ToolSpec = { name: "fail", title: "실패", description: "", inputSchema: { type: "object" }, readOnly: false, run: async () => { throw new ToolError("고칠 곳"); } };
+  const dispatch = createDispatcher(INFO, [echo, fail]);
+
+  it("클라이언트가 고른 판을 알면 그 판으로, 모르면 가장 새 판으로 답한다", async () => {
+    expect(await dispatch("initialize", { protocolVersion: "2025-03-26" })).toMatchObject({ protocolVersion: "2025-03-26", instructions: "안내" });
+    expect(await dispatch("initialize", { protocolVersion: "1999-01-01" })).toMatchObject({ protocolVersion: "2025-11-25" });
+  });
+
+  it("도구 목록에 읽기 전용 표시를 붙인다", async () => {
+    const list = (await dispatch("tools/list", {})) as { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
+    expect(list.tools.map((tool) => [tool.name, tool.annotations.readOnlyHint])).toEqual([["echo", true], ["fail", false]]);
+  });
+
+  it("도구 실패는 isError 결과로, 없는 도구는 오류로 돌려준다", async () => {
+    expect(await dispatch("tools/call", { name: "echo", arguments: { text: "가" } })).toEqual({ content: [{ type: "text", text: "가" }], isError: false });
+    expect(await dispatch("tools/call", { name: "fail", arguments: {} })).toEqual({ content: [{ type: "text", text: "고칠 곳" }], isError: true });
+    await expect(dispatch("tools/call", { name: "없음" })).rejects.toThrow("없는 도구");
+  });
+});
+
+describe("노트 조각", () => {
+  const file = '<!-- devnote v1 -->\n<article data-id="n_000000000000">\n  <h1>제목</h1>\n  <p>본문</p>\n</article>\n';
+
+  it("본문만 떼고 되붙인다", () => {
+    const parts = splitNote(file);
+    expect(parts.body).toBe("  <p>본문</p>");
+    expect(joinNote(parts, "<p>새 본문</p>")).toContain("<h1>제목</h1>\n<p>새 본문</p>\n</article>");
+  });
+
+  it("재가공 재료: 제목 구조·블록·이미지 경로", () => {
+    const material = noteMaterial(
+      '<article data-id="n_000000000000"><h1>t</h1><h2>개요</h2><p>전류 <span data-math="I=V/R"></span></p><ul><li>하나<ul><li>둘</li></ul></li></ul><figure data-img="img_000000000001"><img src="x" width="10" height="20"><figcaption>화면</figcaption></figure></article>',
+      (id) => `C:/v/assets/${id}/composite.png`,
+    );
+    expect(material.outline).toEqual([{ level: 1, text: "개요" }]);
+    expect(material.blocks).toEqual([
+      { type: "heading", level: 1, text: "개요" },
+      { type: "paragraph", text: "전류 $I=V/R$" },
+      { type: "list", ordered: false, items: [{ depth: 0, text: "하나" }, { depth: 1, text: "둘" }] },
+      { type: "image", id: "img_000000000001", caption: "화면", path: "C:/v/assets/img_000000000001/composite.png", width: 10, height: 20 },
+    ]);
+  });
+});
+
+describe("MCP 도구(Vault)", () => {
+  let root: string;
+  let context: ToolContext;
+  let tools: Map<string, ToolSpec>;
+  const jobs: AppJobs = {
+    trash: async () => undefined,
+    convertImage: async () => new Uint8Array(),
+    exportNotes: async () => ({ path: "", bytes: 0, noteCount: 0, warnings: [] }),
+  };
+  const call = (name: string, args: Record<string, unknown>): Promise<string> => {
+    const tool = tools.get(name);
+    if (tool === undefined) throw new Error(name);
+    return tool.run(args);
+  };
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "devnote-mcp-"));
+    await writeFile(join(root, "vault.json"), JSON.stringify({ schemaVersion: 1, createdAt: "2026-12-01T00:00:00.000Z", appearance: { bodyFont: null, bodyFontSize: 15 } }));
+    context = { vault: new VaultAccess({ pinnedVault: root, userData: null, trash: jobs.trash }), jobs };
+    tools = new Map([...readTools(context), ...writeTools(context)].map((tool) => [tool.name, tool]));
+  });
+
+  afterEach(async () => {
+    await context.vault.close();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("Vault 가 아닌 폴더는 열지 않는다", async () => {
+    const other = await mkdtemp(join(tmpdir(), "devnote-not-vault-"));
+    const access = new VaultAccess({ pinnedVault: other, userData: null, trash: jobs.trash });
+    await expect(access.open()).rejects.toThrow("DevNote Vault 가 아닙니다");
+    await rm(other, { recursive: true, force: true });
+  });
+
+  it("본문이 형식에 맞지 않으면 노트를 만들지 않는다", async () => {
+    await expect(call("create_note", { folder: "", title: "틀림", body: "<div>모름</div>" })).rejects.toThrow("형식에 맞지 않는 곳");
+    expect(await call("get_tree", {})).not.toContain("틀림");
+  });
+
+  it("edit_note 는 여러 곳이면 거부하고, replace_all 이면 모두 바꾼다", async () => {
+    const created = await call("create_note", { folder: "", title: "반복", body: "<p>값</p><p>값</p>" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    await expect(call("edit_note", { id, old_text: "값", new_text: "새 값" })).rejects.toThrow("2곳");
+    await expect(call("edit_note", { id, old_text: "없는 글", new_text: "x" })).rejects.toThrow("찾지 못했습니다");
+    expect(await call("edit_note", { id, old_text: "값", new_text: "새 값", replace_all: true })).toContain("2곳");
+    expect(await call("read_note", { id })).toContain("<p>새 값</p>");
+  });
+
+  it("다이어그램에 ID 를 주고, ID 로 찾는다", async () => {
+    const created = await call("create_note", {
+      folder: "",
+      title: "흐름",
+      body: '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre><figcaption>캡션</figcaption></figure>',
+    });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    const diagramId = /data-id="(dg_[0-9a-f]{12})"/.exec(await call("read_note", { id }))?.[1] ?? "";
+    expect(diagramId).not.toBe("");
+    expect(await call("find", { id: diagramId })).toContain("캡션");
+    await expect(call("find", { id: "x_1" })).rejects.toThrow("알 수 없는 ID");
+  });
+});

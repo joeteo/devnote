@@ -19,7 +19,7 @@ export function touchesNote(changes: readonly ExternalChange[], note: TreeNoteNo
 export function useExternalNoteChange(
   noteId: string,
   knownHtml: RefObject<string>,
-  onChange: (document: NoteDocument) => void,
+  onChange: (document: NoteDocument, html: string) => void,
 ): void {
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -39,7 +39,7 @@ export function useExternalNoteChange(
               return;
             }
             knownHtml.current = html;
-            latest.current(parsed);
+            latest.current(parsed, html);
           },
           () => undefined,
         );

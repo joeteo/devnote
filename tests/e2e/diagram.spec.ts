@@ -95,7 +95,7 @@ test.describe("다이어그램", () => {
     await dialog.getByRole("button", { name: /완료/ }).click();
     await expect(dialog).toHaveCount(0);
     await expect(diagrams).toHaveCount(1);
-    await expect.poll(() => readText(noteFile(vault, "넣기.html")), { timeout: 6000 }).toContain('<figure data-diagram="mermaid">');
+    await expect.poll(() => readText(noteFile(vault, "넣기.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid" data-id="dg_[0-9a-f]{12}">/);
 
     await page.keyboard.press("Control+z");
     await expect(diagrams).toHaveCount(0);
@@ -339,7 +339,7 @@ test.describe("다이어그램", () => {
     expect(Math.abs((after?.width ?? 0) - area.width)).toBeLessThan(2);
     const drawn = await card.locator("svg").boundingBox();
     expect(drawn?.width ?? 0).toBeGreaterThan(area.width - 60);
-    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).toContain('<figure data-diagram="mermaid" data-width="100">');
+    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid" data-id="dg_[0-9a-f]{12}" data-width="100">/);
 
     await card.click();
     await handle.dblclick();

@@ -57,6 +57,22 @@ export const EXPORT_CHANNEL = {
   reveal: "export:reveal",
 } as const;
 
+/** Claude Code 연결(설계서 11.7절) */
+export const CLAUDE_CODE_CHANNEL = {
+  info: "claude-code:info",
+  connect: "claude-code:connect",
+  disconnect: "claude-code:disconnect",
+} as const;
+
+/** missing: 이 PC 에서 claude 를 찾지 못했다 */
+export type ClaudeCodeStatus = "missing" | "disconnected" | "connected";
+
+export interface ClaudeCodeInfo {
+  readonly status: ClaudeCodeStatus;
+  /** 터미널에서 직접 할 때 쓰는 명령(등록·확인·삭제) */
+  readonly commands: { readonly add: string; readonly check: string; readonly remove: string };
+}
+
 /** 창 없는 내보내기(MCP 가 맡긴 일). 화면이 할 일을 받고 결과를 돌려준다 */
 export const JOB_CHANNEL = {
   exportRequest: "job:export-request",
@@ -286,6 +302,12 @@ export interface DevNoteApi {
     markdown(path: string, request: MarkdownExportRequest): Promise<ExportReport>;
     /** 내보낸 파일을 탐색기에서 고른 채 연다 */
     reveal(path: string): Promise<void>;
+  };
+  readonly claudeCode: {
+    /** 상태 확인에 1~2초 걸린다(등록되어 있으면 Claude Code 가 서버를 한 번 띄워 본다) */
+    info(): Promise<ClaudeCodeInfo>;
+    connect(): Promise<ClaudeCodeInfo>;
+    disconnect(): Promise<ClaudeCodeInfo>;
   };
   /** 창 없는 내보내기 화면만 쓴다 */
   readonly job: {

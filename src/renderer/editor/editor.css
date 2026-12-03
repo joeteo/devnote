@@ -120,7 +120,8 @@
 }
 
 /* 바깥 변경과 부딪혔을 때. 고르기 전에는 저장하지 않는다. */
-.external-change-bar {
+.external-change-bar,
+.unreadable-note-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -132,11 +133,13 @@
   font-size: 13px;
 }
 
-.external-change-bar span {
+.external-change-bar span,
+.unreadable-note-bar span {
   flex: 1 1 auto;
 }
 
-.external-change-bar button {
+.external-change-bar button,
+.unreadable-note-bar button {
   height: 26px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
@@ -147,7 +150,8 @@
   cursor: pointer;
 }
 
-.external-change-bar button:hover {
+.external-change-bar button:hover,
+.unreadable-note-bar button:hover {
   background: var(--hover);
 }
 

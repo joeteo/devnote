@@ -1,17 +1,20 @@
 import { X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BODY_FONT_SIZES, type ThemeChoice } from "@shared/app-settings.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { reportError } from "./notice-store.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { useSettingsStore } from "./settings-store.js";
+import { SettingsRow } from "./SettingsRow.js";
+import { ClaudeCodeSection } from "./ClaudeCodeSection.js";
 
-/** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(AI 연동은 M6, 정보는 M8). */
-type Section = "general" | "appearance";
+/** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(정보는 M8). */
+type Section = "general" | "appearance" | "claudeCode";
 
 const SECTIONS: readonly (readonly [Section, string])[] = [
   ["general", "일반"],
   ["appearance", "모양"],
+  ["claudeCode", "Claude Code"],
 ];
 
 const THEMES: readonly SelectOption<ThemeChoice>[] = [
@@ -38,19 +41,6 @@ async function installedFamilies(): Promise<readonly string[]> {
   }
 }
 
-/** 한 줄: 왼쪽에 이름과 설명, 오른쪽에 조작. */
-function Row({ name, description, children }: { readonly name: string; readonly description: string; readonly children: ReactNode }) {
-  return (
-    <div className="settings-item">
-      <div className="settings-item-text">
-        <div className="settings-item-name">{name}</div>
-        <div className="settings-item-description">{description}</div>
-      </div>
-      <div className="settings-item-control">{children}</div>
-    </div>
-  );
-}
-
 function GeneralSection() {
   const [root, setRoot] = useState("");
   useEffect(() => {
@@ -71,11 +61,11 @@ function GeneralSection() {
 
   return (
     <>
-      <Row name="Vault 위치" description="노트와 이미지가 저장되는 폴더입니다.">
+      <SettingsRow name="Vault 위치" description="노트와 이미지가 저장되는 폴더입니다.">
         <span className="settings-path" title={root}>
           {root}
         </span>
-      </Row>
+      </SettingsRow>
       <div className="settings-item-actions">
         <button type="button" className="settings-button" onClick={() => void window.devnote.app.revealVault()}>
           탐색기에서 보기
@@ -109,15 +99,15 @@ function AppearanceSection() {
 
   return (
     <>
-      <Row name="테마" description="앱 전체의 밝기입니다. 이 PC에만 적용됩니다.">
+      <SettingsRow name="테마" description="앱 전체의 밝기입니다. 이 PC에만 적용됩니다.">
         <SelectMenu triggerClassName="settings-select" label="테마" value={app.theme} options={THEMES} onChange={(theme) => void updateApp({ theme })} width={160} />
-      </Row>
-      <Row name="본문 글꼴" description="노트 본문과 제목에 씁니다. 그 글꼴이 없는 PC에서는 Pretendard로 보입니다.">
+      </SettingsRow>
+      <SettingsRow name="본문 글꼴" description="노트 본문과 제목에 씁니다. 그 글꼴이 없는 PC에서는 Pretendard로 보입니다.">
         <SelectMenu triggerClassName="settings-select" label="본문 글꼴" value={appearance.bodyFont} options={fonts} onChange={(bodyFont) => void updateAppearance({ bodyFont })} searchable width={220} />
-      </Row>
-      <Row name="본문 글자 크기" description="제목 1·2·3도 같은 비율로 바뀝니다.">
+      </SettingsRow>
+      <SettingsRow name="본문 글자 크기" description="제목 1·2·3도 같은 비율로 바뀝니다.">
         <SelectMenu triggerClassName="settings-select" label="본문 글자 크기" value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
-      </Row>
+      </SettingsRow>
     </>
   );
 }
@@ -157,7 +147,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
           </nav>
           <main className="settings-content">
             <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : <AppearanceSection />}
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : <ClaudeCodeSection />}
           </main>
         </div>
       </div>

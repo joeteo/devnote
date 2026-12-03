@@ -1,0 +1,219 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { _electron as electron, type Page } from "@playwright/test";
+import { editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
+
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", process.platform === "win32" ? "electron.exe" : "electron");
+const MCP_SCRIPT = join(PROJECT_ROOT, "out", "main", "mcp.js");
+
+/** Claude Code 처럼 MCP 서버를 띄워 JSON-RPC 로 말한다 */
+class McpClient {
+  private buffer = "";
+  private next = 1;
+  private readonly waiting = new Map<number, (message: { result?: { content?: { text: string }[]; isError?: boolean } }) => void>();
+
+  private constructor(private readonly child: ChildProcessWithoutNullStreams) {
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      this.buffer += chunk;
+      for (let at = this.buffer.indexOf("\n"); at >= 0; at = this.buffer.indexOf("\n")) {
+        const message = JSON.parse(this.buffer.slice(0, at)) as { id: number; result?: { content?: { text: string }[]; isError?: boolean } };
+        this.buffer = this.buffer.slice(at + 1);
+        this.waiting.get(message.id)?.(message);
+      }
+    });
+  }
+
+  static async start(vault: string): Promise<McpClient> {
+    const child = spawn(ELECTRON, [MCP_SCRIPT, "--vault", vault], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_TRASH: join(vault, ".test-trash") } });
+    const client = new McpClient(child);
+    await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+    return client;
+  }
+
+  request(method: string, params: unknown): Promise<{ result?: { content?: { text: string }[]; isError?: boolean } }> {
+    const id = this.next++;
+    return new Promise((done) => {
+      this.waiting.set(id, done);
+      this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  }
+
+  async tool(name: string, args: Record<string, unknown>): Promise<string> {
+    const answer = await this.request("tools/call", { name, arguments: args });
+    const text = answer.result?.content?.[0]?.text ?? "";
+    if (answer.result?.isError === true) throw new Error(text);
+    return text;
+  }
+
+  async close(): Promise<void> {
+    this.child.stdin.end();
+    await new Promise((done) => this.child.on("exit", done));
+  }
+}
+
+const DIAGRAM = "flowchart TD\\n  A[리셋] --&gt; B[초기화]";
+
+async function seedDiagramNote(page: Page, title: string): Promise<void> {
+  await seed(
+    page,
+    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1><p>부팅은 세 단계다.</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">${DIAGRAM}</code></pre><figcaption>부팅 흐름</figcaption></figure></article>');`,
+  );
+}
+
+test.describe("MCP", () => {
+  test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "부팅 순서");
+    await openNote(page, "부팅 순서");
+    const mcp = await McpClient.start(vault);
+    try {
+      const tree = await mcp.tool("get_tree", {});
+      const noteId = /부팅 순서 \((n_[0-9a-f]{12})\)/.exec(tree)?.[1] ?? "";
+      expect(noteId).not.toBe("");
+      const read = await mcp.tool("read_note", { id: noteId });
+      const diagramId = /data-id="(dg_[0-9a-f]{12})"/.exec(read)?.[1] ?? "";
+      expect(await mcp.tool("find", { id: diagramId })).toContain("부팅 흐름");
+
+      await mcp.tool("edit_note", { id: noteId, old_text: "세 단계", new_text: "네 단계" });
+      await expect(editorBody(page)).toContainText("부팅은 네 단계다.");
+
+      // 그리지 못하는 다이어그램은 거부하고, 다른 종류(상태도)는 받는다
+      await expect(mcp.tool("edit_diagram", { diagram_id: diagramId, code: "flowchart TD\n  A[리셋 --> B" })).rejects.toThrow(/Mermaid/);
+      await mcp.tool("edit_diagram", { diagram_id: diagramId, code: "stateDiagram-v2\n  [*] --> Idle" });
+
+      const commits = (await page.evaluate("window.devnote.vault.commits(5)")) as { message: string }[];
+      expect(commits[0]?.message).toMatch(/^AI: /);
+
+      await mcp.tool("delete_note", { id: noteId });
+      await expect(treeRow(page, "부팅 순서")).toHaveCount(0);
+      expect(readdirSync(join(vault, ".test-trash")).some((name) => name.endsWith(".html"))).toBe(true);
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  test("AI 가 노트를 만들고 앱과 같은 HTML·마크다운으로 내보낸다", async ({ page, vault }) => {
+    await seed(page, "await v.createCategory('', '펌웨어');");
+    const mcp = await McpClient.start(vault);
+    try {
+      const created = await mcp.tool("create_note", {
+        folder: "펌웨어",
+        title: "AI 노트",
+        body: '<h2>개요</h2><p>본문</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  A-&gt;&gt;B: 요청</code></pre></figure>',
+      });
+      const noteId = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      // 접힌 폴더를 펼치면 AI 가 만든 노트가 트리에 있다
+      await treeRow(page, "펌웨어").click();
+      await expect(treeRow(page, "AI 노트")).toHaveCount(1);
+      const out = await mkdtemp(join(tmpdir(), "devnote-mcp-export-"));
+      try {
+        await mcp.tool("export_notes", { targets: [noteId], format: "html", output_path: join(out, "노트.html") });
+        const html = await readFile(join(out, "노트.html"), "utf8");
+        expect(html).toContain("<svg");
+        await mcp.tool("export_notes", { targets: ["펌웨어"], format: "markdown", output_path: join(out, "폴더") });
+        expect(await readFile(join(out, "폴더.md"), "utf8")).toContain("# AI 노트");
+      } finally {
+        await rm(out, { recursive: true, force: true });
+      }
+    } finally {
+      await mcp.close();
+    }
+  });
+});
+
+test.describe("ID 복사", () => {
+  test("트리 노트와 본문 다이어그램을 우클릭하면 ID 가 보이고 복사된다", async ({ page }) => {
+    await seedDiagramNote(page, "부팅 순서");
+    const noteId = (await page.evaluate("window.devnote.vault.tree().then((root) => root.children[0].id)")) as string;
+    await treeRow(page, "부팅 순서").click({ button: "right" });
+    const noteItem = page.getByRole("menuitem", { name: /ID 복사/ });
+    await expect(noteItem).toContainText(noteId);
+    await noteItem.click();
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(noteId);
+
+    await openNote(page, "부팅 순서");
+    await page.locator(".diagram-frame svg").waitFor();
+    await page.locator(".diagram-frame").click({ button: "right" });
+    const diagramItem = page.getByRole("menuitem", { name: /ID 복사/ });
+    await expect(diagramItem).toContainText(/dg_[0-9a-f]{12}/);
+    await diagramItem.click();
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toMatch(/^dg_[0-9a-f]{12}$/);
+  });
+});
+
+test.describe("읽지 못하는 노트", () => {
+  test("저장 형식에 맞지 않는 노트는 읽기 전용으로 열고, 고르면 그 부분을 빼고 편집한다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '밖에서 고친 노트');");
+    const file = join(vault, "notes", readdirSync(join(vault, "notes")).find((name) => name.endsWith(".html")) ?? "");
+    const html = await readFile(file, "utf8");
+    await writeFile(file, html.replace("</article>", "  <marquee>모르는 요소</marquee>\n  <p>아는 문단</p>\n</article>"), "utf8");
+    await page.evaluate("location.reload()");
+    await openNote(page, "밖에서 고친 노트");
+    const bar = page.locator(".unreadable-note-bar");
+    await expect(bar).toBeVisible();
+    await expect(editorBody(page)).toHaveAttribute("contenteditable", "false");
+    // 읽기 전용인 동안 파일은 그대로다
+    expect(await readFile(file, "utf8")).toContain("<marquee>");
+
+    await bar.getByRole("button", { name: "읽지 못하는 부분을 빼고 편집" }).click();
+    await expect(bar).toHaveCount(0);
+    await expect(editorBody(page)).toHaveAttribute("contenteditable", "true");
+  });
+});
+
+test.describe("Claude Code 연결", () => {
+  test("설정에서 연결하면 claude mcp add 로 등록하고, 해제하면 지운다", async () => {
+    const vault = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
+    // 가짜 claude: 받은 명령을 파일에 남기고 get 은 등록 여부로 답한다(npm 으로 깐 claude.cmd 와 같은 배치 파일)
+    const fake = join(vault, "claude.cmd");
+    await writeFile(
+      fake,
+      [
+        "@echo off",
+        'echo %* >> "%~dp0claude-calls.txt"',
+        'if "%~2"=="get" (if exist "%~dp0registered" (exit /b 0) else (exit /b 1))',
+        'if "%~2"=="add" (echo %* > "%~dp0registered" & exit /b 0)',
+        'if "%~2"=="remove" (if exist "%~dp0registered" del "%~dp0registered" & exit /b 0)',
+        "exit /b 0",
+        "",
+      ].join("\r\n"),
+    );
+    const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
+    const app = await electron.launch({
+      cwd: PROJECT_ROOT,
+      args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
+      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_CLAUDE_CLI: fake },
+    });
+    try {
+      const page = await app.firstWindow();
+      await page.locator(".tree-panel").waitFor();
+      await page.getByRole("button", { name: "설정" }).click();
+      const dialog = page.getByRole("dialog", { name: "설정" });
+      await dialog.getByRole("button", { name: "Claude Code" }).click();
+      await expect(dialog.getByText("연결 안 됨")).toBeVisible();
+      await dialog.getByRole("button", { name: "연결", exact: true }).click();
+      await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();
+      const registered = await readFile(join(vault, "registered"), "utf8");
+      expect(registered).toContain("ELECTRON_RUN_AS_NODE=1");
+      expect(registered.replace(/"/g, "")).toContain("--scope user devnote --");
+      expect(registered).toContain("mcp.js");
+      expect(registered).toContain("--user-data");
+
+      await dialog.getByRole("button", { name: "해제" }).click();
+      await expect(dialog.getByText("연결 안 됨")).toBeVisible();
+      expect(existsSync(join(vault, "registered"))).toBe(false);
+
+      await dialog.getByRole("button", { name: "터미널에서 직접 하기" }).click();
+      await expect(dialog.locator(".settings-command code").first()).toContainText("claude mcp add");
+    } finally {
+      await app.close().catch(() => undefined);
+      await rm(vault, { recursive: true, force: true });
+    }
+  });
+});

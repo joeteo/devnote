@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   APP_CHANNEL,
   APP_EVENT,
+  CLAUDE_CODE_CHANNEL,
   EXPORT_CHANNEL,
   JOB_CHANNEL,
   SEARCH_CHANNEL,
@@ -106,6 +107,11 @@ const api: DevNoteApi = {
     document: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.document, path, request),
     markdown: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.markdown, path, request),
     reveal: (path) => ipcRenderer.invoke(EXPORT_CHANNEL.reveal, path),
+  },
+  claudeCode: {
+    info: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.info),
+    connect: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.connect),
+    disconnect: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.disconnect),
   },
   job: {
     exportRequest: () => ipcRenderer.invoke(JOB_CHANNEL.exportRequest),

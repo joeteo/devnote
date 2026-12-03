@@ -1,20 +1,34 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import "./context-menu.css";
 
-export interface TreeMenuItem {
+/** 우클릭 메뉴(트리·노트 안 그림). 오른쪽에 단축키나 값(ID)을 흐리게 보인다. */
+
+export interface ContextMenuItem {
   readonly label: string;
   readonly shortcut?: string;
+  /** 오른쪽에 보이는 값(예: ID). 단축키 대신 쓴다 */
+  readonly detail?: string;
   readonly run: () => void;
 }
 
-interface TreeContextMenuProps {
+interface ContextMenuProps {
   readonly x: number;
   readonly y: number;
-  readonly items: readonly TreeMenuItem[];
+  readonly items: readonly ContextMenuItem[];
   readonly onClose: () => void;
 }
 
-export function TreeContextMenu({ x, y, items, onClose }: TreeContextMenuProps) {
+export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: x, top: y });
+
+  // 창 밖으로 나가지 않게 당긴다
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (menu === null) return;
+    const { width, height } = menu.getBoundingClientRect();
+    setPosition({ left: Math.max(4, Math.min(x, window.innerWidth - width - 4)), top: Math.max(4, Math.min(y, window.innerHeight - height - 4)) });
+  }, [x, y]);
 
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -45,20 +59,20 @@ export function TreeContextMenu({ x, y, items, onClose }: TreeContextMenuProps) 
   };
 
   return (
-    <div ref={menuRef} className="tree-menu" role="menu" style={{ left: x, top: y }} onKeyDown={onKeyDown}>
+    <div ref={menuRef} className="context-menu" role="menu" style={position} onKeyDown={onKeyDown}>
       {items.map((item) => (
         <button
           key={item.label}
           type="button"
           role="menuitem"
-          className="tree-menu-item"
+          className="context-menu-item"
           onClick={() => {
             onClose();
             item.run();
           }}
         >
           <span>{item.label}</span>
-          {item.shortcut !== undefined && <kbd>{item.shortcut}</kbd>}
+          {item.detail !== undefined ? <span className="context-menu-detail">{item.detail}</span> : item.shortcut !== undefined && <kbd>{item.shortcut}</kbd>}
         </button>
       ))}
     </div>

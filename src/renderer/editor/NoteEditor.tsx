@@ -11,6 +11,11 @@ import { Breadcrumb } from "./Breadcrumb.js";
 import { CloseConflictDialog, type CloseConflictChoice } from "./CloseConflictDialog.js";
 import { EditorToolbar } from "./EditorToolbar.js";
 import { ExternalChangeBar } from "./ExternalChangeBar.js";
+import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
+import { figureIdAt } from "./figure-id.js";
+import { ContextMenu } from "../ui/ContextMenu.js";
+import { copyId } from "../shell/copy-id.js";
+import { validateDocument } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
@@ -73,7 +78,7 @@ export function NoteEditor() {
 }
 
 function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
-  const [loaded, setLoaded] = useState<{ readonly html: string; readonly document: NoteDocument } | null>(null);
+  const [loaded, setLoaded] = useState<{ readonly html: string; readonly document: NoteDocument; readonly unreadable: boolean } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   // 처음 열 때 한 번만 읽는다. 이후 위치가 바뀌어도 편집 중인 내용이 진실이다.
@@ -87,7 +92,8 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
         if (cancelled) return;
         const parsed = parseNoteDocument(html);
         if (parsed === null) setFailure("노트 형식을 읽을 수 없습니다");
-        else setLoaded({ html, document: parsed });
+        // 저장 형식에 맞지 않으면(밖에서 고친 파일) 편집기가 모르는 부분을 버리므로 읽기 전용으로 연다
+        else setLoaded({ html, document: parsed, unreadable: !validateDocument(html).ok });
       })
       .catch((cause: unknown) => {
         if (!cancelled) setFailure(errorMessageOf(cause));
@@ -105,7 +111,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
     );
   }
   if (loaded === null) return <div className="editor-empty" />;
-  return <NoteEditorBody note={note} document={loaded.document} fileHtml={loaded.html} />;
+  return <NoteEditorBody note={note} document={loaded.document} fileHtml={loaded.html} unreadable={loaded.unreadable} />;
 }
 
 interface NoteEditorBodyProps {
@@ -113,17 +119,22 @@ interface NoteEditorBodyProps {
   readonly document: NoteDocument;
   /** 처음 읽은 파일 내용 그대로. 바깥 변경과 자기 쓰기를 가린다. */
   readonly fileHtml: string;
+  /** 저장 형식에 맞지 않는 내용. 사용자가 고르기 전에는 읽기 전용이다 */
+  readonly unreadable: boolean;
 }
 
-function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
+function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBodyProps) {
   const noteId = note.id;
   const renaming = useRef(false);
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
   const baseDocument = useRef(document);
   const knownHtml = useRef(fileHtml);
-  const [conflict, setConflict] = useState<NoteDocument | null>(null);
+  const [conflict, setConflict] = useState<{ readonly document: NoteDocument; readonly html: string } | null>(null);
   const conflicted = useRef(false);
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  /** 그림(이미지·다이어그램) 우클릭 메뉴 */
+  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string } | null>(null);
+  const [readOnly, setReadOnly] = useState(unreadable);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
   // 폴더 노트는 제목이 곧 그 폴더 이름이라 위치 표시는 부모 폴더까지만 보인다(같은 이름이 두 줄 보이지 않게)
@@ -167,8 +178,14 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false", class: "note-content" } },
     content: storedToEditorHtml(document.bodyHtml),
+    editable: !unreadable,
     onUpdate: () => scheduler.markDirty(),
   });
+
+  // 바꿀 때 update 를 내지 않는다(내면 고친 것으로 보고 자동 저장한다)
+  useEffect(() => {
+    if (editor.isEditable === readOnly) editor.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
 
   const scheduler = useMemo(
     () =>
@@ -284,17 +301,23 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     editor.commands.setContent(storedToEditorHtml(next.bodyHtml), { emitUpdate: false });
   };
 
+  /** 밖에서 바뀐 내용을 보인다. 저장 형식에 맞지 않으면 읽기 전용으로 바꾼다 */
+  const showExternal = (next: NoteDocument, html: string): void => {
+    showDocument(next);
+    if (!validateDocument(html).ok) setReadOnly(true);
+  };
+
   // 저장하지 않은 변경이 없으면 바로 다시 읽고, 있으면 저장을 멈추고 사용자에게 고르게 한다.
-  useExternalNoteChange(noteId, knownHtml, (external) => {
+  useExternalNoteChange(noteId, knownHtml, (external, html) => {
     if (conflicted.current || scheduler.hasPendingChanges) {
       if (!conflicted.current) {
         conflicted.current = true;
         scheduler.suspend();
       }
-      setConflict(external);
+      setConflict({ document: external, html });
       return;
     }
-    showDocument(external);
+    showExternal(external, html);
     reportNotice({ level: "info", text: "다른 곳에서 수정된 내용을 불러왔습니다" });
   });
 
@@ -304,7 +327,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
     setConflict(null);
     if (keep === "external") {
       scheduler.discard();
-      showDocument(conflict);
+      showExternal(conflict.document, conflict.html);
       scheduler.resume();
       return;
     }
@@ -357,6 +380,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       {find !== null && (
         <FindBar editor={editor} initial={find.initial} focusRequest={find.request} replacing={find.replacing} onClose={() => setFind(null)} />
       )}
+      {readOnly && <UnreadableNoteBar onEdit={() => setReadOnly(false)} />}
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
@@ -377,9 +401,15 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
             className="note-body"
             onContextMenu={(event) => {
               const anchor = tableMenuAnchor(editor, event.nativeEvent);
-              if (anchor === null) return;
+              if (anchor !== null) {
+                event.preventDefault();
+                setTableMenu(anchor);
+                return;
+              }
+              const figure = figureIdAt(editor, event.target);
+              if (figure === null) return;
               event.preventDefault();
-              setTableMenu(anchor);
+              setFigureMenu({ x: event.clientX, y: event.clientY, id: figure.id });
             }}
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
@@ -393,6 +423,27 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
+      )}
+      {figureMenu !== null && (
+        <ContextMenu
+          x={figureMenu.x}
+          y={figureMenu.y}
+          items={[
+            {
+              label: "ID 복사",
+              detail: figureMenu.id,
+              run: () => {
+                // 예전 노트의 다이어그램은 열 때 ID 를 받고 저장할 때 파일에 들어간다. AI 가 찾을 수 있게 바로 저장한다
+                if (!readOnly && !knownHtml.current.includes(figureMenu.id)) {
+                  scheduler.markDirty();
+                  void scheduler.flush();
+                }
+                copyId(figureMenu.id);
+              },
+            },
+          ]}
+          onClose={() => setFigureMenu(null)}
+        />
       )}
       {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} onEdit={(pos) => editImageRef.current(pos)} />}
       {viewingDiagram !== null && (
