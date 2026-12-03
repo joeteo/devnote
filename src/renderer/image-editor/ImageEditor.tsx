@@ -574,7 +574,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     });
   }, [api, loaded, base, onSave, onError]);
 
-  // 키: 도구 글자는 앱 도구로, Esc 는 한 단계씩 물러난다(설계서 5.2). 엔진의 다른 한 글자 단축키는 막는다
+  // 키: 도구 글자는 앱 도구로, Esc 는 한 단계씩 물러나고 물러날 것이 없으면 닫는다(설계서 5.2). 엔진의 다른 한 글자 단축키는 막는다
   const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   keyHandler.current = (event: KeyboardEvent): void => {
     if (!event.isTrusted || api === null || askingClose.current) return;
@@ -617,9 +617,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) {
       void leave();
     } else if (event.key === "Escape") {
-      // 물러나기만 한다. 편집기는 [완료]·Ctrl+Enter 로 닫는다(실수로 두 번 눌러 나가지 않게)
+      // 도구 → 선택 풀기 → 닫기([완료]와 같이 저장한다)
       if (toolRef.current !== "select") chooseTool("select");
       else if (picked.length > 0) api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+      else void leave();
     } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
       setCounterNumber(api, picked[0], Number(event.key));

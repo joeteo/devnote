@@ -54,10 +54,10 @@ async function pastedNote(page: Page, title: string): Promise<void> {
 /** 편집기를 나간다(Esc 는 한 단계씩 물러난다) */
 async function leave(page: Page): Promise<void> {
   const editor = page.getByRole("dialog", { name: "이미지 편집" });
-  // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(Esc 는 편집기를 닫지 않는다)
+  // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(물러날 것이 없으면 Esc 로 이미 닫힌다)
   await page.keyboard.press("Escape");
   await page.waitForTimeout(100);
-  await page.keyboard.press("Control+Enter");
+  if ((await editor.count()) > 0) await page.keyboard.press("Control+Enter");
   await expect(editor).toHaveCount(0);
 }
 
@@ -74,6 +74,27 @@ async function savedScene(vault: string, folder: string): Promise<{ version: num
 }
 
 test.describe("이미지 편집", () => {
+  test("Esc 는 도구 → 고른 것 순서로 물러나고, 물러날 것이 없으면 그린 것을 저장하고 닫는다", async ({ page, vault }) => {
+    await pastedNote(page, "물러나기");
+    const [folder] = await imageFolders(vault);
+    if (folder === undefined) throw new Error("이미지 폴더가 없다");
+    await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    await page.keyboard.press("r");
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    await expect(editor).toHaveCount(1);
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    await expect(editor).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.some((element) => element.type === "rectangle"), { timeout: 6000 }).toBe(true);
+  });
+
   test("사진 밖으로 나간 표시는 캔버스를 넓히고, 노트의 이미지 크기도 따라 바뀐다", async ({ page, vault }) => {
     await pastedNote(page, "넓히기");
     const [folder] = await imageFolders(vault);

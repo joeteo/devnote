@@ -13,13 +13,15 @@ import "./diagram-editor.css";
 
 /**
  * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
- * 닫을 때([완료]·Ctrl+Enter·창 닫기) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
+ * 닫을 때([완료]·Ctrl+Enter·물러날 것이 없을 때의 Esc·창 닫기) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
  */
 
 interface DiagramEditorProps {
   readonly source: string;
   readonly caption: string;
   readonly onDone: (source: string) => void;
+  /** 새로 만드는 중이면 [취소]로 닫는다(노트에 넣지 않는다). 고칠 때는 null */
+  readonly onCancel: (() => void) | null;
 }
 
 interface AddButton {
@@ -81,7 +83,7 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || (target instanceof HTMLElement && target.isContentEditable);
 }
 
-export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
+export function DiagramEditor({ source, caption, onDone, onCancel }: DiagramEditorProps) {
   const [mermaid, setMermaid] = useState<Mermaid | null>(null);
   const [code, setCode] = useState(source);
   const [tool, setTool] = useState<Tool>("select");
@@ -165,16 +167,37 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     // 노트 편집기·명령 팔레트의 단축키가 받지 않게 여기서 멈춘다
     event.stopPropagation();
-    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-      event.preventDefault();
-      finish();
-      return;
-    }
     if (isTyping(event.target) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "v" || event.key === "V") chooseTool("select");
     else if (event.key === "c" || event.key === "C") chooseTool("connect");
-    else if (event.key === "Escape" && tool === "connect") chooseTool("select");
   };
+
+  // 닫기 키는 창에서 Visimer 보다 앞(캡처 단계)에 받는다. Visimer 는 고른 것이 있으면 Enter 로 글자 고치기를 열고 Esc 로 선택을 먼저 푼다.
+  // 메뉴 버튼이 다시 그려지면 초점이 편집 화면 밖으로 빠지므로 편집 화면이 아니라 창에서 받는다.
+  // Ctrl+Enter 는 닫는다. Esc 는 한 단계씩 물러난다: 연결 도구 → 선택 풀기 → 닫기([완료]와 같다). 글자 고치기는 Visimer 가 Esc 로 마친다
+  const closeKeys = useRef<(event: KeyboardEvent) => void>(() => {});
+  closeKeys.current = (event: KeyboardEvent): void => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      finish();
+      return;
+    }
+    if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (tool === "connect") chooseTool("select");
+    else if (selection.length > 0 || blockPick !== null) {
+      engine?.editor.clearSelection("canvas");
+      setBlockPick(null);
+    } else {
+      event.preventDefault();
+      finish();
+    }
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent): void => closeKeys.current(event);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }, []);
 
   const title = kind?.name ?? "다이어그램";
   return (
@@ -196,6 +219,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           <Code2 size={14} aria-hidden />
           코드
         </button>
+        {onCancel !== null && (
+          <button type="button" className="diagram-editor-done" onClick={onCancel}>
+            취소
+          </button>
+        )}
         <button type="button" className="diagram-editor-done" onClick={finish}>
           <Check size={14} aria-hidden />
           완료

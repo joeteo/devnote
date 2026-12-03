@@ -87,6 +87,47 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "흐름.html")), { timeout: 6000 }).toMatch(/B\[클럭 초기화\][\s\S]*D --&gt; A[\s\S]*style E fill:#FEE2E2,stroke:#EF4444/);
   });
 
+  test("새 다이어그램은 [완료]할 때 노트에 들어가고, [취소]하면 아무것도 남지 않는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '넣기');");
+    await openNote(page, "넣기");
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    const diagrams = editorBody(page).locator("figure[data-diagram]");
+
+    await insertFlowchart(page);
+    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
+    await expect(diagrams).toHaveCount(0);
+    await dialog.getByRole("button", { name: "취소" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(diagrams).toHaveCount(0);
+
+    await insertFlowchart(page);
+    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
+    await expect(diagrams).toHaveCount(0);
+    await dialog.getByRole("button", { name: /완료/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(diagrams).toHaveCount(1);
+    await expect.poll(() => readText(noteFile(vault, "넣기.html")), { timeout: 6000 }).toContain('<figure data-diagram="mermaid">');
+
+    // 고칠 때는 [취소]가 없다
+    await diagrams.locator(".diagram-frame").dblclick();
+    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "취소" })).toHaveCount(0);
+  });
+
+  test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '물러나기');");
+    await openNote(page, "물러나기");
+    await insertFlowchart(page);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await dialog.getByText("처리 B", { exact: true }).first().click();
+    await expect(dialog.getByRole("button", { name: "강조 빨강" })).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(editorBody(page).locator("figure[data-diagram]")).toHaveCount(1);
+  });
+
   test("코드 칸에서 고치면 그림이 따라오고, 노트 그림에서 더블클릭하면 다시 연다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '코드');");
     await openNote(page, "코드");

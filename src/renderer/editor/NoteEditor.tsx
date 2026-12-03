@@ -418,13 +418,18 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
           }}
           onPick={(kind) => {
             setPickingDiagram(false);
-            editor.chain().focus().insertDiagram(kind.sample).run();
+            diagramEditing.beginNew(kind.sample);
           }}
         />
       )}
       {diagramEditing.session !== null && (
-        <Suspense fallback={null}>
-          <DiagramEditor source={diagramEditing.session.source} caption={diagramEditing.session.caption} onDone={diagramEditing.finish} />
+        <Suspense fallback={<div className="diagram-editor" aria-hidden />}>
+          <DiagramEditor
+            source={diagramEditing.session.source}
+            caption={diagramEditing.session.caption}
+            onDone={diagramEditing.finish}
+            onCancel={diagramEditing.session.creating ? diagramEditing.cancel : null}
+          />
         </Suspense>
       )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}

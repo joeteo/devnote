@@ -20,9 +20,9 @@ export interface DiagramOptions {
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     diagram: {
-      /** 종류 고르기 창을 연다. 고르면 insertDiagram 으로 넣는다. */
+      /** 종류 고르기 창을 연다. 고르면 편집 화면이 열리고, [완료]할 때 insertDiagram 으로 넣는다. */
       pickDiagramKind: () => ReturnType;
-      /** 커서 자리에 다이어그램을 넣고 편집 화면을 연다. */
+      /** 커서 자리에 다이어그램을 넣는다. */
       insertDiagram: (source: string) => ReturnType;
       /** pos 의 다이어그램 코드를 바꾼다. */
       setDiagramSource: (pos: number, source: string) => ReturnType;
@@ -223,8 +223,6 @@ export const Diagram = Node.create<DiagramOptions>({
           const after = pos + node.nodeSize;
           if (tr.doc.nodeAt(after)?.type.name !== "paragraph") tr.insert(after, tr.doc.type.schema.nodes["paragraph"]!.create());
           tr.setSelection(TextSelection.create(tr.doc, after + 1));
-          const onEdit = this.options.onEdit;
-          if (onEdit !== null) queueMicrotask(() => onEdit(pos));
           return true;
         },
       setDiagramSource:
