@@ -300,6 +300,60 @@
   font-size: 11.5px;
 }
 
+.diagram-fragment-title {
+  width: 200px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  outline: none;
+  color: #18181b;
+  font: inherit;
+  font-size: 13px;
+}
+
+.diagram-fragment-title:focus {
+  border-color: #2563eb;
+}
+
+/* 여럿 고른 시퀀스 메시지: 캔버스 아래 가운데 막대 */
+.diagram-selection-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  transform: translateX(-50%);
+  color: #52525b;
+  font-size: 12.5px;
+}
+
+.diagram-selection-bar > span {
+  margin-right: 4px;
+}
+
+.diagram-selection-bar > button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #e4e4e7;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #27272a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.diagram-selection-bar > button:hover {
+  background: #f4f4f5;
+}
+
 .diagram-fragment-choices {
   display: flex;
   flex-direction: column;

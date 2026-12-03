@@ -52,13 +52,59 @@ export function enclosingFragment(code: string, lineIndex: number): Fragment | n
   return null;
 }
 
+/** first~last 줄(같은 들여쓰기)을 조각 하나로 감싼다 */
+export function wrapLines(code: string, first: number, last: number, choice: FragmentChoice): string {
+  const lines = code.split("\n");
+  const head = lines[first];
+  if (head === undefined || last < first || last >= lines.length) return code;
+  const indent = head.slice(0, indentOf(head));
+  const inner = lines.slice(first, last + 1).map((line) => (line.trim() === "" ? line : `  ${line}`));
+  lines.splice(first, last - first + 1, `${indent}${choice.kind} ${choice.label}`, ...inner, `${indent}end`);
+  return lines.join("\n");
+}
+
 /** lineIndex 줄을 조각 하나로 감싼다 */
 export function wrapLine(code: string, lineIndex: number, choice: FragmentChoice): string {
+  return wrapLines(code, lineIndex, lineIndex, choice);
+}
+
+/**
+ * 여러 메시지 줄을 한 조각으로 감쌀 수 있으면 그 범위. 조각은 한 겹이라 이런 때는 null:
+ * 들여쓰기가 다르거나, 이미 조각 안이거나, 범위 안에 다른 조각이 있다.
+ */
+export function wrappableRange(code: string, lineIndexes: readonly number[]): { readonly first: number; readonly last: number } | null {
+  if (lineIndexes.length === 0) return null;
   const lines = code.split("\n");
-  const line = lines[lineIndex];
+  const first = Math.min(...lineIndexes);
+  const last = Math.max(...lineIndexes);
+  const head = lines[first];
+  if (head === undefined || enclosingFragment(code, first) !== null) return null;
+  const indent = indentOf(head);
+  if (lineIndexes.some((index) => indentOf(lines[index] ?? "") !== indent)) return null;
+  for (let row = first; row <= last; row += 1) {
+    const line = lines[row] ?? "";
+    if (line.trim() === "") continue;
+    if (indentOf(line) !== indent) return null;
+    const word = firstWord(line);
+    if (FRAGMENT_KEYWORDS.has(word) || BRANCH_KEYWORDS.has(word) || word === "end") return null;
+  }
+  return { first, last };
+}
+
+/** 조각 낱말(loop·opt 등)과 제목. rect 는 제목 대신 색을 쓴다 */
+export function fragmentHeader(code: string, fragment: Fragment): { readonly keyword: string; readonly title: string } {
+  const words = (code.split("\n")[fragment.header] ?? "").trim().split(/\s+/);
+  return { keyword: words[0] ?? "", title: words.slice(1).join(" ") };
+}
+
+/** 조각 제목을 바꾼다 */
+export function renameFragment(code: string, fragment: Fragment, title: string): string {
+  const lines = code.split("\n");
+  const line = lines[fragment.header];
   if (line === undefined) return code;
-  const indent = line.slice(0, indentOf(line));
-  lines.splice(lineIndex, 1, `${indent}${choice.kind} ${choice.label}`, `${indent}  ${line.trim()}`, `${indent}end`);
+  const { keyword } = fragmentHeader(code, fragment);
+  const trimmed = title.trim();
+  lines[fragment.header] = `${line.slice(0, indentOf(line))}${keyword}${trimmed === "" ? "" : ` ${trimmed}`}`;
   return lines.join("\n");
 }
 

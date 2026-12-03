@@ -10,7 +10,8 @@ import { accentOf, accentTargetOfEntity, withAccent, type Accent, type AccentTar
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
 import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
-import { FragmentAction } from "./FragmentAction.js";
+import { FragmentAction, FragmentSelectionBar } from "./FragmentAction.js";
+import { wrapLines, wrappableRange } from "./sequence-fragment.js";
 import { usePopoverSlot } from "./popover-slot.js";
 import { deleteTogether } from "./delete-together.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
@@ -121,7 +122,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
   useEffect(() => {
     const keepSelection = (event: PointerEvent): void => {
-      if (event.target instanceof Element && event.target.closest(".diagram-popover-picker") !== null) event.stopPropagation();
+      if (event.target instanceof Element && event.target.closest(".diagram-popover-picker, .diagram-selection-bar") !== null) event.stopPropagation();
     };
     window.addEventListener("pointerdown", keepSelection, true);
     return () => window.removeEventListener("pointerdown", keepSelection, true);
@@ -148,6 +149,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const direction = kind === null ? null : directionOf(code, kind.id);
   const target: AccentTarget | null = selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
   const currentAccent = target === null ? null : accentOf(code, target);
+  /** 여럿 고른 시퀀스 메시지를 한 조각으로 감쌀 수 있으면 그 줄 범위 */
+  const wrapRange =
+    kind?.id === "sequence" && engine !== null && selection.length >= 2 && selection.every((id) => isMessageEvent(engine.editor, id))
+      ? wrappableRange(code, selection.map((id) => Number(id.slice(6))))
+      : null;
   /** 고른 시퀀스 메시지의 줄 번호. 조각 버튼을 붙인다 */
   const selectedMessageLine =
     kind?.id === "sequence" && engine !== null && selection.length === 1 && isMessageEvent(engine.editor, selection[0] ?? "") ? Number((selection[0] ?? "").slice(6)) : null;
@@ -310,6 +316,18 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               />
             )}
           </div>
+          {wrapRange !== null && (
+            <FragmentSelectionBar
+              count={selection.length}
+              onWrap={(choice) => {
+                if (engine === null) return;
+                // 줄 번호가 밀려 옛 선택이 다른 메시지를 가리키지 않게 먼저 푼다
+                engine.editor.clearSelection("canvas");
+                setSelection([]);
+                engine.editor.setCode(wrapLines(code, wrapRange.first, wrapRange.last, choice));
+              }}
+            />
+          )}
         </div>
         {popoverSlot !== null &&
           createPortal(
