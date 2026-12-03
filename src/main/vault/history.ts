@@ -5,6 +5,7 @@ import git from "isomorphic-git";
 import type { VaultLayout } from "./layout.js";
 import { renameWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
+import { withHistoryLock } from "./history-lock.js";
 
 /** 누가 바꿨는지. 커밋 메시지 접두사가 갈린다. */
 export type ChangeAuthor = "user" | "ai";
@@ -151,17 +152,19 @@ export function createHistory(
     return batch;
   };
 
-  const commitBatch = async (batch: Batch): Promise<void> => {
-    const staged = await stagePaths(layout, batch.paths);
-    if (0 === staged) return;
+  // 스테이징과 커밋을 한 덩어리로 잠근다. 다른 프로세스(앱·MCP)가 그 사이에 색인을 바꾸지 못하게
+  const commitBatch = (batch: Batch): Promise<void> =>
+    withHistoryLock(layout, async () => {
+      const staged = await stagePaths(layout, batch.paths);
+      if (0 === staged) return;
 
-    await git.commit({
-      ...repository(layout),
-      message: messageFor(batch.author, batch.summaries),
-      author: { ...COMMITTER },
-      committer: { ...COMMITTER },
+      await git.commit({
+        ...repository(layout),
+        message: messageFor(batch.author, batch.summaries),
+        author: { ...COMMITTER },
+        committer: { ...COMMITTER },
+      });
     });
-  };
 
   const commitPending = async (): Promise<void> => {
     const batch = takePending();
@@ -172,7 +175,7 @@ export function createHistory(
     if (null !== timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      running = running.then(commitPending);
+      running = running.catch(() => undefined).then(commitPending);
     }, debounceMs);
   };
 
@@ -181,7 +184,7 @@ export function createHistory(
       clearTimeout(timer);
       timer = null;
     }
-    running = running.then(commitPending);
+    running = running.catch(() => undefined).then(commitPending);
     await running;
   };
 
@@ -190,7 +193,7 @@ export function createHistory(
       // 사람이 쓴 것과 AI 가 쓴 것을 한 커밋에 섞지 않는다.
       if (null !== pendingAuthor && pendingAuthor !== author) {
         const previous = takePending();
-        if (null !== previous) running = running.then(() => commitBatch(previous));
+        if (null !== previous) running = running.catch(() => undefined).then(() => commitBatch(previous));
       }
 
       pendingAuthor = author;

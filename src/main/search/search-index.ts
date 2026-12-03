@@ -74,7 +74,8 @@ export class SearchIndex {
   private static connect(file: string): SearchIndex {
     const db = new DatabaseSync(file);
     try {
-      db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+      // 앱과 MCP 서버가 같은 색인을 함께 쓴다. 다른 프로세스가 쓰는 동안은 잠깐 기다린다
+      db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
       db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       const version = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value: string } | undefined;
       if (version === undefined) SearchIndex.createSchema(db);

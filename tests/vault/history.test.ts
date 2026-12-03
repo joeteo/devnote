@@ -143,3 +143,34 @@ describe("자동 커밋", () => {
     expect(await listCommits(layout)).toEqual([]);
   });
 });
+
+describe("여러 프로세스가 함께 쓰는 기록", () => {
+  it("두 기록이 동시에 커밋해도 둘 다 남는다", async () => {
+    const first = await createNote(layout, "개발환경-구축", "앱 노트", NOW);
+    const second = await createNote(layout, "개발환경-구축", "AI 노트", NOW);
+    if (!first.outcome.ok || !second.outcome.ok) throw new Error("노트 생성 실패");
+    // 앱과 MCP 서버처럼 서로 모르는 기록 둘
+    const app = createHistory(layout, { debounceMs: 0 });
+    const ai = createHistory(layout, { debounceMs: 0 });
+    app.record("앱 노트", "user", [notePath("개발환경-구축", first.outcome.record.fileName)]);
+    ai.record("AI 노트", "ai", [notePath("개발환경-구축", second.outcome.record.fileName)]);
+    await Promise.all([app.flush(), ai.flush()]);
+    const messages = (await listCommits(layout)).map((commit) => commit.message).sort();
+    expect(messages).toEqual(["AI: AI 노트", "편집: 앱 노트"]);
+    expect(existsSync(join(root, ".devnote", "history.lock"))).toBe(false);
+  });
+
+  it("죽은 프로세스가 남긴 오래된 잠금은 걷어 내고 커밋한다", async () => {
+    const { outcome } = await createNote(layout, "개발환경-구축", "남은 잠금", NOW);
+    if (!outcome.ok) throw new Error("노트 생성 실패");
+    const lock = join(root, ".devnote", "history.lock");
+    await writeFile(lock, "1 옛날", "utf8");
+    const { utimes } = await import("node:fs/promises");
+    const old = new Date(Date.now() - 60_000);
+    await utimes(lock, old, old);
+    const history = createHistory(layout, { debounceMs: 0 });
+    history.record("남은 잠금", "user", [notePath("개발환경-구축", outcome.record.fileName)]);
+    await history.flush();
+    expect((await listCommits(layout))[0]?.message).toBe("편집: 남은 잠금");
+  });
+});
