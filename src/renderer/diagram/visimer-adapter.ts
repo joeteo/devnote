@@ -38,8 +38,6 @@ const KOREAN: Readonly<Record<string, string>> = {
   actor: "사람",
   Rename: "이름 고치기",
   "Message type": "메시지 종류",
-  "Wrap in fragment": "조각으로 감싸기",
-  Fragment: "조각",
   "Click to insert here · drag to another participant to connect": "끌어서 다른 참여자로 메시지 · 누르면 자기 메시지·메모",
 };
 
