@@ -184,6 +184,27 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "방향.html")), { timeout: 6000 }).toContain("direction TB");
   });
 
+  test("시퀀스 참여자 이름을 바꾼 뒤에도 Esc 로 편집 화면을 닫는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '참여자');");
+    await openNote(page, "참여자");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /시퀀스/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "참여자 넣기" }).click();
+    await dialog.getByText("새 참여자", { exact: true }).first().dblclick();
+    await page.keyboard.press("Control+A");
+    await composeKorean(page, "센서");
+    for (let press = 0; press < 4 && (await dialog.count()) > 0; press += 1) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+    }
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "참여자.html")), { timeout: 6000 }).toContain("센서");
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");

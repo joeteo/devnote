@@ -201,8 +201,10 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     }
     if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (tool === "connect") chooseTool("select");
-    else if (selection.length > 0 || blockPick !== null) {
+    // 고른 것은 Visimer 에서 바로 읽는다. 이름을 바꿔 id 가 바뀌면 Visimer 는 알리지 않고 고르기를 풀어 앱의 기억이 남는다
+    else if ((engine?.editor.selection.length ?? 0) > 0 || blockPick !== null) {
       engine?.editor.clearSelection("canvas");
+      setSelection([]);
       setBlockPick(null);
     } else {
       event.preventDefault();
