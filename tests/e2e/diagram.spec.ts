@@ -226,6 +226,7 @@ test.describe("다이어그램", () => {
     await page.mouse.move(lifeline.x + lifeline.width / 2, answer.y + answer.height + 40);
     const plus = dialog.locator(".mw-lifeline-plus").last();
     await expect(plus).toBeVisible();
+    await expect(plus).toHaveAttribute("title", /끌어서 다른 참여자로 메시지/);
     await plus.click();
     const menu = dialog.locator(".mw-plus-menu");
     await expect(menu.getByRole("button", { name: /자기 메시지/ })).toBeVisible();
