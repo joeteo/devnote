@@ -12,6 +12,7 @@ import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
 import { FragmentAction } from "./FragmentAction.js";
 import { usePopoverSlot } from "./popover-slot.js";
+import { deleteTogether } from "./delete-together.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
@@ -190,6 +191,12 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
       event.preventDefault();
       event.stopPropagation();
       event.target.blur();
+      return;
+    }
+    // 여러 개를 지우면 되돌리기 한 번에 모두 돌아오게 한 번에 지운다(하나는 Visimer 가 그대로 지운다)
+    if ((event.key === "Delete" || event.key === "Backspace") && !isTyping(event.target) && engine !== null && deleteTogether(engine.editor)) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
     if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;

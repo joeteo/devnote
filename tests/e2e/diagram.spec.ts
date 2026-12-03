@@ -281,6 +281,23 @@ test.describe("다이어그램", () => {
     await expect(menu).toHaveCount(0);
   });
 
+  test("흐름도에서 도형 둘을 Ctrl+클릭으로 골라 지우면 되돌리기 한 번에 둘 다 돌아온다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '여럿');");
+    await openNote(page, "여럿");
+    await insertFlowchart(page);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("처리 A", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+    const before = await code.inputValue();
+    await dialog.getByText("처리 A", { exact: true }).first().click();
+    await dialog.getByText("처리 B", { exact: true }).first().click({ modifiers: ["Control"] });
+    await page.keyboard.press("Delete");
+    await expect(code).not.toHaveValue(/처리 A|처리 B/);
+    await dialog.getByRole("button", { name: "되돌리기" }).click();
+    await expect(code).toHaveValue(before);
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");
