@@ -2,12 +2,15 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
 import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, MERMAID_CONFIG } from "./diagram-theme.js";
 import { loadMermaid } from "./mermaid-render.js";
+import { AccentPicker } from "./AccentPicker.js";
+import { usePopoverSlot } from "./popover-slot.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
@@ -97,7 +100,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [engine, setEngine] = useState<Engine | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const accentBarRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef(code);
   codeRef.current = code;
 
@@ -120,7 +122,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
   useEffect(() => {
     const keepSelection = (event: PointerEvent): void => {
-      if (event.target instanceof Node && accentBarRef.current?.contains(event.target) === true) event.stopPropagation();
+      if (event.target instanceof Element && event.target.closest(".diagram-accent-picker") !== null) event.stopPropagation();
     };
     window.addEventListener("pointerdown", keepSelection, true);
     return () => window.removeEventListener("pointerdown", keepSelection, true);
@@ -150,6 +152,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     return canvas === null || engine === null ? undefined : keepSelectionOnReverse(canvas, engine.editor);
   }, [engine]);
 
+  const popoverSlot = usePopoverSlot(canvasRef, engine !== null);
   const kind = diagramKindOf(code);
   const direction = kind === null ? null : directionOf(code, kind.id);
   const target: AccentTarget | null =
@@ -296,27 +299,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               />
             )}
           </div>
-          {target !== null && (
-            <div ref={accentBarRef} className="diagram-accent-bar" role="group" aria-label="강조 색">
-              <span>강조</span>
-              {DIAGRAM_ACCENTS.map((accent) => (
-                <button
-                  key={accent.name}
-                  type="button"
-                  className={accent === currentAccent ? "diagram-accent active" : "diagram-accent"}
-                  aria-label={`강조 ${accent.name}`}
-                  title={accent.name}
-                  style={{ background: accent.fill, borderColor: accent.stroke }}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => paint(accent)}
-                />
-              ))}
-              <button type="button" className="diagram-accent none" aria-label="강조 없음" title="강조 없음" onMouseDown={(event) => event.preventDefault()} onClick={() => paint(null)}>
-                <X size={12} aria-hidden />
-              </button>
-            </div>
-          )}
         </div>
+        {popoverSlot !== null && target !== null && createPortal(<AccentPicker current={currentAccent} onPick={paint} />, popoverSlot)}
         {codeOpen && (
           <textarea
             className="diagram-code"

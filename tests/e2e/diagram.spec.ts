@@ -68,6 +68,7 @@ test.describe("다이어그램", () => {
     await expect(dialog.getByText("클럭 초기화", { exact: true }).first()).toBeVisible();
 
     await dialog.getByText("처리 B", { exact: true }).first().click();
+    await dialog.getByRole("button", { name: "색", exact: true }).click();
     await dialog.getByRole("button", { name: "강조 빨강" }).click();
 
     const from = await dialog.getByText("처리 A", { exact: true }).first().boundingBox();
@@ -211,7 +212,7 @@ test.describe("다이어그램", () => {
     await insertFlowchart(page);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await dialog.getByText("처리 B", { exact: true }).first().click();
-    await expect(dialog.getByRole("button", { name: "강조 빨강" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "색", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -381,6 +382,7 @@ test.describe("다이어그램", () => {
     await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /블록/ }).click();
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await dialog.getByText("블록 1", { exact: true }).first().click();
+    await dialog.getByRole("button", { name: "색", exact: true }).click();
     await dialog.getByRole("button", { name: "강조 초록" }).click();
     await page.keyboard.press("Control+Enter");
     await expect.poll(() => readText(noteFile(vault, "블록.html")), { timeout: 6000 }).toContain("style B0 fill:#DCFCE7,stroke:#22C55E");

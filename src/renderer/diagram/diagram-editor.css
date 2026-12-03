@@ -182,7 +182,7 @@
   letter-spacing: 0;
 }
 
-/* 색은 앱의 강조 색(아래 막대)으로만 칠한다. 선 흐름 움직임·곡선 고르기도 내놓지 않는다 */
+/* 색은 앱의 강조 색([색] 버튼)으로만 칠한다. 선 흐름 움직임·곡선 고르기도 내놓지 않는다 */
 .diagram-canvas .mw-popover-btn[title="Colors"],
 .diagram-canvas .mw-popover-btn[title="Edge color"],
 .diagram-canvas .mw-popover-btn[title="Animate edge"],
@@ -240,32 +240,62 @@
   border-radius: 4px;
 }
 
-/* 고른 도형의 강조 색 */
-.diagram-accent-bar {
+/* 선택 메뉴 안의 [색] 버튼과 펼침 판(Visimer 메뉴 판과 같은 모양) */
+.diagram-popover-slot {
+  display: contents;
+}
+
+.diagram-accent-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.diagram-accent-picker .mw-popover-btn[aria-expanded="true"] {
+  background: #f4f4f5;
+}
+
+.diagram-accent-face {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+}
+
+.diagram-accent-face.default,
+.diagram-accent.default {
+  border-color: #06b6d4;
+  background: #ecfeff;
+}
+
+.diagram-accent-panel {
   position: absolute;
+  bottom: calc(100% + 8px);
   left: 50%;
-  bottom: 14px;
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  z-index: 2;
+  padding: 8px 10px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: #ffffff;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
   transform: translateX(-50%);
-  color: #52525b;
-  font-size: 12px;
+  font-family: var(--font-body);
 }
 
-.diagram-accent-bar > span {
-  margin-right: 2px;
+.diagram-accent-panel .mw-popover-panel-title {
+  margin-bottom: 8px;
+  color: #71717a;
+  font-size: 11.5px;
+}
+
+.diagram-accent-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 22px);
+  gap: 6px;
 }
 
 .diagram-accent {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 1.5px solid transparent;
   border-radius: 4px;
@@ -275,14 +305,6 @@
 .diagram-accent.active {
   outline: 2px solid #2563eb;
   outline-offset: 1px;
-}
-
-.diagram-accent.none {
-  display: grid;
-  place-items: center;
-  border-color: #d4d4d8;
-  background: #ffffff;
-  color: #71717a;
 }
 
 /* 코드 칸 */
