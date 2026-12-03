@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
 
 /**
- * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 연다.
+ * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 보인다.
  * 블록을 새로 만들면 여기에 한 줄 더한다. 자주 쓰는 것부터 둔다 — 이미지는 거의 Ctrl+V 로 넣으므로 맨 뒤다.
  */
 export interface BlockCatalogItem {
@@ -15,6 +15,8 @@ export interface BlockCatalogItem {
   /** 메뉴 없이 넣는 방법. 오른쪽에 작게 보인다. */
   readonly hint?: string;
   readonly icon: LucideIcon;
+  /** 넣기 전에 고르는 창을 연다(다이어그램 종류·이미지 파일). 넣을 자리는 고른 뒤 그 기능이 정한다 */
+  readonly picker?: true;
   readonly insert: (chain: ChainedCommands) => void;
 }
 
@@ -50,6 +52,7 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     description: "흐름도·상태·시퀀스·패킷·블록을 그리고 그림 위에서 고칩니다",
     keywords: ["diagram", "mermaid", "flowchart", "state", "sequence", "packet", "block", "흐름도", "순서도", "상태", "상태머신", "시퀀스", "패킷", "블록", "메모리 맵"],
     icon: Workflow,
+    picker: true,
     insert: (chain) => chain.pickDiagramKind().run(),
   },
   {
@@ -104,6 +107,7 @@ export const BLOCK_CATALOG: readonly BlockCatalogItem[] = [
     keywords: ["image", "picture", "img", "사진", "그림", "캡처", "스크린샷"],
     hint: "Ctrl+V",
     icon: Image,
+    picker: true,
     insert: (chain) => chain.pickImage().run(),
   },
 ];

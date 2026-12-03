@@ -7,10 +7,14 @@ interface ToolbarPopoverProps {
   readonly children: (close: () => void) => ReactNode;
   /** 내용 폭에 맞춘다. 아이콘 몇 개만 담는 선택판에 쓴다. */
   readonly compact?: boolean;
+  /** 버튼 모양. 기본은 툴바 아이콘 버튼 */
+  readonly buttonClassName?: string;
+  /** 선택판을 버튼 오른쪽 끝에 맞춘다. 툴바 끝의 넓은 선택판이 화면 밖으로 나가지 않게 */
+  readonly alignEnd?: boolean;
 }
 
 /** 툴바 버튼 + 아래로 펼치는 선택판. 편집기 선택 영역을 잃지 않도록 mousedown 을 막는다. */
-export function ToolbarPopover({ label, title, face, children, compact = false }: ToolbarPopoverProps) {
+export function ToolbarPopover({ label, title, face, children, compact = false, buttonClassName = "toolbar-button", alignEnd = false }: ToolbarPopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -34,7 +38,7 @@ export function ToolbarPopover({ label, title, face, children, compact = false }
     <div ref={rootRef} className="toolbar-popover">
       <button
         type="button"
-        className="toolbar-button"
+        className={buttonClassName}
         aria-label={label}
         title={title}
         aria-expanded={open}
@@ -45,7 +49,7 @@ export function ToolbarPopover({ label, title, face, children, compact = false }
         {face}
       </button>
       {open && (
-        <div className={compact ? "toolbar-panel compact" : "toolbar-panel"} onMouseDown={(event) => event.preventDefault()}>
+        <div className={["toolbar-panel", compact ? "compact" : "", alignEnd ? "end" : ""].filter((name) => name !== "").join(" ")} onMouseDown={(event) => event.preventDefault()}>
           {children(() => setOpen(false))}
         </div>
       )}

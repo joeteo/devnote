@@ -594,6 +594,20 @@
   cursor: pointer;
 }
 
+.toolbar-panel.end {
+  right: 0;
+  left: auto;
+}
+
+/* 툴바 + 삽입 메뉴. 줄 모양은 / 메뉴와 같다 */
+.insert-menu {
+  width: 320px;
+}
+
+.insert-menu .slash-menu-item:hover {
+  background: var(--selected);
+}
+
 .toolbar-insert:hover {
   background: var(--hover);
   color: var(--text);

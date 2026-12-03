@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { BlockMenuRow } from "./BlockMenuRow.js";
 import type { BlockCatalogItem } from "./block-catalog.js";
 
 export interface SlashMenuProps {
@@ -45,28 +46,9 @@ export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function Sl
     <div className="slash-menu" role="listbox" aria-label="삽입" ref={listRef} onMouseDown={(event) => event.preventDefault()}>
       <div className="slash-menu-title">삽입</div>
       {items.length === 0 && <div className="slash-menu-empty">맞는 항목이 없습니다</div>}
-      {items.map((item, index) => {
-        const Icon = item.icon;
-        return (
-          <div
-            key={item.id}
-            role="option"
-            aria-selected={index === active}
-            className={index === active ? "slash-menu-item active" : "slash-menu-item"}
-            onMouseEnter={() => setActive(index)}
-            onClick={() => command(item)}
-          >
-            <span className="slash-menu-icon">
-              <Icon size={15} aria-hidden />
-            </span>
-            <span className="slash-menu-text">
-              <span className="slash-menu-name">{item.name}</span>
-              <span className="slash-menu-description">{item.description}</span>
-            </span>
-            {item.hint !== undefined && <kbd>{item.hint}</kbd>}
-          </div>
-        );
-      })}
+      {items.map((item, index) => (
+        <BlockMenuRow key={item.id} item={item} role="option" active={index === active} onHover={() => setActive(index)} onPick={() => command(item)} />
+      ))}
       <div className="slash-menu-footer">
         <span>
           <kbd>↑↓</kbd> 이동

@@ -1,6 +1,8 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Superscript } from "lucide-react";
-import { openBlockMenu } from "./slash-command.js";
+import { BLOCK_CATALOG } from "./block-catalog.js";
+import { BlockMenuRow } from "./BlockMenuRow.js";
+import { insertBlockAtCursor } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
 import type { ReactNode } from "react";
 import {
@@ -258,16 +260,34 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       </ToolbarButton>
       <Divider />
 
-      <button
-        type="button"
-        className="toolbar-insert"
+      <ToolbarPopover
+        label="삽입"
         title="삽입 (/)"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => openBlockMenu(editor)}
+        buttonClassName="toolbar-insert"
+        alignEnd
+        face={
+          <>
+            <Plus size={14} aria-hidden />
+            삽입
+          </>
+        }
       >
-        <Plus size={14} aria-hidden />
-        삽입
-      </button>
+        {(close) => (
+          <div className="insert-menu" role="menu" aria-label="삽입">
+            {BLOCK_CATALOG.map((item) => (
+              <BlockMenuRow
+                key={item.id}
+                item={item}
+                role="menuitem"
+                onPick={() => {
+                  close();
+                  insertBlockAtCursor(editor, item);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </ToolbarPopover>
     </div>
   );
 }

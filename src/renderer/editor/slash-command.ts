@@ -47,14 +47,14 @@ export const SlashCommand = Extension.create({
 });
 
 /**
- * 툴바 `+ 삽입`. 커서 줄이 비어 있으면 그 자리에, 아니면 아래에 빈 줄을 만들고 `/` 메뉴를 연다.
- * 메뉴는 하나라서 고르는 경험이 `/` 와 같다.
+ * 툴바 `+ 삽입` 메뉴에서 고른 블록을 넣는다. 커서 줄이 빈 문단이면 그 자리에, 아니면 그 아래 새 줄에 넣는다.
+ * 고르는 창을 먼저 여는 것(다이어그램·이미지)은 줄을 미리 만들지 않는다. 취소하면 본문에 아무것도 남지 않는다.
  */
-export function openBlockMenu(editor: Editor): void {
+export function insertBlockAtCursor(editor: Editor, item: BlockCatalogItem): void {
   const { $from } = editor.state.selection;
   const chain = editor.chain().focus();
-  if ($from.parent.textContent !== "" || $from.parent.type.name !== "paragraph") {
+  if (item.picker !== true && ($from.parent.textContent !== "" || $from.parent.type.name !== "paragraph")) {
     chain.setTextSelection($from.end()).splitBlock().setParagraph();
   }
-  chain.insertContent("/").run();
+  item.insert(chain);
 }

@@ -33,14 +33,27 @@ test.describe("블록 삽입", () => {
     await expect(editorBody(page)).toHaveText("/인");
   });
 
-  test("툴바 + 삽입은 글이 있는 줄 아래에 같은 메뉴를 연다", async ({ page, vault }) => {
+  test("툴바 + 삽입은 버튼 아래에 메뉴를 열고 본문은 고를 때까지 그대로다. 고르면 글이 있는 줄 아래에 넣는다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '삽입');");
     await openNote(page, "삽입");
     await typeAtEnd(page, "앞 문단");
-    await page.getByRole("button", { name: "삽입" }).click();
+    const button = page.getByRole("button", { name: "삽입" });
+    await button.click();
 
-    const menu = page.getByRole("listbox", { name: "삽입" });
-    await menu.getByRole("option", { name: /인용/ }).click();
+    const menu = page.getByRole("menu", { name: "삽입" });
+    await expect(menu).toBeVisible();
+    const buttonBox = await button.boundingBox();
+    const menuBox = await menu.boundingBox();
+    if (buttonBox === null || menuBox === null) throw new Error("메뉴 위치를 읽지 못했다");
+    expect(menuBox.y).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height - 1);
+    expect(menuBox.y).toBeLessThan(buttonBox.y + buttonBox.height + 24);
+    await expect(editorBody(page)).not.toContainText("/");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(editorBody(page).locator("p")).toHaveCount(1);
+
+    await button.click();
+    await menu.getByRole("menuitem", { name: /인용/ }).click();
     await page.keyboard.insertText("옮겨 온 문장");
     await expect.poll(() => readText(noteFile(vault, "삽입.html")), { timeout: 6000 }).toContain(
       "<p>앞 문단</p>\n  <blockquote>\n    <p>옮겨 온 문장</p>\n  </blockquote>",
