@@ -8,6 +8,7 @@ import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds
 import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, MERMAID_CONFIG } from "./diagram-theme.js";
 import { loadMermaid } from "./mermaid-render.js";
+import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { localizeVisimer } from "./visimer-adapter.js";
 import "./diagram-editor.css";
 
@@ -141,6 +142,11 @@ export function DiagramEditor({ source, caption, onDone, onCancel }: DiagramEdit
     const canvas = canvasRef.current;
     return canvas === null ? undefined : localizeVisimer(canvas);
   }, [mermaid]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return canvas === null || engine === null ? undefined : keepSelectionOnReverse(canvas, engine.editor);
+  }, [engine]);
 
   const kind = diagramKindOf(code);
   const direction = kind === null ? null : directionOf(code, kind.id);

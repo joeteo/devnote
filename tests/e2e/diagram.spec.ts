@@ -114,6 +114,35 @@ test.describe("다이어그램", () => {
     await expect(dialog.getByRole("button", { name: "취소" })).toHaveCount(0);
   });
 
+  test("선의 방향을 뒤집어도 그 선을 계속 고르고 있어 이어서 바꿀 수 있다. 보이지 않는 선·점 끝은 내놓지 않는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '뒤집기');");
+    await openNote(page, "뒤집기");
+    await insertFlowchart(page);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
+    const edge = dialog.locator(".edgePaths > path, path.flowchart-link").first();
+    const box = await edge.boundingBox();
+    if (box === null) throw new Error("선이 보이지 않는다");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const reverse = dialog.locator('.mw-popover [title="방향 뒤집기"]');
+    await reverse.click();
+    await expect(reverse).toBeVisible();
+
+    await dialog.locator('.mw-popover [title="선 모양"]').click();
+    await expect(dialog.locator('.mw-popover-panel [title="점선"]')).toBeVisible();
+    await expect(dialog.locator('.mw-popover-panel [title="보이지 않는 선"]')).toBeHidden();
+    await dialog.locator('.mw-popover [title="선 모양"]').click();
+    await dialog.locator('.mw-popover [title="화살표"]').click();
+    await expect(dialog.locator('.mw-popover-panel [title="양쪽 화살표"]')).toBeVisible();
+    await expect(dialog.locator('.mw-popover-panel [title="점 끝"]')).toBeHidden();
+    await expect(dialog.locator('.mw-popover-panel [title="양쪽 점 끝"]')).toBeHidden();
+
+    await reverse.click();
+    await page.keyboard.press("Control+Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "뒤집기.html")), { timeout: 6000 }).toContain("A([시작]) --&gt; B[처리]");
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");
