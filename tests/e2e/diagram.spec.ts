@@ -190,6 +190,26 @@ test.describe("다이어그램", () => {
     await expect(picker.getByRole("button", { name: /시퀀스/ })).toBeVisible();
   });
 
+  test("시퀀스 메시지에 번호를 붙였다 뗀다(autonumber)", async ({ page }) => {
+    await seed(page, "await v.createNote('', '번호');");
+    await openNote(page, "번호");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /시퀀스/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+    const numbering = dialog.getByRole("button", { name: "번호 붙이기" });
+    await expect(numbering).toHaveAttribute("aria-pressed", "false");
+    await numbering.click();
+    await expect(code).toHaveValue(/^\s*autonumber$/m);
+    await expect(numbering).toHaveAttribute("aria-pressed", "true");
+    await numbering.click();
+    await expect(code).not.toHaveValue(/autonumber/);
+  });
+
   test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
     await openSeededDiagram(page, "방향", STATE_SAMPLE);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });

@@ -2,7 +2,7 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
@@ -311,6 +311,21 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               </button>
               <button type="button" aria-label="왼쪽에서 오른쪽으로" title="왼쪽에서 오른쪽으로" aria-pressed={direction === "LR"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("LR")}>
                 <ArrowRight size={17} aria-hidden />
+              </button>
+            </>
+          )}
+          {kind?.id === "sequence" && (
+            <>
+              <span className="diagram-tool-divider" aria-hidden />
+              <button
+                type="button"
+                aria-label="번호 붙이기"
+                title="메시지에 번호 붙이기"
+                aria-pressed={/^\s*autonumber\b/m.test(code)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => engine?.editor.dispatch({ type: "seq.toggleAutonumber" })}
+              >
+                <ListOrdered size={17} aria-hidden />
               </button>
             </>
           )}
