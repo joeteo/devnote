@@ -215,6 +215,8 @@ test.describe("다이어그램", () => {
     await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /시퀀스/ }).click();
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
+    // 메시지는 생명선 + 로 넣는다. 연결 도구는 시퀀스에서 쓰이지 않아 두지 않는다
+    await expect(dialog.getByRole("button", { name: "연결" })).toHaveCount(0);
     // 아래 참여자 상자까지 그려 생명선이 끝난다
     await expect(dialog.getByText("B", { exact: true })).toHaveCount(2);
     const lifeline = await dialog.locator("line.actor-line").first().boundingBox();

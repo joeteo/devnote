@@ -284,7 +284,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           <button type="button" aria-label="선택" title="선택 (V)" aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
             <MousePointer2 size={17} aria-hidden />
           </button>
-          {kind !== null && kind.id !== "packet" && kind.id !== "block" && (
+          {kind !== null && kind.id !== "packet" && kind.id !== "block" && kind.id !== "sequence" && (
             <button type="button" aria-label="연결" title="연결 (C) · 선택 도구에서 Alt 를 누르고 끌어도 됩니다" aria-pressed={tool === "connect"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("connect")}>
               <Spline size={17} aria-hidden />
             </button>
