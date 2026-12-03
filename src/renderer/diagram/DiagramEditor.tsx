@@ -178,13 +178,20 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
 
   // 닫기 키는 창에서 Visimer 보다 앞(캡처 단계)에 받는다. Visimer 는 고른 것이 있으면 Enter 로 글자 고치기를 열고 Esc 로 선택을 먼저 푼다.
   // 메뉴 버튼이 다시 그려지면 초점이 편집 화면 밖으로 빠지므로 편집 화면이 아니라 창에서 받는다.
-  // Ctrl+Enter 는 닫는다. Esc 는 한 단계씩 물러난다: 연결 도구 → 선택 풀기 → 닫기([완료]와 같다). 글자 고치기는 Visimer 가 Esc 로 마친다
+  // Ctrl+Enter 는 닫는다. Esc 는 한 단계씩 물러난다: 글자 고치기 마치기(친 글자는 남긴다) → 연결 도구 → 선택 풀기 → 닫기([완료]와 같다)
   const closeKeys = useRef<(event: KeyboardEvent) => void>(() => {});
   closeKeys.current = (event: KeyboardEvent): void => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
       finish();
+      return;
+    }
+    if (event.key === "Escape" && event.target instanceof HTMLElement && event.target.isContentEditable && canvasRef.current?.contains(event.target) === true) {
+      // Visimer 는 Esc 로 글자 고치기를 버린다. 앱에서는 Esc 로 마쳐도 친 글자를 남긴다(이미지 편집기 글상자와 같다). 초점을 빼면 Visimer 가 확정한다
+      event.preventDefault();
+      event.stopPropagation();
+      event.target.blur();
       return;
     }
     if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;

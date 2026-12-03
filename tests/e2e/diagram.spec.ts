@@ -135,6 +135,38 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "뒤집기.html")), { timeout: 6000 }).toContain("A([시작]) --&gt; B[처리]");
   });
 
+  test("글자를 고치다 Esc 를 누르면 친 글자를 남기고 마친다. 그대로 닫아도 노트에 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '글자');");
+    await openNote(page, "글자");
+    await insertFlowchart(page);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await dialog.getByText("처리 A", { exact: true }).first().dblclick();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.insertText("새 이름");
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByText("새 이름", { exact: true }).first()).toBeVisible();
+    for (let press = 0; press < 3 && (await dialog.count()) > 0; press += 1) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+    }
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "글자.html")), { timeout: 6000 }).toContain("D[새 이름]");
+  });
+
+  test("편집 화면이 열린 채 창을 닫아도 고친 것을 노트에 넣고 저장한다", async ({ app, page, vault }) => {
+    await seed(page, "await v.createNote('', '창닫기');");
+    await openNote(page, "창닫기");
+    await insertFlowchart(page);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await dialog.getByRole("button", { name: "코드" }).click();
+    await dialog.getByRole("textbox", { name: "Mermaid 코드" }).fill("flowchart TD\n  A[고친 처리] --> B[끝]");
+    await expect(dialog.getByText("고친 처리", { exact: true }).first()).toBeVisible();
+    const closed = app.waitForEvent("close");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await closed;
+    expect(await readText(noteFile(vault, "창닫기.html"))).toContain("A[고친 처리]");
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");
