@@ -104,7 +104,8 @@ export function withTitle(
 }
 
 /** 같은 내용의 새 노트로 바꾼다(복제). ID·만든 시각·제목을 새로 준다. */
-export function asNewDocument(html: string, id: string, title: string, createdAt: string): NormalizeResult {
+/** 다이어그램 ID 도 새로 준다(원본과 겹치지 않게). */
+export function asNewDocument(html: string, id: string, title: string, createdAt: string, createDiagramId: () => string): NormalizeResult {
   const fragment = parseDocumentFragment(html);
   const article = findArticle(fragment);
   if (null === article) {
@@ -117,5 +118,5 @@ export function asNewDocument(html: string, id: string, title: string, createdAt
   setAttributeValue(article, "data-id", id);
   setAttributeValue(article, "data-created", createdAt);
   replaceChildren(heading, [createTextNode(title, heading)]);
-  return normalizeFragment(fragment, { updatedAt: createdAt });
+  return normalizeFragment(fragment, { updatedAt: createdAt, diagramIds: { create: createDiagramId, renew: true } });
 }

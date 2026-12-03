@@ -38,6 +38,7 @@ describe("허용 요소", () => {
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png"></figure>',
     '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre><figcaption>흐름</figcaption></figure>',
     '<figure data-diagram="mermaid" data-width="60"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre></figure>',
+    '<figure data-diagram="mermaid" data-id="dg_0123456789ab"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre></figure>',
     '<figure data-img="img_a1b2c3d4e5f6"><img src="../a.png" width="800" height="600" alt="설명"><figcaption>캡션</figcaption></figure>',
     '<div data-callout="info"><p>안내</p></div>',
     '<div data-callout="tip"><p>팁</p></div>',
@@ -142,6 +143,7 @@ describe("속성 값 검증", () => {
     expectRejected('<figure data-diagram="mermaid"><figcaption>캡션만</figcaption></figure>', "invalidStructure");
     expectRejected('<figure data-diagram="mermaid" data-width="10"><pre><code data-lang="mermaid">a</code></pre></figure>', "invalidAttributeValue");
     expectRejected('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">a</code></pre><img src="../a.png"></figure>', "invalidStructure");
+    expectRejected('<figure data-diagram="mermaid" data-id="img_0123456789ab"><pre><code data-lang="mermaid">a</code></pre></figure>', "invalidAttributeValue");
   });
 
   it("형식에 맞지 않는 이미지 ID 를 거부한다", () => {

@@ -1,6 +1,7 @@
 import { Node } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { createDiagramId } from "@shared/vault-model/index.js";
 import type { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { renderDiagram } from "../diagram/mermaid-render.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
@@ -31,6 +32,29 @@ declare module "@tiptap/core" {
 }
 
 const ENGINE = "mermaid";
+
+/**
+ * 다이어그램마다 ID 하나(설계서 4.4절). 없거나(예전 노트·새로 넣은 것) 앞의 것과 겹치면(복사해 붙인 것) 새로 준다.
+ * 잘라 붙이면 원래 것이 사라지므로 ID 가 그대로 간다.
+ */
+function withUniqueDiagramIds(state: EditorState, name: string): Transaction | null {
+  const seen = new Set<string>();
+  let tr: Transaction | null = null;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== name) return true;
+    const id = node.attrs["id"] as string | null;
+    if (id !== null && !seen.has(id)) {
+      seen.add(id);
+      return false;
+    }
+    const fresh = createDiagramId();
+    seen.add(fresh);
+    tr = (tr ?? state.tr).setNodeAttribute(pos, "id", fresh);
+    return false;
+  });
+  if (tr !== null) (tr as Transaction).setMeta("addToHistory", false);
+  return tr;
+}
 
 class DiagramView implements NodeView {
   readonly dom: HTMLElement;
@@ -140,7 +164,14 @@ export const Diagram = Node.create<DiagramOptions>({
   },
 
   addAttributes() {
+    const assignIds = this.options.onEdit !== null;
     return {
+      id: {
+        default: null,
+        // 화면 편집기는 읽을 때 없는 ID 를 채운다. 저장할 때 그 ID 가 파일에 들어간다(열기만 해서는 파일을 바꾸지 않는다)
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-id") ?? (assignIds ? createDiagramId() : null),
+        renderHTML: (attributes: Record<string, unknown>) => (attributes["id"] === null ? {} : { "data-id": String(attributes["id"]) }),
+      },
       source: {
         default: "",
         parseHTML: (element: HTMLElement) => element.querySelector("pre > code")?.textContent ?? "",
@@ -186,6 +217,7 @@ export const Diagram = Node.create<DiagramOptions>({
     const name = this.name;
     return [
       new Plugin({
+        appendTransaction: (transactions, _previous, state) => (transactions.some((tr) => tr.docChanged) ? withUniqueDiagramIds(state, name) : null),
         props: {
           // 그림을 누르면 블록을 고른다. 캡션 안을 누르면 글 커서.
           handleClickOn: (view, _pos, node, nodePos, event) => {

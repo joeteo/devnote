@@ -7,7 +7,7 @@ import {
   withTitle,
   type Violation,
 } from "@shared/schema/index.js";
-import { createNoteId, imageSourceOf, toSafeSegment, type NoteId } from "@shared/vault-model/index.js";
+import { createDiagramId, createNoteId, imageSourceOf, toSafeSegment, type NoteId } from "@shared/vault-model/index.js";
 import {
   categoryDirectory,
   isNoteFileName,
@@ -74,6 +74,7 @@ export async function saveNoteHtml(
   const normalized = normalizeDocument(html, {
     updatedAt: now,
     imageSource: (imageId) => imageSourceOf(categoryPath, imageId),
+    diagramIds: { create: createDiagramId },
   });
   if (!normalized.ok) return { ok: false, violations: normalized.violations };
 
@@ -172,7 +173,7 @@ export async function copyNote(
   const title = fromCategoryPath === toCategoryPath ? copyTitleOf(original) : original;
   const copyFileName = await uniqueNoteFileName(layout, toCategoryPath, title);
   const pathReport = reportPathLength(noteFile(layout, toCategoryPath, copyFileName));
-  const document = asNewDocument(html, createNoteId(), title, now);
+  const document = asNewDocument(html, createNoteId(), title, now, createDiagramId);
   if (!document.ok) return { outcome: { ok: false, violations: document.violations }, pathReport };
   return { outcome: await saveNoteHtml(layout, toCategoryPath, copyFileName, document.html, now), pathReport };
 }

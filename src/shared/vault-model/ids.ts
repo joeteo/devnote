@@ -1,5 +1,6 @@
 export type NoteId = `n_${string}`;
 export type ImageId = `img_${string}`;
+export type DiagramId = `dg_${string}`;
 
 /**
  * 48비트. 노트 10만 개에서도 충돌 확률이 무시할 수준이다.
@@ -19,6 +20,11 @@ export function createNoteId(): NoteId {
 
 export function createImageId(): ImageId {
   return `img_${randomHex(ID_BYTE_COUNT)}`;
+}
+
+/** 노트 안 다이어그램 하나. AI 에게 "이 다이어그램" 을 가리킬 때 쓴다 */
+export function createDiagramId(): DiagramId {
+  return `dg_${randomHex(ID_BYTE_COUNT)}`;
 }
 
 const NOTE_LINK_PREFIX = "note://";

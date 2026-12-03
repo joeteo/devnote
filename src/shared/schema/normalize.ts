@@ -18,6 +18,11 @@ export interface NormalizeOptions {
   readonly updatedAt?: string;
   /** 주면 figure 안 img 의 src 를 data-img 로 다시 계산한다. 노트 위치에 맞는 상대 경로를 준다. */
   readonly imageSource?: (imageId: string) => string;
+  /**
+   * 주면 ID 가 없거나 앞의 것과 겹치는 다이어그램에 새 ID 를 준다. 예전 노트·AI 가 쓴 노트·복사해 붙인 다이어그램이 여기서 ID 를 받는다.
+   * renew 면 모두 새로 준다(노트 복제).
+   */
+  readonly diagramIds?: { readonly create: () => string; readonly renew?: boolean };
 }
 
 /** figure[data-img] 의 img src 를 다시 쓴다. src 는 data-img 에서 나오는 값이다. */
@@ -30,6 +35,22 @@ function retargetImageSources(node: ParsedNode, imageSource: (imageId: string) =
     }
     const image = childElementsOf(element).find((child: ParsedElement) => child.tagName === "img");
     if (image !== undefined) setAttributeValue(image, "src", imageSource(imageId));
+  }
+}
+
+/** 다이어그램마다 ID 하나. 겹치면 뒤의 것을 새로 준다. */
+function assignDiagramIds(node: ParsedNode, ids: NonNullable<NormalizeOptions["diagramIds"]>, seen: Set<string>): void {
+  for (const element of childElementsOf(node)) {
+    if (element.tagName !== "figure" || attributeValueOf(element, "data-diagram") === undefined) {
+      assignDiagramIds(element, ids, seen);
+      continue;
+    }
+    let id = attributeValueOf(element, "data-id");
+    if (ids.renew === true || id === undefined || seen.has(id)) {
+      id = ids.create();
+      setAttributeValue(element, "data-id", id);
+    }
+    seen.add(id);
   }
 }
 
@@ -58,6 +79,7 @@ export function normalizeFragment(
   }
 
   if (undefined !== options.imageSource) retargetImageSources(article, options.imageSource);
+  if (undefined !== options.diagramIds) assignDiagramIds(article, options.diagramIds, new Set());
 
   const violations = validateFragment(fragment);
   if (0 < violations.length) return { ok: false, violations };

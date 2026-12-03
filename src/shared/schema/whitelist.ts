@@ -12,6 +12,7 @@ export const ALLOWED_STYLE_PROPERTIES = [
 
 export const NOTE_ID_PATTERN = /^n_[0-9a-f]{12}$/;
 export const IMAGE_ID_PATTERN = /^img_[0-9a-f]{12}$/;
+export const DIAGRAM_ID_PATTERN = /^dg_[0-9a-f]{12}$/;
 export const CODE_LANGUAGE_PATTERN = /^[a-z0-9+#.-]{1,24}$/;
 export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 
@@ -98,7 +99,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   },
   /** 다이어그램. 코드(pre>code)가 정본이고 그림은 보일 때 그린다. */
   "figure[data-diagram]": {
-    attributes: ["data-diagram", "data-width"],
+    attributes: ["data-diagram", "data-id", "data-width"],
     requiredAttributes: ["data-diagram"],
     children: { kind: "elements", allowed: ["pre", "figcaption"] },
     block: true,

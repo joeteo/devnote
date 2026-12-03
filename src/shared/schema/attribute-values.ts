@@ -5,6 +5,7 @@ import {
   CALLOUT_KINDS,
   CELL_VERTICAL_ALIGNMENTS,
   DIAGRAM_ENGINES,
+  DIAGRAM_ID_PATTERN,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
   FIGURE_WIDTH_MAX,
@@ -121,6 +122,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
+  "figure[data-diagram].data-id": (value) => matching(value, DIAGRAM_ID_PATTERN, "다이어그램 ID"),
   "figure[data-diagram].data-width": validateFigureWidth,
   "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, "이미지 ID"),
   "figure.data-width": validateFigureWidth,

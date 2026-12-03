@@ -1,8 +1,10 @@
 export {
   buildNoteLink,
+  createDiagramId,
   createImageId,
   createNoteId,
   parseNoteLink,
+  type DiagramId,
   type ImageId,
   type NoteId,
 } from "./ids.js";

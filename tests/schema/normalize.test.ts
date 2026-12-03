@@ -97,3 +97,34 @@ describe("정규 직렬화", () => {
     expect(normalizeOrThrow(output)).toBe(output);
   });
 });
+
+
+describe("다이어그램 ID", () => {
+  const diagram = (id?: string): string =>
+    `<figure data-diagram="mermaid"${id === undefined ? "" : ` data-id="${id}"`}><pre><code data-lang="mermaid">flowchart TD</code></pre></figure>`;
+  const sequence = (): (() => string) => {
+    let next = 0;
+    return () => `dg_${String((next += 1)).padStart(12, "0")}`;
+  };
+  const idsOf = (html: string): string[] => [...html.matchAll(/data-id="(dg_[0-9a-f]+)"/g)].map((match) => match[1] ?? "");
+
+  it("만드는 함수를 주지 않으면 ID 를 건드리지 않는다", () => {
+    const output = normalizeOrThrow(documentWith(diagram()));
+    expect(idsOf(output)).toEqual([]);
+  });
+
+  it("없는 ID 를 채우고, 있는 ID 는 그대로 둔다", () => {
+    const result = normalizeDocument(documentWith(diagram() + diagram("dg_aaaaaaaaaaaa")), { diagramIds: { create: sequence() } });
+    expect(result.ok && idsOf(result.html)).toEqual(["dg_000000000001", "dg_aaaaaaaaaaaa"]);
+  });
+
+  it("겹치는 ID 는 뒤의 것을 새로 준다", () => {
+    const result = normalizeDocument(documentWith(diagram("dg_aaaaaaaaaaaa") + diagram("dg_aaaaaaaaaaaa")), { diagramIds: { create: sequence() } });
+    expect(result.ok && idsOf(result.html)).toEqual(["dg_aaaaaaaaaaaa", "dg_000000000001"]);
+  });
+
+  it("renew 면 모두 새로 준다(노트 복제)", () => {
+    const result = normalizeDocument(documentWith(diagram("dg_aaaaaaaaaaaa")), { diagramIds: { create: sequence(), renew: true } });
+    expect(result.ok && idsOf(result.html)).toEqual(["dg_000000000001"]);
+  });
+});
