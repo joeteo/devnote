@@ -63,7 +63,7 @@ export function ClaudeCodeSection() {
   return (
     <>
       <SettingsRow
-        name="Claude Code"
+        name="연결 상태"
         description={
           status === "missing"
             ? "Claude Code가 설치되어 있지 않습니다. 설치한 뒤 여기서 연결합니다."
