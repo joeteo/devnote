@@ -92,6 +92,8 @@ describe("renderNote", () => {
   it("다이어그램은 그린 SVG 를 흰 카드에 넣고, 그림이 없으면 코드블록으로 보인다", () => {
     const drawn = renderNote(diagramNote(), services());
     expect(drawn?.bodyHtml).toContain('<figure data-diagram="mermaid" class="has-caption"><div class="diagram-frame"><svg data-source="22"></svg></div><figcaption>캡션</figcaption></figure>');
+    const sized = renderNote(diagramNote().replace('<figure data-diagram="mermaid">', '<figure data-diagram="mermaid" data-width="60">'), services());
+    expect(sized?.bodyHtml).toContain('<figure data-diagram="mermaid" data-width="60" style="--figure-width: 60%" class="has-caption">');
     const plain = renderNote(diagramNote(), services({ diagramSvg: () => null }));
     expect(plain?.bodyHtml).toContain('class="code-block"');
     expect(plain?.bodyHtml).toContain("flowchart TD");

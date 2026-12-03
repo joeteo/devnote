@@ -785,7 +785,9 @@
 }
 
 .note-body figure[data-img].ProseMirror-selectednode .figure-resize-handle,
-.note-body figure[data-img].is-resizing .figure-resize-handle {
+.note-body figure[data-img].is-resizing .figure-resize-handle,
+.note-body figure[data-diagram].ProseMirror-selectednode .figure-frame:not(:has(.has-error, .is-loading)) > .figure-resize-handle,
+.note-body figure[data-diagram].is-resizing .figure-resize-handle {
   display: block;
 }
 
@@ -809,7 +811,8 @@
   pointer-events: none;
 }
 
-.note-body figure[data-img].is-resizing .figure-size-badge {
+.note-body figure[data-img].is-resizing .figure-size-badge,
+.note-body figure[data-diagram].is-resizing .figure-size-badge {
   display: block;
 }
 
@@ -832,6 +835,26 @@
 
 .note-body figure[data-diagram].ProseMirror-selectednode .diagram-frame {
   box-shadow: 0 0 0 2px var(--link);
+}
+
+/* 다이어그램 틀. 이미지 틀과 같이 표시 폭은 틀이 받고 카드는 틀을 채운다 */
+.note-body figure[data-diagram] > .figure-frame {
+  position: relative;
+  max-width: 100%;
+}
+
+.note-body figure[data-diagram][data-width] > .figure-frame {
+  width: var(--figure-width);
+}
+
+.note-body figure[data-diagram][data-width] > .figure-frame > .diagram-frame,
+.note-body figure[data-diagram].is-resizing > .figure-frame > .diagram-frame {
+  width: 100%;
+}
+
+.note-body figure[data-diagram].is-resizing .diagram-frame svg {
+  width: 100%;
+  max-width: none;
 }
 
 .note-body figure[data-diagram]:not(.has-caption):not(.ProseMirror-selectednode) figcaption {
@@ -1392,8 +1415,8 @@ body.table-column-dragging {
   background: rgba(24, 24, 27, 0.82);
 }
 
-/* 확대 뷰. 제목 표시줄은 가리지 않는다 */
-.image-viewer {
+/* 크게 보기(이미지·다이어그램). 제목 표시줄은 가리지 않는다 */
+.viewer-overlay {
   outline: none;
   position: fixed;
   inset: env(titlebar-area-height, 38px) 0 0 0;
@@ -1404,7 +1427,7 @@ body.table-column-dragging {
   background: rgba(9, 9, 11, 0.86);
 }
 
-.image-viewer-stage {
+.viewer-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1412,7 +1435,7 @@ body.table-column-dragging {
   padding: 40px 48px;
 }
 
-.image-viewer-stage img {
+.viewer-stage img {
   display: block;
   max-width: calc(100vw - 96px);
   max-height: calc(100vh - env(titlebar-area-height, 38px) - 120px);
@@ -1420,23 +1443,43 @@ body.table-column-dragging {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
-.image-viewer-stage img.zoomable {
+.viewer-stage img.zoomable {
   cursor: zoom-in;
 }
 
-.image-viewer-stage.actual img {
+.viewer-stage.actual img {
   max-width: none;
   max-height: none;
   cursor: zoom-out;
 }
 
-.image-viewer-caption {
+/* 다이어그램은 노트와 같은 흰 카드에 */
+.viewer-diagram {
+  padding: 16px 20px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.viewer-diagram svg {
+  display: block;
+}
+
+.viewer-diagram.zoomable {
+  cursor: zoom-in;
+}
+
+.viewer-stage.actual .viewer-diagram {
+  cursor: zoom-out;
+}
+
+.viewer-caption {
   margin: 0;
   color: rgba(255, 255, 255, 0.78);
   font-size: 13px;
 }
 
-.image-viewer-close {
+.viewer-close {
   position: fixed;
   top: calc(env(titlebar-area-height, 38px) + 12px);
   right: 16px;
@@ -1453,7 +1496,7 @@ body.table-column-dragging {
   cursor: pointer;
 }
 
-.image-viewer-edit {
+.viewer-edit {
   position: fixed;
   top: calc(env(titlebar-area-height, 38px) + 12px);
   right: 60px;
@@ -1472,11 +1515,11 @@ body.table-column-dragging {
   cursor: pointer;
 }
 
-.image-viewer-edit:hover {
+.viewer-edit:hover {
   background: rgba(255, 255, 255, 0.14);
 }
 
-.image-viewer-close:hover {
+.viewer-close:hover {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }

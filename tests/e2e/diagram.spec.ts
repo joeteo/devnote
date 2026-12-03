@@ -12,11 +12,14 @@ const STATE_NOTE = [
   "  MEASURE --> IDLE: 측정 완료",
 ].join("\\n");
 
+/** 그린 크기(1026px)가 본문보다 넓다 */
+const PACKET_NOTE = ["packet-beta", "  0-15: \\\"소스 포트\\\"", "  16-31: \\\"목적지 포트\\\""].join("\\n");
+
 /** 다이어그램 하나가 든 노트를 만든다 */
-async function seedDiagramNote(page: Page, title: string): Promise<void> {
+async function seedDiagramNote(page: Page, title: string, source = STATE_NOTE): Promise<void> {
   await seed(
     page,
-    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1><p>상태머신</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">${STATE_NOTE.replace(/-->/g, "--&gt;")}</code></pre><figcaption>측정 상태</figcaption></figure></article>');`,
+    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1><p>상태머신</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">${source.replace(/-->/g, "--&gt;")}</code></pre><figcaption>측정 상태</figcaption></figure></article>');`,
   );
 }
 
@@ -98,6 +101,108 @@ test.describe("다이어그램", () => {
 
     await editorBody(page).locator("figure[data-diagram] .diagram-frame").dblclick();
     await expect(page.getByRole("dialog", { name: "다이어그램 편집" }).getByText("시퀀스")).toBeVisible();
+  });
+
+  test("그림을 한 번 누르면 다이어그램을 고르고, 캡션을 누르면 글 커서가 든다", async ({ page }) => {
+    await seedDiagramNote(page, "고르기");
+    await openNote(page, "고르기");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    await expect(figure.locator(".diagram-frame svg")).toBeVisible();
+    await figure.locator(".diagram-frame").click();
+    await expect(figure).toHaveClass(/ProseMirror-selectednode/);
+    await figure.locator("figcaption").click();
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+  });
+
+  test("고른 다이어그램의 모서리를 끌면 크기가 바뀌어 저장되고, 손잡이를 더블클릭하면 원래 크기로 돌아간다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "크기");
+    await openNote(page, "크기");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    const card = figure.locator(".diagram-frame");
+    await expect(card.locator("svg")).toBeVisible();
+    await card.click();
+    const handle = figure.locator(".figure-resize-handle.bottom-right");
+    await expect(handle).toBeVisible();
+
+    const area = await figure.boundingBox();
+    const grip = await handle.boundingBox();
+    if (area === null || grip === null) throw new Error("다이어그램 위치를 읽지 못했다");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    // 그린 크기보다 크게도 본문 폭까지 키울 수 있다
+    await page.mouse.move(area.x + area.width + 200, grip.y, { steps: 8 });
+    await expect(figure.locator(".figure-size-badge")).toHaveText("100%");
+    await expect(figure.locator(".figure-size-badge")).toBeVisible();
+    await page.mouse.up();
+
+    await expect(figure).toHaveAttribute("data-width", "100");
+    const after = await card.boundingBox();
+    expect(Math.abs((after?.width ?? 0) - area.width)).toBeLessThan(2);
+    const drawn = await card.locator("svg").boundingBox();
+    expect(drawn?.width ?? 0).toBeGreaterThan(area.width - 60);
+    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).toContain('<figure data-diagram="mermaid" data-width="100">');
+
+    await card.click();
+    await handle.dblclick();
+    await expect(figure).not.toHaveAttribute("data-width", /.*/);
+    await expect.poll(() => readText(noteFile(vault, "크기.html")), { timeout: 6000 }).not.toContain("data-width");
+  });
+
+  test("본문보다 넓게 그려지는 다이어그램은 본문 폭으로 보이고, 줄였다가 끝까지 끌면 다시 본문 폭이 된다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "패킷", PACKET_NOTE);
+    await openNote(page, "패킷");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    const card = figure.locator(".diagram-frame");
+    await expect(card.locator("svg")).toBeVisible();
+    const area = await figure.boundingBox();
+    if (area === null) throw new Error("다이어그램 위치를 읽지 못했다");
+    expect(Math.abs(((await card.boundingBox())?.width ?? 0) - area.width)).toBeLessThan(2);
+    const drawn = await card.locator("svg").boundingBox();
+    const ratio = await card.locator("svg").evaluate((svg: SVGSVGElement) => svg.viewBox.baseVal.height / svg.viewBox.baseVal.width);
+    // 줄여도 비율을 지킨다
+    expect(Math.abs((drawn?.height ?? 0) - (drawn?.width ?? 0) * ratio)).toBeLessThan(2);
+
+    await card.click();
+    const handle = figure.locator(".figure-resize-handle.bottom-right");
+    const drag = async (toX: number): Promise<void> => {
+      const grip = await handle.boundingBox();
+      if (grip === null) throw new Error("손잡이가 보이지 않는다");
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(toX, grip.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    await drag(area.x + area.width * 0.75);
+    await expect(figure).toHaveAttribute("data-width", /^(4[89]|5[0-2])$/);
+    await card.click();
+    await drag(area.x + area.width + 200);
+    await expect(figure).not.toHaveAttribute("data-width", /.*/);
+    expect(Math.abs(((await card.boundingBox())?.width ?? 0) - area.width)).toBeLessThan(2);
+    await expect.poll(() => readText(noteFile(vault, "패킷.html")), { timeout: 6000 }).not.toContain("data-width");
+  });
+
+  test("다이어그램에 마우스를 올려 크게 보기를 누르면 창에 맞춰 크게 보이고, Esc 로 닫히고, [편집]으로 편집 화면이 열린다", async ({ page }) => {
+    await seedDiagramNote(page, "크게");
+    await openNote(page, "크게");
+    const card = editorBody(page).locator("figure[data-diagram] .diagram-frame");
+    await expect(card.locator("svg")).toBeVisible();
+    const inNote = await card.locator("svg").boundingBox();
+
+    await card.hover();
+    await page.getByRole("button", { name: "크게 보기" }).click();
+    const viewer = page.getByRole("dialog", { name: "크게 보기" });
+    await expect(viewer.locator(".viewer-diagram svg")).toBeVisible();
+    await expect(viewer.getByText("측정 상태")).toBeVisible();
+    const large = await viewer.locator(".viewer-diagram svg").boundingBox();
+    expect(large?.width ?? 0).toBeGreaterThan((inNote?.width ?? 0) * 1.5);
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+
+    await card.hover();
+    await page.getByRole("button", { name: "크게 보기" }).click();
+    await viewer.getByRole("button", { name: "편집" }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "다이어그램 편집" })).toBeVisible();
   });
 
   test("그리지 못하는 코드는 그 자리에 알린다", async ({ page }) => {

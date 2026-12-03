@@ -2,9 +2,9 @@ import { Node, type Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { FIGURE_WIDTH_MAX, FIGURE_WIDTH_MIN } from "@shared/schema/index.js";
 import { compositeUrl, onImageVersion } from "./asset-versions.js";
 import { restoreComposite } from "./composite-restore.js";
+import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 import { isImageFile } from "./image-file.js";
 
 /** 새 이미지 폴더에 넣은 결과. 실패하면 null(알림은 넘긴 쪽이 띄운다). */
@@ -88,26 +88,6 @@ function pastedImages(data: DataTransfer | null): File[] {
   return text.trim() === "" ? files : [];
 }
 
-/** 표시 폭(본문 폭 대비 %). 범위 밖이면 원래 크기 */
-function displayWidthOf(value: unknown): number | null {
-  const width = Number(value);
-  return Number.isInteger(width) && width >= FIGURE_WIDTH_MIN && width <= FIGURE_WIDTH_MAX ? width : null;
-}
-
-function setDisplayWidth(figure: HTMLElement, width: number | null): void {
-  if (width === null) {
-    figure.removeAttribute("data-width");
-    figure.style.removeProperty("--figure-width");
-  } else {
-    figure.setAttribute("data-width", String(width));
-    figure.style.setProperty("--figure-width", `${width}%`);
-  }
-}
-
-const RESIZE_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
-/** 끄는 폭이 원래 크기에서 이만큼 안쪽이면 원래 크기에 붙는다 */
-const ORIGINAL_SNAP_PX = 6;
-
 function setImageSource(image: HTMLImageElement, node: ProseMirrorNode): void {
   const imageId = node.attrs["imageId"] as string;
   const source = compositeUrl(imageId);
@@ -184,8 +164,6 @@ export const Figure = Node.create<FigureOptions>({
       const frame = document.createElement("div");
       frame.className = "figure-frame";
       frame.contentEditable = "false";
-      const badge = document.createElement("span");
-      badge.className = "figure-size-badge";
       const image = document.createElement("img");
       image.draggable = false;
       // 합성 결과가 지워졌으면 원본과 장면으로 다시 만든다
@@ -193,7 +171,7 @@ export const Figure = Node.create<FigureOptions>({
       image.alt = "";
       image.contentEditable = "false";
       const caption = document.createElement("figcaption");
-      frame.append(image, badge);
+      frame.append(image);
       dom.append(frame, caption);
 
       const commitWidth = (width: number | null): void => {
@@ -202,54 +180,13 @@ export const Figure = Node.create<FigureOptions>({
         editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "displayWidth", width));
       };
 
-      // 모서리를 끌면 비율을 지킨 채 폭이 바뀐다. 이미지가 가운데라 양쪽이 함께 움직인다
-      const startResize = (event: MouseEvent, outward: 1 | -1): void => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const available = dom.clientWidth;
-        const natural = (node.attrs["width"] as number | null) ?? image.naturalWidth;
-        // 원본보다 작은 이미지도 본문 폭까지 키울 수 있다. 크기를 지우면 원래 크기(본문보다 크면 본문 폭)로 보인다
-        const largest = Math.max(1, available);
-        const original = Math.max(1, Math.min(available, natural));
-        const smallest = Math.min(original, (available * FIGURE_WIDTH_MIN) / 100);
-        const startWidth = image.getBoundingClientRect().width;
-        const startX = event.clientX;
-        let chosen = displayWidthOf(node.attrs["displayWidth"]);
-        dom.classList.add("is-resizing");
-        const onMove = (move: MouseEvent): void => {
-          const dragged = Math.min(largest, Math.max(smallest, startWidth + outward * 2 * (move.clientX - startX)));
-          // 원래 크기 근처에서는 원래 크기에 붙고 크기를 지운다
-          const width = Math.abs(dragged - original) <= ORIGINAL_SNAP_PX ? original : dragged;
-          const percent = Math.round((width / available) * 100);
-          chosen = width === original ? null : Math.min(FIGURE_WIDTH_MAX, Math.max(FIGURE_WIDTH_MIN, percent));
-          frame.style.width = `${width}px`;
-          badge.textContent = `${chosen ?? Math.round((original / available) * 100)}%`;
-        };
-        const onUp = (): void => {
-          window.removeEventListener("mousemove", onMove);
-          window.removeEventListener("mouseup", onUp);
-          dom.classList.remove("is-resizing");
-          frame.style.width = "";
-          commitWidth(chosen);
-        };
-        badge.textContent = `${Math.round((startWidth / available) * 100)}%`;
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
-      };
-
-      for (const corner of RESIZE_CORNERS) {
-        const handle = document.createElement("span");
-        handle.className = `figure-resize-handle ${corner}`;
-        handle.title = "끌어서 크기 조절 · 더블클릭하면 원래 크기";
-        handle.addEventListener("mousedown", (event) => startResize(event, corner.endsWith("right") ? 1 : -1));
-        handle.addEventListener("dblclick", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          commitWidth(null);
-        });
-        frame.append(handle);
-      }
+      addResizeHandles({
+        figure: dom,
+        frame,
+        originalWidth: () => (node.attrs["width"] as number | null) ?? image.naturalWidth,
+        displayWidth: () => displayWidthOf(node.attrs["displayWidth"]),
+        commit: commitWidth,
+      });
 
       const refresh = (): void => {
         setImageSource(image, node);
@@ -273,8 +210,7 @@ export const Figure = Node.create<FigureOptions>({
           return true;
         },
         ignoreMutation: (mutation) => !caption.contains(mutation.target),
-        // 손잡이를 끄는 동안 편집기가 끌어 옮기기·고르기를 하지 않는다
-        stopEvent: (event) => event.target instanceof Element && event.target.closest(".figure-resize-handle") !== null,
+        stopEvent: isResizeHandleEvent,
       };
     };
   },

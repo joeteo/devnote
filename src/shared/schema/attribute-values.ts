@@ -95,6 +95,14 @@ function validateStyle(value: string): AttributeProblem | null {
 
 type Validator = (value: string) => AttributeProblem | null;
 
+/** 이미지·다이어그램 표시 폭 */
+function validateFigureWidth(value: string): AttributeProblem | null {
+  const width = Number(value);
+  return /^\d+$/.test(value) && width >= FIGURE_WIDTH_MIN && width <= FIGURE_WIDTH_MAX
+    ? null
+    : invalid(`${FIGURE_WIDTH_MIN}~${FIGURE_WIDTH_MAX} 사이 정수(본문 폭 대비 %)가 아니다: "${value}"`);
+}
+
 function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
   return {
     [`${tag}.colspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
@@ -113,13 +121,9 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
+  "figure[data-diagram].data-width": validateFigureWidth,
   "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, "이미지 ID"),
-  "figure.data-width": (value) => {
-    const width = Number(value);
-    return /^\d+$/.test(value) && width >= FIGURE_WIDTH_MIN && width <= FIGURE_WIDTH_MAX
-      ? null
-      : invalid(`${FIGURE_WIDTH_MIN}~${FIGURE_WIDTH_MAX} 사이 정수(본문 폭 대비 %)가 아니다: "${value}"`);
-  },
+  "figure.data-width": validateFigureWidth,
   "img.src": validateImageSource,
   "img.width": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),
   "img.height": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),

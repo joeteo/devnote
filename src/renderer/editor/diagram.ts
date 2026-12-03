@@ -1,8 +1,9 @@
 import { Node } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import type { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { renderDiagram } from "../diagram/mermaid-render.js";
+import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 
 /**
  * 다이어그램(설계서 4.4절). 저장 형식은 figure[data-diagram]>pre>code[data-lang=mermaid]+figcaption 이고
@@ -34,6 +35,7 @@ const ENGINE = "mermaid";
 class DiagramView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
+  /** 그림을 담는 흰 카드 */
   private readonly frame: HTMLElement;
   private shownSource: string | null = null;
   private destroyed = false;
@@ -42,14 +44,29 @@ class DiagramView implements NodeView {
     private node: ProseMirrorNode,
     private readonly getPos: () => number | undefined,
     onEdit: (pos: number) => void,
+    commitWidth: (pos: number, width: number | null) => void,
   ) {
     this.dom = document.createElement("figure");
     this.dom.setAttribute("data-diagram", ENGINE);
+    // 카드와 크기 손잡이를 담는 틀. 표시 폭은 이 틀에 준다(이미지와 같다)
+    const sizer = document.createElement("div");
+    sizer.className = "figure-frame";
+    sizer.contentEditable = "false";
     this.frame = document.createElement("div");
     this.frame.className = "diagram-frame";
-    this.frame.contentEditable = "false";
+    sizer.append(this.frame);
     this.contentDOM = document.createElement("figcaption");
-    this.dom.append(this.frame, this.contentDOM);
+    this.dom.append(sizer, this.contentDOM);
+    addResizeHandles({
+      figure: this.dom,
+      frame: sizer,
+      originalWidth: () => this.originalWidth(),
+      displayWidth: () => displayWidthOf(this.node.attrs["displayWidth"]),
+      commit: (width) => {
+        const pos = this.getPos();
+        if (pos !== undefined && this.node.attrs["displayWidth"] !== width) commitWidth(pos, width);
+      },
+    });
     this.frame.addEventListener("dblclick", (event) => {
       event.preventDefault();
       const pos = this.getPos();
@@ -58,8 +75,17 @@ class DiagramView implements NodeView {
     this.refresh();
   }
 
+  /** 크기를 정하지 않았을 때 카드 폭: Mermaid 가 그린 크기 + 카드 여백 */
+  private originalWidth(): number {
+    const drawn = this.frame.querySelector("svg")?.viewBox.baseVal?.width ?? 0;
+    if (drawn <= 0) return this.frame.getBoundingClientRect().width;
+    const style = getComputedStyle(this.frame);
+    return drawn + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  }
+
   private refresh(): void {
     this.dom.classList.toggle("has-caption", this.node.content.size > 0);
+    setDisplayWidth(this.dom, displayWidthOf(this.node.attrs["displayWidth"]));
     const source = this.node.attrs["source"] as string;
     if (source === this.shownSource) return;
     this.shownSource = source;
@@ -92,6 +118,7 @@ class DiagramView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
+    if (isResizeHandleEvent(event)) return true;
     return event.type === "dblclick" && event.target instanceof globalThis.Node && this.frame.contains(event.target);
   }
 
@@ -119,6 +146,12 @@ export const Diagram = Node.create<DiagramOptions>({
         parseHTML: (element: HTMLElement) => element.querySelector("pre > code")?.textContent ?? "",
         rendered: false,
       },
+      displayWidth: {
+        default: null,
+        parseHTML: (element: HTMLElement) => displayWidthOf(element.getAttribute("data-width")),
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes["displayWidth"] === null ? {} : { "data-width": String(attributes["displayWidth"]) },
+      },
     };
   },
 
@@ -131,10 +164,10 @@ export const Diagram = Node.create<DiagramOptions>({
     ];
   },
 
-  renderHTML({ node }) {
+  renderHTML({ node, HTMLAttributes }) {
     return [
       "figure",
-      { "data-diagram": ENGINE },
+      { "data-diagram": ENGINE, ...HTMLAttributes },
       ["pre", ["code", { "data-lang": ENGINE }, node.attrs["source"] as string]],
       ["figcaption", 0],
     ];
@@ -142,7 +175,27 @@ export const Diagram = Node.create<DiagramOptions>({
 
   addNodeView() {
     const onEdit = this.options.onEdit;
-    return onEdit === null ? null : ({ node, getPos }) => new DiagramView(node, getPos, onEdit);
+    if (onEdit === null) return null;
+    return ({ node, getPos, editor }) =>
+      new DiagramView(node, getPos, onEdit, (pos, width) => {
+        if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "displayWidth", width));
+      });
+  },
+
+  addProseMirrorPlugins() {
+    const name = this.name;
+    return [
+      new Plugin({
+        props: {
+          // 그림을 누르면 블록을 고른다. 캡션 안을 누르면 글 커서.
+          handleClickOn: (view, _pos, node, nodePos, event) => {
+            if (node.type.name !== name || !(event.target instanceof Element) || event.target.closest(".diagram-frame") === null) return false;
+            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+            return true;
+          },
+        },
+      }),
+    ];
   },
 
   addCommands() {

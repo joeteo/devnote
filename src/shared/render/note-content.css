@@ -209,6 +209,7 @@ mark {
 }
 
 .note-body figure[data-diagram] .diagram-frame {
+  box-sizing: border-box;
   max-width: 100%;
   padding: 16px 20px;
   border-radius: 6px;
@@ -221,6 +222,16 @@ mark {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+/* 크기를 정한 다이어그램. 카드가 폭을 받고 그림은 카드를 채운다(그린 크기보다 크게도) */
+.note-body figure[data-diagram][data-width] .diagram-frame {
+  width: var(--figure-width);
+}
+
+.note-body figure[data-diagram][data-width] .diagram-frame svg {
+  width: 100%;
+  max-width: none;
 }
 
 .note-body figure[data-diagram] .diagram-frame.is-loading {

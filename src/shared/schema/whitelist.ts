@@ -15,7 +15,7 @@ export const IMAGE_ID_PATTERN = /^img_[0-9a-f]{12}$/;
 export const CODE_LANGUAGE_PATTERN = /^[a-z0-9+#.-]{1,24}$/;
 export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 
-/** 이미지 표시 폭(본문 폭 대비 %). 없으면 원래 크기(본문보다 크면 본문 폭) */
+/** 이미지·다이어그램 표시 폭(본문 폭 대비 %). 없으면 원래 크기(본문보다 크면 본문 폭) */
 export const FIGURE_WIDTH_MIN = 20;
 export const FIGURE_WIDTH_MAX = 100;
 /** 다이어그램을 그리는 엔진. 코드는 figure 안 pre>code 에 그 언어로 둔다. */
@@ -98,7 +98,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   },
   /** 다이어그램. 코드(pre>code)가 정본이고 그림은 보일 때 그린다. */
   "figure[data-diagram]": {
-    attributes: ["data-diagram"],
+    attributes: ["data-diagram", "data-width"],
     requiredAttributes: ["data-diagram"],
     children: { kind: "elements", allowed: ["pre", "figcaption"] },
     block: true,

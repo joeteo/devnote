@@ -169,6 +169,44 @@ test("이미지 화면", async ({ page }) => {
   await page.screenshot({ path: process.env["SHOTS"] + "/image-viewer.png" });
 });
 
+test("다이어그램 화면", async ({ page }) => {
+  await seed(page, "await v.createNote('', '다이어그램');");
+  await openNote(page, "다이어그램");
+  await typeAtEnd(page, "부팅 흐름입니다.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/다이어그램");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-kinds.png" });
+  await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /흐름도/ }).click();
+  const diagramEditor = page.getByRole("dialog", { name: "다이어그램 편집" });
+  await diagramEditor.getByRole("button", { name: /완료/ }).click();
+  await expect(diagramEditor).toHaveCount(0);
+  const card = editorBody(page).locator("figure[data-diagram] .diagram-frame");
+  await expect(card.locator("svg")).toBeVisible();
+  await card.hover();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-hover.png" });
+  await card.click();
+  await page.mouse.move(5, 300);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-selected.png" });
+  const handle = editorBody(page).locator("figure[data-diagram] .figure-resize-handle.bottom-right");
+  const grip = await handle.boundingBox();
+  if (grip === null) throw new Error("손잡이가 보이지 않습니다");
+  await page.mouse.move(grip.x + 5, grip.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 160, grip.y + 5, { steps: 6 });
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-resizing.png" });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-resized.png" });
+  await card.hover();
+  await page.getByRole("button", { name: "크게 보기" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: process.env["SHOTS"] + "/diagram-viewer.png" });
+});
+
 test("이미지 편집 화면", async ({ page }) => {
   await seed(page, "await v.createNote('', '편집 화면');");
   await openNote(page, "편집 화면");

@@ -19,6 +19,20 @@ export function loadMermaid(): Promise<Mermaid> {
   return loading;
 }
 
+/**
+ * Mermaid 는 svg 를 width="100%" 와 max-width 로 내보낸다. 내용에 맞춰 폭을 정하는 카드 안에서는
+ * 폭이 정해지지 않아 기본 300px 로 보인다. 그린 폭(viewBox)을 width 로 적는다. 높이는 viewBox 비율로 따라온다.
+ */
+function withDrawnSize(svg: string): string {
+  const tagEnd = svg.indexOf(">");
+  const tag = svg.slice(0, tagEnd);
+  const box = /viewBox="([^"]+)"/.exec(tag)?.[1]?.trim().split(/\s+/).map(Number);
+  const width = box?.[2];
+  if (width === undefined || !(width > 0)) return svg;
+  const sized = tag.replace(/\s(?:width|height)="[^"]*"/g, "").replace(/max-width:\s*[\d.]+px;?\s*/, "");
+  return `${sized} width="${width}"${svg.slice(tagEnd)}`;
+}
+
 /** Mermaid 가 알린 오류의 첫 줄 */
 function errorLine(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -33,7 +47,7 @@ async function draw(source: string): Promise<DiagramRender> {
   try {
     await mermaid.parse(source);
     const { svg } = await mermaid.render(id, source);
-    return { ok: true, svg };
+    return { ok: true, svg: withDrawnSize(svg) };
   } catch (error) {
     return { ok: false, error: errorLine(error) };
   } finally {

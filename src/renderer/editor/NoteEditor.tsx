@@ -46,7 +46,8 @@ import { ImageViewer } from "./ImageViewer.js";
 const ImageEditor = lazy(() => import("../image-editor/ImageEditor.js").then((module) => ({ default: module.ImageEditor })));
 import { useImageEditing } from "./useImageEditing.js";
 import { useDiagramEditing } from "./useDiagramEditing.js";
-import { DiagramHoverActions } from "./DiagramHoverActions.js";
+import { DiagramHoverActions, type DiagramTarget } from "./DiagramHoverActions.js";
+import { DiagramViewer } from "./DiagramViewer.js";
 import { DiagramKindPicker } from "../diagram/DiagramKindPicker.js";
 const DiagramEditor = lazy(() => import("../diagram/DiagramEditor.js").then((module) => ({ default: module.DiagramEditor })));
 import "@shared/render/note-content.css";
@@ -141,6 +142,8 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
   const untitled = useWorkspaceStore((state) => state.untitledNoteId === note.id);
   /** 확대 뷰로 보고 있는 이미지 */
   const [viewing, setViewing] = useState<FigureTarget | null>(null);
+  /** 크게 보고 있는 다이어그램 */
+  const [viewingDiagram, setViewingDiagram] = useState<DiagramTarget | null>(null);
   /** 편집기 확장이 더블클릭에서 부른다. 편집기가 생긴 뒤에 채운다. */
   const editImageRef = useRef<(pos: number) => void>(() => undefined);
   const editDiagramRef = useRef<(pos: number) => void>(() => undefined);
@@ -242,7 +245,10 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
-  editDiagramRef.current = diagramEditing.begin;
+  editDiagramRef.current = (pos) => {
+    setViewingDiagram(null);
+    diagramEditing.begin(pos);
+  };
   editImageRef.current = (pos) => {
     setViewing(null);
     void imageEditing.begin(pos);
@@ -356,7 +362,7 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
       <div className="editor-scroll" ref={scrollRef}>
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
-          <DiagramHoverActions editor={editor} sheetRef={sheetRef} onEdit={(pos) => editDiagramRef.current(pos)} />
+          <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
           <Breadcrumb trail={trail} />
           <NoteTitle
             title={note.title}
@@ -388,6 +394,9 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
       )}
       {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} onEdit={(pos) => editImageRef.current(pos)} />}
+      {viewingDiagram !== null && (
+        <DiagramViewer target={viewingDiagram} onClose={() => setViewingDiagram(null)} onEdit={(pos) => editDiagramRef.current(pos)} />
+      )}
       {imageEditing.session !== null && (
         <Suspense fallback={null}>
           <ImageEditor

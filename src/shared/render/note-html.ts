@@ -72,6 +72,12 @@ function attributes(pairs: readonly (readonly [string, string | null | undefined
     .join("");
 }
 
+/** 이미지·다이어그램 표시 폭. 화면은 --figure-width 로 받는다 */
+function figureSize(figure: ParsedElement): string {
+  const width = attributeValueOf(figure, "data-width");
+  return width === undefined ? "" : ` data-width="${escapeAttribute(width)}" style="--figure-width: ${escapeAttribute(width)}%"`;
+}
+
 function textOf(node: ParsedNode): string {
   if (isTextNode(node)) return node.value;
   return childNodesOf(node).map(textOf).join("");
@@ -240,7 +246,7 @@ class NoteRenderer {
     const svg = this.services.diagramSvg(pre === undefined ? "" : textOf(pre));
     if (svg === null) return pre === undefined ? "" : this.codeBlock(pre);
     const captionHtml = caption === undefined ? "" : this.inline(caption);
-    return `<figure data-diagram="mermaid"${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+    return `<figure data-diagram="mermaid"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   private figure(figure: ParsedElement): string {
@@ -253,9 +259,7 @@ class NoteRenderer {
     const size: [string, string | undefined][] = image === undefined ? [] : [["width", attributeValueOf(image, "width")], ["height", attributeValueOf(image, "height")]];
     const captionHtml = caption === undefined ? "" : this.inline(caption);
     const img = `<img${attributes([["src", source ?? ""], ...size, ["alt", textOf(caption ?? figure).trim()]])}>`;
-    const width = attributeValueOf(figure, "data-width");
-    const sized = width === undefined ? "" : ` data-width="${escapeAttribute(width)}" style="--figure-width: ${escapeAttribute(width)}%"`;
-    return `<figure data-img="${escapeAttribute(imageId)}"${sized}${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+    return `<figure data-img="${escapeAttribute(imageId)}"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   inline(parent: ParsedNode): string {

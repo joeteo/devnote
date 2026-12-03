@@ -55,6 +55,7 @@ const CASES: Record<string, string> = {
   "이미지와 캡션": '<figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>기능 체크 <strong>화면</strong></figcaption></figure>',
   "캡션 없는 이미지": '<p>위</p><figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="10" height="20"></figure><p>아래</p>',
   "다이어그램과 캡션": '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A[부팅] --&gt; B{"응답?"}\n  B --&gt;|예| C</code></pre><figcaption>초기화 <strong>흐름</strong></figcaption></figure>',
+  "크기를 정한 다이어그램": '<figure data-diagram="mermaid" data-width="60"><pre><code data-lang="mermaid">flowchart LR\n  A --&gt; B</code></pre><figcaption>작게</figcaption></figure>',
   "캡션 없는 다이어그램": '<p>위</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  M-&gt;&gt;S: 요청</code></pre></figure><p>아래</p>',
   "나란히 놓은 이미지": '<div data-figgroup="2"><figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>수정 전</figcaption></figure><figure data-img="img_0123456789cd"><img src="../../assets/img_0123456789cd/composite.png" width="820" height="460"><figcaption>수정 후</figcaption></figure></div>',
   "목록에 없는 언어는 그대로": '<pre><code data-lang="zig">const x = 1;</code></pre>',
