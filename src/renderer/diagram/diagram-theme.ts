@@ -14,6 +14,8 @@ export const MERMAID_CONFIG = {
   securityLevel: "strict",
   theme: "base",
   fontFamily: FONT,
+  /** 참여자 상자는 위에만 둔다(아래에 같은 상자를 또 그리지 않는다) */
+  sequence: { mirrorActors: false },
   themeVariables: {
     fontFamily: FONT,
     fontSize: "14px",
