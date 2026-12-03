@@ -40,6 +40,8 @@ const KOREAN: Readonly<Record<string, string>> = {
   "Edit line": "줄 고치기",
   "Edit value": "값 고치기",
   "Participant type": "참여자 종류",
+  participant: "상자",
+  actor: "사람",
   Rename: "이름 고치기",
   "Message type": "메시지 종류",
   "Wrap in fragment": "조각으로 감싸기",
@@ -65,6 +67,8 @@ const SHAPE_BY_TITLE: Readonly<Record<string, ShapeIconId>> = {
   원: "circle",
   저장소: "cylinder",
   "하위 처리": "subroutine",
+  상자: "rect",
+  사람: "actor",
 };
 
 function translate(text: string | null): string | null {

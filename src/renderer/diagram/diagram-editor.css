@@ -202,6 +202,16 @@
   display: none;
 }
 
+/* 시퀀스 참여자 종류는 상자(장치)·사람만 내놓는다. 경계·제어·엔티티·저장소·묶음·큐(UML 소프트웨어 설계용)는 코드 칸으로 */
+.diagram-canvas .mw-popover-panel [title="boundary"],
+.diagram-canvas .mw-popover-panel [title="control"],
+.diagram-canvas .mw-popover-panel [title="entity"],
+.diagram-canvas .mw-popover-panel [title="database"],
+.diagram-canvas .mw-popover-panel [title="collections"],
+.diagram-canvas .mw-popover-panel [title="queue"] {
+  display: none;
+}
+
 .diagram-state-actions {
   display: contents;
 }

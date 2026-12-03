@@ -244,6 +244,16 @@ test.describe("다이어그램", () => {
     const plus = dialog.locator(".mw-lifeline-plus").last();
     await expect(plus).toBeVisible();
     await expect(plus).toHaveAttribute("title", /끌어서 다른 참여자로 메시지/);
+    await page.mouse.move(10, 10);
+    // 참여자 종류는 상자·사람만
+    await dialog.getByText("A", { exact: true }).first().click();
+    await dialog.locator('.mw-popover [title="참여자 종류"]').click();
+    await expect(dialog.locator('.mw-popover-panel [title="상자"] svg')).toBeVisible();
+    await expect(dialog.locator('.mw-popover-panel [title="사람"] svg')).toBeVisible();
+    await expect(dialog.locator('.mw-popover-panel [title="queue"]')).toBeHidden();
+    await dialog.locator('.mw-popover [title="참여자 종류"]').click();
+    await page.keyboard.press("Escape");
+    await page.mouse.move(lifeline.x + lifeline.width / 2, answer.y + answer.height + 40);
     await plus.click();
     const menu = dialog.locator(".mw-plus-menu");
     await expect(menu.getByRole("button", { name: /자기 메시지/ })).toBeVisible();

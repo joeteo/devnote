@@ -2,12 +2,13 @@ import { createElement } from "react";
 
 /**
  * 흐름도·상태 도형 아이콘. Mermaid 가 그리는 모양과 같게 그린다(시작·끝은 알약, 육각형은 옆으로 긴 육각형 등).
- * 왼쪽 도구 막대(React)와 Visimer 의 모양 메뉴(문자열)가 같은 그림을 쓴다. 그림은 데이터 하나로 두고 둘 다 여기서 만든다.
+ * 왼쪽 도구 막대(React)와 Visimer 의 모양·참여자 종류 메뉴(문자열)가 같은 그림을 쓴다. 그림은 데이터 하나로 두고 둘 다 여기서 만든다.
  */
 
-export type ShapeIconId = "rect" | "round" | "stadium" | "diamond" | "hexagon" | "circle" | "cylinder" | "subroutine";
+export type ShapeIconId = "rect" | "round" | "stadium" | "diamond" | "hexagon" | "circle" | "cylinder" | "subroutine" | "actor";
 
 type Part = readonly [tag: "rect" | "path" | "circle" | "ellipse", attributes: Readonly<Record<string, string>>];
+
 
 const SHAPES: Readonly<Record<ShapeIconId, readonly Part[]>> = {
   rect: [["rect", { x: "3", y: "6", width: "18", height: "12", rx: "0.5" }]],
@@ -23,6 +24,10 @@ const SHAPES: Readonly<Record<ShapeIconId, readonly Part[]>> = {
   subroutine: [
     ["rect", { x: "3", y: "6", width: "18", height: "12", rx: "0.5" }],
     ["path", { d: "M6 6v12M18 6v12" }],
+  ],
+  actor: [
+    ["circle", { cx: "12", cy: "5.5", r: "2.5" }],
+    ["path", { d: "M12 8v7M7 11h10M12 15l-4 6M12 15l4 6" }],
   ],
 };
 
