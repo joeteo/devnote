@@ -1,6 +1,8 @@
+import { shapeIconSvg, type ShapeIconId } from "./shape-icons.js";
+
 /**
- * Visimer 화면을 앱에 맞춘다. Visimer 는 메뉴 문구가 영어라 한국어로 바꾸고,
- * 색 메뉴처럼 앱이 따로 맡는 항목은 CSS(diagram-editor.css)에서 숨긴다.
+ * Visimer 화면을 앱에 맞춘다. Visimer 는 메뉴 문구가 영어라 한국어로 바꾸고, 모양 메뉴의 아이콘(글자 기호)을
+ * 실제 도형과 같은 그림으로 바꾼다. 색 메뉴처럼 앱이 따로 맡는 항목은 CSS(diagram-editor.css)에서 숨긴다.
  */
 
 const KOREAN: Readonly<Record<string, string>> = {
@@ -44,6 +46,18 @@ const KOREAN: Readonly<Record<string, string>> = {
   Fragment: "조각",
 };
 
+/** 모양 메뉴 칸(한국어 이름) → 도형 아이콘 */
+const SHAPE_BY_TITLE: Readonly<Record<string, ShapeIconId>> = {
+  사각형: "rect",
+  "둥근 사각형": "round",
+  "시작·끝": "stadium",
+  판단: "diamond",
+  육각형: "hexagon",
+  원: "circle",
+  저장소: "cylinder",
+  "하위 처리": "subroutine",
+};
+
 function translate(text: string | null): string | null {
   if (text === null) return null;
   return KOREAN[text] ?? null;
@@ -57,9 +71,15 @@ function localize(root: ParentNode): void {
       element.setAttribute("aria-label", korean);
     }
   }
-  for (const element of Array.from(root.querySelectorAll<HTMLElement>(".mw-popover-title, .mw-cell-label, .mw-popover-section-title"))) {
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>(".mw-popover-title, .mw-popover-panel-title, .mw-cell-label, .mw-popover-section-title"))) {
     const korean = translate(element.textContent);
     if (korean !== null) element.textContent = korean;
+  }
+  for (const glyph of Array.from(root.querySelectorAll<HTMLElement>(".mw-popover-cell > .mw-cell-glyph:not([data-shape])"))) {
+    const shape = SHAPE_BY_TITLE[glyph.parentElement?.getAttribute("title") ?? ""];
+    if (shape === undefined) continue;
+    glyph.dataset["shape"] = shape;
+    glyph.innerHTML = shapeIconSvg(shape, 20);
   }
 }
 

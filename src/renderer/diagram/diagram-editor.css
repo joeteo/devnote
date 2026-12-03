@@ -200,6 +200,42 @@
   display: none;
 }
 
+/* 메뉴 칸: 흰 바탕에서 읽히는 색과 크기 */
+.diagram-canvas .mw-popover-cell {
+  color: #52525b;
+}
+
+.diagram-canvas .mw-popover-cell:hover,
+.diagram-canvas .mw-popover-cell.selected {
+  color: #18181b;
+}
+
+/* Visimer 의 ".mw-canvas svg { max-width: 100% }" 가 메뉴 아이콘까지 줄여 1px 로 쪼그라든다. 메뉴 안에서는 푼다 */
+.diagram-canvas .mw-popover svg,
+.diagram-canvas .mw-popover-panel svg {
+  max-width: none;
+}
+
+.diagram-canvas .mw-popover-cell.svg svg {
+  width: 34px;
+  height: 17px;
+}
+
+.diagram-canvas .mw-cell-glyph[data-shape] svg {
+  width: 20px;
+  height: 20px;
+}
+
+.diagram-canvas .mw-cell-glyph[data-shape] {
+  display: grid;
+  place-items: center;
+}
+
+.diagram-tool-rail .shape-icon,
+.diagram-canvas .mw-cell-glyph[data-shape] svg {
+  display: block;
+}
+
 .diagram-canvas .mw-zoom-btn {
   border-radius: 4px;
 }

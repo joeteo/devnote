@@ -2,13 +2,14 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Circle, Code2, Database, Diamond, MousePointer2, Plus, Redo2, RectangleHorizontal, Spline, Square, Undo2, UserPlus, X, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ArrowDown, ArrowRight, Check, Code2, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
 import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, MERMAID_CONFIG } from "./diagram-theme.js";
 import { loadMermaid } from "./mermaid-render.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
+import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
 import "./diagram-editor.css";
 
@@ -23,9 +24,12 @@ interface DiagramEditorProps {
   readonly onDone: (source: string) => void;
 }
 
+/** lucide 아이콘이나 도형 아이콘 */
+type ButtonIcon = ComponentType<{ readonly size?: number }>;
+
 interface AddButton {
   readonly label: string;
-  readonly icon: LucideIcon;
+  readonly icon: ButtonIcon;
   readonly run: (engine: Engine, code: string) => void;
 }
 
@@ -36,7 +40,7 @@ interface Engine {
 
 const ACCENT_COLOR = "#2563EB";
 
-const addShape = (shape: ShapeId, label: string, icon: LucideIcon): AddButton => ({
+const addShape = (shape: ShapeId, label: string, icon: ButtonIcon): AddButton => ({
   label,
   icon,
   run: ({ view }) => view.addNode(shape, label),
@@ -59,13 +63,13 @@ function nextPacketField(code: string): string {
 
 const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
   flowchart: [
-    addShape("rect", "처리", Square),
-    addShape("diamond", "판단", Diamond),
-    addShape("stadium", "시작·끝", RectangleHorizontal),
-    addShape("cylinder", "저장소", Database),
-    addShape("circle", "원", Circle),
+    addShape("rect", "처리", shapeIcon("rect")),
+    addShape("diamond", "판단", shapeIcon("diamond")),
+    addShape("stadium", "시작·끝", shapeIcon("stadium")),
+    addShape("cylinder", "저장소", shapeIcon("cylinder")),
+    addShape("circle", "원", shapeIcon("circle")),
   ],
-  state: [{ label: "상태", icon: Square, run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) }],
+  state: [{ label: "상태", icon: shapeIcon("round"), run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) }],
   sequence: [{ label: "참여자", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: "새 참여자" }) }],
   packet: [{ label: "필드", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: nextPacketField(code) }) }],
   block: [{ label: "칸", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: `  ${freshId(code, "B")}["새 칸"]` }) }],
