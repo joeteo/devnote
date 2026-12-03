@@ -21,8 +21,6 @@ interface DiagramEditorProps {
   readonly source: string;
   readonly caption: string;
   readonly onDone: (source: string) => void;
-  /** 새로 만드는 중이면 [취소]로 닫는다(노트에 넣지 않는다). 고칠 때는 null */
-  readonly onCancel: (() => void) | null;
 }
 
 interface AddButton {
@@ -84,7 +82,7 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || (target instanceof HTMLElement && target.isContentEditable);
 }
 
-export function DiagramEditor({ source, caption, onDone, onCancel }: DiagramEditorProps) {
+export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [mermaid, setMermaid] = useState<Mermaid | null>(null);
   const [code, setCode] = useState(source);
   const [tool, setTool] = useState<Tool>("select");
@@ -225,15 +223,10 @@ export function DiagramEditor({ source, caption, onDone, onCancel }: DiagramEdit
           <Code2 size={14} aria-hidden />
           코드
         </button>
-        {onCancel !== null && (
-          <button type="button" className="diagram-editor-done" onClick={onCancel}>
-            취소
-          </button>
-        )}
-        <button type="button" className="diagram-editor-done" onClick={finish}>
+        <button type="button" className="diagram-editor-done" title="완료 (Esc · Ctrl+Enter)" onClick={finish}>
           <Check size={14} aria-hidden />
           완료
-          <kbd>Ctrl+Enter</kbd>
+          <kbd>Esc</kbd>
         </button>
       </div>
       <div className="diagram-editor-body">

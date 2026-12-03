@@ -87,7 +87,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "흐름.html")), { timeout: 6000 }).toMatch(/B\[클럭 초기화\][\s\S]*D --&gt; A[\s\S]*style E fill:#FEE2E2,stroke:#EF4444/);
   });
 
-  test("새 다이어그램은 [완료]할 때 노트에 들어가고, [취소]하면 아무것도 남지 않는다", async ({ page, vault }) => {
+  test("새 다이어그램은 편집 화면을 닫을 때 노트에 들어가고, Ctrl+Z 한 번이면 빠진다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '넣기');");
     await openNote(page, "넣기");
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
@@ -96,22 +96,14 @@ test.describe("다이어그램", () => {
     await insertFlowchart(page);
     await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
     await expect(diagrams).toHaveCount(0);
-    await dialog.getByRole("button", { name: "취소" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(diagrams).toHaveCount(0);
-
-    await insertFlowchart(page);
-    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
-    await expect(diagrams).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "취소" })).toHaveCount(0);
     await dialog.getByRole("button", { name: /완료/ }).click();
     await expect(dialog).toHaveCount(0);
     await expect(diagrams).toHaveCount(1);
     await expect.poll(() => readText(noteFile(vault, "넣기.html")), { timeout: 6000 }).toContain('<figure data-diagram="mermaid">');
 
-    // 고칠 때는 [취소]가 없다
-    await diagrams.locator(".diagram-frame").dblclick();
-    await expect(dialog.getByText("조건?", { exact: true }).first()).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "취소" })).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await expect(diagrams).toHaveCount(0);
   });
 
   test("선의 방향을 뒤집어도 그 선을 계속 고르고 있어 이어서 바꿀 수 있다. 보이지 않는 선·점 끝은 내놓지 않는다", async ({ page, vault }) => {

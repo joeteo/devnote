@@ -428,7 +428,6 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
             source={diagramEditing.session.source}
             caption={diagramEditing.session.caption}
             onDone={diagramEditing.finish}
-            onCancel={diagramEditing.session.creating ? diagramEditing.cancel : null}
           />
         </Suspense>
       )}

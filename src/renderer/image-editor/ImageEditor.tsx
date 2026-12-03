@@ -666,10 +666,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           <span>이미지 편집</span>
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
         </div>
-        <button type="button" className="image-editor-back" onClick={() => void leave()} disabled={saving}>
+        <button type="button" className="image-editor-back" title="완료 (Esc · Ctrl+Enter)" onClick={() => void leave()} disabled={saving}>
           <Check size={14} aria-hidden />
           완료
-          <kbd>Ctrl+Enter</kbd>
+          <kbd>Esc</kbd>
         </button>
       </div>
       <div className="image-editor-body">

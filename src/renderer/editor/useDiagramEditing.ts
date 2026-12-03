@@ -25,7 +25,7 @@ function findDiagram(editor: Editor, session: DiagramEditSession): number | null
 
 /**
  * 다이어그램 편집 화면을 열고 닫는다. 노트의 다이어그램을 고칠 때는 닫을 때 바뀐 코드를 쓰고,
- * 새로 만들 때는 커서 자리를 기억해 뒀다가 [완료]할 때 넣는다(취소하면 노트에 아무것도 남지 않는다).
+ * 새로 만들 때는 커서 자리를 기억해 뒀다가 닫을 때 넣는다. 잘못 넣은 것은 노트에서 Ctrl+Z·Delete 로 지운다.
  */
 export function useDiagramEditing(editor: Editor) {
   const [session, setSession] = useState<DiagramEditSession | null>(null);
@@ -78,10 +78,5 @@ export function useDiagramEditing(editor: Editor) {
     [editor, session],
   );
 
-  const cancel = useCallback((): void => {
-    setSession(null);
-    if (!editor.isDestroyed) editor.commands.focus();
-  }, [editor]);
-
-  return { session, begin, beginNew, finish, cancel };
+  return { session, begin, beginNew, finish };
 }
