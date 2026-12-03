@@ -11,7 +11,7 @@ export interface DiagramKind {
   readonly description: string;
   /** 코드 첫 줄이 이 낱말로 시작하면 이 종류다 */
   readonly headers: readonly string[];
-  /** 새로 넣을 때 든 펌웨어 예시 */
+  /** 새로 넣을 때 든 예시. 글자는 도형의 역할을 이름으로 쓴다 */
   readonly sample: string;
 }
 
@@ -23,10 +23,10 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     headers: ["flowchart", "graph"],
     sample: [
       "flowchart TD",
-      "  A([전원 인가]) --> B[주변장치 초기화]",
-      "  B --> C{센서 응답?}",
-      "  C -->|예| D[측정 시작]",
-      "  C -->|아니요| E[오류 LED 점등]",
+      "  A([시작]) --> B[처리]",
+      "  B --> C{조건?}",
+      "  C -->|예| D[처리 A]",
+      "  C -->|아니요| E[처리 B]",
     ].join("\n"),
   },
   {
@@ -36,15 +36,11 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     headers: ["stateDiagram-v2", "stateDiagram"],
     sample: [
       "stateDiagram-v2",
-      "  state \"대기\" as IDLE",
-      "  state \"측정\" as MEASURE",
-      "  state \"오류\" as ERROR",
-      "  [*] --> IDLE",
-      "  IDLE --> MEASURE: 타이머 인터럽트",
-      "  MEASURE --> IDLE: 측정 완료",
-      "  MEASURE --> ERROR: 센서 무응답",
-      "  ERROR --> IDLE: 재시도",
-      "  MEASURE : entry / 센서 전원 켜기",
+      "  state \"상태 A\" as A",
+      "  state \"상태 B\" as B",
+      "  [*] --> A",
+      "  A --> B: 이벤트",
+      "  B --> A: 이벤트",
     ].join("\n"),
   },
   {
@@ -54,10 +50,10 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     headers: ["sequenceDiagram"],
     sample: [
       "sequenceDiagram",
-      "  participant M as MCU",
-      "  participant S as 센서",
-      "  M->>S: 측정 요청",
-      "  S-->>M: 측정값",
+      "  participant A",
+      "  participant B",
+      "  A->>B: 요청",
+      "  B-->>A: 응답",
     ].join("\n"),
   },
   {
@@ -65,7 +61,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "패킷",
     description: "통신 프레임과 레지스터의 비트 구성",
     headers: ["packet-beta", "packet"],
-    sample: ["packet-beta", "  0-7: \"STX\"", "  8-15: \"명령\"", "  16-23: \"길이\"", "  24-55: \"데이터\"", "  56-63: \"CRC8\""].join("\n"),
+    sample: ["packet-beta", "  0-7: \"필드 1\"", "  8-15: \"필드 2\"", "  16-31: \"필드 3\""].join("\n"),
   },
   {
     id: "block",
@@ -74,11 +70,9 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     headers: ["block-beta", "block"],
     sample: [
       "block-beta",
-      "  columns 3",
-      "  A0[\"0x0800_0000\"] B0[\"부트로더\"]:2",
-      "  A1[\"0x0800_8000\"] B1[\"애플리케이션\"]:2",
-      "  classDef address fill:none,stroke:none",
-      "  class A0,A1 address",
+      "  columns 1",
+      "  B0[\"블록 1\"]",
+      "  B1[\"블록 2\"]",
     ].join("\n"),
   },
 ];

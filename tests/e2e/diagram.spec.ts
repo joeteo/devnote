@@ -60,18 +60,18 @@ test.describe("다이어그램", () => {
     await insertFlowchart(page);
 
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
-    await expect(dialog.getByText("주변장치 초기화", { exact: true }).first()).toBeVisible();
-    await dialog.getByText("주변장치 초기화", { exact: true }).first().dblclick();
+    await expect(dialog.getByText("처리", { exact: true }).first()).toBeVisible();
+    await dialog.getByText("처리", { exact: true }).first().dblclick();
     await page.keyboard.press("Control+A");
     await composeKorean(page, "클럭 초기화");
     await page.keyboard.press("Enter");
     await expect(dialog.getByText("클럭 초기화", { exact: true }).first()).toBeVisible();
 
-    await dialog.getByText("오류 LED 점등", { exact: true }).first().click();
+    await dialog.getByText("처리 B", { exact: true }).first().click();
     await dialog.getByRole("button", { name: "강조 빨강" }).click();
 
-    const from = await dialog.getByText("측정 시작", { exact: true }).first().boundingBox();
-    const to = await dialog.getByText("전원 인가", { exact: true }).first().boundingBox();
+    const from = await dialog.getByText("처리 A", { exact: true }).first().boundingBox();
+    const to = await dialog.getByText("시작", { exact: true }).first().boundingBox();
     if (from === null || to === null) throw new Error("도형이 보이지 않습니다");
     await page.keyboard.down("Alt");
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -248,10 +248,10 @@ test.describe("다이어그램", () => {
     await page.keyboard.press("Enter");
     await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /블록/ }).click();
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
-    await dialog.getByText("부트로더", { exact: true }).first().click();
+    await dialog.getByText("블록 1", { exact: true }).first().click();
     await dialog.getByRole("button", { name: "강조 초록" }).click();
     await page.keyboard.press("Control+Enter");
     await expect.poll(() => readText(noteFile(vault, "블록.html")), { timeout: 6000 }).toContain("style B0 fill:#DCFCE7,stroke:#22C55E");
-    expect(await readText(noteFile(vault, "블록.html"))).not.toContain("style A0");
+    expect(await readText(noteFile(vault, "블록.html"))).not.toContain("style B1");
   });
 });
