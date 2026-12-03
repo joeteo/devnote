@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { DIAGRAM_KINDS, OFFERED_DIAGRAM_KINDS, diagramKindOf } from "@shared/diagram/diagram-kinds.js";
+import { DIAGRAM_KINDS, diagramKindOf } from "@shared/diagram/diagram-kinds.js";
 import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 
 describe("다이어그램 종류", () => {
   it("첫 줄 낱말로 종류를 가른다(주석·앞머리는 건너뛴다)", () => {
     expect(diagramKindOf("flowchart LR\n  A --> B")?.id).toBe("flowchart");
     expect(diagramKindOf("%% 설명\n---\ntitle: x\n---\nsequenceDiagram\n  A->>B: x")?.id).toBe("sequence");
-    expect(diagramKindOf("stateDiagram-v2\n  [*] --> A")?.id).toBe("state");
+    // 흐름도·시퀀스 밖(AI 가 쓴 상태도 등)은 종류가 없다. 그리기는 한다
+    expect(diagramKindOf("stateDiagram-v2\n  [*] --> A")).toBeNull();
     expect(diagramKindOf("mindmap\n  root")).toBeNull();
   });
 
-  it("넣기 목록에는 흐름도·시퀀스만 내놓는다(상태·패킷·블록은 그리고 고치기만)", () => {
-    expect(OFFERED_DIAGRAM_KINDS.map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
+  it("흐름도·시퀀스 두 가지를 내놓는다", () => {
+    expect(DIAGRAM_KINDS.map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
   });
 
   it("예시 코드는 자기 종류로 읽힌다", () => {

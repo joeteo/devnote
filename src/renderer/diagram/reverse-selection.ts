@@ -1,7 +1,7 @@
 import type { MermaidWysiwygEditor } from "@visimer/core";
 
 /**
- * Visimer 는 선·전이의 id 에 출발→도착을 넣는다. 방향을 뒤집으면 id 가 바뀌어 고른 것이 풀린다.
+ * Visimer 는 흐름도 선·시퀀스 메시지의 id 에 출발→도착이나 줄 번호를 넣는다. 방향을 뒤집으면 id 가 바뀌어 고른 것이 풀린다.
  * 뒤집은 뒤 같은 줄(같은 칸)의 것을 다시 골라, 이어서 다른 것을 바꿀 수 있게 한다.
  */
 
@@ -14,7 +14,6 @@ interface Link {
 
 interface LinkLists {
   readonly flowchart?: { readonly edges: readonly Link[] } | null;
-  readonly state?: { readonly transitions: readonly Link[] } | null;
   readonly sequence?: { readonly events: readonly Link[] } | null;
 }
 
@@ -22,7 +21,7 @@ const REVERSE_TITLES = ["Reverse direction", "방향 뒤집기"];
 
 function linksOf(editor: MermaidWysiwygEditor): Link[] {
   const result = editor.result as unknown as LinkLists;
-  return [...(result.flowchart?.edges ?? []), ...(result.state?.transitions ?? []), ...(result.sequence?.events ?? [])];
+  return [...(result.flowchart?.edges ?? []), ...(result.sequence?.events ?? [])];
 }
 
 /** 캔버스의 [방향 뒤집기]를 지켜본다. 멈추는 함수를 돌려준다 */

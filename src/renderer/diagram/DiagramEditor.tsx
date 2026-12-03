@@ -2,16 +2,15 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, MousePointer2, Plus, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
-import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
+import { accentOf, accentTargetOfEntity, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
 import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
 import { FragmentAction } from "./FragmentAction.js";
-import { StateActions, isPlainState } from "./StateActions.js";
 import { usePopoverSlot } from "./popover-slot.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
@@ -52,21 +51,6 @@ const addShape = (shape: ShapeId, label: string, icon: ButtonIcon): AddButton =>
   run: ({ view }) => view.addNode(shape, label),
 });
 
-/** 쓰지 않은 id: 접두어 뒤에 번호 */
-function freshId(code: string, prefix: string): string {
-  for (let number = 1; ; number += 1) {
-    const id = `${prefix}${number}`;
-    if (!new RegExp(`\\b${id}\\b`).test(code)) return id;
-  }
-}
-
-/** 패킷의 다음 칸: 마지막 비트 뒤로 8비트 */
-function nextPacketField(code: string): string {
-  const ends = [...code.matchAll(/^\s*(\d+)(?:-(\d+))?\s*:/gm)].map((match) => Number(match[2] ?? match[1]));
-  const start = ends.length === 0 ? 0 : Math.max(...ends) + 1;
-  return `  ${start}-${start + 7}: "새 필드"`;
-}
-
 const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
   flowchart: [
     addShape("rect", "처리", shapeIcon("rect")),
@@ -75,22 +59,7 @@ const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
     addShape("cylinder", "저장소", shapeIcon("cylinder")),
     addShape("circle", "원", shapeIcon("circle")),
   ],
-  state: [
-    { label: "상태", icon: shapeIcon("round"), run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) },
-    {
-      // 분기(choice): 상태를 넣고 종류를 정한다. 조건은 나가는 전이 글자에 [조건] 으로 적는다
-      label: "분기",
-      icon: shapeIcon("diamond"),
-      run: ({ editor }, code) => {
-        const id = freshId(code, "C");
-        editor.dispatch({ type: "st.addState", id });
-        editor.dispatch({ type: "st.setStateType", id, stype: "choice" });
-      },
-    },
-  ],
   sequence: [{ label: "참여자", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: "새 참여자" }) }],
-  packet: [{ label: "필드", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: nextPacketField(code) }) }],
-  block: [{ label: "칸", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: `  ${freshId(code, "B")}["새 칸"]` }) }],
 };
 
 /** 시퀀스의 메시지(메모가 아닌)인지 */
@@ -100,11 +69,10 @@ function isMessageEvent(editor: MermaidWysiwygEditor, entityId: string): boolean
   return sequence?.events.some((event) => event.entityId === entityId && event.kind === "message") === true;
 }
 
-/** 흐름도·상태의 배치 방향 */
+/** 흐름도의 배치 방향 */
 function directionOf(code: string, kind: DiagramKindId): "TD" | "LR" | null {
-  if (kind === "flowchart") return /^\s*(?:flowchart|graph)\s+(LR|RL)\b/m.test(code) ? "LR" : "TD";
-  if (kind === "state") return /^\s*direction\s+(LR|RL)\s*$/m.test(code) ? "LR" : "TD";
-  return null;
+  if (kind !== "flowchart") return null;
+  return /^\s*(?:flowchart|graph)\s+(LR|RL)\b/m.test(code) ? "LR" : "TD";
 }
 
 function isTyping(target: EventTarget | null): boolean {
@@ -118,7 +86,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [codeOpen, setCodeOpen] = useState(false);
   const [selection, setSelection] = useState<readonly string[]>([]);
   /** 블록 다이어그램에서 누른 칸 id. Visimer 는 줄 단위로 고르므로 그림에서 직접 찾는다 */
-  const [blockPick, setBlockPick] = useState<string | null>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -159,19 +126,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     return () => window.removeEventListener("pointerdown", keepSelection, true);
   }, []);
 
-  // 블록 칸을 누르면 그 칸 id 를 기억한다(강조 막대가 칠할 대상)
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null) return;
-    const onPointerDown = (event: PointerEvent): void => {
-      if (diagramKindOf(codeRef.current)?.id !== "block") return;
-      const node = event.target instanceof Element ? event.target.closest("g.node") : null;
-      setBlockPick(node === null ? null : blockIdOfNode(node.id, codeRef.current));
-    };
-    canvas.addEventListener("pointerdown", onPointerDown, true);
-    return () => canvas.removeEventListener("pointerdown", onPointerDown, true);
-  }, [mermaid]);
-
   useEffect(() => {
     rootRef.current?.focus();
     const canvas = canvasRef.current;
@@ -191,17 +145,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const popoverSlot = usePopoverSlot(canvasRef, engine !== null);
   const kind = diagramKindOf(code);
   const direction = kind === null ? null : directionOf(code, kind.id);
-  const target: AccentTarget | null =
-    kind?.id === "block" ? (blockPick === null ? null : { via: "style", id: blockPick }) : selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
+  const target: AccentTarget | null = selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
   const currentAccent = target === null ? null : accentOf(code, target);
   /** 고른 시퀀스 메시지의 줄 번호. 조각 버튼을 붙인다 */
   const selectedMessageLine =
     kind?.id === "sequence" && engine !== null && selection.length === 1 && isMessageEvent(engine.editor, selection[0] ?? "") ? Number((selection[0] ?? "").slice(6)) : null;
-  /** 고른 보통 상태(분기 같은 특수 상태는 빼고). 시작·끝·자기 전이 버튼을 붙인다 */
-  const selectedState =
-    kind?.id === "state" && engine !== null && selection.length === 1 && selection[0]?.startsWith("state:") === true && isPlainState(engine.editor, selection[0].slice(6))
-      ? selection[0].slice(6)
-      : null;
 
   const paint = (accent: Accent | null): void => {
     if (engine === null || target === null) return;
@@ -211,8 +159,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const setDirection = (next: "TD" | "LR"): void => {
     if (engine === null || kind === null) return;
     if (kind.id === "flowchart") engine.editor.dispatch({ type: "setDirection", direction: next });
-    // 상태도는 위→아래를 TB 로만 알아듣는다(TD 를 쓰면 "direction"·"TD" 를 상태로 그린다)
-    else engine.editor.dispatch({ type: "st.setDirection", direction: next === "TD" ? "TB" : next });
   };
 
   const chooseTool = (next: Tool): void => {
@@ -249,10 +195,9 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (tool === "connect") chooseTool("select");
     // 고른 것은 Visimer 에서 바로 읽는다. 이름을 바꿔 id 가 바뀌면 Visimer 는 알리지 않고 고르기를 풀어 앱의 기억이 남는다
-    else if ((engine?.editor.selection.length ?? 0) > 0 || blockPick !== null) {
+    else if ((engine?.editor.selection.length ?? 0) > 0) {
       engine?.editor.clearSelection("canvas");
       setSelection([]);
-      setBlockPick(null);
     } else {
       event.preventDefault();
       finish();
@@ -295,7 +240,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           <button type="button" aria-label="선택" title="선택 (V)" aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
             <MousePointer2 size={17} aria-hidden />
           </button>
-          {kind !== null && kind.id !== "packet" && kind.id !== "block" && kind.id !== "sequence" && (
+          {kind?.id === "flowchart" && (
             <button type="button" aria-label="연결" title="연결 (C) · 선택 도구에서 Alt 를 누르고 끌어도 됩니다" aria-pressed={tool === "connect"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("connect")}>
               <Spline size={17} aria-hidden />
             </button>
@@ -363,7 +308,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           createPortal(
             <>
               {target !== null && <AccentPicker current={currentAccent} onPick={paint} />}
-              {selectedState !== null && engine !== null && <StateActions editor={engine.editor} stateId={selectedState} />}
               {selectedMessageLine !== null && engine !== null && (
                 <FragmentAction code={code} lineIndex={selectedMessageLine} onChange={(next) => engine.editor.setCode(next)} />
               )}

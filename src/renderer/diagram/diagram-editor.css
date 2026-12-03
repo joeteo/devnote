@@ -194,16 +194,6 @@
   display: none;
 }
 
-/* 상태도: 상태 종류 바꾸기(분기·병렬은 처음부터 [분기 넣기]로), 메모, 복합 상태로 묶기(이름이 Composite1 로 고정)는 내놓지 않는다 */
-.diagram-canvas .mw-popover-btn[title="State type"],
-.diagram-canvas .mw-popover-btn[title="상태 종류"],
-.diagram-canvas .mw-popover-btn[title="Add note"],
-.diagram-canvas .mw-popover-btn[title="메모 달기"],
-.diagram-canvas .mw-popover-btn[title="Move to composite"],
-.diagram-canvas .mw-popover-btn[title="복합 상태로 묶기"] {
-  display: none;
-}
-
 /* 시퀀스 참여자 종류는 상자(장치)·사람만 내놓는다. 경계·제어·엔티티·저장소·묶음·큐(UML 소프트웨어 설계용)는 코드 칸으로 */
 .diagram-canvas .mw-popover-panel [title="boundary"],
 .diagram-canvas .mw-popover-panel [title="control"],
@@ -212,15 +202,6 @@
 .diagram-canvas .mw-popover-panel [title="collections"],
 .diagram-canvas .mw-popover-panel [title="queue"] {
   display: none;
-}
-
-.diagram-state-actions {
-  display: contents;
-}
-
-.diagram-state-actions .mw-popover-btn[aria-pressed="true"] {
-  background: #e0ecff;
-  color: #1d4ed8;
 }
 
 /* 보이지 않는 선(배치를 억지로 맞추는 용도)과 점 끝은 내놓지 않는다. 배치는 늘 자동이고, 점 끝은 흐름도에 쓸 일이 없다 */

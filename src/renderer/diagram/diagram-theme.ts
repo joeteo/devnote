@@ -44,7 +44,6 @@ export const MERMAID_CONFIG = {
     noteBkgColor: "#FEF9C3",
     noteBorderColor: "#EAB308",
     noteTextColor: TEXT,
-    packet: { blockFillColor: FILL, blockStrokeColor: BORDER, labelColor: TEXT, titleColor: TEXT, startByteColor: "#64748B", endByteColor: "#64748B" },
   },
 } as const;
 

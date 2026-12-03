@@ -3,34 +3,18 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect, editorBody, exportFolder, noteFile, openNote, readText, seed, statusBar, treeRow } from "./app.js";
 
-const STATE_NOTE = [
-  "stateDiagram-v2",
-  "  state \\\"대기\\\" as IDLE",
-  "  state \\\"측정\\\" as MEASURE",
-  "  [*] --> IDLE",
-  "  IDLE --> MEASURE: 타이머 인터럽트",
-  "  MEASURE --> IDLE: 측정 완료",
-].join("\\n");
+/** 여러 시험이 노트에 넣어 두는 시퀀스 */
+const SEQUENCE_NOTE = ["sequenceDiagram", "  participant M as MCU", "  participant S as 센서", "  M->>S: 타이머 인터럽트", "  S-->>M: 측정 완료"].join("\\n");
 
-/** 그린 크기(1026px)가 본문보다 넓다 */
-const PACKET_NOTE = ["packet-beta", "  0-15: \\\"소스 포트\\\"", "  16-31: \\\"목적지 포트\\\""].join("\\n");
+/** 그린 크기가 본문보다 넓은 흐름도 */
+const WIDE_NOTE = ["flowchart LR", "  A[단계 1] --> B[단계 2] --> C[단계 3] --> D[단계 4] --> E[단계 5] --> F[단계 6] --> G[단계 7] --> H[단계 8]"].join("\\n");
 
 /** 다이어그램 하나가 든 노트를 만든다 */
-async function seedDiagramNote(page: Page, title: string, source = STATE_NOTE): Promise<void> {
+async function seedDiagramNote(page: Page, title: string, source = SEQUENCE_NOTE): Promise<void> {
   await seed(
     page,
-    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1><p>상태머신</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">${source.replace(/-->/g, "--&gt;")}</code></pre><figcaption>측정 상태</figcaption></figure></article>');`,
+    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1><p>통신 순서</p><figure data-diagram="mermaid"><pre><code data-lang="mermaid">${source.replace(/>/g, "&gt;")}</code></pre><figcaption>측정 순서</figcaption></figure></article>');`,
   );
-}
-
-/** 넣기 목록에 없는 종류(상태·블록)는 노트에 코드를 넣어 두고 더블클릭으로 연다 */
-const STATE_SAMPLE = ["stateDiagram-v2", "  state \\\"상태 A\\\" as A", "  state \\\"상태 B\\\" as B", "  [*] --> A", "  A --> B: 이벤트", "  B --> A: 이벤트", "  B --> B: 타임아웃"].join("\\n");
-const BLOCK_SAMPLE = ["block-beta", "  columns 1", "  B0[\\\"블록 1\\\"]", "  B1[\\\"블록 2\\\"]"].join("\\n");
-
-async function openSeededDiagram(page: Page, title: string, source: string): Promise<void> {
-  await seedDiagramNote(page, title, source);
-  await openNote(page, title);
-  await editorBody(page).locator("figure[data-diagram] .diagram-frame").dblclick();
 }
 
 async function exportAs(page: Page, title: string, format: RegExp): Promise<void> {
@@ -237,18 +221,6 @@ test.describe("다이어그램", () => {
     await expect(code).toHaveValue(/  A->>B: 요청/);
   });
 
-  test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
-    await openSeededDiagram(page, "방향", STATE_SAMPLE);
-    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
-    await expect(dialog.getByText("상태 A", { exact: true }).first()).toBeVisible();
-    await dialog.getByRole("button", { name: "왼쪽에서 오른쪽으로" }).click();
-    await dialog.getByRole("button", { name: "위에서 아래로" }).click();
-    await expect(dialog.getByText("TD", { exact: true })).toHaveCount(0);
-    await page.keyboard.press("Control+Enter");
-    await expect(dialog).toHaveCount(0);
-    await expect.poll(() => readText(noteFile(vault, "방향.html")), { timeout: 6000 }).toContain("direction TB");
-  });
-
   test("시퀀스 참여자 이름을 바꾼 뒤에도 Esc 로 편집 화면을 닫는다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '참여자');");
     await openNote(page, "참여자");
@@ -307,37 +279,6 @@ test.describe("다이어그램", () => {
     const canvas = await dialog.locator(".diagram-canvas").boundingBox();
     await page.mouse.click((canvas?.x ?? 0) + 40, (canvas?.y ?? 0) + 40);
     await expect(menu).toHaveCount(0);
-  });
-
-  test("상태도: 상태를 시작·끝으로 지정하고 자기 전이를 달고, 분기를 넣는다. 상태 종류·메모·묶기 메뉴는 없다", async ({ page }) => {
-    await openSeededDiagram(page, "상태머신", STATE_SAMPLE);
-    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
-    await expect(dialog.getByText("상태 B", { exact: true }).first()).toBeVisible();
-    await dialog.getByRole("button", { name: "코드" }).click();
-    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
-
-    await dialog.getByText("상태 B", { exact: true }).first().click();
-    await expect(dialog.getByRole("button", { name: "상태 종류" })).toBeHidden();
-    await expect(dialog.getByRole("button", { name: "메모 달기" })).toBeHidden();
-    await expect(dialog.getByRole("button", { name: "복합 상태로 묶기" })).toBeHidden();
-    await dialog.getByRole("button", { name: "시작 상태" }).click();
-    await expect(code).toHaveValue(/\[\*\] --> B/);
-    await expect(code).not.toHaveValue(/\[\*\] --> A/);
-
-    await dialog.getByText("상태 B", { exact: true }).first().click();
-    await expect(dialog.getByRole("button", { name: "시작 상태" })).toHaveAttribute("aria-pressed", "true");
-    await dialog.getByRole("button", { name: "끝 상태" }).click();
-    await expect(code).toHaveValue(/B --> \[\*\]/);
-    await dialog.getByText("상태 B", { exact: true }).first().click();
-    await dialog.getByRole("button", { name: "끝 상태" }).click();
-    await expect(code).not.toHaveValue(/B --> \[\*\]/);
-
-    await dialog.getByText("상태 A", { exact: true }).first().click();
-    await dialog.getByRole("button", { name: "자기 전이" }).click();
-    await expect(code).toHaveValue(/A --> A: 이벤트/);
-
-    await dialog.getByRole("button", { name: "분기 넣기" }).click();
-    await expect(code).toHaveValue(/state C1 <<choice>>/);
   });
 
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
@@ -417,8 +358,8 @@ test.describe("다이어그램", () => {
   });
 
   test("본문보다 넓게 그려지는 다이어그램은 본문 폭으로 보이고, 줄였다가 끝까지 끌면 다시 본문 폭이 된다", async ({ page, vault }) => {
-    await seedDiagramNote(page, "패킷", PACKET_NOTE);
-    await openNote(page, "패킷");
+    await seedDiagramNote(page, "넓은그림", WIDE_NOTE);
+    await openNote(page, "넓은그림");
     const figure = editorBody(page).locator("figure[data-diagram]");
     const card = figure.locator(".diagram-frame");
     await expect(card.locator("svg")).toBeVisible();
@@ -446,7 +387,7 @@ test.describe("다이어그램", () => {
     await drag(area.x + area.width + 200);
     await expect(figure).not.toHaveAttribute("data-width", /.*/);
     expect(Math.abs(((await card.boundingBox())?.width ?? 0) - area.width)).toBeLessThan(2);
-    await expect.poll(() => readText(noteFile(vault, "패킷.html")), { timeout: 6000 }).not.toContain("data-width");
+    await expect.poll(() => readText(noteFile(vault, "넓은그림.html")), { timeout: 6000 }).not.toContain("data-width");
   });
 
   test("다이어그램에 마우스를 올려 크게 보기를 누르면 창에 맞춰 크게 보이고, Esc 로 닫히고, [편집]으로 편집 화면이 열린다", async ({ page }) => {
@@ -460,7 +401,7 @@ test.describe("다이어그램", () => {
     await page.getByRole("button", { name: "크게 보기" }).click();
     const viewer = page.getByRole("dialog", { name: "크게 보기" });
     await expect(viewer.locator(".viewer-diagram svg")).toBeVisible();
-    await expect(viewer.getByText("측정 상태")).toBeVisible();
+    await expect(viewer.getByText("측정 순서")).toBeVisible();
     const large = await viewer.locator(".viewer-diagram svg").boundingBox();
     expect(large?.width ?? 0).toBeGreaterThan((inNote?.width ?? 0) * 1.5);
     await page.keyboard.press("Escape");
@@ -492,7 +433,7 @@ test.describe("다이어그램", () => {
     const html = await readFile(join(exportFolder(vault), "상태.html"), "utf8");
     expect(html).toMatch(/<figure data-diagram="mermaid" class="has-caption"><div class="diagram-frame"><svg/);
     expect(html).toContain("타이머 인터럽트");
-    expect(html).toContain("<figcaption>측정 상태</figcaption>");
+    expect(html).toContain("<figcaption>측정 순서</figcaption>");
 
     await exportAs(page, "상태", /PDF/);
     await expect(statusBar(page)).toContainText("상태.pdf 파일로 내보냈습니다.", { timeout: 30000 });
@@ -500,22 +441,12 @@ test.describe("다이어그램", () => {
     await exportAs(page, "상태", /마크다운/);
     await expect(statusBar(page)).toContainText("상태.md 파일로 내보냈습니다.", { timeout: 20000 });
     const markdown = await readFile(join(exportFolder(vault), "상태.md"), "utf8");
-    expect(markdown).toContain("```mermaid\nstateDiagram-v2\n");
-    expect(markdown).toContain("IDLE --> MEASURE: 타이머 인터럽트");
+    expect(markdown).toContain("```mermaid\nsequenceDiagram\n");
+    expect(markdown).toContain("M->>S: 타이머 인터럽트");
 
     await page.keyboard.press("Control+Shift+F");
     await page.keyboard.type("타이머 인터럽트");
     await expect(page.locator(".search-panel")).toContainText("상태", { timeout: 6000 });
   });
 
-  test("블록 칸을 누르고 강조를 칠하면 그 칸의 style 줄만 생긴다", async ({ page, vault }) => {
-    await openSeededDiagram(page, "블록", BLOCK_SAMPLE);
-    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
-    await dialog.getByText("블록 1", { exact: true }).first().click();
-    await dialog.getByRole("button", { name: "색", exact: true }).click();
-    await dialog.getByRole("button", { name: "강조 초록" }).click();
-    await page.keyboard.press("Control+Enter");
-    await expect.poll(() => readText(noteFile(vault, "블록.html")), { timeout: 6000 }).toContain("style B0 fill:#DCFCE7,stroke:#22C55E");
-    expect(await readText(noteFile(vault, "블록.html"))).not.toContain("style B1");
-  });
 });
