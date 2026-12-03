@@ -23,6 +23,16 @@ async function seedDiagramNote(page: Page, title: string, source = STATE_NOTE): 
   );
 }
 
+/** 넣기 목록에 없는 종류(상태·블록)는 노트에 코드를 넣어 두고 더블클릭으로 연다 */
+const STATE_SAMPLE = ["stateDiagram-v2", "  state \\\"상태 A\\\" as A", "  state \\\"상태 B\\\" as B", "  [*] --> A", "  A --> B: 이벤트", "  B --> A: 이벤트", "  B --> B: 타임아웃"].join("\\n");
+const BLOCK_SAMPLE = ["block-beta", "  columns 1", "  B0[\\\"블록 1\\\"]", "  B1[\\\"블록 2\\\"]"].join("\\n");
+
+async function openSeededDiagram(page: Page, title: string, source: string): Promise<void> {
+  await seedDiagramNote(page, title, source);
+  await openNote(page, title);
+  await editorBody(page).locator("figure[data-diagram] .diagram-frame").dblclick();
+}
+
 async function exportAs(page: Page, title: string, format: RegExp): Promise<void> {
   await treeRow(page, title).click({ button: "right" });
   await page.getByRole("menuitem", { name: "내보내기…" }).click();
@@ -168,13 +178,20 @@ test.describe("다이어그램", () => {
     expect(await readText(noteFile(vault, "창닫기.html"))).toContain("A[고친 처리]");
   });
 
-  test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
-    await seed(page, "await v.createNote('', '방향');");
-    await openNote(page, "방향");
+  test("다이어그램 종류 고르기에는 흐름도·시퀀스만 있다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '종류');");
+    await openNote(page, "종류");
     await editorBody(page).click();
     await page.keyboard.type("/다이어그램");
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /상태/ }).click();
+    const picker = page.getByRole("dialog", { name: "다이어그램 종류" });
+    await expect(picker.getByRole("button")).toHaveCount(2);
+    await expect(picker.getByRole("button", { name: /흐름도/ })).toBeVisible();
+    await expect(picker.getByRole("button", { name: /시퀀스/ })).toBeVisible();
+  });
+
+  test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
+    await openSeededDiagram(page, "방향", STATE_SAMPLE);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await expect(dialog.getByText("상태 A", { exact: true }).first()).toBeVisible();
     await dialog.getByRole("button", { name: "왼쪽에서 오른쪽으로" }).click();
@@ -236,12 +253,7 @@ test.describe("다이어그램", () => {
   });
 
   test("상태도: 상태를 시작·끝으로 지정하고 자기 전이를 달고, 분기를 넣는다. 상태 종류·메모·묶기 메뉴는 없다", async ({ page }) => {
-    await seed(page, "await v.createNote('', '상태머신');");
-    await openNote(page, "상태머신");
-    await editorBody(page).click();
-    await page.keyboard.type("/다이어그램");
-    await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /상태/ }).click();
+    await openSeededDiagram(page, "상태머신", STATE_SAMPLE);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await expect(dialog.getByText("상태 B", { exact: true }).first()).toBeVisible();
     await dialog.getByRole("button", { name: "코드" }).click();
@@ -440,12 +452,7 @@ test.describe("다이어그램", () => {
   });
 
   test("블록 칸을 누르고 강조를 칠하면 그 칸의 style 줄만 생긴다", async ({ page, vault }) => {
-    await seed(page, "await v.createNote('', '블록');");
-    await openNote(page, "블록");
-    await editorBody(page).click();
-    await page.keyboard.type("/다이어그램");
-    await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /블록/ }).click();
+    await openSeededDiagram(page, "블록", BLOCK_SAMPLE);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await dialog.getByText("블록 1", { exact: true }).first().click();
     await dialog.getByRole("button", { name: "색", exact: true }).click();

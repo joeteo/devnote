@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIAGRAM_KINDS, diagramKindOf } from "@shared/diagram/diagram-kinds.js";
+import { DIAGRAM_KINDS, OFFERED_DIAGRAM_KINDS, diagramKindOf } from "@shared/diagram/diagram-kinds.js";
 import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 
 describe("다이어그램 종류", () => {
@@ -8,6 +8,10 @@ describe("다이어그램 종류", () => {
     expect(diagramKindOf("%% 설명\n---\ntitle: x\n---\nsequenceDiagram\n  A->>B: x")?.id).toBe("sequence");
     expect(diagramKindOf("stateDiagram-v2\n  [*] --> A")?.id).toBe("state");
     expect(diagramKindOf("mindmap\n  root")).toBeNull();
+  });
+
+  it("넣기 목록에는 흐름도·시퀀스만 내놓는다(상태·패킷·블록은 그리고 고치기만)", () => {
+    expect(OFFERED_DIAGRAM_KINDS.map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
   });
 
   it("예시 코드는 자기 종류로 읽힌다", () => {

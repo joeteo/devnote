@@ -13,6 +13,8 @@ export interface DiagramKind {
   readonly headers: readonly string[];
   /** 새로 넣을 때 든 예시. 글자는 도형의 역할을 이름으로 쓴다 */
   readonly sample: string;
+  /** 종류 고르기(넣기)에 내놓는다. 아니면 이미 있는 그림(AI 가 쓴 것 등)을 그리고 고치기만 한다 */
+  readonly offered: boolean;
 }
 
 export const DIAGRAM_KINDS: readonly DiagramKind[] = [
@@ -21,6 +23,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "흐름도",
     description: "처리 순서와 분기, 묶음으로 그리는 구조도",
     headers: ["flowchart", "graph"],
+    offered: true,
     sample: [
       "flowchart TD",
       "  A([시작]) --> B[처리]",
@@ -34,6 +37,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "상태",
     description: "상태머신. 사건에 따라 넘어가는 상태",
     headers: ["stateDiagram-v2", "stateDiagram"],
+    offered: false,
     sample: [
       "stateDiagram-v2",
       "  state \"상태 A\" as A",
@@ -49,6 +53,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "시퀀스",
     description: "장치 사이에 주고받는 메시지의 순서",
     headers: ["sequenceDiagram"],
+    offered: true,
     sample: [
       "sequenceDiagram",
       "  participant A",
@@ -62,6 +67,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "패킷",
     description: "통신 프레임과 레지스터의 비트 구성",
     headers: ["packet-beta", "packet"],
+    offered: false,
     sample: ["packet-beta", "  0-7: \"필드 1\"", "  8-15: \"필드 2\"", "  16-31: \"필드 3\""].join("\n"),
   },
   {
@@ -69,6 +75,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     name: "블록",
     description: "메모리 맵처럼 칸을 쌓는 그림",
     headers: ["block-beta", "block"],
+    offered: false,
     sample: [
       "block-beta",
       "  columns 1",
@@ -77,6 +84,9 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
     ].join("\n"),
   },
 ];
+
+/** 종류 고르기에 내놓는 종류 */
+export const OFFERED_DIAGRAM_KINDS: readonly DiagramKind[] = DIAGRAM_KINDS.filter((kind) => kind.offered);
 
 /** 주석(%%)·앞머리(---)를 건너뛴 첫 줄의 첫 낱말 */
 function headerWord(source: string): string | null {
