@@ -20,6 +20,8 @@ export interface SearchService {
   backlinks(noteId: string): Promise<LinkedNote[]>;
   /** 색인을 비우고 처음부터 다시 만든다(전체 재색인). */
   rebuild(): Promise<void>;
+  /** 워처 없이 쓸 때(MCP) 검색 직전에 부른다. 바뀐 파일만 다시 읽는다 */
+  refresh(): Promise<void>;
   /** Vault 에서 바뀐 경로(루트 기준). 모았다가 한 번에 반영한다. */
   notifyChanged(paths: readonly string[]): void;
   /** 색인이 바뀐 뒤 불린다. 열린 검색 결과와 백링크를 새로 그리는 데 쓴다. 등록 해제 함수를 돌려준다. */
@@ -170,6 +172,8 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
         index.clear();
         await syncAll();
       }).then(announceUpdate),
+
+    refresh: () => enqueue(syncAll).then(announceUpdate),
 
     onUpdated(listener) {
       updateListeners.add(listener);
