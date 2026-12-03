@@ -206,6 +206,32 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "참여자.html")), { timeout: 6000 }).toContain("센서");
   });
 
+  test("시퀀스 생명선의 + 메뉴는 한국어로 뜨고 빈 곳을 누르면 닫힌다. 편집 화면의 생명선은 아래 참여자 상자에서 끝난다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '생명선');");
+    await openNote(page, "생명선");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /시퀀스/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
+    // 아래 참여자 상자까지 그려 생명선이 끝난다
+    await expect(dialog.getByText("B", { exact: true })).toHaveCount(2);
+    const lifeline = await dialog.locator("line.actor-line").first().boundingBox();
+    const answer = await dialog.getByText("응답", { exact: true }).first().boundingBox();
+    if (lifeline === null || answer === null) throw new Error("생명선이 보이지 않는다");
+    // 마지막 메시지 아래 생명선 위에 마우스를 올리면 + 가 나온다
+    await page.mouse.move(lifeline.x + lifeline.width / 2, answer.y + answer.height + 40);
+    const plus = dialog.locator(".mw-lifeline-plus").last();
+    await expect(plus).toBeVisible();
+    await plus.click();
+    const menu = dialog.locator(".mw-plus-menu");
+    await expect(menu.getByRole("button", { name: /자기 메시지/ })).toBeVisible();
+    const canvas = await dialog.locator(".diagram-canvas").boundingBox();
+    await page.mouse.click((canvas?.x ?? 0) + 40, (canvas?.y ?? 0) + 40);
+    await expect(menu).toHaveCount(0);
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");

@@ -48,6 +48,15 @@ export const MERMAID_CONFIG = {
   },
 } as const;
 
+/**
+ * 편집 화면용. Visimer 는 참여자 상자가 아래에도 있는 그림을 전제로 한다. 위에만 두면 세로선이 끝없이 늘어지고
+ * 마지막 메시지 아래에 넣을 자리(생명선 +)가 없다. 편집 화면에서만 아래 상자를 그린다.
+ */
+export const DIAGRAM_EDITOR_CONFIG = {
+  ...MERMAID_CONFIG,
+  sequence: { ...MERMAID_CONFIG.sequence, mirrorActors: true },
+} as const;
+
 /** 강조 색. 옅은 채우기와 진한 테두리의 짝으로만 칠한다 */
 export const DIAGRAM_ACCENTS = [
   { name: "노랑", fill: "#FEF9C3", stroke: "#EAB308" },

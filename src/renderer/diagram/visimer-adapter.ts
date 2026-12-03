@@ -46,6 +46,14 @@ const KOREAN: Readonly<Record<string, string>> = {
   Fragment: "조각",
 };
 
+/** 시퀀스 생명선 + 메뉴. 글자 앞의 기호까지 한 덩어리다 */
+const PLUS_MENU: Readonly<Record<string, string>> = {
+  "↩ Self message": "↩ 자기 메시지",
+  "▭ Note over": "▭ 메모 (위)",
+  "▭ Note left": "▭ 메모 (왼쪽)",
+  "▭ Note right": "▭ 메모 (오른쪽)",
+};
+
 /** 모양 메뉴 칸(한국어 이름) → 도형 아이콘 */
 const SHAPE_BY_TITLE: Readonly<Record<string, ShapeIconId>> = {
   사각형: "rect",
@@ -74,6 +82,10 @@ function localize(root: ParentNode): void {
   for (const element of Array.from(root.querySelectorAll<HTMLElement>(".mw-popover-title, .mw-popover-panel-title, .mw-cell-label, .mw-popover-section-title"))) {
     const korean = translate(element.textContent);
     if (korean !== null) element.textContent = korean;
+  }
+  for (const button of Array.from(root.querySelectorAll<HTMLButtonElement>(".mw-plus-menu > button"))) {
+    const korean = PLUS_MENU[button.textContent ?? ""];
+    if (korean !== undefined) button.textContent = korean;
   }
   for (const glyph of Array.from(root.querySelectorAll<HTMLElement>(".mw-popover-cell > .mw-cell-glyph:not([data-shape])"))) {
     const shape = SHAPE_BY_TITLE[glyph.parentElement?.getAttribute("title") ?? ""];

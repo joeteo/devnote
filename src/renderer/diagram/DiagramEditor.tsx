@@ -7,10 +7,11 @@ import { useCallback, useEffect, useRef, useState, type ComponentType, type Keyb
 import { createPortal } from "react-dom";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
 import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
-import { DIAGRAM_ACCENTS, MERMAID_CONFIG } from "./diagram-theme.js";
+import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
 import { loadMermaid } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
 import { usePopoverSlot } from "./popover-slot.js";
+import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
@@ -152,6 +153,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     return canvas === null || engine === null ? undefined : keepSelectionOnReverse(canvas, engine.editor);
   }, [engine]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return canvas === null || engine === null ? undefined : closePlusMenuOnOutsideClick(canvas, engine.view);
+  }, [engine]);
+
   const popoverSlot = usePopoverSlot(canvasRef, engine !== null);
   const kind = diagramKindOf(code);
   const direction = kind === null ? null : directionOf(code, kind.id);
@@ -289,7 +295,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
                 code={code}
                 onCodeChange={setCode}
                 mermaid={mermaid}
-                mermaidConfig={MERMAID_CONFIG as unknown as Record<string, unknown>}
+                mermaidConfig={DIAGRAM_EDITOR_CONFIG as unknown as Record<string, unknown>}
                 accentColor={ACCENT_COLOR}
                 panZoom
                 tool={tool}
