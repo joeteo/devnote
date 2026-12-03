@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
 import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
-import { loadMermaid } from "./mermaid-render.js";
+import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
 import { usePopoverSlot } from "./popover-slot.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
@@ -104,8 +104,17 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const codeRef = useRef(code);
   codeRef.current = code;
 
+  // 노트 쪽 그리기를 멈추고, 줄 선 것이 끝난 뒤 편집 화면을 그린다(Mermaid 설정을 함께 쓴다)
   useEffect(() => {
-    void loadMermaid().then(setMermaid);
+    const pause = pauseRenders();
+    let open = true;
+    void pause.ready.then(loadMermaid).then((loaded) => {
+      if (open) setMermaid(loaded);
+    });
+    return () => {
+      open = false;
+      pause.resume();
+    };
   }, []);
 
   const finish = useCallback(() => onDone(codeRef.current), [onDone]);

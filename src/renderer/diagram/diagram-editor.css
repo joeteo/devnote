@@ -233,7 +233,6 @@
   place-items: center;
 }
 
-.diagram-tool-rail .shape-icon,
 .diagram-canvas .mw-cell-glyph[data-shape] svg {
   display: block;
 }

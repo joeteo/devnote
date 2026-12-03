@@ -57,6 +57,21 @@ async function draw(source: string): Promise<DiagramRender> {
   }
 }
 
+/**
+ * 편집 화면(Visimer)이 열린 동안 노트 쪽 그리기를 멈춘다. Mermaid 설정은 하나뿐이라 둘이 겹쳐 그리면
+ * 한쪽이 다른 쪽 설정으로 그린다(편집 화면의 시퀀스가 아래 참여자 상자 없이 그려지는 등).
+ * ready 는 이미 줄 선 그리기가 끝나면 풀린다. resume 으로 다시 그린다.
+ */
+export function pauseRenders(): { readonly ready: Promise<void>; readonly resume: () => void } {
+  let resume: () => void = () => undefined;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const ready = queue.then(() => undefined);
+  queue = ready.then(() => paused);
+  return { ready, resume };
+}
+
 export function renderDiagram(source: string): Promise<DiagramRender> {
   const cached = cache.get(source);
   if (cached !== undefined) return cached;
