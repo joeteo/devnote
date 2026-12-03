@@ -10,6 +10,7 @@ import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent,
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
 import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
+import { FragmentAction } from "./FragmentAction.js";
 import { StateActions, isPlainState } from "./StateActions.js";
 import { usePopoverSlot } from "./popover-slot.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
@@ -92,6 +93,13 @@ const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
   block: [{ label: "칸", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: `  ${freshId(code, "B")}["새 칸"]` }) }],
 };
 
+/** 시퀀스의 메시지(메모가 아닌)인지 */
+function isMessageEvent(editor: MermaidWysiwygEditor, entityId: string): boolean {
+  if (!entityId.startsWith("event:")) return false;
+  const sequence = (editor.result as unknown as { sequence?: { events: readonly { entityId: string; kind: string }[] } | null }).sequence;
+  return sequence?.events.some((event) => event.entityId === entityId && event.kind === "message") === true;
+}
+
 /** 흐름도·상태의 배치 방향 */
 function directionOf(code: string, kind: DiagramKindId): "TD" | "LR" | null {
   if (kind === "flowchart") return /^\s*(?:flowchart|graph)\s+(LR|RL)\b/m.test(code) ? "LR" : "TD";
@@ -145,7 +153,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
   useEffect(() => {
     const keepSelection = (event: PointerEvent): void => {
-      if (event.target instanceof Element && event.target.closest(".diagram-accent-picker") !== null) event.stopPropagation();
+      if (event.target instanceof Element && event.target.closest(".diagram-popover-picker") !== null) event.stopPropagation();
     };
     window.addEventListener("pointerdown", keepSelection, true);
     return () => window.removeEventListener("pointerdown", keepSelection, true);
@@ -186,6 +194,9 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const target: AccentTarget | null =
     kind?.id === "block" ? (blockPick === null ? null : { via: "style", id: blockPick }) : selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
   const currentAccent = target === null ? null : accentOf(code, target);
+  /** 고른 시퀀스 메시지의 줄 번호. 조각 버튼을 붙인다 */
+  const selectedMessageLine =
+    kind?.id === "sequence" && engine !== null && selection.length === 1 && isMessageEvent(engine.editor, selection[0] ?? "") ? Number((selection[0] ?? "").slice(6)) : null;
   /** 고른 보통 상태(분기 같은 특수 상태는 빼고). 시작·끝·자기 전이 버튼을 붙인다 */
   const selectedState =
     kind?.id === "state" && engine !== null && selection.length === 1 && selection[0]?.startsWith("state:") === true && isPlainState(engine.editor, selection[0].slice(6))
@@ -353,6 +364,9 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
             <>
               {target !== null && <AccentPicker current={currentAccent} onPick={paint} />}
               {selectedState !== null && engine !== null && <StateActions editor={engine.editor} stateId={selectedState} />}
+              {selectedMessageLine !== null && engine !== null && (
+                <FragmentAction code={code} lineIndex={selectedMessageLine} onChange={(next) => engine.editor.setCode(next)} />
+              )}
             </>,
             popoverSlot,
           )}

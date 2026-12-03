@@ -210,6 +210,33 @@ test.describe("다이어그램", () => {
     await expect(code).not.toHaveValue(/autonumber/);
   });
 
+  test("시퀀스 메시지를 반복 조각으로 한 번만 감싸고, 조각 안 메시지에서는 풀기만 된다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '조각');");
+    await openNote(page, "조각");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /시퀀스/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+
+    await dialog.getByText("요청", { exact: true }).first().click();
+    await expect(dialog.getByRole("button", { name: "조각으로 감싸기" })).toBeHidden();
+    await dialog.getByRole("button", { name: "조각", exact: true }).click();
+    await dialog.getByRole("button", { name: /반복/ }).click();
+    await expect(code).toHaveValue(/  loop 반복\n    A->>B: 요청\n  end/);
+
+    // 다시 그려 조각 안 메시지에 이름표가 붙은 뒤 누른다
+    await expect(dialog.locator('text.messageText[data-mw-entity="event:4"]', { hasText: "요청" })).toHaveCount(1);
+    await dialog.getByText("요청", { exact: true }).first().click();
+    await expect(dialog.getByRole("button", { name: "조각", exact: true })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "조각 풀기" }).click();
+    await expect(code).not.toHaveValue(/loop/);
+    await expect(code).toHaveValue(/  A->>B: 요청/);
+  });
+
   test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
     await openSeededDiagram(page, "방향", STATE_SAMPLE);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });

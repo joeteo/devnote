@@ -188,7 +188,9 @@
 .diagram-canvas .mw-popover-btn[title="Animate edge"],
 .diagram-canvas .mw-popover-btn[title^="Edge curve"],
 .diagram-canvas .mw-popover-btn[title="Duplicate"],
-.diagram-canvas .mw-popover-btn[title="복제"] {
+.diagram-canvas .mw-popover-btn[title="복제"],
+.diagram-canvas .mw-popover-btn[title="Wrap in fragment"],
+.diagram-canvas .mw-popover-btn[title="조각으로 감싸기"] {
   display: none;
 }
 
@@ -270,17 +272,17 @@
   border-radius: 4px;
 }
 
-/* 선택 메뉴 안의 [색] 버튼과 펼침 판(Visimer 메뉴 판과 같은 모양) */
+/* 선택 메뉴에 앱이 더한 버튼([색]·[조각])과 펼침 판(Visimer 메뉴 판과 같은 모양) */
 .diagram-popover-slot {
   display: contents;
 }
 
-.diagram-accent-picker {
+.diagram-popover-picker {
   position: relative;
   display: inline-flex;
 }
 
-.diagram-accent-picker .mw-popover-btn[aria-expanded="true"] {
+.diagram-popover-picker .mw-popover-btn[aria-expanded="true"] {
   background: #f4f4f5;
 }
 
@@ -297,7 +299,7 @@
   background: #ecfeff;
 }
 
-.diagram-accent-panel {
+.diagram-popover-panel {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -311,10 +313,42 @@
   font-family: var(--font-body);
 }
 
-.diagram-accent-panel .mw-popover-panel-title {
+.diagram-popover-panel .mw-popover-panel-title {
   margin-bottom: 8px;
   color: #71717a;
   font-size: 11.5px;
+}
+
+.diagram-fragment-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.diagram-fragment-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #27272a;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.diagram-fragment-choice:hover {
+  background: #f4f4f5;
+}
+
+.diagram-fragment-choice code {
+  color: #a1a1aa;
+  font-family: var(--font-code);
+  font-size: 11px;
 }
 
 .diagram-accent-grid {

@@ -14,7 +14,7 @@ export function AccentPicker({ current, onPick }: { readonly current: Accent | n
     onPick(accent);
   };
   return (
-    <span className="diagram-accent-picker">
+    <span className="diagram-popover-picker">
       <button
         type="button"
         className="mw-popover-btn has-panel"
@@ -29,7 +29,7 @@ export function AccentPicker({ current, onPick }: { readonly current: Accent | n
         </span>
       </button>
       {open && (
-        <div className="diagram-accent-panel" role="group" aria-label="강조 색">
+        <div className="diagram-popover-panel" role="group" aria-label="강조 색">
           <div className="mw-popover-panel-title">색</div>
           <div className="diagram-accent-grid">
             <button type="button" className={current === null ? "diagram-accent default active" : "diagram-accent default"} aria-label="기본 색" title="기본" onClick={() => pick(null)} />
