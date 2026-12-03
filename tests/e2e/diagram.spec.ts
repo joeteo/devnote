@@ -232,6 +232,42 @@ test.describe("다이어그램", () => {
     await expect(menu).toHaveCount(0);
   });
 
+  test("상태도: 상태를 시작·끝으로 지정하고 자기 전이를 달고, 분기를 넣는다. 상태 종류·메모·묶기 메뉴는 없다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '상태머신');");
+    await openNote(page, "상태머신");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /상태/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("상태 B", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+
+    await dialog.getByText("상태 B", { exact: true }).first().click();
+    await expect(dialog.getByRole("button", { name: "상태 종류" })).toBeHidden();
+    await expect(dialog.getByRole("button", { name: "메모 달기" })).toBeHidden();
+    await expect(dialog.getByRole("button", { name: "복합 상태로 묶기" })).toBeHidden();
+    await dialog.getByRole("button", { name: "시작 상태" }).click();
+    await expect(code).toHaveValue(/\[\*\] --> B/);
+    await expect(code).not.toHaveValue(/\[\*\] --> A/);
+
+    await dialog.getByText("상태 B", { exact: true }).first().click();
+    await expect(dialog.getByRole("button", { name: "시작 상태" })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "끝 상태" }).click();
+    await expect(code).toHaveValue(/B --> \[\*\]/);
+    await dialog.getByText("상태 B", { exact: true }).first().click();
+    await dialog.getByRole("button", { name: "끝 상태" }).click();
+    await expect(code).not.toHaveValue(/B --> \[\*\]/);
+
+    await dialog.getByText("상태 A", { exact: true }).first().click();
+    await dialog.getByRole("button", { name: "자기 전이" }).click();
+    await expect(code).toHaveValue(/A --> A: 이벤트/);
+
+    await dialog.getByRole("button", { name: "분기 넣기" }).click();
+    await expect(code).toHaveValue(/state C1 <<choice>>/);
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");

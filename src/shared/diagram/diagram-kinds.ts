@@ -41,6 +41,7 @@ export const DIAGRAM_KINDS: readonly DiagramKind[] = [
       "  [*] --> A",
       "  A --> B: 이벤트",
       "  B --> A: 이벤트",
+      "  B --> B: 타임아웃",
     ].join("\n"),
   },
   {

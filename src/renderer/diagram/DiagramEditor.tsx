@@ -10,6 +10,7 @@ import { accentOf, accentTargetOfEntity, blockIdOfNode, withAccent, type Accent,
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
 import { loadMermaid, pauseRenders } from "./mermaid-render.js";
 import { AccentPicker } from "./AccentPicker.js";
+import { StateActions, isPlainState } from "./StateActions.js";
 import { usePopoverSlot } from "./popover-slot.js";
 import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
@@ -73,7 +74,19 @@ const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
     addShape("cylinder", "저장소", shapeIcon("cylinder")),
     addShape("circle", "원", shapeIcon("circle")),
   ],
-  state: [{ label: "상태", icon: shapeIcon("round"), run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) }],
+  state: [
+    { label: "상태", icon: shapeIcon("round"), run: ({ editor }, code) => editor.dispatch({ type: "st.addState", id: freshId(code, "S"), label: "새 상태" }) },
+    {
+      // 분기(choice): 상태를 넣고 종류를 정한다. 조건은 나가는 전이 글자에 [조건] 으로 적는다
+      label: "분기",
+      icon: shapeIcon("diamond"),
+      run: ({ editor }, code) => {
+        const id = freshId(code, "C");
+        editor.dispatch({ type: "st.addState", id });
+        editor.dispatch({ type: "st.setStateType", id, stype: "choice" });
+      },
+    },
+  ],
   sequence: [{ label: "참여자", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: "새 참여자" }) }],
   packet: [{ label: "필드", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: nextPacketField(code) }) }],
   block: [{ label: "칸", icon: Plus, run: ({ editor }, code) => editor.dispatch({ type: "li.addItem", text: `  ${freshId(code, "B")}["새 칸"]` }) }],
@@ -173,6 +186,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const target: AccentTarget | null =
     kind?.id === "block" ? (blockPick === null ? null : { via: "style", id: blockPick }) : selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
   const currentAccent = target === null ? null : accentOf(code, target);
+  /** 고른 보통 상태(분기 같은 특수 상태는 빼고). 시작·끝·자기 전이 버튼을 붙인다 */
+  const selectedState =
+    kind?.id === "state" && engine !== null && selection.length === 1 && selection[0]?.startsWith("state:") === true && isPlainState(engine.editor, selection[0].slice(6))
+      ? selection[0].slice(6)
+      : null;
 
   const paint = (accent: Accent | null): void => {
     if (engine === null || target === null) return;
@@ -315,7 +333,14 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
             )}
           </div>
         </div>
-        {popoverSlot !== null && target !== null && createPortal(<AccentPicker current={currentAccent} onPick={paint} />, popoverSlot)}
+        {popoverSlot !== null &&
+          createPortal(
+            <>
+              {target !== null && <AccentPicker current={currentAccent} onPick={paint} />}
+              {selectedState !== null && engine !== null && <StateActions editor={engine.editor} stateId={selectedState} />}
+            </>,
+            popoverSlot,
+          )}
         {codeOpen && (
           <textarea
             className="diagram-code"
