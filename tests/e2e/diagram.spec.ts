@@ -167,6 +167,23 @@ test.describe("다이어그램", () => {
     expect(await readText(noteFile(vault, "창닫기.html"))).toContain("A[고친 처리]");
   });
 
+  test("상태도의 방향을 왼쪽→오른쪽으로 바꿨다 다시 위→아래로 하면 direction TB 가 된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '방향');");
+    await openNote(page, "방향");
+    await editorBody(page).click();
+    await page.keyboard.type("/다이어그램");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: /상태/ }).click();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await expect(dialog.getByText("상태 A", { exact: true }).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "왼쪽에서 오른쪽으로" }).click();
+    await dialog.getByRole("button", { name: "위에서 아래로" }).click();
+    await expect(dialog.getByText("TD", { exact: true })).toHaveCount(0);
+    await page.keyboard.press("Control+Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "방향.html")), { timeout: 6000 }).toContain("direction TB");
+  });
+
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '물러나기');");
     await openNote(page, "물러나기");

@@ -160,7 +160,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const setDirection = (next: "TD" | "LR"): void => {
     if (engine === null || kind === null) return;
     if (kind.id === "flowchart") engine.editor.dispatch({ type: "setDirection", direction: next });
-    else engine.editor.dispatch({ type: "st.setDirection", direction: next });
+    // 상태도는 위→아래를 TB 로만 알아듣는다(TD 를 쓰면 "direction"·"TD" 를 상태로 그린다)
+    else engine.editor.dispatch({ type: "st.setDirection", direction: next === "TD" ? "TB" : next });
   };
 
   const chooseTool = (next: Tool): void => {
