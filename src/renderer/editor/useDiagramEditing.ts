@@ -78,5 +78,8 @@ export function useDiagramEditing(editor: Editor) {
     [editor, session],
   );
 
-  return { session, begin, beginNew, finish };
+  /** 바꾼 것 없이 닫는다. 편집 화면이 열리지 못했을 때 쓴다 */
+  const close = useCallback((): void => setSession(null), []);
+
+  return { session, begin, beginNew, finish, close };
 }

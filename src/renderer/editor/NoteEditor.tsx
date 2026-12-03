@@ -48,6 +48,7 @@ import { useImageEditing } from "./useImageEditing.js";
 import { useDiagramEditing } from "./useDiagramEditing.js";
 import { DiagramHoverActions, type DiagramTarget } from "./DiagramHoverActions.js";
 import { DiagramViewer } from "./DiagramViewer.js";
+import { ScreenBoundary } from "../ui/ScreenBoundary.js";
 import { DiagramKindPicker } from "../diagram/DiagramKindPicker.js";
 const DiagramEditor = lazy(() => import("../diagram/DiagramEditor.js").then((module) => ({ default: module.DiagramEditor })));
 import "@shared/render/note-content.css";
@@ -423,13 +424,15 @@ function NoteEditorBody({ note, document, fileHtml }: NoteEditorBodyProps) {
         />
       )}
       {diagramEditing.session !== null && (
-        <Suspense fallback={<div className="diagram-editor" aria-hidden />}>
-          <DiagramEditor
-            source={diagramEditing.session.source}
-            caption={diagramEditing.session.caption}
-            onDone={diagramEditing.finish}
-          />
-        </Suspense>
+        <ScreenBoundary failMessage="다이어그램 편집 화면을 열지 못했습니다" onFail={diagramEditing.close}>
+          <Suspense fallback={<div className="diagram-editor" aria-hidden />}>
+            <DiagramEditor
+              source={diagramEditing.session.source}
+              caption={diagramEditing.session.caption}
+              onDone={diagramEditing.finish}
+            />
+          </Suspense>
+        </ScreenBoundary>
       )}
       {askClose !== null && <CloseConflictDialog title={note.title} onChoose={askClose} />}
     </div>
