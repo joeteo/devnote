@@ -57,7 +57,7 @@ class·id·style(아래 span 말고)·script·div(아래 data-* 말고)·h1·h5�
 - 흐름도 방향은 위→아래 TD, 왼쪽→오른쪽 LR. 도형 id 는 영문(A, init, rx_done), 보이는 글은 [ ] 안에 한국어로.
 - 강조는 style 줄 한 줄, 6색 중에서: style A fill:#FEF9C3,stroke:#EAB308(노랑) / #DCFCE7,#22C55E(초록) / #FEE2E2,#EF4444(빨강) / #FFEDD5,#F97316(주황) / #F3E8FF,#A855F7(보라) / #F1F5F9,#94A3B8(회색).
 - 하드웨어 블록도는 흐름도 + subgraph 묶음으로. 메모리 맵·레지스터 비트 배치는 다이어그램 대신 표로.
-- 상태도는 stateDiagram-v2, 상태 id 는 영문이고 보이는 이름은 state "대기" as Idle 처럼. 위→아래는 direction TB(TD 를 쓰면 상자로 그린다).
+- 상태도는 stateDiagram-v2, 상태 id 는 영문이고 보이는 이름은 state "대기" as Idle 처럼. 방향은 direction TB(위→아래)를 기본으로 한다. LR 은 가로로 길어져 글자가 작아진다. TD 를 쓰면 상자로 그린다.
 - 시퀀스의 반복·조건(loop·alt/else·opt·par), 활성화 막대, 참여자 묶음(box)은 코드로 쓴다.
 
 ## 4. 내보내기
