@@ -14,7 +14,7 @@ import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
 import { figureIdAt } from "./figure-id.js";
 import { ContextMenu } from "../ui/ContextMenu.js";
-import { copyId } from "../shell/copy-id.js";
+import { copyReference, labeledId } from "../shell/copy-reference.js";
 import { validateDocument } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
 import { editorExtensions } from "./extensions.js";
@@ -133,7 +133,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
   const conflicted = useRef(false);
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
-  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string } | null>(null);
+  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly caption: string } | null>(null);
   const [readOnly, setReadOnly] = useState(unreadable);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
@@ -409,7 +409,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
               const figure = figureIdAt(editor, event.target);
               if (figure === null) return;
               event.preventDefault();
-              setFigureMenu({ x: event.clientX, y: event.clientY, id: figure.id });
+              setFigureMenu({ x: event.clientX, y: event.clientY, id: figure.id, caption: figure.caption });
             }}
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
@@ -438,7 +438,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
                   scheduler.markDirty();
                   void scheduler.flush();
                 }
-                copyId(figureMenu.id);
+                copyReference(labeledId(figureMenu.caption, figureMenu.id), "ID");
               },
             },
           ]}

@@ -1,4 +1,5 @@
 import type { PathLengthReport, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { placeInOrder } from "@shared/vault-model/child-order.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { withObjectParticle } from "../shell/korean.js";
@@ -236,12 +237,12 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
     await store().reload();
     const parent = parentPath === "" ? store().root : store().index.get(categoryKey(parentPath));
     if (parent === null || parent === undefined || parent.kind !== "category") return;
-    const placedNames = new Set(placed.map((entry) => entry.name));
-    const siblings = parent.children.map(orderNameOf).filter((name) => !placedNames.has(name));
-    const anchorAt = siblings.indexOf(orderNameOf(anchor));
-    const insertAt = anchorAt < 0 ? siblings.length : anchorAt + (side === "after" ? 1 : 0);
-    siblings.splice(insertAt, 0, ...placed.map((entry) => entry.name));
-    await vault().setChildOrder(parentPath, siblings);
+    const order = placeInOrder(
+      parent.children.map(orderNameOf),
+      placed.map((entry) => entry.name),
+      { side, anchor: orderNameOf(anchor) },
+    );
+    await vault().setChildOrder(parentPath, order);
   } catch (cause) {
     reportError("옮기지 못했습니다", cause);
   }

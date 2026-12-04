@@ -8,6 +8,7 @@ export {
   type ImageId,
   type NoteId,
 } from "./ids.js";
+export { placeInOrder, type ChildPlacement } from "./child-order.js";
 export {
   imageSourceOf,
   isContainedPath,

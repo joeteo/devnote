@@ -2,7 +2,8 @@ import { DIAGRAM_ID_PATTERN } from "@shared/schema/index.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { optionalBoolean, optionalString, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
-import { describeNote, folderTitleOf, loadTree, requireFolder, requireNote } from "../vault-notes.js";
+import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
+import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
 import { assertValidBody, saveNoteBody, saveNoteFile } from "../note-writer.js";
 
@@ -21,11 +22,11 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "create_note",
       title: "노트 만들기",
-      description: "폴더에 새 노트를 만든다. body 를 주면 본문까지 채운다. 만든 노트의 ID 를 돌려준다.",
+      description: `폴더에 새 노트를 만든다. body 를 주면 본문까지 채운다. 만든 노트의 ID 를 돌려준다. "이 노트 아래에 만들어 줘" 는 after 에 그 노트 ID 를 준다. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: FOLDER_SCHEMA, title: { type: "string", description: "노트 제목" }, body: BODY_SCHEMA },
-        required: ["folder", "title"],
+        properties: { folder: { ...FOLDER_SCHEMA, description: "만들 폴더 경로. before·after 를 주면 빼도 된다" }, title: { type: "string", description: "노트 제목" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
+        required: ["title"],
       },
       readOnly: false,
       run: (args) =>
@@ -33,7 +34,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const title = requiredString(args, "title").trim();
           if (title === "") throw new ToolError("title 이 비었습니다.");
           const tree = await loadTree(vault.session);
-          const folder = requireFolder(tree, requiredString(args, "folder"));
+          const position = readPosition(tree, args);
+          const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder");
           const body = optionalString(args, "body")?.trim() ?? "";
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
           if (body !== "") await assertValidBody(body);
@@ -41,6 +43,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           if (!created.outcome.ok) throw new ToolError(`노트를 만들지 못했습니다: ${created.outcome.violations[0]?.detail ?? "형식 오류"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
           if (body !== "") await saveNoteBody(vault, note, body);
+          if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
           return `노트를 만들었습니다: "${note.title}" (${note.id}, 폴더: ${folderTitleOf(tree, folder.path)})`;
         }),
     },
@@ -109,7 +112,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
-          const diagramId = requiredString(args, "diagram_id").trim();
+          const diagramId = pastedId(requiredString(args, "diagram_id"), "dg");
           if (!DIAGRAM_ID_PATTERN.test(diagramId)) throw new ToolError(`다이어그램 ID 가 아닙니다: ${diagramId}`);
           const code = requiredString(args, "code").replace(/\s+$/, "");
           const tree = await loadTree(vault.session);
@@ -155,17 +158,26 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "move_note",
       title: "노트 옮기기",
-      description: "노트를 다른 폴더로 옮긴다. 노트 링크와 이미지 경로는 앱이 맞춘다.",
-      inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA, folder: { ...FOLDER_SCHEMA, description: "옮길 폴더 경로" } }, required: ["id", "folder"] },
+      description: `노트를 다른 폴더로 옮기거나 같은 폴더 안에서 자리를 바꾼다. 노트 링크와 이미지 경로는 앱이 맞춘다. "이 노트를 맨 위로" 는 at: "first" 만 준다. ${POSITION_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: { id: NOTE_ID_SCHEMA, folder: { ...FOLDER_SCHEMA, description: "옮길 폴더 경로. 없으면 지금 폴더(또는 before·after 기준의 폴더)" }, ...POSITION_PROPERTIES },
+        required: ["id"],
+      },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
-          const folder = requireFolder(tree, requiredString(args, "folder"));
-          if (folder.path === note.categoryPath) return "이미 그 폴더에 있습니다.";
-          await vault.session.moveNote(note.categoryPath, note.fileName, folder.path, "ai");
-          return `옮겼습니다: "${note.title}" → ${folderTitleOf(tree, folder.path)}`;
+          const position = readPosition(tree, args);
+          if (position?.placement.side === "before" || position?.placement.side === "after") {
+            if (position.parentPath === note.categoryPath && position.placement.anchor === note.fileName) throw new ToolError("자기 자신을 기준으로 삼을 수 없습니다.");
+          }
+          const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder", note.categoryPath);
+          if (folder.path === note.categoryPath && position === null) return "이미 그 폴더에 있습니다.";
+          const fileName = folder.path === note.categoryPath ? note.fileName : (await vault.session.moveNote(note.categoryPath, note.fileName, folder.path, "ai")).fileName;
+          if (position !== null) await applyPosition(vault, folder.path, fileName, position);
+          return folder.path === note.categoryPath ? `자리를 바꿨습니다: "${note.title}" (${folderTitleOf(tree, folder.path)})` : `옮겼습니다: "${note.title}" → ${folderTitleOf(tree, folder.path)}`;
         }),
     },
     {
@@ -186,16 +198,22 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "create_folder",
       title: "폴더 만들기",
-      description: "parent 폴더 안에 새 폴더를 만들고 그 경로를 돌려준다.",
-      inputSchema: { type: "object", properties: { parent: { ...FOLDER_SCHEMA, description: "부모 폴더 경로(맨 위는 빈 문자열)" }, title: { type: "string", description: "폴더 이름" } }, required: ["parent", "title"] },
+      description: `parent 폴더 안에 새 폴더를 만들고 그 경로를 돌려준다. ${POSITION_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: { parent: { ...FOLDER_SCHEMA, description: "부모 폴더 경로(맨 위는 빈 문자열). before·after 를 주면 빼도 된다" }, title: { type: "string", description: "폴더 이름" }, ...POSITION_PROPERTIES },
+        required: ["title"],
+      },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const title = requiredString(args, "title").trim();
           if (title === "") throw new ToolError("title 이 비었습니다.");
           const tree = await loadTree(vault.session);
-          const parent = requireFolder(tree, requiredString(args, "parent"));
+          const position = readPosition(tree, args);
+          const parent = targetFolder(tree, optionalString(args, "parent"), position, "parent");
           const created = await vault.session.createCategory(parent.path, title);
+          if (position !== null) await applyPosition(vault, parent.path, created.path.split("/").pop() ?? "", position);
           return `폴더를 만들었습니다: "${title}" — 경로: ${created.path}`;
         }),
     },
@@ -218,18 +236,30 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "move_folder",
       title: "폴더 옮기기",
-      description: "폴더를 안의 노트와 함께 new_parent 폴더 안으로 옮기고 새 경로를 돌려준다.",
-      inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA, new_parent: { ...FOLDER_SCHEMA, description: "옮길 곳(부모 폴더 경로)" } }, required: ["folder", "new_parent"] },
+      description: `폴더를 안의 노트와 함께 new_parent 폴더 안으로 옮기거나 같은 부모 안에서 자리를 바꾸고, 새 경로를 돌려준다. ${POSITION_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: { folder: FOLDER_SCHEMA, new_parent: { ...FOLDER_SCHEMA, description: "옮길 곳(부모 폴더 경로). 없으면 지금 부모(또는 before·after 기준의 폴더)" }, ...POSITION_PROPERTIES },
+        required: ["folder"],
+      },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
-          const parent = requireFolder(tree, requiredString(args, "new_parent"));
           if (folder.path === "") throw new ToolError("맨 위 폴더는 옮길 수 없습니다.");
+          const segments = folder.path.split("/");
+          const currentParent = segments.slice(0, -1).join("/");
+          const position = readPosition(tree, args);
+          if ((position?.placement.side === "before" || position?.placement.side === "after") && position.parentPath === currentParent && position.placement.anchor === segments[segments.length - 1]) {
+            throw new ToolError("자기 자신을 기준으로 삼을 수 없습니다.");
+          }
+          const parent = targetFolder(tree, optionalString(args, "new_parent"), position, "new_parent", currentParent);
           if (parent.path === folder.path || parent.path.startsWith(`${folder.path}/`)) throw new ToolError("자기 자신이나 그 안으로는 옮길 수 없습니다.");
-          const moved = await vault.session.moveCategory(folder.path, parent.path, "ai");
-          return `옮겼습니다: "${folder.title}" — 새 경로: ${moved.path}`;
+          if (parent.path === currentParent && position === null) return "이미 그 폴더에 있습니다.";
+          const path = parent.path === currentParent ? folder.path : (await vault.session.moveCategory(folder.path, parent.path, "ai")).path;
+          if (position !== null) await applyPosition(vault, parent.path, path.split("/").pop() ?? "", position);
+          return parent.path === currentParent ? `자리를 바꿨습니다: "${folder.title}" — 경로: ${path}` : `옮겼습니다: "${folder.title}" — 새 경로: ${path}`;
         }),
     },
     {

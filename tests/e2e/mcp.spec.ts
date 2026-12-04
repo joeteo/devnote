@@ -128,14 +128,22 @@ test.describe("MCP", () => {
 });
 
 test.describe("ID 복사", () => {
-  test("트리 노트와 본문 다이어그램을 우클릭하면 ID 가 보이고 복사된다", async ({ page }) => {
+  test("트리 노트와 본문 다이어그램은 \"이름 (ID)\" 를, 폴더는 경로를 복사한다", async ({ page }) => {
     await seedDiagramNote(page, "부팅 순서");
-    const noteId = (await page.evaluate("window.devnote.vault.tree().then((root) => root.children[0].id)")) as string;
+    await seed(page, "await v.createCategory('', '펌웨어');");
+    const noteId = (await page.evaluate("window.devnote.vault.tree().then((root) => root.children.find((child) => child.kind === 'note').id)")) as string;
     await treeRow(page, "부팅 순서").click({ button: "right" });
     const noteItem = page.getByRole("menuitem", { name: /ID 복사/ });
     await expect(noteItem).toContainText(noteId);
     await noteItem.click();
-    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(noteId);
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(`부팅 순서 (${noteId})`);
+
+    await treeRow(page, "펌웨어").click({ button: "right" });
+    const folderItem = page.getByRole("menuitem", { name: /경로 복사/ });
+    await expect(folderItem).toContainText("펌웨어");
+    await expect(page.getByRole("menuitem", { name: /ID 복사/ })).toHaveCount(0);
+    await folderItem.click();
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe("펌웨어");
 
     await openNote(page, "부팅 순서");
     await page.locator(".diagram-frame svg").waitFor();
@@ -143,7 +151,7 @@ test.describe("ID 복사", () => {
     const diagramItem = page.getByRole("menuitem", { name: /ID 복사/ });
     await expect(diagramItem).toContainText(/dg_[0-9a-f]{12}/);
     await diagramItem.click();
-    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toMatch(/^dg_[0-9a-f]{12}$/);
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toMatch(/^부팅 흐름 \(dg_[0-9a-f]{12}\)$/);
   });
 });
 

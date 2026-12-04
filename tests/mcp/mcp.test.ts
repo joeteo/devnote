@@ -119,4 +119,32 @@ describe("MCP 도구(Vault)", () => {
     expect(await call("find", { id: diagramId })).toContain("캡션");
     await expect(call("find", { id: "x_1" })).rejects.toThrow("알 수 없는 ID");
   });
+
+  it("before·after·at 으로 노트·폴더를 놓고, 붙여 넣은 \"제목 (ID)\" 를 받는다", async () => {
+    const idOf = (text: string): string => /\((n_[0-9a-f]{12})/.exec(text)?.[1] ?? "";
+    await call("create_folder", { parent: "", title: "펌웨어" });
+    const first = idOf(await call("create_note", { folder: "펌웨어", title: "가 개요" }));
+    const last = idOf(await call("create_note", { folder: "펌웨어", title: "하 정리" }));
+    // 폴더를 주지 않아도 기준이 든 폴더에 놓는다
+    const middle = idOf(await call("create_note", { after: `가 개요 (${first})`, title: "UART" }));
+    await call("create_note", { before: middle, title: "부트" });
+    await call("create_folder", { after: last, title: "드라이버" });
+    const order = async (): Promise<string[]> => [...(await call("get_tree", { folder: "펌웨어" })).matchAll(/^\s+(?:- |\[폴더\] )([^(—]+?)\s*(?:\(|—)/gm)].map((match) => match[1] ?? "");
+    expect(await order()).toEqual(["가 개요", "부트", "UART", "하 정리", "드라이버"]);
+
+    expect(await call("move_note", { id: last, at: "first" })).toContain("자리를 바꿨습니다");
+    await call("move_folder", { folder: "펌웨어/드라이버", before: first });
+    expect(await order()).toEqual(["하 정리", "드라이버", "가 개요", "부트", "UART"]);
+
+    // 다른 폴더로 옮기며 기준 아래에 놓는다
+    await call("create_folder", { parent: "", title: "보관" });
+    const kept = idOf(await call("create_note", { folder: "보관", title: "옛 노트" }));
+    await call("move_note", { id: kept, after: middle });
+    expect(await order()).toEqual(["하 정리", "드라이버", "가 개요", "부트", "UART", "옛 노트"]);
+
+    await expect(call("create_note", { folder: "보관", after: first, title: "x" })).rejects.toThrow("기준 항목은");
+    await expect(call("create_note", { before: first, at: "last", title: "x" })).rejects.toThrow("하나만");
+    await expect(call("create_note", { title: "x" })).rejects.toThrow("folder 나 before·after");
+    await expect(call("move_note", { id: first, after: first })).rejects.toThrow("자기 자신");
+  });
 });

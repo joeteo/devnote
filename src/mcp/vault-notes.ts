@@ -25,8 +25,13 @@ export async function loadTree(session: VaultSession): Promise<VaultTree> {
   return { root, notes, folders };
 }
 
+/** 사용자가 붙여 넣은 "제목 (n_…)" · "캡션 (dg_…)" 에서 ID 를 꺼낸다. 없으면 받은 글 그대로 */
+export function pastedId(text: string, prefix: "n" | "dg" | "img"): string {
+  return new RegExp(`\\b${prefix}_[0-9a-f]{12}\\b`).exec(text)?.[0] ?? text.trim();
+}
+
 export function requireNote(tree: VaultTree, id: string): TreeNote {
-  const note = tree.notes.get(id.trim());
+  const note = tree.notes.get(pastedId(id, "n"));
   if (note === undefined) throw new ToolError(`노트 ${id} 를 찾지 못했습니다. search_notes 나 get_tree 로 ID 를 확인해 주세요.`);
   return note;
 }

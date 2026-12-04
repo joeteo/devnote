@@ -49,7 +49,7 @@ export function imageFileOf(vault: OpenedVault, imageId: string): string | null 
 }
 
 async function findId(context: ToolContext, rawId: string): Promise<string> {
-  const id = rawId.trim();
+  const id = /\b(n|dg|img)_[0-9a-f]{12}\b/.exec(rawId)?.[0] ?? rawId.trim();
   const vault = await context.vault.open();
   const tree = await loadTree(vault.session);
   if (NOTE_ID_PATTERN.test(id)) {

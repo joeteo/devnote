@@ -21,7 +21,7 @@ import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { selectOnly, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
 import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu.js";
-import { copyId } from "../shell/copy-id.js";
+import { copyReference, labeledId } from "../shell/copy-reference.js";
 import {
   buildRows,
   categoryKey,
@@ -298,7 +298,11 @@ export function CategoryTree() {
     const count = itemCount(trashed);
     items.push(
       { label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) },
-      ...(target.kind === "note" && targetKeys.length === 1 ? [{ label: "ID 복사", detail: target.id, run: () => copyId(target.id) }] : []),
+      ...(targetKeys.length !== 1
+        ? []
+        : target.kind === "note"
+          ? [{ label: "ID 복사", detail: target.id, run: () => copyReference(labeledId(target.title, target.id), "ID") }]
+          : [{ label: "경로 복사", detail: target.path, run: () => copyReference(target.path, "경로") }]),
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
         label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",
