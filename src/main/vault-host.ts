@@ -30,7 +30,7 @@ export class VaultHost {
   }
 
   async open(root: string): Promise<void> {
-    const session = await openVault(root, { trash: this.trash });
+    const session = await openVault(root, { trash: this.trash, housekeeping: true });
     // 색인은 기다리지 않는다. 처음 맞추는 동안에도 앱은 열리고, 검색은 지금 색인으로 답한다
     const search = startSearchService(session.layout);
     this.session = session;

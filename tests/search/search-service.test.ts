@@ -23,7 +23,7 @@ async function noteWithBody(categoryPath: string, title: string, body: string): 
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "devnote-search-"));
-  vault = await openVault(root, { commitDebounceMs: 5, watch: false, trash: (path) => rm(path, { recursive: true, force: true }) });
+  vault = await openVault(root, { watch: false, trash: (path) => rm(path, { recursive: true, force: true }) });
   search = startSearchService(vault.layout, { batchDelayMs: 5 });
   vault.onChange((paths) => search.notifyChanged(paths));
   await search.ready;

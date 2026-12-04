@@ -64,7 +64,6 @@ describe("MCP 도구(Vault)", () => {
   let context: ToolContext;
   let tools: Map<string, ToolSpec>;
   const jobs: AppJobs = {
-    trash: async () => undefined,
     convertImage: async () => new Uint8Array(),
     exportNotes: async () => ({ path: "", bytes: 0, noteCount: 0, warnings: [] }),
   };
@@ -77,7 +76,7 @@ describe("MCP 도구(Vault)", () => {
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), "devnote-mcp-"));
     await writeFile(join(root, "vault.json"), JSON.stringify({ schemaVersion: 1, createdAt: "2026-12-01T00:00:00.000Z", appearance: { bodyFont: null, bodyFontSize: 15 } }));
-    context = { vault: new VaultAccess({ pinnedVault: root, userData: null, trash: jobs.trash }), jobs };
+    context = { vault: new VaultAccess({ pinnedVault: root, userData: null }), jobs };
     tools = new Map([...readTools(context), ...writeTools(context)].map((tool) => [tool.name, tool]));
   });
 
@@ -88,7 +87,7 @@ describe("MCP 도구(Vault)", () => {
 
   it("Vault 가 아닌 폴더는 열지 않는다", async () => {
     const other = await mkdtemp(join(tmpdir(), "devnote-not-vault-"));
-    const access = new VaultAccess({ pinnedVault: other, userData: null, trash: jobs.trash });
+    const access = new VaultAccess({ pinnedVault: other, userData: null });
     await expect(access.open()).rejects.toThrow("DevNote Vault 가 아닙니다");
     await rm(other, { recursive: true, force: true });
   });

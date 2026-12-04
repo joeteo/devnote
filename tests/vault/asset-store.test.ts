@@ -15,7 +15,7 @@ let vault: VaultSession;
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "devnote-asset-"));
-  vault = await openVault(root, { now: () => "2026-11-29T10:00:00.000Z", commitDebounceMs: 5, watch: false });
+  vault = await openVault(root, { now: () => "2026-11-29T10:00:00.000Z", watch: false });
 });
 
 afterEach(async () => {
@@ -103,16 +103,4 @@ describe("이미지 넣기", () => {
     await expect(vault.importImage(new Uint8Array([1, 2, 3]))).rejects.toThrow();
   });
 
-  it("원본과 장면만 기록하고 합성 결과는 기록하지 않는다", async () => {
-    const imported = await vault.importImage(PIXEL_PNG);
-    await vault.flush();
-    const [latest] = await vault.commits(1);
-    expect(latest?.message).toContain("이미지 추가");
-    const git = await import("isomorphic-git");
-    const fs = await import("node:fs");
-    const files = await git.listFiles({ fs, dir: root, gitdir: join(root, ".devnote", "history") });
-    expect(files).toContain(`assets/${imported.imageId}/original.png`);
-    expect(files).toContain(`assets/${imported.imageId}/scene.json`);
-    expect(files).not.toContain(`assets/${imported.imageId}/composite.png`);
-  });
 });

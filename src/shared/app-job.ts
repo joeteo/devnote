@@ -2,7 +2,7 @@ import type { ExportFormat, PdfMargin } from "./export.js";
 
 /**
  * 앱 실행 파일을 한 번 띄워 Electron 이 있어야 하는 일을 맡기는 약속(설계서 11.6절).
- * MCP 서버는 Node 모드로 돌아 화면(Mermaid·인쇄)과 OS 휴지통이 없다. 그 일만 앱을 창 없이 띄워 맡긴다.
+ * MCP 서버는 Node 모드로 돌아 화면(Mermaid·인쇄)과 nativeImage 가 없다. 그 일만 앱을 창 없이 띄워 맡긴다.
  * 일은 JSON 파일로 넘기고, 결과는 그 옆 "<파일>.result.json" 으로 받는다.
  */
 
@@ -28,7 +28,6 @@ export interface ExportJobReport {
 }
 
 export type AppJob =
-  | { readonly kind: "trash"; readonly paths: readonly string[] }
   | { readonly kind: "convertImage"; readonly source: string; readonly target: string }
   | { readonly kind: "export"; readonly vault: string; readonly request: ExportJobRequest };
 

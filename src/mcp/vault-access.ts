@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { openVault, VAULT_CONFIG_FILE, type TrashItem, type VaultSession } from "@main/vault/index.js";
+import { openVault, VAULT_CONFIG_FILE, type VaultSession } from "@main/vault/index.js";
 import { startSearchService, type SearchService } from "@main/search/search-service.js";
 import { ToolError } from "./protocol.js";
 
@@ -15,7 +15,6 @@ export interface VaultAccessOptions {
   readonly pinnedVault: string | null;
   /** 앱의 사용자 데이터 폴더(settings.json 이 있다) */
   readonly userData: string | null;
-  readonly trash: TrashItem;
 }
 
 export interface OpenedVault {
@@ -52,7 +51,7 @@ export class VaultAccess {
     await this.close();
     // 없는 폴더에 Vault 를 새로 만들지 않는다. 앱이 만든 Vault 만 연다
     if (!existsSync(join(root, VAULT_CONFIG_FILE))) throw new ToolError(`DevNote Vault 가 아닙니다: ${root}`);
-    const session = await openVault(root, { watch: false, trash: this.options.trash, commitDebounceMs: 0 });
+    const session = await openVault(root, { watch: false });
     const search = startSearchService(session.layout);
     session.onChange((paths) => search.notifyChanged(paths));
     this.current = { root, session, search };

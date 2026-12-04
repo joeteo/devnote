@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openVault, type VaultSession } from "@main/vault/index.js";
+import { createVersionStore, openVault, type VaultSession } from "@main/vault/index.js";
 import { validateDocument } from "@shared/schema/index.js";
 
 const NOW = "2026-11-28T10:00:00.000Z";
@@ -17,7 +18,6 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "devnote-session-"));
   vault = await openVault(root, {
     now: () => NOW,
-    commitDebounceMs: 5,
     watch: false,
     trash: TEST_TRASH,
   });
@@ -37,8 +37,11 @@ describe("Vault 열기", () => {
     expect(JSON.parse(raw).schemaVersion).toBe(1);
   });
 
-  it("git 저장소를 초기화한다", async () => {
-    await expect(readFile(join(root, ".devnote", "history", "info", "exclude"), "utf8")).resolves.toContain(".devnote/");
+  it("예전 판의 git 기록 폴더는 지운다", async () => {
+    await vault.close();
+    await mkdir(join(root, ".devnote", "history", "objects"), { recursive: true });
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
+    expect(existsSync(join(root, ".devnote", "history"))).toBe(false);
   });
 
   it("다시 열어도 설정이 유지된다", async () => {
@@ -133,18 +136,16 @@ describe("카테고리", () => {
     expect(tree.noteCount).toBe(0);
   });
 
-  it("이동과 삭제도 커밋에 남는다", async () => {
+  it("옮긴 뒤 지운 폴더도 휴지통에 이름·노트 수와 함께 들어간다", async () => {
     const source = (await vault.createCategory("", "출발")).path;
     const target = (await vault.createCategory("", "도착")).path;
     await vault.createNote(source, "노트");
-    await vault.flush();
-    await vault.moveCategory(source, target);
-    await vault.flush();
-    await vault.trashCategory(target);
-    await vault.flush();
+    const moved = await vault.moveCategory(source, target);
+    await vault.trashCategory(moved.path);
 
-    const messages = (await vault.commits()).map((commit) => commit.message);
-    expect(messages.slice(0, 2)).toEqual(["편집: 도착 삭제", "편집: 출발 이동"]);
+    const [entry] = await vault.trashEntries();
+    expect(entry).toMatchObject({ kind: "folder", title: "출발", parentPath: target, author: "user" });
+    expect(entry?.noteIds).toHaveLength(1);
   });
 
   it("표시명을 바꿔도 폴더는 그대로다", async () => {
@@ -237,26 +238,181 @@ describe("노트", () => {
   });
 });
 
-describe("자동 커밋", () => {
-  it("노트를 만들면 편집 커밋이 남는다", async () => {
-    const category = (await vault.createCategory("", "커밋")).path;
-    await vault.createNote(category, "첫 노트");
-    await vault.flush();
+/** 본문 하나짜리 노트 파일 */
+function noteHtml(id: string, title: string, body: string): string {
+  return `<article data-id="${id}" data-created="${NOW}" data-updated="${NOW}"><h1>${title}</h1><p>${body}</p></article>`;
+}
 
-    const commits = await vault.commits();
-    expect(commits).toHaveLength(1);
-    expect(commits[0]?.message).toBe("편집: 첫 노트");
+async function createdNote(category: string, title: string): Promise<{ readonly id: string; readonly fileName: string }> {
+  const { outcome } = await vault.createNote(category, title);
+  if (!outcome.ok) throw new Error("만들지 못함");
+  return { id: outcome.record.id, fileName: outcome.record.fileName };
+}
+
+async function bodyOf(category: string, fileName: string): Promise<string> {
+  return /<p>(.*?)<\/p>/.exec(await vault.readNote(category, fileName))?.[1] ?? "";
+}
+
+describe("버전 기록", () => {
+  it("편집은 노트를 떠날 때 남기고, 같은 내용은 두 번 남기지 않는다", async () => {
+    const category = (await vault.createCategory("", "버전")).path;
+    const note = await createdNote(category, "편집");
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "첫째"));
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "둘째"));
+    expect(await vault.versions(note.id)).toHaveLength(0);
+
+    await vault.settleNote(note.id);
+    await vault.settleNote(note.id);
+    const versions = await vault.versions(note.id);
+    expect(versions.map((version) => version.author)).toEqual(["user"]);
+    expect(await vault.readVersion(note.id, versions[0]?.id ?? "")).toContain("둘째");
   });
 
-  it("AI 가 쓴 변경은 따로 표시된다", async () => {
-    const category = (await vault.createCategory("", "작성자")).path;
-    await vault.createNote(category, "사람 노트", "user");
-    await vault.flush();
-    await vault.createNote(category, "AI 노트", "ai");
-    await vault.flush();
+  it("AI 가 고치면 그 전의 사용자 편집과 고친 뒤가 남는다", async () => {
+    const category = (await vault.createCategory("", "AI")).path;
+    const note = await createdNote(category, "고칠 노트");
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "고칠 노트", "사람이 쓴 것"));
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "고칠 노트", "AI 가 쓴 것"), "ai");
 
-    const commits = await vault.commits();
-    expect(commits.map((commit) => commit.author)).toEqual(["ai", "user"]);
+    const versions = await vault.versions(note.id);
+    expect(versions.map((version) => version.author)).toEqual(["ai", "user"]);
+    expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("사람이 쓴 것");
+  });
+
+  it("앱 밖에서 바뀐 노트를 고치기 시작하면 바뀐 상태를 외부 프로그램 버전으로 남긴다", async () => {
+    const category = (await vault.createCategory("", "외부")).path;
+    const note = await createdNote(category, "밖");
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "밖", "앱에서"));
+    await vault.settleNote(note.id);
+    await writeFile(join(vault.layout.notes, category, note.fileName), noteHtml(note.id, "밖", "메모장에서"), "utf8");
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "밖", "다시 앱에서"));
+    await vault.settleNote(note.id);
+
+    const versions = await vault.versions(note.id);
+    expect(versions.map((version) => version.author)).toEqual(["user", "external", "user"]);
+    expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("메모장에서");
+  });
+
+  it("되돌리면 지금 상태를 남기고 그 버전의 본문으로 바뀐다. 제목은 지금 것을 둔다", async () => {
+    const category = (await vault.createCategory("", "되돌리기")).path;
+    const note = await createdNote(category, "옛 제목");
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "옛 제목", "처음 글"));
+    await vault.settleNote(note.id);
+    const [first] = await vault.versions(note.id);
+    const renamed = await vault.renameNote(category, note.fileName, "새 제목");
+    if (!renamed.ok) throw new Error("이름 바꾸기 실패");
+    await vault.saveNote(category, renamed.record.fileName, noteHtml(note.id, "새 제목", "망친 글"));
+
+    const restored = await vault.restoreVersion(category, renamed.record.fileName, first?.id ?? "");
+    expect(restored.ok).toBe(true);
+    expect(await bodyOf(category, renamed.record.fileName)).toBe("처음 글");
+    expect(await vault.readNote(category, renamed.record.fileName)).toContain("<h1>새 제목</h1>");
+    const versions = await vault.versions(note.id);
+    expect(versions.map((version) => version.author)).toEqual(["restore", "user", "user"]);
+    expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("망친 글");
+  });
+
+  it("옮겨도 버전이 따라온다(노트 ID 로 묶는다)", async () => {
+    const from = (await vault.createCategory("", "여기")).path;
+    const to = (await vault.createCategory("", "저기")).path;
+    const note = await createdNote(from, "옮길 노트");
+    await vault.saveNote(from, note.fileName, noteHtml(note.id, "옮길 노트", "내용"));
+    await vault.settleNote(note.id);
+    await vault.moveNote(from, note.fileName, to);
+    expect(await vault.versions(note.id)).toHaveLength(1);
+  });
+
+  it("30일 지난 버전은 지우되 노트마다 최근 10개는 남기고, 없는 노트의 기록은 모두 지운다", async () => {
+    const store = createVersionStore(vault.layout);
+    const kept = "n_aaaaaaaaaaaa";
+    const gone = "n_bbbbbbbbbbbb";
+    const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+    for (let index = 0; index < 12; index += 1) {
+      const at = new Date(old.getTime() + index * 1000).toISOString();
+      await store.snapshot(kept, `판 ${index}`, "user", at);
+      await store.snapshot(gone, `판 ${index}`, "user", at);
+    }
+    await store.snapshot(kept, "오늘 판", "user");
+    await store.prune(new Set([kept]));
+    expect(await store.list(kept)).toHaveLength(10);
+    expect(await store.list(gone)).toHaveLength(0);
+  });
+});
+
+describe("휴지통", () => {
+  it("지운 노트를 되살리면 원래 폴더의 원래 순서 자리로 돌아온다", async () => {
+    const category = (await vault.createCategory("", "순서")).path;
+    const a = await createdNote(category, "가");
+    const b = await createdNote(category, "나");
+    const c = await createdNote(category, "다");
+    await vault.setChildOrder(category, [c.fileName, a.fileName, b.fileName]);
+    const entry = await vault.trashNote(category, a.fileName);
+    expect(entry).toMatchObject({ kind: "note", title: "가", parentPath: category });
+    let tree = await vault.tree();
+    const titles = (): string[] => {
+      const folder = tree.children.find((child) => child.kind === "category");
+      return folder?.kind === "category" ? folder.children.map((child) => child.title) : [];
+    };
+    expect(titles()).toEqual(["다", "나"]);
+
+    const restored = await vault.restoreTrashEntry(entry.id);
+    expect(restored).toMatchObject({ kind: "note", categoryPath: category, fileName: a.fileName, movedToRoot: false });
+    tree = await vault.tree();
+    expect(titles()).toEqual(["다", "가", "나"]);
+    expect(await vault.trashEntries()).toHaveLength(0);
+  });
+
+  it("원래 폴더가 없어졌으면 맨 위로 돌아오고, 폴더는 안의 노트와 함께 돌아온다", async () => {
+    const parent = (await vault.createCategory("", "부모")).path;
+    const child = (await vault.createCategory(parent, "자식")).path;
+    await createdNote(child, "안쪽");
+    const childEntry = await vault.trashCategory(child);
+    await vault.trashCategory(parent);
+
+    const restored = await vault.restoreTrashEntry(childEntry.id);
+    expect(restored).toMatchObject({ kind: "folder", path: "자식", movedToRoot: true });
+    const tree = await vault.tree();
+    const folder = tree.children.find((entry) => entry.kind === "category");
+    expect(folder?.kind === "category" ? folder.children.map((entry) => entry.title) : []).toEqual(["안쪽"]);
+  });
+
+  it("같은 이름이 생겼으면 번호를 붙여 되살린다", async () => {
+    const category = (await vault.createCategory("", "겹침")).path;
+    const first = await createdNote(category, "같은 이름");
+    const entry = await vault.trashNote(category, first.fileName);
+    await createdNote(category, "같은 이름");
+    const restored = await vault.restoreTrashEntry(entry.id);
+    expect(restored.kind === "note" ? restored.fileName : "").toBe("같은-이름-2.html");
+  });
+
+  it("폴더 노트를 지웠다 되살리면 다시 폴더 노트가 된다", async () => {
+    const folder = await vault.createCategory("", "소개 폴더");
+    const created = await vault.createFolderNote(folder.path);
+    if (!created.outcome.ok) throw new Error("실패");
+    await vault.removeFolderNote(folder.path);
+    const [entry] = await vault.trashEntries();
+    await vault.restoreTrashEntry(entry?.id ?? "");
+    const tree = await vault.tree();
+    const node = tree.children.find((child) => child.kind === "category");
+    expect(node?.kind === "category" ? node.introNoteId : null).toBe(created.outcome.record.id);
+  });
+
+  it("완전히 삭제하면 목록에서 사라지고, 30일 지난 것은 열 때 OS 휴지통으로 넘긴다", async () => {
+    const category = (await vault.createCategory("", "비우기")).path;
+    const note = await createdNote(category, "영구 삭제");
+    const entry = await vault.trashNote(category, note.fileName);
+    await vault.deleteTrashEntry(entry.id);
+    expect(await vault.trashEntries()).toHaveLength(0);
+
+    await vault.close();
+    vault = await openVault(root, { now: () => "2026-01-01T00:00:00.000Z", watch: false, trash: TEST_TRASH });
+    const old = await createdNote(category, "오래된 노트");
+    await vault.trashNote(category, old.fileName);
+    await vault.close();
+    const sent: string[] = [];
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: async (path) => void sent.push(path), housekeeping: true });
+    await expect.poll(() => vault.trashEntries().then((entries) => entries.length)).toBe(0);
+    expect(sent).toHaveLength(1);
   });
 });
 

@@ -27,7 +27,7 @@ for (const method of ["log", "info", "warn", "debug"] as const) {
 
 const argv = process.argv.slice(2);
 const jobs = createAppJobs(appLaunchOf(process.argv[1] ?? ""));
-const vault = new VaultAccess({ pinnedVault: optionOf(argv, "--vault"), userData: optionOf(argv, "--user-data"), trash: (path) => jobs.trash(path) });
+const vault = new VaultAccess({ pinnedVault: optionOf(argv, "--vault"), userData: optionOf(argv, "--user-data") });
 const context: ToolContext = { vault, jobs };
 const tools: readonly ToolSpec[] = [...readTools(context), ...writeTools(context), ...mediaTools(context)];
 

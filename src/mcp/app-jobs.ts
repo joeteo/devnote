@@ -6,12 +6,11 @@ import { APP_JOB_FLAG, appJobResultFile, type AppJob, type AppJobResult, type Ex
 import { ToolError } from "./protocol.js";
 
 /**
- * Electron 이 있어야 하는 일(내보내기·휴지통·이미지 변환)을 앱 실행 파일에 맡긴다(설계서 11.6절).
+ * Electron 이 있어야 하는 일(내보내기·이미지 변환)을 앱 실행 파일에 맡긴다(설계서 11.6절).
  * 같은 실행 파일을 ELECTRON_RUN_AS_NODE 없이 다시 띄우면 앱(메인 프로세스)으로 뜨고, 일만 하고 끝난다.
  */
 
 export interface AppJobs {
-  trash(path: string): Promise<void>;
   /** PNG 가 아닌 이미지(JPEG 등)를 PNG 로 바꾼다 */
   convertImage(source: string): Promise<Uint8Array>;
   exportNotes(vault: string, request: ExportJobRequest): Promise<ExportJobReport>;
@@ -29,7 +28,7 @@ export function appLaunchOf(scriptPath: string): AppLaunch {
   return { command: process.execPath, appRoot: appRoot.toLowerCase().endsWith(".asar") ? null : appRoot };
 }
 
-const TIMEOUT_MS = { trash: 30_000, convertImage: 30_000, export: 180_000 } as const;
+const TIMEOUT_MS = { convertImage: 30_000, export: 180_000 } as const;
 
 async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
   const folder = await mkdtemp(join(tmpdir(), "devnote-job-"));
@@ -73,9 +72,6 @@ async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
 
 export function createAppJobs(launch: AppLaunch): AppJobs {
   return {
-    trash: async (path) => {
-      await runJob(launch, { kind: "trash", paths: [path] });
-    },
     convertImage: async (source) => {
       const folder = await mkdtemp(join(tmpdir(), "devnote-image-"));
       try {

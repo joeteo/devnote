@@ -29,7 +29,6 @@ export {
   listCategoryChildren,
   moveCategory,
   parentCategoryPath,
-  trashCategory,
   uniqueCategorySegment,
   readCategoryMeta,
   writeCategoryMeta,
@@ -38,7 +37,7 @@ export {
   type MoveCategoryOutcome,
 } from "./category-store.js";
 
-export { refuseTrash, type TrashItem } from "./trash.js";
+export type { TrashItem } from "./trash.js";
 
 export {
   assetFile,
@@ -60,6 +59,7 @@ export {
   openVault,
   type CreateCategoryOutcome,
   type ExternalChangeListener,
+  type RestoredItem,
   type VaultChangeListener,
   type VaultOptions,
   type VaultSession,
@@ -73,16 +73,11 @@ export {
   type VaultConfig,
 } from "./config.js";
 
-export {
-  authorOfMessage,
-  createHistory,
-  ensureRepository,
-  listCommits,
-  type ChangeAuthor,
-  type CommitRecord,
-  type HistoryOptions,
-  type VaultHistory,
-} from "./history.js";
+export type { ChangeAuthor } from "./change-author.js";
+
+export { createVersionStore, VERSION_KEEP_DAYS, VERSION_KEEP_LATEST, type NoteVersion, type VersionAuthor, type VersionStore } from "./versions.js";
+
+export { listTrash, TRASH_KEEP_DAYS, type TrashEntry } from "./trash-store.js";
 
 export {
   breadcrumbOf,
@@ -111,7 +106,6 @@ export {
   renameNote,
   retargetNoteImages,
   saveNoteHtml,
-  trashNote,
   uniqueNoteFileName,
   type CreateNoteOutcome,
   type MoveNoteOutcome,

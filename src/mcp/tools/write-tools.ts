@@ -183,7 +183,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "delete_note",
       title: "노트 지우기",
-      description: "노트를 휴지통으로 보낸다(OS 휴지통에서 되살릴 수 있다). 사용자가 지우라고 했을 때만 쓴다.",
+      description: "노트를 DevNote 휴지통으로 보낸다(30일 동안 앱에서 되살릴 수 있다). 사용자가 지우라고 했을 때만 쓴다.",
       inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA }, required: ["id"] },
       readOnly: false,
       destructive: true,
@@ -265,7 +265,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "delete_folder",
       title: "폴더 지우기",
-      description: "폴더를 안의 노트와 함께 휴지통으로 보낸다. 사용자가 지우라고 했을 때만 쓴다.",
+      description: "폴더를 안의 노트와 함께 DevNote 휴지통으로 보낸다(30일 동안 앱에서 되살릴 수 있다). 사용자가 지우라고 했을 때만 쓴다.",
       inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA }, required: ["folder"] },
       readOnly: false,
       destructive: true,

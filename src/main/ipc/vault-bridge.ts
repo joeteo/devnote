@@ -7,7 +7,9 @@ import {
   VAULT_CHANNEL,
   VAULT_EVENT,
   type ChangeAuthor,
-  type CommitSummary,
+  type NoteVersionSummary,
+  type RestoredTrashItem,
+  type TrashEntrySummary,
   type CreateCategoryReply,
   type CreateNoteReply,
   type ImportImageReply,
@@ -22,6 +24,7 @@ import {
 } from "@shared/ipc/contract.js";
 import type {
   NoteRecord,
+  TrashEntry,
   TreeCategory,
   TreeEntry,
   VaultSession,
@@ -31,6 +34,18 @@ import type {
 function imageIdOf(value: string): ImageId {
   if (!IMAGE_ID_PATTERN.test(value)) throw new Error(`이미지 ID 가 아니다: ${value}`);
   return value as ImageId;
+}
+
+function toTrashSummary(entry: TrashEntry): TrashEntrySummary {
+  return {
+    id: entry.id,
+    kind: entry.kind,
+    title: entry.title,
+    parentPath: entry.parentPath,
+    deletedAt: entry.deletedAt,
+    author: entry.author,
+    noteCount: entry.noteIds.length,
+  };
 }
 
 function toNoteSummary(record: NoteRecord): NoteSummary {
@@ -162,8 +177,8 @@ export function registerVaultBridge(
     },
   );
 
-  handle(VAULT_CHANNEL.trashNote, (categoryPath: string, fileName: string) =>
-    vault.trashNote(categoryPath, fileName),
+  handle(VAULT_CHANNEL.trashNote, async (categoryPath: string, fileName: string): Promise<TrashEntrySummary> =>
+    toTrashSummary(await vault.trashNote(categoryPath, fileName)),
   );
 
   handle(
@@ -182,8 +197,8 @@ export function registerVaultBridge(
       vault.moveCategory(categoryPath, toParentPath),
   );
 
-  handle(VAULT_CHANNEL.trashCategory, (categoryPath: string) =>
-    vault.trashCategory(categoryPath),
+  handle(VAULT_CHANNEL.trashCategory, async (categoryPath: string): Promise<TrashEntrySummary> =>
+    toTrashSummary(await vault.trashCategory(categoryPath)),
   );
 
   handle(VAULT_CHANNEL.createFolderNote, async (categoryPath: string): Promise<CreateNoteReply> => {
@@ -201,11 +216,20 @@ export function registerVaultBridge(
     return vault.setChildOrder(categoryPath, order as string[]);
   });
 
-  handle(
-    VAULT_CHANNEL.commits,
-    async (limit?: number): Promise<readonly CommitSummary[]> =>
-      (await vault.commits(limit)).map((commit) => ({ ...commit })),
+  handle(VAULT_CHANNEL.versions, async (noteId: string): Promise<readonly NoteVersionSummary[]> =>
+    (await vault.versions(noteId)).map((version) => ({ ...version })),
   );
+  handle(VAULT_CHANNEL.readVersion, (noteId: string, versionId: string) => vault.readVersion(noteId, versionId));
+  handle(VAULT_CHANNEL.restoreVersion, async (categoryPath: string, fileName: string, versionId: string): Promise<SaveNoteReply> => {
+    const outcome = await vault.restoreVersion(categoryPath, fileName, versionId);
+    return outcome.ok
+      ? { ok: true, note: toNoteSummary(outcome.record), html: outcome.html }
+      : { ok: false, violations: outcome.violations };
+  });
+  handle(VAULT_CHANNEL.settleNote, (noteId: string) => vault.settleNote(noteId));
+  handle(VAULT_CHANNEL.trashEntries, async (): Promise<readonly TrashEntrySummary[]> => (await vault.trashEntries()).map(toTrashSummary));
+  handle(VAULT_CHANNEL.restoreTrash, async (id: string): Promise<RestoredTrashItem> => ({ ...(await vault.restoreTrashEntry(id)) }));
+  handle(VAULT_CHANNEL.deleteTrash, (id: string) => vault.deleteTrashEntry(id));
 
   handle(VAULT_CHANNEL.importImage, async (png: Uint8Array): Promise<ImportImageReply> => {
     const { imageId, width, height } = await vault.importImage(png);

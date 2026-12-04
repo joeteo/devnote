@@ -231,9 +231,3 @@ export async function moveCategory(
   return { path, pathReport: longestPathReport(target, files) };
 }
 
-/** 카테고리 폴더를 통째로 휴지통으로 보낸다. */
-export async function trashCategory(layout: VaultLayout, categoryPath: string, trash: TrashItem): Promise<void> {
-  if (splitCategoryPath(categoryPath).length === 0) throw new Error("최상위는 지울 수 없습니다");
-  // 휴지통은 OS 셸이 받는다. 셸(Electron 45 의 shell.trashItem)은 \\?\ 긴 경로를 읽지 못하므로 보통 경로를 넘긴다
-  await trash(categoryDirectory(layout, categoryPath));
-}

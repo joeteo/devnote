@@ -1,4 +1,8 @@
-import { relative, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
+import { readFile } from "node:fs/promises";
+import { readDocumentMeta, withTitle } from "@shared/schema/index.js";
 import { NOTES_FOLDER, joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   COMPOSITE_FILE,
@@ -20,21 +24,15 @@ import {
   listCategoryChildren,
   moveCategory as moveCategoryFolder,
   readCategoryMeta,
-  trashCategory as trashCategoryFolder,
   uniqueCategorySegment,
   writeCategoryMeta,
   type MoveCategoryOutcome,
 } from "./category-store.js";
-import {
-  createHistory,
-  ensureRepository,
-  listCommits,
-  type ChangeAuthor,
-  type CommitRecord,
-  type VaultHistory,
-} from "./history.js";
-import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile, type VaultLayout } from "./layout.js";
-import { reportPathLength, type PathLengthReport } from "./path-guard.js";
+import type { ChangeAuthor } from "./change-author.js";
+import { createVersionStore, type NoteVersion, type VersionAuthor } from "./versions.js";
+import { expiredTrash, listTrash, moveToTrash, removeFromTrash, takeFromTrash, trashedContentOf, trashEntry, type TrashEntry } from "./trash-store.js";
+import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile, segmentOfNoteFileName, type VaultLayout } from "./layout.js";
+import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import {
   createNote as createNoteFile,
   copyNote as copyNoteFile,
@@ -44,31 +42,48 @@ import {
   renameNote as renameNoteFile,
   retargetNoteImages,
   saveNoteHtml,
-  trashNote as trashNoteFile,
+  uniqueNoteFileName,
   type CreateNoteOutcome,
   type MoveNoteOutcome,
   type NoteRecord,
   type SaveOutcome,
 } from "./note-store.js";
-import { refuseTrash, type TrashItem } from "./trash.js";
-import { buildTree, type TreeCategory } from "./tree.js";
+import type { TrashItem } from "./trash.js";
+import { buildTree, indexNotesById, type TreeCategory } from "./tree.js";
 import { watchVault, type VaultChange, type VaultWatcher } from "./watcher.js";
+export type { ChangeAuthor } from "./change-author.js";
 
 export interface VaultOptions {
   /** 시각 제공자. 테스트에서 고정값을 넣는다. */
   readonly now?: () => string;
-  /** 자동 커밋 디바운스. */
-  readonly commitDebounceMs?: number;
   /** false 면 파일 워처를 띄우지 않는다. 테스트와 MCP 단발 실행에 쓴다. */
   readonly watch?: boolean;
-  /** 지운 노트·카테고리를 보낼 곳. 앱은 Windows 휴지통을 넘긴다. 없으면 지우기를 거부한다. */
+  /** 휴지통 보관 기간이 지난 것을 넘길 OS 휴지통. 앱만 넘긴다 */
   readonly trash?: TrashItem;
+  /** 열 때 오래된 버전을 지우고 휴지통을 비운다. 앱만 켠다(MCP 는 짧게 여닫는다) */
+  readonly housekeeping?: boolean;
 }
 
 export interface CreateCategoryOutcome {
   readonly path: string;
   readonly pathReport: PathLengthReport;
 }
+
+/** 휴지통에서 되살린 것과 그 자리 */
+export type RestoredItem =
+  | { readonly kind: "note"; readonly categoryPath: string; readonly fileName: string; readonly noteId: string; readonly movedToRoot: boolean }
+  | { readonly kind: "folder"; readonly path: string; readonly movedToRoot: boolean };
+
+/** 편집 중 버전을 남기는 최소 간격이자, 이만큼 쉬면 남긴다 */
+const VERSION_INTERVAL_MS = 5 * 60 * 1000;
+
+/** 본문이 비었나(새로 만든 노트). 그런 상태는 버전으로 남기지 않는다 */
+function isEmptyNote(html: string): boolean {
+  return /<\/h1>\s*(?:<p><\/p>\s*)?<\/article>/.test(html);
+}
+
+/** 밖에서 바뀐 노트를 보기 전에 기다리는 시간. MCP 가 "AI" 버전을 남길 틈 */
+const EXTERNAL_SETTLE_MS = 1500;
 
 export type ExternalChangeListener = (changes: readonly VaultChange[]) => void;
 
@@ -110,11 +125,12 @@ export interface VaultSession {
     toCategoryPath: string,
     author?: ChangeAuthor,
   ): Promise<MoveNoteOutcome>;
+  /** 앱 휴지통으로 옮긴다(설계서 7.3절) */
   trashNote(
     categoryPath: string,
     fileName: string,
     author?: ChangeAuthor,
-  ): Promise<void>;
+  ): Promise<TrashEntry>;
 
   createCategory(parentPath: string, title: string): Promise<CreateCategoryOutcome>;
   renameCategory(categoryPath: string, title: string): Promise<void>;
@@ -123,7 +139,7 @@ export interface VaultSession {
     toParentPath: string,
     author?: ChangeAuthor,
   ): Promise<MoveCategoryOutcome>;
-  trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<void>;
+  trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<TrashEntry>;
   /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것을 돌려준다 */
   createFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<CreateNoteOutcome>;
   /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
@@ -149,7 +165,20 @@ export interface VaultSession {
   /** 편집 결과를 쓴다. 장면이 형식에 맞지 않으면 거부한다. */
   saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, author?: ChangeAuthor): Promise<void>;
 
-  commits(limit?: number): Promise<readonly CommitRecord[]>;
+  /** 노트의 버전 목록. 새것이 앞(설계서 7.1절) */
+  versions(noteId: string): Promise<readonly NoteVersion[]>;
+  /** 버전의 노트 파일 내용 */
+  readVersion(noteId: string, versionId: string): Promise<string>;
+  /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것을 둔다 */
+  restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveOutcome>;
+  /** 편집을 마쳤다(노트를 떠났다). 남기지 않은 편집을 버전으로 남긴다 */
+  settleNote(noteId: string): Promise<void>;
+
+  trashEntries(): Promise<readonly TrashEntry[]>;
+  /** 원래 자리로 되살린다. 원래 폴더가 없으면 맨 위로 */
+  restoreTrashEntry(id: string): Promise<RestoredItem>;
+  /** 영구히 지운다 */
+  deleteTrashEntry(id: string): Promise<void>;
   /** 등록을 해제하는 함수를 돌려준다. */
   onExternalChange(listener: ExternalChangeListener): () => void;
   /** 앱이 쓴 것까지 포함한 모든 변경. 등록을 해제하는 함수를 돌려준다. */
@@ -169,16 +198,88 @@ export async function openVault(
   options: VaultOptions = {},
 ): Promise<VaultSession> {
   const now = options.now ?? (() => new Date().toISOString());
-  const trash = options.trash ?? refuseTrash;
   const layout = layoutOf(root);
 
   let config = await ensureVaultStructure(layout, now());
-  await ensureRepository(layout);
+  // 예전 판이 남긴 git 기록. 버전 기록(설계서 7.1절)으로 바뀌어 쓰지 않는다
+  await rm(toLongPath(join(layout.root, ".devnote", "history")), { recursive: true, force: true });
 
-  const history: VaultHistory = createHistory(
-    layout,
-    options.commitDebounceMs === undefined ? {} : { debounceMs: options.commitDebounceMs },
-  );
+  const versions = createVersionStore(layout);
+  /** 버전으로 아직 남기지 않은 사용자 편집. 노트 ID → 마지막으로 저장한 내용 */
+  const pending = new Map<string, { readonly html: string; readonly timer: NodeJS.Timeout }>();
+  /** 노트마다 마지막으로 버전을 남긴 때(ms) */
+  const versionedAt = new Map<string, number>();
+  /** 이 세션이 마지막으로 쓴 노트 내용(이름 바꾸기·옮기기 포함). 밖에서 바뀐 것과 가른다 */
+  const ownWrites = new Map<string, string>();
+  function rememberOwn(html: string): void {
+    const noteId = readDocumentMeta(html)?.id;
+    if (noteId !== undefined) ownWrites.set(noteId, html);
+  }
+
+  /** 남기지 않은 편집을 버전으로 남긴다 */
+  async function keepPending(noteId: string): Promise<void> {
+    const waiting = pending.get(noteId);
+    if (waiting === undefined) return;
+    clearTimeout(waiting.timer);
+    pending.delete(noteId);
+    await versions.snapshot(noteId, waiting.html, "user");
+    versionedAt.set(noteId, Date.now());
+  }
+
+  /**
+   * 저장 하나의 버전 처리. 고치기 시작할 때 그 전 상태가 버전에 없으면 먼저 남긴다(앱이 꺼진 동안 밖에서 바뀌었거나,
+   * AI 가 고치기 전 사용자의 남기지 않은 편집). AI 의 쓰기는 바로 남기고, 사용자 편집은 5분 간격·5분 쉼·노트를 떠날 때 남긴다
+   */
+  async function keepSaveVersions(noteId: string, before: string | null, beforeIsOwn: boolean, after: string, author: ChangeAuthor): Promise<void> {
+    // 같은 세션에서 AI 가 쓰면 사용자의 남기지 않은 편집을 먼저 남긴다
+    if (author === "ai") await keepPending(noteId);
+    if (!pending.has(noteId) && before !== null && !beforeIsOwn && before !== after && !isEmptyNote(before) && !(await versions.isLatest(noteId, before))) {
+      const outside = author === "user" && (await versions.hasVersions(noteId));
+      await versions.snapshot(noteId, before, outside ? "external" : "user");
+      versionedAt.set(noteId, Date.now());
+    }
+    if (author === "ai") {
+      await versions.snapshot(noteId, after, "ai");
+      versionedAt.set(noteId, Date.now());
+      return;
+    }
+    const waiting = pending.get(noteId);
+    if (waiting !== undefined) clearTimeout(waiting.timer);
+    const timer = setTimeout(() => void keepPending(noteId).catch(() => undefined), VERSION_INTERVAL_MS);
+    timer.unref();
+    pending.set(noteId, { html: after, timer });
+    if (!versionedAt.has(noteId)) versionedAt.set(noteId, Date.now());
+    else if (Date.now() - (versionedAt.get(noteId) ?? 0) >= VERSION_INTERVAL_MS) await keepPending(noteId);
+  }
+
+  /**
+   * 밖(AI·다른 프로그램)에서 바뀐 노트. 그 전의 남기지 않은 편집과 바뀐 뒤를 버전으로 남긴다.
+   * MCP 는 자기가 쓴 것을 곧바로 "AI" 버전으로 남기므로 조금 기다렸다가 보고, 이미 남았으면 건너뛴다
+   */
+  async function keepExternalVersions(changes: readonly VaultChange[]): Promise<void> {
+    const notes = changes.filter((change) => change.kind !== "removed" && change.path.startsWith(`${NOTES_FOLDER}/`) && isNoteFileName(change.path.split("/").pop() ?? ""));
+    if (notes.length === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, EXTERNAL_SETTLE_MS));
+    for (const change of notes) {
+      let html: string;
+      try {
+        html = await readFile(toLongPath(join(layout.root, change.path)), "utf8");
+      } catch {
+        continue;
+      }
+      const noteId = readDocumentMeta(html)?.id;
+      if (noteId === undefined) continue;
+      const waiting = pending.get(noteId);
+      if (waiting !== undefined && waiting.html !== html) {
+        if (await versions.isRecent(noteId, waiting.html)) {
+          clearTimeout(waiting.timer);
+          pending.delete(noteId);
+        } else await keepPending(noteId);
+      }
+      if (!isEmptyNote(html)) await versions.snapshot(noteId, html, "external");
+      versionedAt.set(noteId, Date.now());
+    }
+  }
 
   const listeners = new Set<ExternalChangeListener>();
   const changeListeners = new Set<VaultChangeListener>();
@@ -192,6 +293,7 @@ export async function openVault(
       : watchVault(layout, (changes) => {
           for (const listener of listeners) listener(changes);
           announce(changes.map((change) => change.path));
+          void keepExternalVersions(changes).catch(() => undefined);
         });
 
   // 초기 스캔이 끝나기 전의 변경은 감지되지 않는다. 열기를 여기서 기다린다.
@@ -203,14 +305,10 @@ export async function openVault(
     return vaultPathOf(layout, absolutePath);
   }
 
-  function record(summary: string, author: ChangeAuthor, paths: readonly string[]): void {
-    history.record(summary, author, paths);
-    announce(paths);
-  }
-
   /** 앱이 쓴 파일 내용을 워처에 알리고 git 에 기록할 경로로 돌려준다. */
   function remember(absolutePath: string, content: string): string {
     watcher?.rememberWrite(absolutePath, content);
+    if (isNoteFileName(absolutePath.split(sep).pop() ?? "")) rememberOwn(content);
     return vaultPathOf(layout, absolutePath);
   }
 
@@ -224,7 +322,7 @@ export async function openVault(
       // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
       if (before !== after) claim(previous);
       const orderFile = before === after ? null : await replaceInOrder(categoryPath, fileName, outcome.record.fileName);
-      record(title, author, [...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
+      announce([...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
     }
     return outcome;
   }
@@ -265,6 +363,61 @@ export async function openVault(
     return files.map(claim);
   }
 
+  /** 노트를 앱 휴지통으로 옮긴다. 순서 목록에서 빼고 폴더 노트였으면 지정을 푼다(되살릴 때 돌려놓는다) */
+  async function trashNoteAt(categoryPath: string, fileName: string, author: ChangeAuthor): Promise<TrashEntry> {
+    const record = await readNoteRecord(layout, categoryPath, fileName);
+    if (record !== null) await keepPending(record.id);
+    const file = noteFile(layout, categoryPath, fileName);
+    const path = claim(file);
+    const meta = await readCategoryMeta(layout, categoryPath);
+    const orderAt = meta.order.indexOf(fileName);
+    const wasIntro = record !== null && meta.intro === record.id;
+    const entry = await moveToTrash(layout, file, {
+      kind: "note",
+      title: record?.title ?? segmentOfNoteFileName(fileName),
+      parentPath: categoryPath,
+      name: fileName,
+      orderIndex: orderAt < 0 ? null : orderAt,
+      wasIntro,
+      deletedAt: now(),
+      author,
+      noteIds: record === null ? [] : [record.id],
+    });
+    const paths = [path];
+    if (orderAt >= 0 || wasIntro) {
+      paths.push(claim(categoryMetaFile(layout, categoryPath)));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, order: meta.order.filter((name) => name !== fileName), intro: wasIntro ? null : meta.intro });
+    }
+    announce(paths);
+    return entry;
+  }
+
+  /** 폴더 아래 노트들의 ID */
+  async function noteIdsUnder(directory: string): Promise<string[]> {
+    const { files } = await entriesUnder(directory);
+    const ids: string[] = [];
+    for (const file of files) {
+      if (!isNoteFileName(file.split(sep).pop() ?? "")) continue;
+      const id = readDocumentMeta(await readFile(toLongPath(file), "utf8").catch(() => ""))?.id;
+      if (id !== undefined) ids.push(id);
+    }
+    return ids;
+  }
+
+  /** 보관 기간이 지난 휴지통 항목을 OS 휴지통으로 넘기고, 오래된 버전을 지운다 */
+  async function housekeep(): Promise<void> {
+    const trashItem = options.trash;
+    if (trashItem !== undefined) {
+      for (const entry of await expiredTrash(layout)) {
+        await trashItem(trashedContentOf(layout, entry));
+        await removeFromTrash(layout, entry.id);
+      }
+    }
+    const keep = new Set<string>([...indexNotesById(await buildTree(layout)).keys(), ...(await listTrash(layout)).flatMap((entry) => entry.noteIds)]);
+    await versions.prune(keep);
+  }
+  if (options.housekeeping === true) void housekeep().catch(() => undefined);
+
   return {
     layout,
     get config() {
@@ -283,8 +436,15 @@ export async function openVault(
 
     async saveNote(categoryPath, fileName, html, author = "user") {
       const file = noteFile(layout, categoryPath, fileName);
+      const before = await readNoteHtml(layout, categoryPath, fileName).catch(() => null);
+      // 이 세션이 마지막으로 쓴 그대로인가(이름 바꾸기·옮기기로 바뀐 것은 밖에서 바뀐 것이 아니다)
+      const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
+      const beforeIsOwn = beforeId !== undefined && ownWrites.get(beforeId) === before;
       const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now());
-      if (outcome.ok) record(outcome.record.title, author, [remember(file, outcome.html)]);
+      if (outcome.ok) {
+        announce([remember(file, outcome.html)]);
+        await keepSaveVersions(outcome.record.id, before, beforeIsOwn, outcome.html, author);
+      }
       return outcome;
     },
 
@@ -292,7 +452,7 @@ export async function openVault(
       const result = await createNoteFile(layout, categoryPath, title, now());
       if (result.outcome.ok) {
         const file = noteFile(layout, categoryPath, result.outcome.record.fileName);
-        record(title, author, [remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath))]);
+        announce([remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath))]);
       }
       return result;
     },
@@ -301,7 +461,7 @@ export async function openVault(
       const result = await copyNoteFile(layout, fromCategoryPath, fileName, toCategoryPath, now());
       if (result.outcome.ok) {
         const file = noteFile(layout, toCategoryPath, result.outcome.record.fileName);
-        record(result.outcome.record.title, author, [remember(file, result.outcome.html)]);
+        announce([remember(file, result.outcome.html)]);
       }
       return result;
     },
@@ -314,15 +474,11 @@ export async function openVault(
       const after = claim(noteFile(layout, toCategoryPath, moved.fileName));
       await retargetImages(toCategoryPath, moved.fileName);
       const orderFile = fromCategoryPath === toCategoryPath ? null : await replaceInOrder(fromCategoryPath, fileName, null);
-      record(`${moved.record?.title ?? moved.fileName} 이동`, author, [before, after, ...(orderFile === null ? [] : [orderFile])]);
+      announce([before, after, ...(orderFile === null ? [] : [orderFile])]);
       return moved;
     },
 
-    async trashNote(categoryPath, fileName, author = "user") {
-      const path = claim(noteFile(layout, categoryPath, fileName));
-      await trashNoteFile(layout, categoryPath, fileName, trash);
-      record(`${fileName} 삭제`, author, [path]);
-    },
+    trashNote: (categoryPath, fileName, author = "user") => trashNoteAt(categoryPath, fileName, author),
 
     async createCategory(parentPath, title) {
       const segment = await uniqueCategorySegment(layout, parentPath, title);
@@ -334,10 +490,7 @@ export async function openVault(
     },
 
     async moveCategory(categoryPath, toParentPath, author = "user") {
-      // 대기 중인 자동 커밋이 폴더 안 파일을 읽는 중이면 Windows 가 폴더 이동을 막는다. 먼저 끝낸다.
-      await history.flush();
       const before = await claimTree(categoryDirectory(layout, categoryPath));
-      const { title } = await readCategoryMeta(layout, categoryPath);
       const moved = await moveCategoryFolder(layout, categoryPath, toParentPath);
       if (moved.path === categoryPath) return moved;
       const after = await claimTree(categoryDirectory(layout, moved.path));
@@ -349,16 +502,40 @@ export async function openVault(
       }
       const segments = splitCategoryPath(categoryPath);
       const orderFile = await replaceInOrder(joinCategoryPath(segments.slice(0, -1)), segments[segments.length - 1] ?? "", null);
-      record(`${title} 이동`, author, [...before, ...after, ...(orderFile === null ? [] : [orderFile])]);
+      announce([...before, ...after, ...(orderFile === null ? [] : [orderFile])]);
       return moved;
     },
 
     async trashCategory(categoryPath, author = "user") {
-      await history.flush();
-      const before = await claimTree(categoryDirectory(layout, categoryPath));
+      const segments = splitCategoryPath(categoryPath);
+      if (segments.length === 0) throw new Error("최상위는 지울 수 없습니다");
+      const directory = categoryDirectory(layout, categoryPath);
+      const noteIds = await noteIdsUnder(directory);
+      for (const noteId of noteIds) await keepPending(noteId);
+      const before = await claimTree(directory);
       const { title } = await readCategoryMeta(layout, categoryPath);
-      await trashCategoryFolder(layout, categoryPath, trash);
-      record(`${title} 삭제`, author, before);
+      const parentPath = joinCategoryPath(segments.slice(0, -1));
+      const name = segments[segments.length - 1] ?? "";
+      const parentMeta = await readCategoryMeta(layout, parentPath);
+      const orderAt = parentMeta.order.indexOf(name);
+      const entry = await moveToTrash(layout, directory, {
+        kind: "folder",
+        title,
+        parentPath,
+        name,
+        orderIndex: orderAt < 0 ? null : orderAt,
+        wasIntro: false,
+        deletedAt: now(),
+        author,
+        noteIds,
+      });
+      const paths = [...before];
+      if (orderAt >= 0) {
+        paths.push(claim(categoryMetaFile(layout, parentPath)));
+        await writeCategoryMeta(layout, parentPath, { ...parentMeta, order: parentMeta.order.filter((item) => item !== name) });
+      }
+      announce(paths);
+      return entry;
     },
 
     async createFolderNote(categoryPath, author = "user") {
@@ -373,28 +550,29 @@ export async function openVault(
       const created = result.outcome.record;
       const metaPath = claim(categoryMetaFile(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, intro: created.id });
-      record(`${meta.title} 폴더 노트`, author, [remember(noteFile(layout, categoryPath, created.fileName), result.outcome.html), metaPath]);
+      announce([remember(noteFile(layout, categoryPath, created.fileName), result.outcome.html), metaPath]);
       return result;
     },
 
     async removeFolderNote(categoryPath, author = "user") {
       const existing = await folderNoteOf(categoryPath);
-      const meta = await readCategoryMeta(layout, categoryPath);
-      const paths: string[] = [];
+      // 폴더 노트를 휴지통으로 보내면 지정도 풀린다. 되살리면 다시 폴더 노트가 된다
       if (existing !== null) {
-        paths.push(claim(noteFile(layout, categoryPath, existing.fileName)));
-        await trashNoteFile(layout, categoryPath, existing.fileName, trash);
+        await trashNoteAt(categoryPath, existing.fileName, author);
+        return;
       }
-      paths.push(claim(categoryMetaFile(layout, categoryPath)));
-      await writeCategoryMeta(layout, categoryPath, { ...meta, intro: null, order: meta.order.filter((name) => name !== existing?.fileName) });
-      record(`${meta.title} 폴더 노트 지우기`, author, paths);
+      const meta = await readCategoryMeta(layout, categoryPath);
+      if (meta.intro === null) return;
+      const path = claim(categoryMetaFile(layout, categoryPath));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, intro: null });
+      announce([path]);
     },
 
     async setChildOrder(categoryPath, order, author = "user") {
       const meta = await readCategoryMeta(layout, categoryPath);
       const path = claim(categoryMetaFile(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, order: [...new Set(order)] });
-      record("순서 바꾸기", author, [path]);
+      announce([path]);
     },
 
     async renameCategory(categoryPath, title) {
@@ -411,7 +589,7 @@ export async function openVault(
       const imported = await importImageFiles(layout, png);
       // 합성 결과는 캐시라 기록하지 않는다(기록 폴더의 info/exclude).
       const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
-      record("이미지 추가", author, tracked.map((path) => vaultPathOf(layout, path)));
+      announce(tracked.map((path) => vaultPathOf(layout, path)));
       return imported;
     },
 
@@ -420,7 +598,7 @@ export async function openVault(
       if (referencesInNote + others <= 1) return { imageId, scene: await readScene(layout, imageId) };
       const copy = await duplicateImage(layout, imageId);
       const tracked = copy.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
-      record("이미지 복사", "user", tracked.map((path) => vaultPathOf(layout, path)));
+      announce(tracked.map((path) => vaultPathOf(layout, path)));
       return { imageId: copy.imageId, scene: await readScene(layout, copy.imageId) };
     },
 
@@ -432,10 +610,85 @@ export async function openVault(
       const checked = parseScene(serializeScene(scene));
       if (!checked.ok) throw new Error(`장면이 형식에 맞지 않는다: ${checked.reason}`);
       const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng);
-      if (sceneFile !== undefined) record("이미지 편집", author, [vaultPathOf(layout, sceneFile)]);
+      if (sceneFile !== undefined) announce([vaultPathOf(layout, sceneFile)]);
     },
 
-    commits: (limit) => listCommits(layout, limit),
+    versions: (noteId) => versions.list(noteId),
+    readVersion: (noteId, versionId) => versions.read(noteId, versionId),
+
+    async restoreVersion(categoryPath, fileName, versionId) {
+      const current = await readNoteHtml(layout, categoryPath, fileName);
+      const meta = readDocumentMeta(current);
+      if (meta === null) throw new Error("노트를 읽지 못했습니다");
+      await keepPending(meta.id);
+      if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
+      const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
+      if (!titled.ok) throw new Error("버전을 읽지 못했습니다");
+      const outcome = await saveNoteHtml(layout, categoryPath, fileName, titled.html, now());
+      if (outcome.ok) {
+        announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
+        await versions.snapshot(meta.id, outcome.html, "restore");
+        versionedAt.set(meta.id, Date.now());
+      }
+      return outcome;
+    },
+
+    settleNote: (noteId) => keepPending(noteId),
+
+    trashEntries: () => listTrash(layout),
+
+    async restoreTrashEntry(id) {
+      const entry = await trashEntry(layout, id);
+      const parentExists = entry.parentPath === "" || existsSync(toLongPath(categoryDirectory(layout, entry.parentPath)));
+      const parentPath = parentExists ? entry.parentPath : "";
+      const movedToRoot = !parentExists;
+      const paths: string[] = [];
+      let name: string;
+      let restored: RestoredItem;
+      if (entry.kind === "note") {
+        name = existsSync(toLongPath(noteFile(layout, parentPath, entry.name))) ? await uniqueNoteFileName(layout, parentPath, segmentOfNoteFileName(entry.name)) : entry.name;
+        const target = noteFile(layout, parentPath, name);
+        paths.push(claim(target));
+        await takeFromTrash(layout, entry, target);
+        // 다른 깊이의 폴더로 돌아가면 이미지 상대 경로가 달라진다
+        if (movedToRoot) await retargetImages(parentPath, name);
+        restored = { kind: "note", categoryPath: parentPath, fileName: name, noteId: entry.noteIds[0] ?? "", movedToRoot };
+      } else {
+        const exists = existsSync(toLongPath(categoryDirectory(layout, joinCategoryPath([...splitCategoryPath(parentPath), entry.name]))));
+        name = exists ? await uniqueCategorySegment(layout, parentPath, entry.name) : entry.name;
+        const path = joinCategoryPath([...splitCategoryPath(parentPath), name]);
+        const target = categoryDirectory(layout, path);
+        const source = trashedContentOf(layout, entry);
+        const { files, directories } = await entriesUnder(source);
+        claim(target);
+        for (const directory of directories) claim(join(target, relative(source, directory)));
+        for (const file of files) paths.push(claim(join(target, relative(source, file))));
+        await takeFromTrash(layout, entry, target);
+        if (movedToRoot) {
+          for (const file of files) {
+            const segments = relative(source, file).split(sep);
+            const fileName = segments.pop() ?? "";
+            if (isNoteFileName(fileName)) await retargetImages(joinCategoryPath([...splitCategoryPath(path), ...segments]), fileName);
+          }
+        }
+        restored = { kind: "folder", path, movedToRoot };
+      }
+      // 원래 순서 자리와 폴더 노트 지정을 되살린다
+      const meta = await readCategoryMeta(layout, parentPath);
+      const order =
+        !movedToRoot && entry.orderIndex !== null && !meta.order.includes(name)
+          ? [...meta.order.slice(0, entry.orderIndex), name, ...meta.order.slice(entry.orderIndex)]
+          : meta.order;
+      const intro = !movedToRoot && entry.wasIntro && meta.intro === null ? (entry.noteIds[0] ?? null) : meta.intro;
+      if (order !== meta.order || intro !== meta.intro) {
+        paths.push(claim(categoryMetaFile(layout, parentPath)));
+        await writeCategoryMeta(layout, parentPath, { ...meta, order, intro });
+      }
+      announce(paths);
+      return restored;
+    },
+
+    deleteTrashEntry: (id) => removeFromTrash(layout, id),
 
     onExternalChange(listener) {
       listeners.add(listener);
@@ -447,10 +700,12 @@ export async function openVault(
       return () => changeListeners.delete(listener);
     },
 
-    flush: () => history.flush(),
+    async flush() {
+      for (const noteId of [...pending.keys()]) await keepPending(noteId);
+    },
 
     async close() {
-      await history.close();
+      for (const noteId of [...pending.keys()]) await keepPending(noteId);
       listeners.clear();
       changeListeners.clear();
       await watcher?.close();

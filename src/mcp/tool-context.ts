@@ -6,7 +6,7 @@ export interface ToolContext {
   readonly jobs: AppJobs;
 }
 
-/** 쓰기 도구 하나 = 기록 커밋 하나. 끝나면(실패해도) 모은 기록을 흘려보낸다 */
+/** 쓰기 도구. 끝나면(실패해도) 남기지 않은 버전을 흘려보낸다 */
 export async function writing<T>(context: ToolContext, work: (vault: OpenedVault) => Promise<T>): Promise<T> {
   const vault = await context.vault.open();
   try {

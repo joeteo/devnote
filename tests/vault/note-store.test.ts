@@ -11,10 +11,8 @@ import {
   noteFile,
   readNoteHtml,
   readNoteRecord,
-  refuseTrash,
   renameNote,
   saveNoteHtml,
-  trashNote,
   uniqueNoteFileName,
   type VaultLayout,
 } from "@main/vault/index.js";
@@ -169,28 +167,6 @@ describe("노트 이동", () => {
   });
 });
 
-describe("노트 삭제", () => {
-  it("받은 휴지통으로 보내고 원래 자리에서 사라진다", async () => {
-    const { outcome } = await createNote(layout, "개발환경-구축", "버릴 노트", NOW);
-    const record = expectCreated(outcome);
-    const sent: string[] = [];
-
-    await trashNote(layout, "개발환경-구축", record.fileName, async (path) => {
-      sent.push(path);
-      await rm(path);
-    });
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.endsWith("버릴-노트.html")).toBe(true);
-    expect((await listCategoryChildren(layout, "개발환경-구축")).notes).toEqual([]);
-  });
-
-  it("휴지통이 없으면 지우지 않는다", async () => {
-    const record = expectCreated((await createNote(layout, "개발환경-구축", "남을 노트", NOW)).outcome);
-    await expect(trashNote(layout, "개발환경-구축", record.fileName, refuseTrash)).rejects.toThrow();
-    await expect(readNoteHtml(layout, "개발환경-구축", record.fileName)).resolves.toContain("남을 노트");
-  });
-});
 
 describe("파일명 충돌 회피", () => {
   it("빈 폴더에서는 그대로 쓴다", async () => {

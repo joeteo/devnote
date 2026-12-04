@@ -13,8 +13,8 @@ export const INSTRUCTIONS = `DevNote 는 사용자 PC 의 개발 노트 앱입�
 - 일부만 고칠 때는 edit_note, 다이어그램 코드는 edit_diagram 을 씁니다. 다이어그램은 Mermaid 코드이고 종류(흐름도·시퀀스·상태도·클래스도 등)는 가리지 않습니다.
 - 다른 문서(docx·pdf·md 등)를 노트로 옮길 때는 그 문서를 읽어 DevNote 형식의 본문으로 바꿔 create_note 로 만들고, 그림은 import_image 로 넣습니다.
 - HTML·PDF·마크다운 파일은 export_notes 로 앱과 똑같이 내보냅니다. PPT·Word 같은 다른 형식은 export_note_for_ai 의 재료(이미지 파일 경로 포함)로 만듭니다.
-- 지우기(delete_note·delete_folder)는 사용자가 지우라고 했을 때만 씁니다. 지운 것은 OS 휴지통으로 갑니다.
-- 모든 쓰기는 앱의 기록에 "AI" 로 남아 사용자가 되돌릴 수 있습니다.`;
+- 지우기(delete_note·delete_folder)는 사용자가 지우라고 했을 때만 씁니다. 지운 것은 DevNote 휴지통으로 가서 30일 동안 앱에서 되살릴 수 있습니다.
+- 노트를 고치면 고치기 전과 뒤가 앱의 버전 기록에 "AI" 로 남아 사용자가 되돌릴 수 있습니다.`;
 
 export const STYLE_GUIDE = `# DevNote 노트 형식과 작성 규칙
 

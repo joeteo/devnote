@@ -26,7 +26,13 @@ export const VAULT_CHANNEL = {
   setChildOrder: "vault:set-child-order",
   createFolderNote: "vault:create-folder-note",
   removeFolderNote: "vault:remove-folder-note",
-  commits: "vault:commits",
+  versions: "vault:versions",
+  readVersion: "vault:read-version",
+  restoreVersion: "vault:restore-version",
+  settleNote: "vault:settle-note",
+  trashEntries: "vault:trash-entries",
+  restoreTrash: "vault:restore-trash",
+  deleteTrash: "vault:delete-trash",
   importImage: "vault:import-image",
   beginImageEdit: "vault:begin-image-edit",
   saveImageEdit: "vault:save-image-edit",
@@ -178,12 +184,33 @@ export interface MoveCategoryReply {
   readonly pathReport: PathLengthReport;
 }
 
-export interface CommitSummary {
-  readonly oid: string;
-  readonly message: string;
-  readonly timestamp: number;
-  readonly author: ChangeAuthor;
+/** 버전을 만든 쪽. 나 · AI · 외부 프로그램 · 되돌림(설계서 7.1절) */
+export type VersionAuthor = "user" | "ai" | "external" | "restore";
+
+export interface NoteVersionSummary {
+  readonly id: string;
+  /** ISO 시각 */
+  readonly at: string;
+  readonly author: VersionAuthor;
 }
+
+/** 휴지통 항목(설계서 7.3절) */
+export interface TrashEntrySummary {
+  readonly id: string;
+  readonly kind: "note" | "folder";
+  readonly title: string;
+  /** 지우기 전 부모 폴더 경로. 맨 위는 "" */
+  readonly parentPath: string;
+  /** ISO 시각 */
+  readonly deletedAt: string;
+  readonly author: ChangeAuthor;
+  readonly noteCount: number;
+}
+
+/** 휴지통에서 되살린 것과 그 자리. 원래 폴더가 없어졌으면 맨 위로 돌아간다(movedToRoot) */
+export type RestoredTrashItem =
+  | { readonly kind: "note"; readonly categoryPath: string; readonly fileName: string; readonly noteId: string; readonly movedToRoot: boolean }
+  | { readonly kind: "folder"; readonly path: string; readonly movedToRoot: boolean };
 
 export interface ImportImageReply {
   readonly imageId: string;
@@ -250,19 +277,31 @@ export interface DevNoteApi {
       fileName: string,
       toCategoryPath: string,
     ): Promise<MoveNoteReply>;
-    trashNote(categoryPath: string, fileName: string): Promise<void>;
+    /** 앱 휴지통으로 옮긴다 */
+    trashNote(categoryPath: string, fileName: string): Promise<TrashEntrySummary>;
     createCategory(parentPath: string, title: string): Promise<CreateCategoryReply>;
     renameCategory(categoryPath: string, title: string): Promise<void>;
     /** 자기 자신이나 하위로 옮기면 거부한다. */
     moveCategory(categoryPath: string, toParentPath: string): Promise<MoveCategoryReply>;
-    trashCategory(categoryPath: string): Promise<void>;
+    trashCategory(categoryPath: string): Promise<TrashEntrySummary>;
     /** 폴더 안 보이는 순서. 폴더명·노트 파일명을 섞은 목록 */
     setChildOrder(categoryPath: string, order: readonly string[]): Promise<void>;
     /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것 */
     createFolderNote(categoryPath: string): Promise<CreateNoteReply>;
     /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
     removeFolderNote(categoryPath: string): Promise<void>;
-    commits(limit?: number): Promise<readonly CommitSummary[]>;
+    /** 노트 버전 목록. 새것이 앞 */
+    versions(noteId: string): Promise<readonly NoteVersionSummary[]>;
+    /** 버전의 노트 파일 내용 */
+    readVersion(noteId: string, versionId: string): Promise<string>;
+    /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것 */
+    restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveNoteReply>;
+    /** 노트를 떠났다. 남기지 않은 편집을 버전으로 남긴다 */
+    settleNote(noteId: string): Promise<void>;
+    trashEntries(): Promise<readonly TrashEntrySummary[]>;
+    restoreTrash(id: string): Promise<RestoredTrashItem>;
+    /** 영구히 지운다 */
+    deleteTrash(id: string): Promise<void>;
     /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
     importImage(png: Uint8Array): Promise<ImportImageReply>;
     /**

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import { appJobResultFile, type AppJob, type AppJobResult } from "@shared/app-job.js";
-import { trashItem } from "@main/system-trash.js";
 import { runExportJob } from "./export-job.js";
 
 /**
@@ -14,9 +13,6 @@ import { runExportJob } from "./export-job.js";
 
 async function perform(job: AppJob): Promise<unknown> {
   switch (job.kind) {
-    case "trash":
-      for (const path of job.paths) await trashItem(path);
-      return null;
     case "convertImage": {
       const image = nativeImage.createFromPath(job.source);
       if (image.isEmpty()) throw new Error("이미지를 읽지 못했습니다. PNG·JPEG 파일인지 확인해 주세요.");
