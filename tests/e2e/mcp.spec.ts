@@ -195,7 +195,7 @@ test.describe("Claude Code 연결", () => {
       await page.locator(".tree-panel").waitFor();
       await page.getByRole("button", { name: "설정" }).click();
       const dialog = page.getByRole("dialog", { name: "설정" });
-      await dialog.getByRole("button", { name: "Claude Code" }).click();
+      await dialog.getByRole("button", { name: "MCP", exact: true }).click();
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       await dialog.getByRole("button", { name: "연결", exact: true }).click();
       await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();

@@ -6,15 +6,15 @@ import { reportError } from "./notice-store.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
-import { ClaudeCodeSection } from "./ClaudeCodeSection.js";
+import { McpSection } from "./McpSection.js";
 
 /** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(정보는 M8). */
-type Section = "general" | "appearance" | "claudeCode";
+type Section = "general" | "appearance" | "mcp";
 
 const SECTIONS: readonly (readonly [Section, string])[] = [
   ["general", "일반"],
   ["appearance", "모양"],
-  ["claudeCode", "Claude Code"],
+  ["mcp", "MCP"],
 ];
 
 const THEMES: readonly SelectOption<ThemeChoice>[] = [
@@ -147,7 +147,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
           </nav>
           <main className="settings-content">
             <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : <ClaudeCodeSection />}
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : <McpSection />}
           </main>
         </div>
       </div>
