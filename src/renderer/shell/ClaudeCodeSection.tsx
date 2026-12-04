@@ -71,8 +71,6 @@ export function ClaudeCodeSection() {
         }
       >
         <span className={status === "connected" ? "settings-status connected" : "settings-status"}>{status === null ? "확인하는 중…" : STATUS_TEXT[status]}</span>
-      </SettingsRow>
-      <div className="settings-item-actions">
         {status === "missing" && (
           <button type="button" className="settings-button" onClick={() => void window.devnote.app.openExternal(SETUP_URL)}>
             설치 안내
@@ -88,7 +86,7 @@ export function ClaudeCodeSection() {
             {busy ? "연결하는 중…" : "연결"}
           </button>
         )}
-      </div>
+      </SettingsRow>
       <p className="settings-note">연결을 해제해도 노트는 그대로입니다. 연결하거나 해제하면 새로 여는 Claude Code 세션부터 적용됩니다.</p>
       {info !== null && (
         <>
