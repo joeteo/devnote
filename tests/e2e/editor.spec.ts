@@ -135,3 +135,28 @@ test.describe("끌어서 고르기", () => {
     await expect.poll(selected).toMatch(/아자차$/);
   });
 });
+
+test.describe("위첨자·아래첨자", () => {
+  test("단추와 단축키로 걸고, 저장 파일에 sup·sub 로 남는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '첨자');");
+    await openNote(page, "첨자");
+    await typeAtEnd(page, "H2O");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Shift+ArrowLeft");
+    const sub = page.getByRole("button", { name: "아래첨자" });
+    await sub.click();
+    await expect(editorBody(page).locator("sub")).toHaveText("2");
+    await expect(sub).toHaveAttribute("aria-pressed", "true");
+
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" 2");
+    await page.keyboard.press("Control+Shift+Equal");
+    await page.keyboard.insertText("10");
+    await page.keyboard.press("Control+Shift+Equal");
+    await page.keyboard.insertText(" 끝");
+    await expect(editorBody(page).locator("sup")).toHaveText("10");
+    await expect(page.getByRole("button", { name: "각주" })).toBeVisible();
+    await page.locator(".editor-toolbar").screenshot({ path: process.env["DEVNOTE_SHOT_DIR"] === undefined ? "test-results/script-toolbar.png" : `${process.env["DEVNOTE_SHOT_DIR"]}/script-toolbar.png` });
+    await expect.poll(() => readText(noteFile(vault, "첨자.html")), { timeout: 6000 }).toContain("<p>H<sub>2</sub>O 2<sup>10</sup> 끝</p>");
+  });
+});

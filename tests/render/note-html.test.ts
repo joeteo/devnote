@@ -50,6 +50,13 @@ describe("renderNote", () => {
     expect(rendered.bodyHtml).toContain('<h2 id="n1-h-1">');
   });
 
+  it("data-fn 이 없는 sup 은 위첨자, sub 는 아래첨자로 그대로 그린다", () => {
+    const note = '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>첨자</h1><p>2<sup>10</sup>, V<sub>CC</sub></p></article>';
+    const html = renderNote(note, services())!.bodyHtml;
+    expect(html).toContain("<p>2<sup>10</sup>, V<sub>CC</sub></p>");
+    expect(html).not.toContain("footnote-ref");
+  });
+
   it("각주는 본문 참조와 문서 끝 목록을 서로 잇는다", () => {
     const html = renderNote(referenceNoteHtml(IMAGE), services({ idPrefix: "n1-" }))!.bodyHtml;
     expect(html).toContain('<sup class="footnote-ref" id="n1-fnref-1" data-preview="TW8819 데이터시트 9.3절"><a href="#n1-fn-1">1</a></sup>');

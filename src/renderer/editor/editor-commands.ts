@@ -32,6 +32,8 @@ export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): vo
       { id: "format.underline", title: "밑줄", shortcut: "Ctrl+U", run: () => chain().toggleUnderline().run() },
       { id: "format.strike", title: "취소선", shortcut: "Ctrl+Shift+S", run: () => chain().toggleStrike().run() },
       { id: "format.code", title: "인라인 코드", shortcut: "Ctrl+E", run: () => chain().toggleCode().run() },
+      { id: "format.superscript", title: "위첨자", shortcut: "Ctrl+Shift+=", run: () => chain().toggleSuperscript().run() },
+      { id: "format.subscript", title: "아래첨자", shortcut: "Ctrl+=", run: () => chain().toggleSubscript().run() },
       { id: "format.highlight", title: "형광", shortcut: "Ctrl+Shift+H", run: () => chain().toggleHighlight({ color: "yellow" }).run() },
       { id: "format.alignLeft", title: "왼쪽 정렬", shortcut: "Ctrl+Shift+L", run: () => chain().setBlockAlign(null).run() },
       { id: "format.alignCenter", title: "가운데 정렬", shortcut: "Ctrl+Shift+E", run: () => chain().setBlockAlign("center").run() },

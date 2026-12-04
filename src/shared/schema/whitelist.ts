@@ -44,6 +44,8 @@ export const INLINE_KEYS = [
   "span[style]",
   "span[data-math]",
   "sup[data-fn]",
+  "sup",
+  "sub",
 ] as const;
 
 const inline: ChildPolicy = { kind: "inline" };
@@ -172,6 +174,9 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
     children: text,
     block: false,
   },
+  /** 위첨자·아래첨자(2¹⁰, V_CC). 속성 없는 sup 이 위첨자, data-fn 이 있으면 각주 참조다 */
+  sup: { attributes: [], children: inline, block: false },
+  sub: { attributes: [], children: inline, block: false },
 };
 
 /** 각주 영역 전용 규칙. 본문 li 와 달리 id 가 필수다. */
@@ -253,7 +258,7 @@ export function resolveElementKey(
     return attributeNames.includes("data-diagram") ? "figure[data-diagram]" : "figure";
   }
   if (tagName === "sup") {
-    return attributeNames.includes("data-fn") ? "sup[data-fn]" : null;
+    return attributeNames.includes("data-fn") ? "sup[data-fn]" : "sup";
   }
   return Object.hasOwn(ELEMENT_RULES, tagName) ? tagName : null;
 }

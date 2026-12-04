@@ -87,6 +87,13 @@ class Writer {
         case "highlight":
           out = `==${out}==`;
           break;
+        // 마크다운에 문법이 없어 GitHub 등이 보여 주는 HTML 태그로 둔다
+        case "superscript":
+          out = `<sup>${out}</sup>`;
+          break;
+        case "subscript":
+          out = `<sub>${out}</sub>`;
+          break;
         case "link": {
           const href = mark.attrs["href"] as string;
           if (parseNoteLink(href) === null) out = `[${out}](${href})`;

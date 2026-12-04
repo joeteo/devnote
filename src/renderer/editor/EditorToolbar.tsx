@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Superscript } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Asterisk, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Subscript, Superscript } from "lucide-react";
 import { BLOCK_CATALOG } from "./block-catalog.js";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
@@ -63,6 +63,8 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         underline: current.isActive("underline"),
         strike: current.isActive("strike"),
         code: current.isActive("code"),
+        superscript: current.isActive("superscript"),
+        subscript: current.isActive("subscript"),
         align: ((current.isActive("table")
           ? current.getAttributes("tableCell")["align"] ?? current.getAttributes("tableHeader")["align"]
           : current.getAttributes("paragraph")["align"] ?? current.getAttributes("heading")["align"]) as BlockAlignment | null | undefined) ?? null,
@@ -117,6 +119,12 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       </ToolbarButton>
       <ToolbarButton label="인라인 코드" shortcut="Ctrl+E" active={state.code} onRun={() => chain().toggleCode().run()}>
         <Code size={15} aria-hidden />
+      </ToolbarButton>
+      <ToolbarButton label="위첨자" shortcut="Ctrl+Shift+=" active={state.superscript} onRun={() => chain().toggleSuperscript().run()}>
+        <Superscript size={15} aria-hidden />
+      </ToolbarButton>
+      <ToolbarButton label="아래첨자" shortcut="Ctrl+=" active={state.subscript} onRun={() => chain().toggleSubscript().run()}>
+        <Subscript size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 
@@ -256,7 +264,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         <Link2 size={15} aria-hidden />
       </ToolbarButton>
       <ToolbarButton label="각주" shortcut="Ctrl+Alt+F" active={false} onRun={() => chain().insertFootnote().run()}>
-        <Superscript size={15} aria-hidden />
+        <Asterisk size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 

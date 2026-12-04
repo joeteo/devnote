@@ -87,7 +87,7 @@ function isCalloutKind(value: string | undefined): value is CalloutKind {
   return (CALLOUT_KINDS as readonly string[]).includes(value ?? "");
 }
 
-const PASS_THROUGH_INLINE = new Set(["strong", "em", "u", "s"]);
+const PASS_THROUGH_INLINE = new Set(["strong", "em", "u", "s", "sub"]);
 
 class NoteRenderer {
   readonly headings: RenderedHeading[] = [];
@@ -295,7 +295,8 @@ class NoteRenderer {
         return `<span${attributes([["style", style]])}>${this.inline(node)}</span>`;
       }
       case "sup":
-        return this.footnoteReference(node);
+        // data-fn 이 있으면 각주 참조, 없으면 위첨자
+        return attributeValueOf(node, "data-fn") === undefined ? `<sup>${this.inline(node)}</sup>` : this.footnoteReference(node);
       default:
         return this.inline(node);
     }

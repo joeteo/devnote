@@ -39,7 +39,7 @@ class·id·style(아래 span 말고)·script·div(아래 data-* 말고)·h1·h5�
 - 각주: 본문에 <sup data-fn="1">1</sup>, 문서 끝에 <section data-footnotes><ol><li id="fn-1">출처</li></ol></section>. 번호는 앱이 다시 매긴다.
 
 ### 인라인(문단·제목·칸·캡션 안)
-<strong> <em> <u> <s> <code> <br>, 링크 <a href="https://…">(http·https·mailto), 다른 노트 링크 <a href="note://n_…">노트 제목</a>,
+<strong> <em> <u> <s> <code> <br>, 위첨자 <sup>·아래첨자 <sub>(2<sup>10</sup>, f<sub>PCLK2</sub>), 링크 <a href="https://…">(http·https·mailto), 다른 노트 링크 <a href="note://n_…">노트 제목</a>,
 형광 <mark data-color="yellow">(gray, brown, red, orange, yellow, lime, green, teal, blue, purple, pink),
 글자색·크기 <span style="color: #c00000">(color, font-size 만), 인라인 수식 <span data-math="I = V/R"></span>.
 

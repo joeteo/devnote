@@ -33,6 +33,7 @@ function roundTrip(body: string): string {
 const CASES: Record<string, string> = {
   "문단과 제목": "<h2>설치</h2><p>본문</p><h3>세부</h3><h4>더 세부</h4><p></p>",
   "인라인 서식": "<p><strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s></p>",
+  "위첨자·아래첨자": "<p>2<sup>10</sup> = 1024, V<sub>CC</sub>, <strong>f<sub>PCLK2</sub></strong></p>",
   "형광": '<p><mark data-color="yellow">노랑</mark> <mark data-color="gray">회색</mark></p>',
   "글자색·폰트·크기": '<p><span style="color: #f03e3e; font-family: D2Coding, monospace; font-size: 19px">코드</span></p>',
   "불릿 목록 중첩": "<ul><li>하나<ul><li>하나-하나</li></ul></li><li>둘</li></ul>",

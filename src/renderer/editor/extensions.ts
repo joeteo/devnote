@@ -41,6 +41,7 @@ import { BoxBlocks } from "./box-blocks.js";
 import { TaskShortcut } from "./task-shortcut.js";
 import { MarginDragSelection } from "./margin-drag-selection.js";
 import { FindInNote } from "./find-in-note.js";
+import { ScriptShortcuts, Subscript, Superscript } from "./script-marks.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
 
@@ -321,6 +322,9 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Italic,
     Underline,
     Strike,
+    Superscript,
+    Subscript,
+    ScriptShortcuts,
     Code,
     Blockquote,
     HorizontalRule,

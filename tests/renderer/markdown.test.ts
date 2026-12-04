@@ -88,6 +88,10 @@ describe("마크다운으로 복사", () => {
     expect(losses).toEqual(["병합한 셀"]);
   });
 
+  it("위첨자·아래첨자는 HTML 태그로 둔다", () => {
+    expect(exported("<p>2<sup>10</sup>, H<sub>2</sub>O</p>").markdown).toBe("2<sup>10</sup>, H<sub>2</sub>O");
+  });
+
   it("다이어그램은 ```mermaid 코드블록, 캡션은 아래 문단", () => {
     const result = exported('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  M-&gt;&gt;S: 요청</code></pre><figcaption>통신 순서</figcaption></figure>');
     expect(result.markdown).toBe("```mermaid\nsequenceDiagram\n  M->>S: 요청\n```\n\n통신 순서");
