@@ -1,5 +1,4 @@
-# 푸시·PR 마다 시험한다(설계서 13절). 단위 시험과 E2E 를 세 OS 에서 돌린다.
-# Windows 를 기준으로 삼고, macOS·Linux 의 E2E 는 첫 배포 뒤 맞춰 가는 중이라 실패해도 전체를 막지 않는다
+# 푸시·PR 마다 시험한다(설계서 13절). 단위 시험과 E2E 를 세 OS 에서 돌리고, 어느 OS 든 실패하면 실패다
 name: 시험
 
 on:
@@ -14,7 +13,6 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os != 'windows-latest' }}
     # 앱이 멈춰도 몇 시간씩 돌지 않게 한다(E2E 전체가 10분 안팎)
     timeout-minutes: 30
     steps:
