@@ -32,6 +32,21 @@ test.describe("작업 공간", () => {
     await expect(treeRow(page, "원본 노트")).toHaveCount(2);
   });
 
+  test("우클릭 메뉴로 복사한 뒤 키보드 Ctrl+V 로 붙인다. 메뉴로 이름 바꾸기를 고르면 그 칸에 초점이 남는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '메뉴 노트');");
+    await treeRow(page, "메뉴 노트").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^복사/ }).click();
+    await page.keyboard.press("Control+v");
+    await expect(treeRow(page, "메뉴 노트 (사본)")).toBeVisible();
+
+    await treeRow(page, "메뉴 노트").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^이름 바꾸기/ }).click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("바뀐 이름");
+    await page.keyboard.press("Enter");
+    await expect(treeRow(page, "바뀐 이름")).toBeVisible();
+  });
+
   test("왼쪽 패널 경계를 끌어 폭을 바꾸고, 다시 열어도 남으며, 두 번 누르면 기본 폭", async ({ page }) => {
     const panel = page.locator(".left-panel");
     const handle = page.locator(".left-resizer");

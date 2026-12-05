@@ -20,6 +20,12 @@ interface ContextMenuProps {
 
 export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  // 메뉴를 연 곳. 항목을 고르거나 Esc 로 닫으면 초점을 돌려준다(우클릭 [복사] 뒤 바로 Ctrl+V 가 되게).
+  // 고른 항목이 다른 곳에 초점을 주면(이름 바꾸기 칸, 창) 그쪽이 나중이라 그대로 남는다
+  const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const returnFocus = (): void => {
+    if (opener.current?.isConnected === true) opener.current.focus({ preventScroll: true });
+  };
   const [position, setPosition] = useState({ left: x, top: y });
 
   // 창 밖으로 나가지 않게 당긴다
@@ -47,6 +53,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     event.stopPropagation();
     if (event.key === "Escape") {
+      returnFocus();
       onClose();
       return;
     }
@@ -67,6 +74,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           role="menuitem"
           className="context-menu-item"
           onClick={() => {
+            returnFocus();
             onClose();
             item.run();
           }}

@@ -264,6 +264,8 @@ export function CategoryTree() {
   const openMenu = (event: MouseEvent, target: TreeNode | null): void => {
     event.preventDefault();
     event.stopPropagation();
+    // 왼쪽 클릭처럼 트리에 초점을 둔다. 메뉴가 닫히면 여기로 돌아와 Ctrl+C·Ctrl+V 가 이어진다
+    treeRef.current?.focus();
     if (target !== null && !selection.keys.has(keyOf(target))) store().setSelection(selectOnly(keyOf(target)));
     setMenu({ x: event.clientX, y: event.clientY, target });
   };
