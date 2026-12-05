@@ -4,7 +4,8 @@ import { CellSelection } from "@tiptap/pm/tables";
 
 /**
  * 표 칸 누르기. 칸 여백(글 아래·오른쪽 끝)을 눌러도 그 칸에 커서를 둔다 — 브라우저는 누르는 순간 그 자리를 다음 칸으로 읽는다.
- * 칸을 세 번 누르면 그 칸 하나를 고른다(여러 칸은 끌기·Shift+클릭).
+ * 칸을 세 번 누르면 그 칸 하나를 고른다(여러 칸은 끌기·Shift+클릭). 칸 여백을 세 번 눌러도 고르도록 누르는 순간에 받는다 —
+ * 편집기의 세 번 누르기 처리는 글자 자리를 찾지 못하는 여백에서는 불리지 않는다.
  */
 export function tablePointer(): Plugin {
   return new Plugin({
@@ -12,21 +13,22 @@ export function tablePointer(): Plugin {
     props: {
       handleDOMEvents: {
         mousedown(view, event) {
-          // 글자가 아닌 칸 여백을 한 번 누를 때만. 끌어서 여러 칸 고르기는 표 플러그인이 mousemove 로 이어 간다
-          if (event.button !== 0 || event.detail !== 1 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
+          if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
           const cell = cellOf(view, event);
-          if (cell === null || event.target !== cell.element) return false;
+          if (cell === null) return false;
+          if (event.detail === 3) {
+            event.preventDefault();
+            view.dispatch(view.state.tr.setSelection(CellSelection.create(view.state.doc, cell.before)));
+            view.focus();
+            return true;
+          }
+          // 글자가 아닌 칸 여백을 한 번 누를 때만. 끌어서 여러 칸 고르기는 표 플러그인이 mousemove 로 이어 간다
+          if (event.detail !== 1 || event.target !== cell.element) return false;
           event.preventDefault();
           view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caretIn(view, cell, event))));
           view.focus();
           return true;
         },
-      },
-      handleTripleClick(view, _pos, event) {
-        const cell = cellOf(view, event);
-        if (cell === null) return false;
-        view.dispatch(view.state.tr.setSelection(CellSelection.create(view.state.doc, cell.before)));
-        return true;
       },
     },
   });
