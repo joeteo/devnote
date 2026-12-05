@@ -371,9 +371,11 @@
 /* 형광 5색. 저장은 이름만, 색은 여기서 정한다. */
 /* 형광 5색 칸. 색은 tokens.css */
 
+/* 스크롤바 자리를 늘 비워 둔다. 좁은 창에서 글이 길어져 스크롤바가 생길 때 본문 폭이 바뀌지 않는다 */
 .editor-scroll {
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 30px 32px 80px;
 }
 
