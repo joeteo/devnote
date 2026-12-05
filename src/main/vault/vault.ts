@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { readFile } from "node:fs/promises";
 import { readDocumentMeta, withTitle } from "@shared/schema/index.js";
-import { NOTES_FOLDER, joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
+import { NOTES_FOLDER, joinCategoryPath, placeInOrder, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   COMPOSITE_FILE,
   countImageReferences,
@@ -74,8 +74,8 @@ export type RestoredItem =
   | { readonly kind: "note"; readonly categoryPath: string; readonly fileName: string; readonly noteId: string; readonly movedToRoot: boolean }
   | { readonly kind: "folder"; readonly path: string; readonly movedToRoot: boolean };
 
-/** 편집 중 버전을 남기는 최소 간격이자, 이만큼 쉬면 남긴다 */
-const VERSION_INTERVAL_MS = 5 * 60 * 1000;
+/** 내 편집으로 버전을 남기는 최소 간격 */
+const VERSION_GAP_MS = 10 * 60 * 1000;
 
 /** 본문이 비었나(새로 만든 노트). 그런 상태는 버전으로 남기지 않는다 */
 function isEmptyNote(html: string): boolean {
@@ -171,8 +171,6 @@ export interface VaultSession {
   readVersion(noteId: string, versionId: string): Promise<string>;
   /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것을 둔다 */
   restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveOutcome>;
-  /** 편집을 마쳤다(노트를 떠났다). 남기지 않은 편집을 버전으로 남긴다 */
-  settleNote(noteId: string): Promise<void>;
 
   trashEntries(): Promise<readonly TrashEntry[]>;
   /** 원래 자리로 되살린다. 원래 폴더가 없으면 맨 위로 */
@@ -206,9 +204,6 @@ export async function openVault(
 
   const versions = createVersionStore(layout);
   /** 버전으로 아직 남기지 않은 사용자 편집. 노트 ID → 마지막으로 저장한 내용 */
-  const pending = new Map<string, { readonly html: string; readonly timer: NodeJS.Timeout }>();
-  /** 노트마다 마지막으로 버전을 남긴 때(ms) */
-  const versionedAt = new Map<string, number>();
   /** 이 세션이 마지막으로 쓴 노트 내용(이름 바꾸기·옮기기 포함). 밖에서 바뀐 것과 가른다 */
   const ownWrites = new Map<string, string>();
   function rememberOwn(html: string): void {
@@ -216,45 +211,37 @@ export async function openVault(
     if (noteId !== undefined) ownWrites.set(noteId, html);
   }
 
-  /** 남기지 않은 편집을 버전으로 남긴다 */
-  async function keepPending(noteId: string): Promise<void> {
-    const waiting = pending.get(noteId);
-    if (waiting === undefined) return;
-    clearTimeout(waiting.timer);
-    pending.delete(noteId);
-    await versions.snapshot(noteId, waiting.html, "user");
-    versionedAt.set(noteId, Date.now());
+  /** DevNote(앱·MCP)가 마지막으로 쓴 내용. 이 세션이 쓴 것이 먼저, 없으면 적어 둔 것 */
+  async function ownContentOf(noteId: string): Promise<string | null> {
+    return ownWrites.get(noteId) ?? (await versions.ownContent(noteId));
+  }
+
+  async function gapPassed(noteId: string): Promise<boolean> {
+    const latest = await versions.latestAt(noteId);
+    return latest === null || Date.now() - Date.parse(latest) >= VERSION_GAP_MS;
+  }
+
+  /** 다른 프로그램이 덮은 노트. 덮인 DevNote 의 내용이 버전에 없으면 먼저 살리고, 바뀐 상태를 "외부 프로그램" 으로 남긴다 */
+  async function keepOverwritten(noteId: string, own: string | null, changed: string): Promise<void> {
+    if (own !== null && own !== changed && !isEmptyNote(own) && !(await versions.isRecent(noteId, own))) await versions.snapshot(noteId, own, "user");
+    if (!isEmptyNote(changed)) await versions.snapshot(noteId, changed, "external");
   }
 
   /**
-   * 저장 하나의 버전 처리. 고치기 시작할 때 그 전 상태가 버전에 없으면 먼저 남긴다(앱이 꺼진 동안 밖에서 바뀌었거나,
-   * AI 가 고치기 전 사용자의 남기지 않은 편집). AI 의 쓰기는 바로 남기고, 사용자 편집은 5분 간격·5분 쉼·노트를 떠날 때 남긴다
+   * 저장 하나의 버전 처리(설계서 7.1절). 버전은 덮이기 전 상태를 남긴다(지금 상태는 노트 파일이다).
+   * 내 편집은 마지막 버전에서 10분이 지났을 때만 고치기 전 상태를 남기고, AI 가 쓰면 고치기 전과 뒤를 바로 남긴다
    */
-  async function keepSaveVersions(noteId: string, before: string | null, beforeIsOwn: boolean, after: string, author: ChangeAuthor): Promise<void> {
-    // 같은 세션에서 AI 가 쓰면 사용자의 남기지 않은 편집을 먼저 남긴다
-    if (author === "ai") await keepPending(noteId);
-    if (!pending.has(noteId) && before !== null && !beforeIsOwn && before !== after && !isEmptyNote(before) && !(await versions.isLatest(noteId, before))) {
-      const outside = author === "user" && (await versions.hasVersions(noteId));
-      await versions.snapshot(noteId, before, outside ? "external" : "user");
-      versionedAt.set(noteId, Date.now());
+  async function keepSaveVersions(noteId: string, before: string | null, ownBefore: string | null, after: string, author: ChangeAuthor): Promise<void> {
+    if (before !== null && before !== after && !isEmptyNote(before) && !(await versions.isLatest(noteId, before))) {
+      if (ownBefore !== null && ownBefore !== before) await keepOverwritten(noteId, ownBefore, before);
+      else if (author !== "user" || (await gapPassed(noteId))) await versions.snapshot(noteId, before, "user");
     }
-    if (author === "ai") {
-      await versions.snapshot(noteId, after, "ai");
-      versionedAt.set(noteId, Date.now());
-      return;
-    }
-    const waiting = pending.get(noteId);
-    if (waiting !== undefined) clearTimeout(waiting.timer);
-    const timer = setTimeout(() => void keepPending(noteId).catch(() => undefined), VERSION_INTERVAL_MS);
-    timer.unref();
-    pending.set(noteId, { html: after, timer });
-    if (!versionedAt.has(noteId)) versionedAt.set(noteId, Date.now());
-    else if (Date.now() - (versionedAt.get(noteId) ?? 0) >= VERSION_INTERVAL_MS) await keepPending(noteId);
+    if (author === "ai") await versions.snapshot(noteId, after, "ai");
+    await versions.markOwn(noteId, after);
   }
 
   /**
-   * 밖(AI·다른 프로그램)에서 바뀐 노트. 그 전의 남기지 않은 편집과 바뀐 뒤를 버전으로 남긴다.
-   * MCP 는 자기가 쓴 것을 곧바로 "AI" 버전으로 남기므로 조금 기다렸다가 보고, 이미 남았으면 건너뛴다
+   * 밖(AI·다른 프로그램)에서 바뀐 노트. MCP 는 자기가 쓴 것을 곧바로 "AI" 버전으로 남기므로 조금 기다렸다가 보고, 이미 남았으면 건너뛴다
    */
   async function keepExternalVersions(changes: readonly VaultChange[]): Promise<void> {
     const notes = changes.filter((change) => change.kind !== "removed" && change.path.startsWith(`${NOTES_FOLDER}/`) && isNoteFileName(change.path.split("/").pop() ?? ""));
@@ -268,16 +255,8 @@ export async function openVault(
         continue;
       }
       const noteId = readDocumentMeta(html)?.id;
-      if (noteId === undefined) continue;
-      const waiting = pending.get(noteId);
-      if (waiting !== undefined && waiting.html !== html) {
-        if (await versions.isRecent(noteId, waiting.html)) {
-          clearTimeout(waiting.timer);
-          pending.delete(noteId);
-        } else await keepPending(noteId);
-      }
-      if (!isEmptyNote(html)) await versions.snapshot(noteId, html, "external");
-      versionedAt.set(noteId, Date.now());
+      if (noteId === undefined || (await versions.isRecent(noteId, html))) continue;
+      await keepOverwritten(noteId, await ownContentOf(noteId), html);
     }
   }
 
@@ -339,6 +318,16 @@ export async function openVault(
     return null;
   }
 
+  /** 새로 만든 항목을 폴더 맨 끝에 둔다. 지금 보이는 순서를 그대로 적어야 순서를 정한 적 없는 폴더에서도 끝에 간다. 바꾼 메타 경로를 돌려준다 */
+  async function appendToOrder(categoryPath: string, name: string): Promise<string> {
+    const children = await listCategoryChildren(layout, categoryPath);
+    const visible = children.entries.map((entry) => entry.name);
+    const meta = await readCategoryMeta(layout, categoryPath);
+    const path = claim(categoryMetaFile(layout, categoryPath));
+    await writeCategoryMeta(layout, categoryPath, { ...meta, order: placeInOrder(visible, [name], { side: "last" }) });
+    return path;
+  }
+
   /** 폴더 메타의 순서 목록에서 이름을 바꾸거나(newName) 뺀다(null). 목록에 없으면 그대로 둔다. 바꾼 메타 경로를 돌려준다 */
   async function replaceInOrder(categoryPath: string, oldName: string, newName: string | null): Promise<string | null> {
     const meta = await readCategoryMeta(layout, categoryPath);
@@ -366,7 +355,6 @@ export async function openVault(
   /** 노트를 앱 휴지통으로 옮긴다. 순서 목록에서 빼고 폴더 노트였으면 지정을 푼다(되살릴 때 돌려놓는다) */
   async function trashNoteAt(categoryPath: string, fileName: string, author: ChangeAuthor): Promise<TrashEntry> {
     const record = await readNoteRecord(layout, categoryPath, fileName);
-    if (record !== null) await keepPending(record.id);
     const file = noteFile(layout, categoryPath, fileName);
     const path = claim(file);
     const meta = await readCategoryMeta(layout, categoryPath);
@@ -442,13 +430,13 @@ export async function openVault(
     async saveNote(categoryPath, fileName, html, author = "user") {
       const file = noteFile(layout, categoryPath, fileName);
       const before = await readNoteHtml(layout, categoryPath, fileName).catch(() => null);
-      // 이 세션이 마지막으로 쓴 그대로인가(이름 바꾸기·옮기기로 바뀐 것은 밖에서 바뀐 것이 아니다)
+      // DevNote 가 마지막으로 쓴 것과 다르면 밖에서 바뀐 것이다. 저장하면 바뀌므로 먼저 읽어 둔다
       const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
-      const beforeIsOwn = beforeId !== undefined && ownWrites.get(beforeId) === before;
+      const ownBefore = beforeId === undefined ? null : await ownContentOf(beforeId);
       const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now());
       if (outcome.ok) {
         announce([remember(file, outcome.html)]);
-        await keepSaveVersions(outcome.record.id, before, beforeIsOwn, outcome.html, author);
+        await keepSaveVersions(outcome.record.id, before, ownBefore, outcome.html, author);
       }
       return outcome;
     },
@@ -457,7 +445,8 @@ export async function openVault(
       const result = await createNoteFile(layout, categoryPath, title, now());
       if (result.outcome.ok) {
         const file = noteFile(layout, categoryPath, result.outcome.record.fileName);
-        announce([remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath))]);
+        const orderFile = await appendToOrder(categoryPath, result.outcome.record.fileName);
+        announce([remember(file, result.outcome.html), claim(categoryDirectory(layout, categoryPath)), orderFile]);
       }
       return result;
     },
@@ -491,6 +480,7 @@ export async function openVault(
       claim(categoryDirectory(layout, path));
       claim(categoryMetaFile(layout, path));
       await ensureCategory(layout, path, title);
+      announce([await appendToOrder(parentPath, segment)]);
       return { path, pathReport: reportPathLength(categoryMetaFile(layout, path)) };
     },
 
@@ -516,7 +506,6 @@ export async function openVault(
       if (segments.length === 0) throw new Error("최상위는 지울 수 없습니다");
       const directory = categoryDirectory(layout, categoryPath);
       const noteIds = await noteIdsUnder(directory);
-      for (const noteId of noteIds) await keepPending(noteId);
       const before = await claimTree(directory);
       const { title } = await readCategoryMeta(layout, categoryPath);
       const parentPath = joinCategoryPath(segments.slice(0, -1));
@@ -625,7 +614,6 @@ export async function openVault(
       const current = await readNoteHtml(layout, categoryPath, fileName);
       const meta = readDocumentMeta(current);
       if (meta === null) throw new Error("노트를 읽지 못했습니다");
-      await keepPending(meta.id);
       if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
       const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
       if (!titled.ok) throw new Error("버전을 읽지 못했습니다");
@@ -633,12 +621,10 @@ export async function openVault(
       if (outcome.ok) {
         announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
         await versions.snapshot(meta.id, outcome.html, "restore");
-        versionedAt.set(meta.id, Date.now());
+        await versions.markOwn(meta.id, outcome.html);
       }
       return outcome;
     },
-
-    settleNote: (noteId) => keepPending(noteId),
 
     trashEntries: () => listTrash(layout),
 
@@ -705,12 +691,13 @@ export async function openVault(
       return () => changeListeners.delete(listener);
     },
 
+    // 이름 바꾸기·옮기기로 쓴 내용도 "DevNote 가 쓴 것" 으로 적어 둔다(다음 세션이 밖에서 바뀐 것과 가른다)
     async flush() {
-      for (const noteId of [...pending.keys()]) await keepPending(noteId);
+      for (const [noteId, html] of ownWrites) await versions.markOwn(noteId, html).catch(() => undefined);
     },
 
     async close() {
-      for (const noteId of [...pending.keys()]) await keepPending(noteId);
+      for (const [noteId, html] of ownWrites) await versions.markOwn(noteId, html).catch(() => undefined);
       listeners.clear();
       changeListeners.clear();
       await watcher?.close();

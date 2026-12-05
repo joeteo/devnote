@@ -1,13 +1,22 @@
 import { reportError, reportNotice } from "./notice-store.js";
 
+/** 알림에 보일 만큼. 넘으면 가운데를 줄인다(앞은 이름, 끝은 ID·마지막 폴더라 둘 다 남긴다) */
+const NOTICE_MAX = 48;
+
+function shortened(text: string): string {
+  if (text.length <= NOTICE_MAX) return text;
+  const tail = Math.floor((NOTICE_MAX - 1) / 2);
+  return `${text.slice(0, NOTICE_MAX - 1 - tail)}…${text.slice(text.length - tail)}`;
+}
+
 /**
  * AI 에게 "이것" 을 가리킬 글을 복사한다(설계서 11.1절).
- * 노트·그림·다이어그램은 사람이 알아보게 이름을 붙인 "이름 (ID)", 폴더는 경로다.
+ * 노트·그림·다이어그램은 사람이 알아보게 이름을 붙인 "이름 (ID)", 폴더는 경로다. 알림에 복사한 글을 보인다.
  */
-export function copyReference(text: string, kind: "ID" | "경로"): void {
+export function copyReference(text: string): void {
   void navigator.clipboard
     .writeText(text)
-    .then(() => reportNotice({ level: "info", text: `${kind}를 복사했습니다. AI에게 붙여 넣어 가리킬 수 있습니다.` }))
+    .then(() => reportNotice({ level: "info", text: `복사했습니다: ${shortened(text)}` }))
     .catch((cause: unknown) => reportError("복사하지 못했습니다", cause));
 }
 

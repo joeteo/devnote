@@ -254,18 +254,19 @@ async function bodyOf(category: string, fileName: string): Promise<string> {
 }
 
 describe("버전 기록", () => {
-  it("편집은 노트를 떠날 때 남기고, 같은 내용은 두 번 남기지 않는다", async () => {
+  it("내 편집은 마지막 버전에서 10분이 지났을 때만 고치기 전 상태를 남긴다", async () => {
     const category = (await vault.createCategory("", "버전")).path;
     const note = await createdNote(category, "편집");
     await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "첫째"));
-    await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "둘째"));
+    // 빈 노트였던 상태는 남기지 않는다
     expect(await vault.versions(note.id)).toHaveLength(0);
+    await createVersionStore(vault.layout).snapshot(note.id, noteHtml(note.id, "편집", "옛 판"), "user", new Date(Date.now() - 11 * 60 * 1000).toISOString());
 
-    await vault.settleNote(note.id);
-    await vault.settleNote(note.id);
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "둘째"));
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "편집", "셋째"));
     const versions = await vault.versions(note.id);
-    expect(versions.map((version) => version.author)).toEqual(["user"]);
-    expect(await vault.readVersion(note.id, versions[0]?.id ?? "")).toContain("둘째");
+    expect(versions.map((version) => version.author)).toEqual(["user", "user"]);
+    expect(await vault.readVersion(note.id, versions[0]?.id ?? "")).toContain("첫째");
   });
 
   it("AI 가 고치면 그 전의 사용자 편집과 고친 뒤가 남는다", async () => {
@@ -279,29 +280,27 @@ describe("버전 기록", () => {
     expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("사람이 쓴 것");
   });
 
-  it("앱 밖에서 바뀐 노트를 고치기 시작하면 바뀐 상태를 외부 프로그램 버전으로 남긴다", async () => {
+  it("다른 프로그램이 덮은 노트를 고치면 덮인 내 내용과 바뀐 상태를 남긴다", async () => {
     const category = (await vault.createCategory("", "외부")).path;
     const note = await createdNote(category, "밖");
     await vault.saveNote(category, note.fileName, noteHtml(note.id, "밖", "앱에서"));
-    await vault.settleNote(note.id);
     await writeFile(join(vault.layout.notes, category, note.fileName), noteHtml(note.id, "밖", "메모장에서"), "utf8");
     await vault.saveNote(category, note.fileName, noteHtml(note.id, "밖", "다시 앱에서"));
-    await vault.settleNote(note.id);
 
     const versions = await vault.versions(note.id);
-    expect(versions.map((version) => version.author)).toEqual(["user", "external", "user"]);
-    expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("메모장에서");
+    expect(versions.map((version) => version.author)).toEqual(["external", "user"]);
+    expect(await vault.readVersion(note.id, versions[0]?.id ?? "")).toContain("메모장에서");
+    expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("앱에서");
   });
 
   it("되돌리면 지금 상태를 남기고 그 버전의 본문으로 바뀐다. 제목은 지금 것을 둔다", async () => {
     const category = (await vault.createCategory("", "되돌리기")).path;
     const note = await createdNote(category, "옛 제목");
     await vault.saveNote(category, note.fileName, noteHtml(note.id, "옛 제목", "처음 글"));
-    await vault.settleNote(note.id);
+    await vault.saveNote(category, note.fileName, noteHtml(note.id, "옛 제목", "망친 글"));
     const [first] = await vault.versions(note.id);
     const renamed = await vault.renameNote(category, note.fileName, "새 제목");
     if (!renamed.ok) throw new Error("이름 바꾸기 실패");
-    await vault.saveNote(category, renamed.record.fileName, noteHtml(note.id, "새 제목", "망친 글"));
 
     const restored = await vault.restoreVersion(category, renamed.record.fileName, first?.id ?? "");
     expect(restored.ok).toBe(true);
@@ -317,7 +316,7 @@ describe("버전 기록", () => {
     const to = (await vault.createCategory("", "저기")).path;
     const note = await createdNote(from, "옮길 노트");
     await vault.saveNote(from, note.fileName, noteHtml(note.id, "옮길 노트", "내용"));
-    await vault.settleNote(note.id);
+    await vault.saveNote(from, note.fileName, noteHtml(note.id, "옮길 노트", "고친 내용"));
     await vault.moveNote(from, note.fileName, to);
     expect(await vault.versions(note.id)).toHaveLength(1);
   });
@@ -561,13 +560,13 @@ describe("트리 순서", () => {
     return (walk(tree)?.children ?? []).map((child) => child.title);
   };
 
-  it("정한 순서대로 폴더와 노트를 섞어 보이고, 정하지 않은 것은 폴더 먼저 이름순으로 뒤에 붙는다", async () => {
+  it("새로 만든 것은 맨 끝에 붙고, 정한 순서대로 폴더와 노트를 섞어 보이며, 순서에 없는 것은 뒤에 붙는다", async () => {
     await vault.createCategory("", "나 폴더");
     await vault.createCategory("", "가 폴더");
     const b = await vault.createNote("", "나 노트");
     const a = await vault.createNote("", "가 노트");
     if (!a.outcome.ok || !b.outcome.ok) throw new Error("실패");
-    expect(await childTitles()).toEqual(["가 폴더", "나 폴더", "가 노트", "나 노트"]);
+    expect(await childTitles()).toEqual(["나 폴더", "가 폴더", "나 노트", "가 노트"]);
     await vault.setChildOrder("", [b.outcome.record.fileName, "나-폴더", a.outcome.record.fileName]);
     expect(await childTitles()).toEqual(["나 노트", "나 폴더", "가 노트", "가 폴더"]);
   });

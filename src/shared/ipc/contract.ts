@@ -29,7 +29,6 @@ export const VAULT_CHANNEL = {
   versions: "vault:versions",
   readVersion: "vault:read-version",
   restoreVersion: "vault:restore-version",
-  settleNote: "vault:settle-note",
   trashEntries: "vault:trash-entries",
   restoreTrash: "vault:restore-trash",
   deleteTrash: "vault:delete-trash",
@@ -41,6 +40,7 @@ export const VAULT_CHANNEL = {
   appearance: "vault:appearance",
   updateAppearance: "vault:update-appearance",
   info: "vault:info",
+  reveal: "vault:reveal",
 } as const;
 
 /** main 에서 renderer 로 밀어내는 채널. */
@@ -254,6 +254,8 @@ export interface DevNoteApi {
     info(): Promise<VaultInfo>;
     tree(): Promise<TreeCategoryNode>;
     readNote(categoryPath: string, fileName: string): Promise<string>;
+    /** 탐색기를 열어 노트(fileName)나 폴더(fileName 이 null)를 골라 둔 채 보인다 */
+    reveal(categoryPath: string, fileName: string | null): Promise<void>;
     saveNote(
       categoryPath: string,
       fileName: string,
@@ -296,8 +298,6 @@ export interface DevNoteApi {
     readVersion(noteId: string, versionId: string): Promise<string>;
     /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것 */
     restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveNoteReply>;
-    /** 노트를 떠났다. 남기지 않은 편집을 버전으로 남긴다 */
-    settleNote(noteId: string): Promise<void>;
     trashEntries(): Promise<readonly TrashEntrySummary[]>;
     restoreTrash(id: string): Promise<RestoredTrashItem>;
     /** 영구히 지운다 */

@@ -69,7 +69,7 @@ test.describe("휴지통", () => {
     await expect(trash.getByRole("button", { name: "휴지통 비우기" })).toBeDisabled();
   });
 
-  test("휴지통 비우기는 확인을 받고 모두 지운다", async ({ page }) => {
+  test("휴지통 비우기는 확인을 받고 모두 지운 뒤 창을 닫는다", async ({ page }) => {
     await seed(page, "for (const t of ['하나', '둘', '셋']) await v.createNote('', t);");
     for (const title of ["하나", "둘", "셋"]) {
       await treeRow(page, title).click();
@@ -84,6 +84,9 @@ test.describe("휴지통", () => {
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("휴지통의 항목 3개를 모두 완전히 삭제할까요?");
     await confirm.getByRole("button", { name: "휴지통 비우기" }).click();
+    await expect(trash).toBeHidden();
+    await expect(statusBar(page)).toContainText("휴지통을 비웠습니다");
+    await page.getByRole("button", { name: "휴지통" }).click();
     await expect(trash.getByText("휴지통이 비어 있습니다.")).toBeVisible();
   });
 });
@@ -93,7 +96,6 @@ test.describe("버전 기록", () => {
     await seed(page, "await v.createNote('', '기록 노트'); await v.createNote('', '다른 노트');");
     await openNote(page, "기록 노트");
     await typeAtEnd(page, "내가 쓴 첫 글");
-    // 노트를 떠나면 이번 편집이 버전으로 남는다
     await openNote(page, "다른 노트");
     await openNote(page, "기록 노트");
     await expect(editorBody(page)).toContainText("내가 쓴 첫 글");
@@ -114,7 +116,10 @@ test.describe("버전 기록", () => {
     await page.keyboard.insertText("버전 기록");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "버전 기록" });
-    await expect(dialog.locator(".history-version").first()).toBeVisible();
+    // 맨 위 "지금 상태" 를 고른 채 열리고, 지금 상태로는 되돌릴 수 없다
+    await expect(dialog.locator(".history-version").first()).toHaveText("지금 상태");
+    await expect(dialog.locator(".history-version").first()).toHaveAttribute("aria-current", "true");
+    await expect(dialog.getByRole("button", { name: "이 버전으로 되돌리기" })).toBeDisabled();
     await expect(dialog.locator(".history-list")).toContainText("외부 프로그램");
     await expect(dialog.locator(".history-list")).toContainText("나");
     if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-versions.png` });

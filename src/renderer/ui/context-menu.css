@@ -37,8 +37,8 @@
   color: var(--muted);
 }
 
-.context-menu-detail {
-  color: var(--muted);
-  font-family: var(--font-code);
-  font-size: 11.5px;
+.context-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
 }

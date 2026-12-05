@@ -9,6 +9,7 @@ import { toLongPath } from "./path-guard.js";
  * 노트 버전 기록(설계서 7.1절). 노트 ID 폴더마다 버전 하나가 gzip 파일 하나다.
  * 파일 이름: <시각>.<누가>.<내용 해시>.html.gz — 이름만 보고 시간순 정렬과 "마지막 버전과 같은가" 를 안다.
  * 앱과 MCP 가 함께 쓰므로 임시 이름으로 쓴 뒤 이름을 바꿔 넣는다.
+ * 같은 폴더의 own.html.gz 는 버전이 아니라 DevNote(앱·MCP)가 마지막으로 쓴 내용이다. 밖에서 바뀐 것을 가르고, 그때 덮인 내용을 살린다.
  */
 
 /** 누가 만든 상태인가. 나 · AI · 외부 프로그램 · 되돌림 */
@@ -32,6 +33,7 @@ const RECENT_CHECK = 5;
 const AUTHORS: readonly VersionAuthor[] = ["user", "ai", "external", "restore"];
 const NAME_PATTERN = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)\.(user|ai|external|restore)\.([0-9a-f]{12})\.html\.gz$/;
 const NOTE_ID_FOLDER = /^n_[0-9a-f]{12}$/;
+const OWN_FILE = "own.html.gz";
 
 export function versionsFolder(layout: VaultLayout): string {
   return join(layout.root, ".devnote", "versions");
@@ -69,7 +71,12 @@ export interface VersionStore {
   list(noteId: string): Promise<readonly NoteVersion[]>;
   /** 마지막 버전과 같은 내용인가. 버전이 없으면 false */
   isLatest(noteId: string, html: string): Promise<boolean>;
-  hasVersions(noteId: string): Promise<boolean>;
+  /** 마지막 버전의 ISO 시각. 없으면 null */
+  latestAt(noteId: string): Promise<string | null>;
+  /** DevNote 가 쓴 내용을 적어 둔다 */
+  markOwn(noteId: string, html: string): Promise<void>;
+  /** DevNote 가 마지막으로 쓴 내용. 없으면 null */
+  ownContent(noteId: string): Promise<string | null>;
   /** 최근 몇 버전 안에 같은 내용이 있나 */
   isRecent(noteId: string, html: string): Promise<boolean>;
   read(noteId: string, versionId: string): Promise<string>;
@@ -129,8 +136,24 @@ export function createVersionStore(layout: VaultLayout): VersionStore {
       return (await parsedVersions(noteId)).slice(0, RECENT_CHECK).some((version) => version.hash === hash);
     },
 
-    async hasVersions(noteId) {
-      return (await parsedVersions(noteId)).length > 0;
+    async latestAt(noteId) {
+      return (await parsedVersions(noteId))[0]?.at ?? null;
+    },
+
+    async markOwn(noteId, html) {
+      const folder = folderOf(noteId);
+      await mkdir(toLongPath(folder), { recursive: true });
+      const temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
+      await writeFile(toLongPath(temporary), gzipSync(Buffer.from(html, "utf8")));
+      await rename(toLongPath(temporary), toLongPath(join(folder, OWN_FILE)));
+    },
+
+    async ownContent(noteId) {
+      try {
+        return gunzipSync(await readFile(toLongPath(join(folderOf(noteId), OWN_FILE)))).toString("utf8");
+      } catch {
+        return null;
+      }
     },
 
     async read(noteId, versionId) {
@@ -156,7 +179,7 @@ export function createVersionStore(layout: VaultLayout): VersionStore {
           await rm(toLongPath(join(root, noteId, version.id)), { force: true });
           left -= 1;
         }
-        if (left === 0) await rm(toLongPath(join(root, noteId)), { recursive: true, force: true });
+        if (left === 0 && !keep.has(noteId)) await rm(toLongPath(join(root, noteId)), { recursive: true, force: true });
       }
     },
   };

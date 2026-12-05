@@ -48,6 +48,7 @@ const api: DevNoteApi = {
     tree: () => ipcRenderer.invoke(VAULT_CHANNEL.tree),
     readNote: (categoryPath, fileName) =>
       ipcRenderer.invoke(VAULT_CHANNEL.readNote, categoryPath, fileName),
+    reveal: (categoryPath, fileName) => ipcRenderer.invoke(VAULT_CHANNEL.reveal, categoryPath, fileName),
     saveNote: (categoryPath, fileName, html, author: ChangeAuthor = "user") =>
       ipcRenderer.invoke(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
     createNote: (categoryPath, title, author: ChangeAuthor = "user") =>
@@ -72,7 +73,6 @@ const api: DevNoteApi = {
     versions: (noteId) => ipcRenderer.invoke(VAULT_CHANNEL.versions, noteId),
     readVersion: (noteId, versionId) => ipcRenderer.invoke(VAULT_CHANNEL.readVersion, noteId, versionId),
     restoreVersion: (categoryPath, fileName, versionId) => ipcRenderer.invoke(VAULT_CHANNEL.restoreVersion, categoryPath, fileName, versionId),
-    settleNote: (noteId) => ipcRenderer.invoke(VAULT_CHANNEL.settleNote, noteId),
     trashEntries: () => ipcRenderer.invoke(VAULT_CHANNEL.trashEntries),
     restoreTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.restoreTrash, id),
     deleteTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.deleteTrash, id),

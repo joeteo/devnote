@@ -21,7 +21,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { selectOnly, selectRange, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
-import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu.js";
+import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
 import {
   buildRows,
@@ -279,8 +279,9 @@ export function CategoryTree() {
     setMenu({ x: event.clientX, y: event.clientY, target });
   };
 
-  const menuItems = (target: TreeNode | null): readonly ContextMenuItem[] => {
-    const items: ContextMenuItem[] = [];
+  /** 묶음: 만들기 · 노트 복사·붙여넣기 · 밖으로(ID·경로 복사, 탐색기, 내보내기)와 버전 기록 · 이름 바꾸기·휴지통 */
+  const menuItems = (target: TreeNode | null): readonly ContextMenuEntry[] => {
+    const items: ContextMenuEntry[] = [];
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
       items.push(
@@ -295,6 +296,7 @@ export function CategoryTree() {
           : { label: "폴더 노트 지우기", run: () => void actions.removeFolderNote(target) },
       );
     }
+    items.push(MENU_SEPARATOR);
     const copiedCount = useNoteClipboard.getState().notes.length;
     if (target !== null && target.kind === "note") {
       const notes = selectedNotes(target);
@@ -308,16 +310,24 @@ export function CategoryTree() {
     const targetKeys = selection.keys.has(keyOf(target)) ? [...selection.keys] : [keyOf(target)];
     const trashed = outermostItems(index, targetKeys);
     const count = itemCount(trashed);
+    const single = targetKeys.length === 1;
+    items.push(MENU_SEPARATOR);
+    if (single) {
+      items.push(
+        target.kind === "note"
+          ? { label: "ID 복사", run: () => copyReference(labeledId(target.title, target.id)) }
+          : { label: "경로 복사", run: () => copyReference(target.path) },
+        {
+          label: actions.REVEAL_LABEL,
+          run: () => (target.kind === "note" ? actions.revealInFileManager(target.categoryPath, target.fileName) : actions.revealInFileManager(target.path, null)),
+        },
+      );
+    }
+    items.push({ label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) });
+    // 가끔 찾아 쓰는 기능이라 묶음 맨 끝에 둔다
+    if (single && target.kind === "note") items.push({ label: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(target.id) });
     items.push(
-      { label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) },
-      ...(targetKeys.length !== 1
-        ? []
-        : target.kind === "note"
-          ? [
-              { label: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(target.id) },
-              { label: "ID 복사", detail: target.id, run: () => copyReference(labeledId(target.title, target.id), "ID") },
-            ]
-          : [{ label: "경로 복사", detail: target.path, run: () => copyReference(target.path, "경로") }]),
+      MENU_SEPARATOR,
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
         label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",

@@ -49,7 +49,7 @@ test.describe("내보내기", () => {
     // 트리 숫자처럼 읽을거리만 센다. 폴더 노트는 목록에서 밝힌다
     await expect(dialog.locator(".export-scope-count")).toHaveText("노트 2개");
     await dialog.getByRole("button", { name: "포함된 노트 보기" }).click();
-    await expect(dialog.locator(".export-note-list li")).toHaveText(["펌웨어폴더 노트", "드라이버", "SPI", "I2C"]);
+    await expect(dialog.locator(".export-note-list li")).toHaveText(["펌웨어폴더 노트", "I2C", "드라이버", "SPI"]);
     await dialog.getByLabel("하위 폴더 포함").uncheck();
     await expect(dialog.locator(".export-scope-count")).toHaveText("노트 1개");
     await dialog.getByLabel("하위 폴더 포함").check();

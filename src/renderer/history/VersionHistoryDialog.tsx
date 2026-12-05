@@ -36,6 +36,9 @@ function groupByDay(versions: readonly NoteVersionSummary[]): readonly DayGroup[
   return groups;
 }
 
+/** 목록 맨 위 "지금" 줄의 선택 값. 버전 ID 와 겹치지 않는다 */
+const CURRENT = "current";
+
 function VersionHistory({ noteId }: { readonly noteId: string }) {
   const close = useHistoryDialogs((state) => state.close);
   const note = useTreeStore((state) => findNoteById(state.index, noteId));
@@ -53,7 +56,7 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
         (list) => {
           if (!open) return;
           setVersions(list);
-          setSelectedId(list[0]?.id ?? null);
+          setSelectedId(CURRENT);
         },
         (cause: unknown) => reportError("버전 기록을 읽지 못했습니다", cause),
       );
@@ -64,8 +67,10 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
 
   useEffect(() => {
     if (selectedId === null || editor === null) return;
+    if (selectedId === CURRENT && note === null) return;
     let current = true;
-    void window.devnote.vault.readVersion(noteId, selectedId).then(
+    const read = selectedId === CURRENT && note !== null ? window.devnote.vault.readNote(note.categoryPath, note.fileName) : window.devnote.vault.readVersion(noteId, selectedId);
+    void read.then(
       (html) => {
         if (!current) return;
         const document = parseNoteDocument(html);
@@ -78,16 +83,17 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     return () => {
       current = false;
     };
-  }, [editor, noteId, selectedId]);
+  }, [editor, note, noteId, selectedId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && !busy) close();
-      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && versions !== null && versions.length > 0) {
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && versions !== null) {
         event.preventDefault();
-        const at = versions.findIndex((version) => version.id === selectedId);
-        const next = versions[Math.min(versions.length - 1, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1)))];
-        if (next !== undefined) setSelectedId(next.id);
+        const ids = [CURRENT, ...versions.map((version) => version.id)];
+        const at = ids.indexOf(selectedId ?? CURRENT);
+        const next = ids[Math.min(ids.length - 1, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1)))];
+        if (next !== undefined) setSelectedId(next);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -130,15 +136,23 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
           </button>
         </header>
 
-        {versions !== null && versions.length === 0 ? (
-          <div className="history-empty">
-            <History size={22} aria-hidden />
-            <p>아직 남은 버전이 없습니다.</p>
-            <p className="history-empty-hint">편집하는 동안 5분 간격으로, 그리고 노트를 떠날 때 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.</p>
-          </div>
-        ) : (
-          <div className="history-body">
+        <div className="history-body">
             <nav className="history-list" aria-label="버전">
+              <button
+                type="button"
+                className={selectedId === CURRENT ? "history-version current selected" : "history-version current"}
+                aria-current={selectedId === CURRENT}
+                onClick={() => setSelectedId(CURRENT)}
+              >
+                <span className="history-version-time">지금 상태</span>
+              </button>
+              {versions !== null && versions.length === 0 && (
+                <div className="history-list-empty">
+                  <History size={18} aria-hidden />
+                  <p>아직 남은 버전이 없습니다.</p>
+                  <p className="history-empty-hint">편집하는 동안 5분 간격으로, 그리고 노트를 떠날 때 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.</p>
+                </div>
+              )}
               {groups.map((group) => (
                 <section key={group.day}>
                   <h3 className="history-day">{group.day}</h3>
@@ -166,10 +180,9 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
               </div>
             </div>
           </div>
-        )}
 
         <footer className="history-footer">
-          <span className="history-footer-hint">{selected === undefined ? "" : "지금 내용은 버전으로 남겨 두고 바꿉니다. 제목은 그대로입니다."}</span>
+          <span className="history-footer-hint">{selectedId === CURRENT ? "노트에 저장된 지금 내용입니다." : selected === undefined ? "" : "지금 내용은 버전으로 남겨 두고 바꿉니다. 제목은 그대로입니다."}</span>
           <button type="button" className="dialog-button primary" disabled={selected === undefined || note === null || busy} onClick={() => void restore()}>
             이 버전으로 되돌리기
           </button>

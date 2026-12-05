@@ -224,11 +224,8 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
       prepareToClose: () => prepareToClose.current(),
     });
     return () => {
-      // 노트를 바꾸거나 닫을 때 기다리지 않고 바로 저장한다. 내용은 호출 순간 떠 간다. 저장되면 이번 편집을 버전으로 남긴다
-      void scheduler
-        .flush()
-        .then(() => window.devnote.vault.settleNote(noteId))
-        .catch(() => undefined);
+      // 노트를 바꾸거나 닫을 때 기다리지 않고 바로 저장한다. 내용은 호출 순간 떠 간다
+      void scheduler.flush().catch(() => undefined);
       unregister();
       scheduler.dispose();
     };
@@ -445,14 +442,13 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
           items={[
             {
               label: "ID 복사",
-              detail: figureMenu.id,
               run: () => {
                 // 예전 노트의 다이어그램은 열 때 ID 를 받고 저장할 때 파일에 들어간다. AI 가 찾을 수 있게 바로 저장한다
                 if (!readOnly && !knownHtml.current.includes(figureMenu.id)) {
                   scheduler.markDirty();
                   void scheduler.flush();
                 }
-                copyReference(labeledId(figureMenu.caption, figureMenu.id), "ID");
+                copyReference(labeledId(figureMenu.caption, figureMenu.id));
               },
             },
           ]}

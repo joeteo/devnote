@@ -69,7 +69,8 @@ test.describe("노트 만들기와 저장", () => {
     await title.press("Enter");
 
     await expect(treeRow(page, "새 제목")).toBeVisible();
-    await expect.poll(() => readdir(join(vault, "notes"))).toEqual(["새-제목.html"]);
+    // 맨 위에 만들면 순서 목록(_category.json)도 생긴다. 노트 파일만 본다
+    await expect.poll(async () => (await readdir(join(vault, "notes"))).filter((name) => name.endsWith(".html"))).toEqual(["새-제목.html"]);
     await expect.poll(() => readText(noteFile(vault, "새-제목.html"))).toContain("바로 이어서");
   });
 });

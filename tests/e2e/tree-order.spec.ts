@@ -30,7 +30,7 @@ test.describe("트리 순서 바꾸기", () => {
   });
 
   test("폴더와 노트를 섞어 둘 수 있고, 폴더 가운데에 놓으면 그 안으로 옮긴다", async ({ page }) => {
-    await seed(page, "await v.createCategory('', '폴더'); await v.createNote('', '노트 하나'); await v.createNote('', '노트 둘');");
+    await seed(page, "await v.createCategory('', '폴더'); await v.createNote('', '노트 둘'); await v.createNote('', '노트 하나');");
     await expect.poll(() => labels(page)).toEqual(["폴더", "노트 둘", "노트 하나"]);
     await dragTo(page, "노트 하나", "폴더", 0.1);
     await expect.poll(() => labels(page)).toEqual(["노트 하나", "폴더", "노트 둘"]);
@@ -40,7 +40,7 @@ test.describe("트리 순서 바꾸기", () => {
   });
 
   test("다른 폴더의 줄 사이에 놓으면 옮기면서 그 자리에 넣는다", async ({ page }) => {
-    await seed(page, "await v.createCategory('', '보관'); await v.createNote('보관', '안 첫째'); await v.createNote('보관', '안 둘째'); await v.createNote('', '밖 노트');");
+    await seed(page, "await v.createCategory('', '보관'); await v.createNote('보관', '안 둘째'); await v.createNote('보관', '안 첫째'); await v.createNote('', '밖 노트');");
     await treeRow(page, "보관").click();
     await expect.poll(() => labels(page)).toEqual(["보관", "안 둘째", "안 첫째", "밖 노트"]);
     await dragTo(page, "밖 노트", "안 첫째", 0.1);

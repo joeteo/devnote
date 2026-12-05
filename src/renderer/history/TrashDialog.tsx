@@ -89,8 +89,11 @@ function Trash() {
       reportNotice({ level: "info", text: "휴지통을 비웠습니다" });
     } catch (cause) {
       reportError("휴지통을 다 비우지 못했습니다", cause);
+      reload();
+      return;
     }
-    reload();
+    // 빈 휴지통에는 할 일이 없으므로 닫는다. 결과는 상태바 알림으로 남는다
+    close();
   };
 
   return (

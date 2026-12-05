@@ -1,20 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import "./context-menu.css";
 
-/** 우클릭 메뉴(트리·노트 안 그림). 오른쪽에 단축키나 값(ID)을 흐리게 보인다. */
+/** 우클릭 메뉴(트리·노트 안 그림). 오른쪽에 단축키를 흐리게 보인다. */
+
+/** 묶음 사이 구분선. 맨 앞·맨 뒤·겹친 것은 그리지 않는다 */
+export const MENU_SEPARATOR = "separator";
+
+export type ContextMenuEntry = ContextMenuItem | typeof MENU_SEPARATOR;
 
 export interface ContextMenuItem {
   readonly label: string;
   readonly shortcut?: string;
-  /** 오른쪽에 보이는 값(예: ID). 단축키 대신 쓴다 */
-  readonly detail?: string;
   readonly run: () => void;
 }
 
 interface ContextMenuProps {
   readonly x: number;
   readonly y: number;
-  readonly items: readonly ContextMenuItem[];
+  readonly items: readonly ContextMenuEntry[];
   readonly onClose: () => void;
 }
 
@@ -67,7 +70,10 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
 
   return (
     <div ref={menuRef} className="context-menu" role="menu" style={position} onKeyDown={onKeyDown}>
-      {items.map((item) => (
+      {tidySeparators(items).map((item, at) =>
+        item === MENU_SEPARATOR ? (
+          <div key={`separator-${at}`} role="separator" className="context-menu-separator" />
+        ) : (
         <button
           key={item.label}
           type="button"
@@ -80,9 +86,20 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           }}
         >
           <span>{item.label}</span>
-          {item.detail !== undefined ? <span className="context-menu-detail">{item.detail}</span> : item.shortcut !== undefined && <kbd>{item.shortcut}</kbd>}
+          {item.shortcut !== undefined && <kbd>{item.shortcut}</kbd>}
         </button>
-      ))}
+        ),
+      )}
     </div>
   );
+}
+
+function tidySeparators(entries: readonly ContextMenuEntry[]): readonly ContextMenuEntry[] {
+  const tidy: ContextMenuEntry[] = [];
+  for (const entry of entries) {
+    if (entry === MENU_SEPARATOR && (tidy.length === 0 || tidy[tidy.length - 1] === MENU_SEPARATOR)) continue;
+    tidy.push(entry);
+  }
+  if (tidy[tidy.length - 1] === MENU_SEPARATOR) tidy.pop();
+  return tidy;
 }

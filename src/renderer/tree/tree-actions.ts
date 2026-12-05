@@ -15,6 +15,14 @@ import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, not
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
 const vault = () => window.devnote.vault;
+
+/** 우클릭 "탐색기에서 보기". macOS 는 Finder */
+export const REVEAL_LABEL = navigator.userAgent.includes("Mac") ? "Finder에서 보기" : "탐색기에서 보기";
+
+/** 탐색기를 열어 노트(fileName)나 폴더(null)를 골라 둔 채 보인다 */
+export function revealInFileManager(categoryPath: string, fileName: string | null): void {
+  vault().reveal(categoryPath, fileName).catch((cause: unknown) => reportError("탐색기를 열지 못했습니다", cause));
+}
 const store = () => useTreeStore.getState();
 
 const SEVERITY: Record<PathLengthReport["status"], number> = { ok: 0, warn: 1, tooLong: 2 };

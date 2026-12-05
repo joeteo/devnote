@@ -1,4 +1,6 @@
-import { ipcMain, type BrowserWindow } from "electron";
+import { existsSync } from "node:fs";
+import { relative, isAbsolute } from "node:path";
+import { ipcMain, shell, type BrowserWindow } from "electron";
 import type { Scene } from "@shared/scene/index.js";
 import type { VaultAppearance } from "@shared/app-settings.js";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
@@ -22,6 +24,7 @@ import {
   type TreeNode,
   type VaultInfo,
 } from "@shared/ipc/contract.js";
+import { categoryDirectory, noteFile } from "@main/vault/index.js";
 import type {
   NoteRecord,
   TrashEntry,
@@ -113,6 +116,14 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.readNote, (categoryPath: string, fileName: string) =>
     vault.readNote(categoryPath, fileName),
   );
+
+  // 경로는 main 이 Vault 안에서 만든다. 노트 폴더 밖이나 없는 것은 열지 않는다
+  handle(VAULT_CHANNEL.reveal, (categoryPath: string, fileName: string | null) => {
+    const path = fileName === null ? categoryDirectory(vault.layout, categoryPath) : noteFile(vault.layout, categoryPath, fileName);
+    const inside = relative(vault.layout.notes, path);
+    if (inside === "" || inside.startsWith("..") || isAbsolute(inside) || !existsSync(path)) throw new Error("Vault 안의 노트나 폴더가 아닙니다");
+    shell.showItemInFolder(path);
+  });
 
   handle(
     VAULT_CHANNEL.saveNote,
@@ -226,7 +237,6 @@ export function registerVaultBridge(
       ? { ok: true, note: toNoteSummary(outcome.record), html: outcome.html }
       : { ok: false, violations: outcome.violations };
   });
-  handle(VAULT_CHANNEL.settleNote, (noteId: string) => vault.settleNote(noteId));
   handle(VAULT_CHANNEL.trashEntries, async (): Promise<readonly TrashEntrySummary[]> => (await vault.trashEntries()).map(toTrashSummary));
   handle(VAULT_CHANNEL.restoreTrash, async (id: string): Promise<RestoredTrashItem> => ({ ...(await vault.restoreTrashEntry(id)) }));
   handle(VAULT_CHANNEL.deleteTrash, (id: string) => vault.deleteTrashEntry(id));

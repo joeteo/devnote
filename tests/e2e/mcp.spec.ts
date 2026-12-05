@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
+import { statusBar, editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", process.platform === "win32" ? "electron.exe" : "electron");
@@ -129,19 +129,24 @@ test.describe("MCP", () => {
 });
 
 test.describe("ID 복사", () => {
-  test("트리 노트와 본문 다이어그램은 \"이름 (ID)\" 를, 폴더는 경로를 복사한다", async ({ page }) => {
+  test("트리 노트와 본문 다이어그램은 \"이름 (ID)\" 를, 폴더는 경로를 복사한다. 메뉴에는 값을 보이지 않는다", async ({ page }) => {
     await seedDiagramNote(page, "부팅 순서");
     await seed(page, "await v.createCategory('', '펌웨어');");
     const noteId = (await page.evaluate("window.devnote.vault.tree().then((root) => root.children.find((child) => child.kind === 'note').id)")) as string;
     await treeRow(page, "부팅 순서").click({ button: "right" });
     const noteItem = page.getByRole("menuitem", { name: /ID 복사/ });
-    await expect(noteItem).toContainText(noteId);
+    await expect(noteItem).toHaveText("ID 복사");
+    // 묶음: 복사 | ID 복사·탐색기에서 보기·내보내기·버전 기록 | 이름 바꾸기·휴지통으로
+    await expect(page.getByRole("menuitem", { name: "탐색기에서 보기" })).toBeVisible();
+    await expect(page.locator(".context-menu-separator")).toHaveCount(2);
     await noteItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(`부팅 순서 (${noteId})`);
+    await expect(statusBar(page)).toContainText(`복사했습니다: 부팅 순서 (${noteId})`);
 
     await treeRow(page, "펌웨어").click({ button: "right" });
     const folderItem = page.getByRole("menuitem", { name: /경로 복사/ });
-    await expect(folderItem).toContainText("펌웨어");
+    await expect(folderItem).toHaveText("경로 복사");
+    await expect(page.getByRole("menuitem", { name: "탐색기에서 보기" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /ID 복사/ })).toHaveCount(0);
     await folderItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe("펌웨어");
@@ -150,7 +155,7 @@ test.describe("ID 복사", () => {
     await page.locator(".diagram-frame svg").waitFor();
     await page.locator(".diagram-frame").click({ button: "right" });
     const diagramItem = page.getByRole("menuitem", { name: /ID 복사/ });
-    await expect(diagramItem).toContainText(/dg_[0-9a-f]{12}/);
+    await expect(diagramItem).toHaveText("ID 복사");
     await diagramItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toMatch(/^부팅 흐름 \(dg_[0-9a-f]{12}\)$/);
   });

@@ -31,7 +31,7 @@ test.describe("폴더 노트", () => {
     await expect(contents.getByRole("heading")).toHaveText("이 폴더 안 폴더 1 · 노트 1");
     // 위치 표시는 부모까지만(맨 위 폴더라 없다). 같은 이름이 두 줄 보이지 않는다
     await expect(page.locator(".breadcrumb")).toHaveCount(0);
-    await expect(contents.getByRole("button")).toHaveText([/보드/, /I2C/]);
+    await expect(contents.getByRole("button")).toHaveText([/I2C/, /보드/]);
     await expect(contents.locator(".folder-entry-count")).toHaveAttribute("title", "노트 0개 (하위 폴더 포함)");
     const title = page.getByRole("textbox", { name: "노트 제목" });
     await title.fill("하드웨어 정리");
