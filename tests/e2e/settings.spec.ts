@@ -54,7 +54,7 @@ test.describe("설정", () => {
       native.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof native.showOpenDialog;
       native.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as typeof native.showMessageBox;
     }, other);
-    await dialog.getByRole("button", { name: "다른 폴더 열기…" }).click();
+    await dialog.getByRole("button", { name: "다른 Vault 열기…" }).click();
 
     await expect(page.locator(".top-bar-vault")).toHaveText(other.split(/[\\/]/).pop() ?? "");
     await expect(treeRow(page, "처음 Vault 노트")).toHaveCount(0);

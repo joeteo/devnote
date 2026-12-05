@@ -77,7 +77,7 @@ function GeneralSection() {
             탐색기에서 보기
           </button>
           <button type="button" className="settings-button" onClick={() => void switchVault()}>
-            다른 폴더 열기…
+            다른 Vault 열기…
           </button>
         </div>
       </div>
