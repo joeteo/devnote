@@ -108,6 +108,25 @@
   text-overflow: ellipsis;
 }
 
+/* 읽지 못하는 노트: 이름은 경고색, 끝에 ⚠. 든 폴더는 점(VS Code 탐색기의 문제 표시) */
+.tree-row.note.unreadable .tree-label {
+  color: var(--warn);
+}
+
+.tree-problem {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--warn);
+}
+
+.tree-problem-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
 .tree-count {
   flex: 0 0 auto;
   color: var(--faint);

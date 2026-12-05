@@ -1,8 +1,9 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, FileText } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
 import { TreeNameInput } from "./TreeNameInput.js";
 import { noteCountTitle, type TreeRow } from "./tree-model.js";
+import { useUnreadableStore } from "../shell/unreadable-store.js";
 
 export const ROW_HEIGHT = 28;
 export const BASE_INDENT = 8;
@@ -69,6 +70,13 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   const draggable = useDraggable({ id: nodeRow.key, disabled: props.renaming });
   const droppable = useDroppable({ id: nodeRow.key, data: { targetPath } satisfies DropPayload });
 
+  // 읽지 못하는 노트(설계서 13절). VS Code 탐색기처럼 노트는 경고색과 ⚠, 그 노트가 든 폴더는 점으로 알린다
+  const unreadable = useUnreadableStore((state) =>
+    node.kind === "note"
+      ? state.notes.some((entry) => entry.id === node.id)
+      : state.notes.some((entry) => entry.categoryPath === node.path || entry.categoryPath.startsWith(`${node.path}/`)),
+  );
+
   const setRef = (element: HTMLDivElement | null): void => {
     draggable.setNodeRef(element);
     droppable.setNodeRef(element);
@@ -80,6 +88,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   if (props.dropTarget) classes.push("drop-target");
   if (props.dropLine !== null) classes.push(`drop-${props.dropLine}`);
   if (draggable.isDragging) classes.push("dragging");
+  if (unreadable) classes.push("unreadable");
 
   return (
     <div
@@ -118,6 +127,14 @@ function TreeNodeRow(props: TreeNodeRowProps) {
         <span className="tree-label" title={node.title}>
           {node.title}
         </span>
+      )}
+      {unreadable && !props.renaming && node.kind === "note" && (
+        <span className="tree-problem" title="DevNote가 읽지 못하는 부분이 있습니다. 열면 읽기 전용입니다." aria-label="읽지 못하는 노트">
+          <TriangleAlert size={12} aria-hidden />
+        </span>
+      )}
+      {unreadable && !props.renaming && node.kind === "category" && (
+        <span className="tree-problem-dot" title="안에 DevNote가 읽지 못하는 노트가 있습니다" aria-label="읽지 못하는 노트가 있음" />
       )}
       {node.kind === "category" && !props.renaming && (
         <span className="tree-count" title={noteCountTitle(node.noteCount)}>
