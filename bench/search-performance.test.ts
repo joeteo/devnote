@@ -7,7 +7,7 @@ import { startSearchService } from "@main/search/search-service.js";
 
 /**
  * 설계서 6.4절 성능 목표: 노트 5,000개, 쿼리 응답 50ms 이내. 2글자(LIKE) 응답 시간은 재서 기록한다.
- * 느려서 평소에는 건너뛴다. PERF=1 npx vitest run tests/search/search-performance.test.ts
+ * 노트 5,000개를 만드느라 느려서 평소 시험(npm test)과 따로 돈다: npm run bench
  */
 const NOTES = 5000;
 const WORDS = (
@@ -41,7 +41,7 @@ function time<T>(work: () => Promise<T>): Promise<[T, number]> {
   return work().then((result) => [result, performance.now() - start]);
 }
 
-describe.skipIf(process.env["PERF"] !== "1")("검색 성능(노트 5,000개)", () => {
+describe("검색 성능(노트 5,000개)", () => {
   it("쿼리 응답을 잰다", { timeout: 600_000 }, async () => {
     const root = await mkdtemp(join(tmpdir(), "devnote-perf-"));
     try {
