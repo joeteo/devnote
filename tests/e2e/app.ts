@@ -33,7 +33,7 @@ export const test = base.extend<AppFixtures>({
       env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault) },
     });
     await use(app);
-    if (app.windows().length > 0) await app.close().catch(() => undefined);
+    if (app.windows().length > 0) await closeApp(app);
   },
   page: async ({ app }, use) => {
     const page = await app.firstWindow();
@@ -44,6 +44,38 @@ export const test = base.extend<AppFixtures>({
 });
 
 export { expect } from "@playwright/test";
+
+/** 앱이 이 시간 안에 끝나지 않으면 멈춘 것으로 본다. 시험 시간(30초)보다 짧아야 그때 상태가 남는다 */
+const APP_CLOSE_TIMEOUT_MS = 10_000;
+
+const within = <T>(work: Promise<T>, ms: number): Promise<T | "timeout"> =>
+  Promise.race([work, new Promise<"timeout">((done) => setTimeout(() => done("timeout"), ms))]);
+
+/** 끝나지 않는 앱의 지금 상태: 창 수, 떠 있는 대화상자, 상태바 */
+async function describeStuckApp(app: ElectronApplication): Promise<string> {
+  const windows = await within(app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 2000).catch((error: unknown) => String(error));
+  const page = app.windows()[0];
+  const screen =
+    page === undefined
+      ? "창 없음"
+      : await within(
+          page.evaluate(() => {
+            const dialogs = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].map((dialog) => dialog.textContent?.trim() ?? "");
+            return `대화상자 [${dialogs.join(" | ")}] 상태바 [${document.querySelector(".status-bar")?.textContent?.trim() ?? ""}]`;
+          }),
+          2000,
+        ).catch((error: unknown) => String(error));
+  return `main 이 아는 창 ${String(windows)}개, ${String(screen)}`;
+}
+
+/** 앱을 끝낸다. 끝나지 않으면 그때 상태를 담아 실패하고 프로세스를 끝낸다(다음 시험을 막지 않게) */
+export async function closeApp(app: ElectronApplication): Promise<void> {
+  const closed = await within(app.close().catch(() => undefined), APP_CLOSE_TIMEOUT_MS);
+  if (closed !== "timeout") return;
+  const state = await describeStuckApp(app);
+  app.process().kill();
+  throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}`);
+}
 
 /**
  * 시험 앱을 띄울 때 붙이는 Chromium 스위치. 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않고,
