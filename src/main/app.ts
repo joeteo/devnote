@@ -65,6 +65,17 @@ export function startApp(): void {
   const userDataOverride = process.env["DEVNOTE_USER_DATA"];
   if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
 
+  // 앱은 하나만 띄운다. 열린 Vault 가 하나여야 MCP 가 보는 Vault 와 화면이 늘 같다. 또 실행하면 떠 있는 창을 앞으로
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  app.on("second-instance", () => {
+    if (mainWindow === null) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
   void app.whenReady().then(async () => {
     await loadAppSettings();
     const root = vaultRoot();
