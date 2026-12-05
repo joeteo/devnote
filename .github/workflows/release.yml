@@ -22,6 +22,7 @@ jobs:
           - os: ubuntu-latest
             app: dist/linux-unpacked/devnote
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +37,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       # 설치판이 도는지(첫 화면·Vault·라이선스·MCP). 실패하면 초안을 Publish 하지 않는다
+      - name: Chromium 샌드박스 허용 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: 설치판 시험 (Linux 는 가상 화면에서)
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum npm run test:packaged

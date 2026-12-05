@@ -15,6 +15,8 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.os != 'windows-latest' }}
+    # 앱이 멈춰도 몇 시간씩 돌지 않게 한다(E2E 전체가 10분 안팎)
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +27,11 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npx electron-vite build
+      # Ubuntu 24.04 는 권한 없는 사용자 이름공간을 막아 Chromium 샌드박스가 SUID 도우미를 찾다 멈춘다(앱이 띄우는 내보내기 일).
+      # 시험 머신에서만 푼다
+      - name: Chromium 샌드박스 허용 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: E2E (Linux 는 가상 화면에서)
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum npx playwright test
