@@ -7,7 +7,7 @@ import { reportError, reportNotice } from "../shell/notice-store.js";
 import { restoreTrashed } from "../tree/tree-actions.js";
 import { categoryKey } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
-import { agoLabel } from "./history-labels.js";
+import { versionName } from "./history-labels.js";
 import { useHistoryDialogs } from "./history-store.js";
 import "./history.css";
 
@@ -125,7 +125,7 @@ function Trash() {
                   <div className="trash-entry-text">
                     <div className="trash-entry-title">{entry.title}</div>
                     <div className="trash-entry-meta">
-                      {locationOf(entry.parentPath)} · {agoLabel(entry.deletedAt)}
+                      {locationOf(entry.parentPath)} · {versionName(entry.deletedAt)}
                       {entry.author === "ai" && " · AI가 지움"}
                       {entry.kind === "folder" && entry.noteCount > 0 && ` · 노트 ${entry.noteCount}개`}
                     </div>
@@ -134,8 +134,8 @@ function Trash() {
                     <button type="button" className="dialog-button" onClick={() => void restore(entry)}>
                       복원
                     </button>
-                    <button type="button" className="trash-delete" onClick={() => void remove(entry)}>
-                      완전히 삭제
+                    <button type="button" className="trash-delete" aria-label="완전히 삭제" title="완전히 삭제" onClick={() => void remove(entry)}>
+                      <Trash2 size={14} aria-hidden />
                     </button>
                   </div>
                 </li>

@@ -23,8 +23,8 @@ test.describe("휴지통", () => {
     await expect(treeRow(page, "다")).toBeVisible();
   });
 
-  test("노트가 든 폴더는 물어보고, 설정에서 끄면 묻지 않는다", async ({ page }) => {
-    await seed(page, "const a = (await v.createCategory('', '큰 폴더')).path; await v.createNote(a, '안'); const b = (await v.createCategory('', '둘째 폴더')).path; await v.createNote(b, '안2');");
+  test("노트가 든 폴더는 늘 묻고, 노트 하나는 설정을 켰을 때만 묻는다", async ({ page }) => {
+    await seed(page, "const a = (await v.createCategory('', '큰 폴더')).path; await v.createNote(a, '안'); await v.createNote('', '혼자 노트');");
     await treeRow(page, "큰 폴더").click();
     await page.keyboard.press("Delete");
     const confirm = page.getByRole("alertdialog");
@@ -33,13 +33,14 @@ test.describe("휴지통", () => {
     await confirm.getByRole("button", { name: "취소" }).click();
     await expect(treeRow(page, "큰 폴더")).toBeVisible();
 
-    await page.evaluate("window.devnote.app.updateSettings({ confirmDelete: false })");
+    await page.evaluate("window.devnote.app.updateSettings({ confirmSingleDelete: true })");
     await page.evaluate("location.reload()");
     await page.locator(".tree-panel").waitFor();
-    await treeRow(page, "둘째 폴더").click();
+    await treeRow(page, "혼자 노트").click();
     await page.keyboard.press("Delete");
-    await expect(treeRow(page, "둘째 폴더")).toHaveCount(0);
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toContainText("'혼자 노트'를 휴지통으로 옮길까요?");
+    await page.getByRole("alertdialog").getByRole("button", { name: "휴지통으로 옮기기" }).click();
+    await expect(treeRow(page, "혼자 노트")).toHaveCount(0);
   });
 
   test("휴지통 창에서 복원하고, 완전히 삭제는 확인을 받는다", async ({ page }) => {
@@ -53,7 +54,7 @@ test.describe("휴지통", () => {
     await page.getByRole("button", { name: "휴지통" }).click();
     const trash = page.getByRole("dialog", { name: "휴지통" });
     await expect(trash.locator(".trash-entry")).toHaveCount(2);
-    await expect(trash.locator(".trash-entry").first()).toContainText("보관 · 방금");
+    await expect(trash.locator(".trash-entry").first()).toContainText(/보관 · 오늘 \d\d:\d\d/);
     if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-trash.png` });
 
     await trash.locator(".trash-entry", { hasText: "살릴 노트" }).getByRole("button", { name: "복원" }).click();

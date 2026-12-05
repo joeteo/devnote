@@ -37,13 +37,3 @@ export function versionName(iso: string, now = new Date()): string {
   return `${day} ${timeLabel(iso)}`;
 }
 
-/** "방금" · "5분 전" · "3시간 전" · "어제" · "4일 전" */
-export function agoLabel(iso: string, now = new Date()): string {
-  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "방금";
-  if (minutes < 60) return `${minutes}분 전`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}시간 전`;
-  const days = Math.round((startOfDay(now) - startOfDay(new Date(iso))) / 86_400_000);
-  return days <= 1 ? "어제" : `${days}일 전`;
-}

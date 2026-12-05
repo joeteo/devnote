@@ -184,11 +184,16 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
   }
 }
 
-/** 지우기 전에 물을 말. 노트 하나나 빈 폴더 하나면 묻지 않는다(설계서 7.3절) */
+/**
+ * 지우기 전에 물을 말(설계서 7.3절). 여러 항목·노트가 든 폴더는 늘 묻는다.
+ * 노트 하나·빈 폴더 하나는 설정 "노트 하나를 지울 때도 묻기" 를 켰을 때만 묻는다
+ */
 function deleteQuestion(items: TreeItems): string | null {
   const count = itemCount(items);
   const notesInFolders = items.categories.reduce((total, category) => total + notesUnder(category).length, 0);
-  if (count === 1 && notesInFolders === 0) return null;
+  if (count === 1 && notesInFolders === 0) {
+    return useSettingsStore.getState().app.confirmSingleDelete ? `${withObjectParticle(subjectOf(items))} 휴지통으로 옮길까요?` : null;
+  }
   const folder = items.categories[0];
   if (count === 1 && folder !== undefined) return `'${folder.title}' 폴더와 안의 노트 ${notesInFolders}개를 휴지통으로 옮길까요?`;
   return `${withObjectParticle(subjectOf(items))} 휴지통으로 옮길까요?`;
@@ -201,7 +206,7 @@ let lastTrashed: readonly string[] = [];
 export async function trashItems(items: TreeItems): Promise<void> {
   if (itemCount(items) === 0) return;
   const question = deleteQuestion(items);
-  if (question !== null && useSettingsStore.getState().app.confirmDelete) {
+  if (question !== null) {
     const confirmed = await askConfirm({ title: question, body: "휴지통에서 30일 동안 되살릴 수 있습니다.", confirmLabel: "휴지통으로 옮기기" });
     if (!confirmed) return;
   }
