@@ -30,7 +30,8 @@ function suggestedVaultPath(): string {
 export function registerStartupChannel(hasVault: () => boolean, windowOf: () => BrowserWindow | null): () => void {
   ipcMain.handle(APP_CHANNEL.startup, (): StartupState => {
     if (hasVault()) return { kind: "ready" };
-    return { kind: "choose", missing: appSettings().vaultPath, suggested: suggestedVaultPath() };
+    const suggested = suggestedVaultPath();
+    return { kind: "choose", missing: appSettings().vaultPath, suggested: { path: suggested, isVault: isVault(suggested) } };
   });
   ipcMain.handle(APP_CHANNEL.pickFolder, async (_event, defaultPath: unknown): Promise<PickedFolder | null> => {
     const window = windowOf();

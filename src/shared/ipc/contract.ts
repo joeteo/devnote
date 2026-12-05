@@ -117,7 +117,7 @@ export const APP_CHANNEL = {
  * 앱을 띄울 때의 상태. 열 Vault 가 정해져 있지 않거나(첫 실행) 지난번 Vault 를 찾지 못하면 첫 화면에서 고른다.
  * missing: 지난번에 연 Vault 경로(찾지 못했을 때), suggested: 새 Vault 의 기본 위치
  */
-export type StartupState = { readonly kind: "ready" } | { readonly kind: "choose"; readonly missing: string | null; readonly suggested: string };
+export type StartupState = { readonly kind: "ready" } | { readonly kind: "choose"; readonly missing: string | null; readonly suggested: PickedFolder };
 
 export interface PickedFolder {
   readonly path: string;

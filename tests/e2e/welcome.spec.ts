@@ -57,6 +57,8 @@ test.describe("첫 화면", () => {
     await expect(page.locator(".tree-panel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "설정" })).toHaveCount(0);
     await page.screenshot({ path: "test-results/welcome.png" });
+    // 개발 실행의 기본 위치(.dev-vault)는 이미 Vault 라 여는 단추로 보인다
+    await expect(page.getByRole("button", { name: "이 Vault 열기" })).toBeVisible();
 
     const folder = join(home, "새 Vault");
     await answerFolderDialog(app, folder);

@@ -15,7 +15,7 @@ type Choosing = Extract<StartupState, { kind: "choose" }>;
  * 고르면 main 이 그 Vault 를 열고 창을 새로 읽어 앱 화면으로 바뀐다.
  */
 export function WelcomeScreen({ state }: { readonly state: Choosing }) {
-  const [target, setTarget] = useState({ path: state.suggested, isVault: false });
+  const [target, setTarget] = useState(state.suggested);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
