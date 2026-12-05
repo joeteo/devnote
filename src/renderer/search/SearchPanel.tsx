@@ -7,6 +7,7 @@ import { categoryTrail, findNoteById, folderOfIntro, noteKey } from "../tree/tre
 import { useTreeStore } from "../tree/tree-store.js";
 import { useSearchStore } from "./search-store.js";
 import "./search.css";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 
 /** 설계서 6.3절: 타이핑하면서 결과가 바뀐다 */
 const DEBOUNCE_MS = 120;
@@ -339,7 +340,7 @@ export function SearchPanel() {
                 {ownRows.slice(1).map((row) =>
                   row.line === null ? null : option(row, <Highlighted snippet={row.line.snippet} source={SOURCE_NAMES[row.line.field]} />, "search-line"),
                 )}
-                {open && hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 Ctrl+F 로 모두 봅니다</p>}
+                {open && hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 {shortcutLabel("Ctrl+F")}로 모두 봅니다</p>}
               </div>
             );
           })

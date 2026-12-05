@@ -5,6 +5,7 @@ import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
 import { toolInfo, type ToolId } from "./tools.js";
+import { MOD_KEY_LABEL, shortcutHint } from "../ui/shortcut-label.js";
 
 /** 한 줄 선택. 이름 대신 그림을 쓰면 셋째 값이 설명(마우스를 올리면 보이는 이름)이다 */
 function Segmented<T extends string>({ label, value, options, onPick }: { readonly label: string; readonly value: T; readonly options: readonly (readonly [T, ReactNode, string?])[]; readonly onPick: (value: T) => void }) {
@@ -300,17 +301,17 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         <dl>
           <dt>Esc</dt>
           <dd>선택 도구로 · 고르기 풀기</dd>
-          <dt>Ctrl Enter</dt>
+          <dt>{shortcutHint("Ctrl+Enter")}</dt>
           <dd>완료(노트로)</dd>
           <dt>Del</dt>
           <dd>고른 개체 지우기</dd>
-          <dt>Ctrl Z</dt>
+          <dt>{shortcutHint("Ctrl+Z")}</dt>
           <dd>되돌리기</dd>
-          <dt>Ctrl D</dt>
+          <dt>{shortcutHint("Ctrl+D")}</dt>
           <dd>복제</dd>
           <dt>Space</dt>
           <dd>끌어서 화면 옮기기</dd>
-          <dt>Ctrl 휠</dt>
+          <dt>{MOD_KEY_LABEL} 휠</dt>
           <dd>확대 · 축소</dd>
         </dl>
         )}

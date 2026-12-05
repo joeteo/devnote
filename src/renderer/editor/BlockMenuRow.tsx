@@ -1,4 +1,5 @@
 import type { BlockCatalogItem } from "./block-catalog.js";
+import { shortcutHint } from "../ui/shortcut-label.js";
 
 /** 삽입 메뉴의 한 줄(아이콘·이름·설명·메뉴 없이 넣는 방법). `/` 메뉴와 툴바 `+ 삽입` 이 같이 쓴다. */
 export function BlockMenuRow({
@@ -31,7 +32,7 @@ export function BlockMenuRow({
         <span className="slash-menu-name">{item.name}</span>
         <span className="slash-menu-description">{item.description}</span>
       </span>
-      {item.hint !== undefined && <kbd>{item.hint}</kbd>}
+      {item.hint !== undefined && <kbd>{shortcutHint(item.hint)}</kbd>}
     </div>
   );
 }

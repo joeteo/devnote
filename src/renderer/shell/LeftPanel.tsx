@@ -5,6 +5,7 @@ import { SearchPanel } from "../search/SearchPanel.js";
 import { useSearchStore } from "../search/search-store.js";
 import { CategoryTree } from "../tree/CategoryTree.js";
 import { registerCommand } from "./commands.js";
+import { shortcutHint, shortcutLabel } from "../ui/shortcut-label.js";
 
 /** 왼쪽 패널: 트리, 또는 모든 노트 검색. 맨 위 "모든 노트에서 찾기" 줄이 검색 입구다. */
 interface LeftPanelProps {
@@ -69,10 +70,10 @@ export function LeftPanel({ width, onResize }: LeftPanelProps) {
       {searching ? (
         <SearchPanel />
       ) : (
-        <button type="button" className="left-search-entry" title="모든 노트에서 찾기 (Ctrl+Shift+F)" onClick={() => useSearchStore.getState().openPanel()}>
+        <button type="button" className="left-search-entry" title={`모든 노트에서 찾기 (${shortcutLabel("Ctrl+Shift+F")})`} onClick={() => useSearchStore.getState().openPanel()}>
           <Search size={13} aria-hidden />
           <span>모든 노트에서 찾기</span>
-          <kbd>Ctrl Shift F</kbd>
+          <kbd>{shortcutHint("Ctrl+Shift+F")}</kbd>
         </button>
       )}
       {/* 검색하는 동안에도 트리를 내리지 않는다. 펼침·스크롤이 그대로 남는다 */}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { CODE_LANGUAGES, PLAIN_TEXT } from "@shared/render/code-languages.js";
 import { focusEditorNow } from "./focus-now.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 
 const LANGUAGE_OPTIONS: readonly SelectOption<string>[] = CODE_LANGUAGES.map((language) => ({ value: language.id, label: language.name }));
 
@@ -30,7 +31,7 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
       <div className="code-block-header" contentEditable={false}>
         <SelectMenu
           label="코드 언어"
-          title="언어 바꾸기 (Ctrl+Alt+L)"
+          title={`언어 바꾸기 (${shortcutLabel("Ctrl+Alt+L")})`}
           value={language}
           options={options}
           searchable

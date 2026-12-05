@@ -10,6 +10,7 @@ import {
   HIGHLIGHT_CHOICES,
   TEXT_COLORS,
 } from "./text-format.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
 
 interface EditorToolbarProps {
@@ -33,7 +34,7 @@ function ToolbarButton({ label, shortcut, active, onRun, children }: ToolbarButt
       className={active ? "toolbar-button active" : "toolbar-button"}
       aria-label={label}
       aria-pressed={active}
-      title={shortcut === undefined ? label : `${label} (${shortcut})`}
+      title={shortcut === undefined ? label : `${label} (${shortcutLabel(shortcut)})`}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onRun}
     >
@@ -92,7 +93,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             role="radio"
             aria-checked={style === blockStyle}
             className={style === blockStyle ? "block-style-button active" : "block-style-button"}
-            title={`${style.name} (${style.shortcut})`}
+            title={`${style.name} (${shortcutLabel(style.shortcut)})`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               if (style.level === null) chain().setParagraph().run();
@@ -130,7 +131,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
 
       <ToolbarPopover
         label="형광"
-        title="형광 (Ctrl+Shift+H)"
+        title={`형광 (${shortcutLabel("Ctrl+Shift+H")})`}
         compact
         face={
           <span className="toolbar-select">
@@ -234,7 +235,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 type="button"
                 className={choice.align === state.align ? "toolbar-button active" : "toolbar-button"}
                 aria-label={choice.name}
-                title={state.inList ? "목록 안에서는 정렬할 수 없습니다" : `${choice.name} (${choice.shortcut})`}
+                title={state.inList ? "목록 안에서는 정렬할 수 없습니다" : `${choice.name} (${shortcutLabel(choice.shortcut)})`}
                 disabled={state.inList}
                 onClick={() => {
                   chain().setBlockAlign(choice.align).run();

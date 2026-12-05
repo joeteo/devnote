@@ -2,6 +2,7 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { CALLOUT_STYLES, calloutStyleOf, type CalloutKind } from "./callout-kinds.js";
 import { focusEditorNow } from "./focus-now.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 
 const KIND_OPTIONS: readonly SelectOption<CalloutKind>[] = CALLOUT_STYLES.map((style) => {
   const Icon = style.icon;
@@ -17,7 +18,7 @@ export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
       <div className="callout-picker" contentEditable={false}>
         <SelectMenu
           label="콜아웃 종류"
-          title={`${current.name} — 종류 바꾸기 (Ctrl+Alt+L)`}
+          title={`${current.name} — 종류 바꾸기 (${shortcutLabel("Ctrl+Alt+L")})`}
           value={current.kind}
           options={KIND_OPTIONS}
           triggerClassName="callout-icon"

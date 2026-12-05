@@ -13,6 +13,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
+import { shortcutHint } from "../ui/shortcut-label.js";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { FolderPlus, Plus, Trash2 } from "lucide-react";
 import { useHistoryDialogs } from "../history/history-store.js";
@@ -285,7 +286,7 @@ export function CategoryTree() {
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
       items.push(
-        { label: "새 노트", shortcut: "Ctrl N", run: () => startCreateNote(parentPath) },
+        { label: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote(parentPath) },
         { label: "새 폴더", run: () => startCreateCategory(parentPath) },
       );
     }
@@ -300,10 +301,10 @@ export function CategoryTree() {
     const copiedCount = useNoteClipboard.getState().notes.length;
     if (target !== null && target.kind === "note") {
       const notes = selectedNotes(target);
-      items.push({ label: notes.length > 1 ? `노트 ${notes.length}개 복사` : "복사", shortcut: "Ctrl C", run: () => actions.copyNotes(notes) });
+      items.push({ label: notes.length > 1 ? `노트 ${notes.length}개 복사` : "복사", shortcut: "Ctrl+C", run: () => actions.copyNotes(notes) });
     }
     if (copiedCount > 0) {
-      items.push({ label: copiedCount > 1 ? `노트 ${copiedCount}개 붙여넣기` : "붙여넣기", shortcut: "Ctrl V", run: () => void actions.pasteNotes(pasteTarget(target)) });
+      items.push({ label: copiedCount > 1 ? `노트 ${copiedCount}개 붙여넣기` : "붙여넣기", shortcut: "Ctrl+V", run: () => void actions.pasteNotes(pasteTarget(target)) });
     }
     if (target === null) return items;
 
@@ -595,7 +596,7 @@ export function CategoryTree() {
         <button type="button" className="tree-new-note" onClick={() => startCreateNote()}>
           <Plus size={13} aria-hidden />
           <span>새 노트</span>
-          <kbd>Ctrl N</kbd>
+          <kbd>{shortcutHint("Ctrl+N")}</kbd>
         </button>
         <button
           type="button"

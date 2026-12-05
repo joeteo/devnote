@@ -17,6 +17,7 @@ import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
 import "./diagram-editor.css";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 
 /**
  * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
@@ -210,10 +211,10 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     <div ref={rootRef} className="diagram-editor" role="dialog" aria-label="다이어그램 편집" tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="diagram-editor-bar">
         <div className="diagram-editor-history">
-          <button type="button" className="diagram-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
+          <button type="button" className="diagram-editor-icon" aria-label="되돌리기" title={`되돌리기 (${shortcutLabel("Ctrl+Z")})`} disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
             <Undo2 size={15} aria-hidden />
           </button>
-          <button type="button" className="diagram-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
+          <button type="button" className="diagram-editor-icon" aria-label="다시 실행" title={`다시 실행 (${shortcutLabel("Ctrl+Shift+Z")})`} disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
             <Redo2 size={15} aria-hidden />
           </button>
         </div>
@@ -225,7 +226,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           <Code2 size={14} aria-hidden />
           코드
         </button>
-        <button type="button" className="diagram-editor-done" title="완료 (Esc · Ctrl+Enter)" onClick={finish}>
+        <button type="button" className="diagram-editor-done" title={`완료 (Esc · ${shortcutLabel("Ctrl+Enter")})`} onClick={finish}>
           <Check size={14} aria-hidden />
           완료
           <kbd>Esc</kbd>

@@ -25,6 +25,7 @@ import {
   doubleClickAt,
   fitToStage,
   sendKey,
+  sendModKey,
   setCounterNumber,
   startTextEdit,
   styleOf,
@@ -33,6 +34,7 @@ import {
   type Api,
   type PanelKind,
 } from "./engine.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { CloseEditDialog, type CloseEditChoice } from "./CloseEditDialog.js";
@@ -428,7 +430,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const target = picked[0];
       if (picked.length === 1 && target !== undefined && (target.type === "arrow" || target.type === "line") && roleOf(target) !== "highlight") {
         event.stopPropagation();
-        sendKey(host, { key: "Enter", code: "Enter", ctrlKey: true });
+        sendModKey(host, { key: "Enter", code: "Enter" });
         return;
       }
       if (target !== undefined && isTextBoxPart(target, liveElements(api))) return;
@@ -594,7 +596,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (event.key === "Enter") finishCrop(true);
       else if (event.key === "Escape") finishCrop(false);
       else if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1 && toolByKey(event.key) !== undefined) chooseTool(toolByKey(event.key)?.id ?? "select");
-      else if (!(event.ctrlKey && (event.key === "=" || event.key === "-" || event.key === "0"))) return;
+      else if (!((event.ctrlKey || event.metaKey) && (event.key === "=" || event.key === "-" || event.key === "0"))) return;
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -655,10 +657,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     >
       <div className="image-editor-bar">
         <div className="image-editor-history">
-          <button type="button" className="image-editor-icon" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true })}>
+          <button type="button" className="image-editor-icon" aria-label="되돌리기" title={`되돌리기 (${shortcutLabel("Ctrl+Z")})`} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ" })}>
             <Undo2 size={15} aria-hidden />
           </button>
-          <button type="button" className="image-editor-icon" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" onClick={() => host !== null && sendKey(host, { key: "z", code: "KeyZ", ctrlKey: true, shiftKey: true })}>
+          <button type="button" className="image-editor-icon" aria-label="다시 실행" title={`다시 실행 (${shortcutLabel("Ctrl+Shift+Z")})`} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ", shiftKey: true })}>
             <Redo2 size={15} aria-hidden />
           </button>
           </div>
@@ -666,7 +668,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           <span>이미지 편집</span>
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
         </div>
-        <button type="button" className="image-editor-back" title="완료 (Esc · Ctrl+Enter)" onClick={() => void leave()} disabled={saving}>
+        <button type="button" className="image-editor-back" title={`완료 (Esc · ${shortcutLabel("Ctrl+Enter")})`} onClick={() => void leave()} disabled={saving}>
           <Check size={14} aria-hidden />
           완료
           <kbd>Esc</kbd>
@@ -732,11 +734,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             >
               <Maximize size={13} aria-hidden />
             </button>
-            <button type="button" title="축소 (Ctrl+-)" aria-label="축소" onClick={() => host !== null && sendKey(host, { key: "-", code: "Minus", ctrlKey: true })}>
+            <button type="button" title={`축소 (${shortcutLabel("Ctrl+-")})`} aria-label="축소" onClick={() => host !== null && sendModKey(host, { key: "-", code: "Minus" })}>
               <Minus size={13} aria-hidden />
             </button>
             <span>{Math.round(zoom * 100)}%</span>
-            <button type="button" title="확대 (Ctrl++)" aria-label="확대" onClick={() => host !== null && sendKey(host, { key: "=", code: "Equal", ctrlKey: true })}>
+            <button type="button" title={`확대 (${shortcutLabel("Ctrl++")})`} aria-label="확대" onClick={() => host !== null && sendModKey(host, { key: "=", code: "Equal" })}>
               <Plus size={13} aria-hidden />
             </button>
           </div>

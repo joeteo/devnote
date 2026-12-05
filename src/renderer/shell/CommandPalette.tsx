@@ -4,6 +4,7 @@ import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { allCommands, onCommandsChanged, type AppCommand } from "./commands.js";
 import { COMMAND_PREFIX, usePaletteStore } from "./palette-store.js";
+import { shortcutKeys } from "../ui/shortcut-label.js";
 
 const NOTE_LIMIT = 30;
 
@@ -29,7 +30,7 @@ function filterCommands(commands: readonly AppCommand[], query: string): readonl
 function Shortcut({ value }: { readonly value: string }) {
   return (
     <span className="palette-shortcut">
-      {value.split("+").map((key) => (
+      {shortcutKeys(value).map((key) => (
         <kbd key={key}>{key}</kbd>
       ))}
     </span>

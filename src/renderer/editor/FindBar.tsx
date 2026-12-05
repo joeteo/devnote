@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ChevronUp, Replace, ReplaceAll, X } from "lu
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { findInNoteKey } from "./find-in-note.js";
 import { focusEditorNow } from "./focus-now.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 
 interface FindBarProps {
   readonly editor: Editor;
@@ -82,7 +83,7 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
-      if (event.ctrlKey && event.altKey) editor.commands.replaceAllFindResults(replacement);
+      if ((event.ctrlKey || event.metaKey) && event.altKey) editor.commands.replaceAllFindResults(replacement);
       else editor.commands.replaceFindResult(replacement);
     } else if (event.key === "Escape") {
       event.preventDefault();
@@ -99,7 +100,7 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
         className="find-toggle"
         aria-label="바꾸기 펼치기"
         aria-expanded={replaceOpen}
-        title="바꾸기 (Ctrl+H)"
+        title={`바꾸기 (${shortcutLabel("Ctrl+H")})`}
         onClick={() => {
           setReplaceOpen((open) => !open);
           requestAnimationFrame(() => replaceRef.current?.focus());
@@ -147,7 +148,7 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
           <button type="button" aria-label="바꾸기" title="바꾸기 (Enter)" disabled={count.total === 0} onClick={() => editor.commands.replaceFindResult(replacement)}>
             <Replace size={14} aria-hidden />
           </button>
-          <button type="button" aria-label="모두 바꾸기" title="모두 바꾸기 (Ctrl+Alt+Enter)" disabled={count.total === 0} onClick={() => editor.commands.replaceAllFindResults(replacement)}>
+          <button type="button" aria-label="모두 바꾸기" title={`모두 바꾸기 (${shortcutLabel("Ctrl+Alt+Enter")})`} disabled={count.total === 0} onClick={() => editor.commands.replaceAllFindResults(replacement)}>
             <ReplaceAll size={14} aria-hidden />
           </button>
         </div>

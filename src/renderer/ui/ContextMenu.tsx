@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import "./context-menu.css";
+import { shortcutHint } from "./shortcut-label.js";
 
 /** 우클릭 메뉴(트리·노트 안 그림). 오른쪽에 단축키를 흐리게 보인다. */
 
@@ -86,7 +87,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           }}
         >
           <span>{item.label}</span>
-          {item.shortcut !== undefined && <kbd>{item.shortcut}</kbd>}
+          {item.shortcut !== undefined && <kbd>{shortcutHint(item.shortcut)}</kbd>}
         </button>
         ),
       )}

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { allCommands, type AppCommand } from "./commands.js";
+import { shortcutKeys } from "../ui/shortcut-label.js";
 
 /** 명령 id 의 앞부분으로 묶는다. 묶음 순서가 곧 보이는 순서다 */
 const GROUPS: readonly { readonly name: string; readonly prefixes: readonly string[] }[] = [
@@ -55,7 +56,7 @@ export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
                     <div key={command.id} className="shortcut-row">
                       <dt>{command.title}</dt>
                       <dd>
-                        {command.shortcut?.split("+").map((key) => (
+                        {command.shortcut !== undefined && shortcutKeys(command.shortcut).map((key) => (
                           <kbd key={key}>{key}</kbd>
                         ))}
                       </dd>

@@ -5,6 +5,7 @@ import { parseNoteLink } from "@shared/vault-model/index.js";
 import { categoryTrail, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { notePreviewText } from "./note-preview.js";
+import { MOD_KEY_LABEL } from "../ui/shortcut-label.js";
 
 const SHOW_DELAY_MS = 350;
 
@@ -58,7 +59,7 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
     <div className="link-preview" role="tooltip" style={{ left, top: hovered.top }}>
       {noteId === null ? <ExternalPreview href={hovered.href} /> : <NotePreview noteId={noteId} />}
       <div className="link-preview-hint">
-        <kbd>Ctrl</kbd>+클릭으로 {noteId === null ? "브라우저에서 엽니다" : "엽니다"}
+        <kbd>{MOD_KEY_LABEL}</kbd>+클릭으로 {noteId === null ? "브라우저에서 엽니다" : "엽니다"}
       </div>
     </div>
   );

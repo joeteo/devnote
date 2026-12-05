@@ -8,6 +8,7 @@ import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
+import { IS_MAC } from "../ui/shortcut-label.js";
 
 /**
  * 엔진(Excalidraw)을 앱의 도구·스타일로 다룬다. 화면은 앱 것이고, 그리기·고르기·되돌리기는 엔진이 한다(설계서 5절).
@@ -561,6 +562,11 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
 export function sendKey(host: HTMLElement, init: KeyboardEventInit): void {
   const target = interactiveCanvas(host) ?? host;
   target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+}
+
+/** Ctrl(macOS 는 Cmd)을 누른 채의 키를 엔진에 보낸다. 엔진은 macOS 에서 Cmd 만 단축키로 읽는다 */
+export function sendModKey(host: HTMLElement, init: KeyboardEventInit): void {
+  sendKey(host, { ...init, ...(IS_MAC ? { metaKey: true } : { ctrlKey: true }) });
 }
 
 /**
