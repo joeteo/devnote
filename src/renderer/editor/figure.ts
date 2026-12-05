@@ -287,9 +287,15 @@ export const Figure = Node.create<FigureOptions>({
             void insertImageFiles(editor, importImage, files, hit?.pos);
             return true;
           },
-          // 이미지를 누르면 블록을 고른다. 캡션 안을 누르면 글 커서.
-          handleDoubleClickOn: (_view, _pos, node, nodePos, event) => {
-            if (onEdit === null || node.type.name !== name || !(event.target instanceof HTMLImageElement)) return false;
+          // 이미지를 누르면 블록을 고른다. 캡션 안을 누르면 글 커서. 두 번 누르면 이미지 편집.
+          // 두 번 누르기는 브라우저가 센 횟수(detail)로 본다. ProseMirror 는 자기 기준(0.5초 안·가까운 자리)으로 판정해
+          // 크기 손잡이 끌기처럼 편집기가 보지 못한 동작 뒤의 한 번 누르기도 두 번 누르기로 본다
+          handleDoubleClickOn: (view, _pos, node, nodePos, event) => {
+            if (node.type.name !== name || !(event.target instanceof HTMLImageElement)) return false;
+            if (event.detail < 2 || onEdit === null) {
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+              return true;
+            }
             onEdit(nodePos);
             return true;
           },

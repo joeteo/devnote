@@ -2,7 +2,7 @@ import { Node } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { createDiagramId } from "@shared/vault-model/index.js";
-import type { NodeView, ViewMutationRecord } from "@tiptap/pm/view";
+import type { EditorView, NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { renderDiagram } from "../diagram/mermaid-render.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 
@@ -151,6 +151,13 @@ class DiagramView implements NodeView {
   }
 }
 
+/** 다이어그램 그림 위를 누른 것이면 그 블록을 고른다 */
+function selectDiagramAt(view: EditorView, node: ProseMirrorNode, nodePos: number, event: MouseEvent): boolean {
+  if (node.type.name !== "diagram" || !(event.target instanceof Element) || event.target.closest(".diagram-frame") === null) return false;
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+  return true;
+}
+
 export const Diagram = Node.create<DiagramOptions>({
   name: "diagram",
   group: "block",
@@ -220,11 +227,12 @@ export const Diagram = Node.create<DiagramOptions>({
         appendTransaction: (transactions, _previous, state) => (transactions.some((tr) => tr.docChanged) ? withUniqueDiagramIds(state, name) : null),
         props: {
           // 그림을 누르면 블록을 고른다. 캡션 안을 누르면 글 커서.
-          handleClickOn: (view, _pos, node, nodePos, event) => {
-            if (node.type.name !== name || !(event.target instanceof Element) || event.target.closest(".diagram-frame") === null) return false;
-            view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
-            return true;
-          },
+          // ProseMirror 는 자기 기준(0.5초 안·가까운 자리)으로 두 번·세 번 누르기를 판정해, 크기 손잡이 끌기처럼
+          // 편집기가 보지 못한 동작 뒤의 한 번 누르기도 두 번 누르기로 본다. 그림 위는 몇 번째 누르기든 고른다
+          // (편집 화면 열기는 브라우저의 dblclick 이 한다)
+          handleClickOn: (view, _pos, node, nodePos, event) => selectDiagramAt(view, node, nodePos, event),
+          handleDoubleClickOn: (view, _pos, node, nodePos, event) => selectDiagramAt(view, node, nodePos, event),
+          handleTripleClickOn: (view, _pos, node, nodePos, event) => selectDiagramAt(view, node, nodePos, event),
         },
       }),
     ];
