@@ -52,7 +52,7 @@ test.describe("폴더 노트", () => {
 
   test("검색 결과에서 폴더 노트는 '폴더 노트' 로 밝히고 경로는 부모까지만", async ({ page }) => {
     await seed(page, "const p = await v.createCategory('', '제품'); const f = await v.createCategory(p.path, '하드웨어'); await v.createFolderNote(f.path);");
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.keyboard.type("하드웨어");
     const hit = page.locator(".search-results .search-hit").first();
     await expect(hit.locator(".search-folder-note")).toHaveText("폴더 노트");

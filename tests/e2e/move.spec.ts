@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, test } from "./app.js";
+import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test } from "./app.js";
 
 const BODY = [
   "<h2>하나</h2><p>첫 본문</p>",
@@ -20,13 +20,13 @@ test.describe("옮기기", () => {
     await openNote(page, "순서");
     await editorBody(page).getByRole("heading", { name: "셋" }).click();
     await page.keyboard.press("Home");
-    await page.keyboard.press("Control+Shift+End");
-    await page.keyboard.press("Control+x");
+    await page.keyboard.press(caretKeys.selectToDocumentEnd);
+    await page.keyboard.press("ControlOrMeta+x");
     await expect(editorBody(page).locator("figure")).toHaveCount(0);
 
     await editorBody(page).getByRole("heading", { name: "둘" }).click();
     await page.keyboard.press("Home");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await expect(editorBody(page).locator("figure")).toHaveCount(1);
 
     const order = (html: string): string[] => [...html.matchAll(/<(h2|p|figcaption|td)>([^<]*)</g)].map((match) => match[2] ?? "").filter((text) => text !== "");

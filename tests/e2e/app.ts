@@ -37,12 +37,23 @@ export const test = base.extend<AppFixtures>({
   },
   page: async ({ app }, use) => {
     const page = await app.firstWindow();
+    await fitTestWindow(app);
     await page.locator(".tree-panel").waitFor();
     await use(page);
   },
 });
 
 export { expect } from "@playwright/test";
+
+/** 시험 창 크기. GitHub Actions 가상 머신의 화면(1024×768)에 들어가는 크기로, 어느 PC 에서 돌려도 같은 화면에서 시험한다 */
+const TEST_WINDOW = { width: 1024, height: 720 } as const;
+
+/** 앱 창을 시험 창 크기로 맞춘다. 앱을 직접 띄우는 시험도 첫 창을 받은 뒤 부른다 */
+export async function fitTestWindow(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, size) => {
+    for (const window of BrowserWindow.getAllWindows()) window.setSize(size.width, size.height);
+  }, TEST_WINDOW);
+}
 
 /** 트리에서 이름이 정확히 같은 행. */
 export function treeRow(page: Page, label: string): Locator {
@@ -81,10 +92,22 @@ export async function openNote(page: Page, title: string): Promise<void> {
   await editorBody(page).waitFor();
 }
 
+const MAC = process.platform === "darwin";
+
+/**
+ * OS 마다 다른 글 이동 키. macOS 는 Home·End 가 커서를 옮기지 않고 화면만 넘긴다.
+ * Ctrl(macOS 는 Cmd) 단축키는 Playwright 의 "ControlOrMeta+…" 로 누른다.
+ */
+export const caretKeys = {
+  documentEnd: MAC ? "Meta+ArrowDown" : "Control+End",
+  selectToDocumentEnd: MAC ? "Meta+Shift+ArrowDown" : "Control+Shift+End",
+  selectToLineStart: MAC ? "Meta+Shift+ArrowLeft" : "Shift+Home",
+} as const;
+
 /** 본문 끝에 글을 덧붙인다. */
 export async function typeAtEnd(page: Page, text: string): Promise<void> {
   await editorBody(page).click();
-  await page.keyboard.press("Control+End");
+  await page.keyboard.press(caretKeys.documentEnd);
   await page.keyboard.insertText(text);
 }
 

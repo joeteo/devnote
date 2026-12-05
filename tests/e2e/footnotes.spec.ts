@@ -5,7 +5,7 @@ test.describe("각주", () => {
     await seed(page, "await v.createNote('', '각주');");
     await openNote(page, "각주");
     await typeAtEnd(page, "클럭 스트레칭을 지원하지 않는 슬레이브가 있다");
-    await page.keyboard.press("Control+Alt+f");
+    await page.keyboard.press("ControlOrMeta+Alt+f");
     const input = page.getByRole("textbox", { name: "각주 내용" });
     await input.fill("TW8819 데이터시트 9.3절");
     await input.press("Enter");
@@ -24,7 +24,7 @@ test.describe("각주", () => {
     await seed(page, "await v.createNote('', '순서');");
     await openNote(page, "순서");
     await typeAtEnd(page, "앞 문장. 뒤 문장.");
-    await page.keyboard.press("Control+Alt+f");
+    await page.keyboard.press("ControlOrMeta+Alt+f");
     await page.getByRole("textbox", { name: "각주 내용" }).fill("뒤 각주");
     await page.keyboard.press("Enter");
 
@@ -38,7 +38,7 @@ test.describe("각주", () => {
     await expect.poll(() => readText(noteFile(vault, "순서.html")), { timeout: 6000 }).toMatch(/<li id="fn-1">앞 각주<\/li>\s*<li id="fn-2">뒤 각주<\/li>/);
 
     await page.keyboard.press("End");
-    await page.keyboard.press("Control+Alt+f");
+    await page.keyboard.press("ControlOrMeta+Alt+f");
     await page.keyboard.press("Enter");
     await expect(editorBody(page).locator(".footnote-ref")).toHaveCount(2);
   });
@@ -47,7 +47,7 @@ test.describe("각주", () => {
     await seed(page, "await v.createNote('', '고치기');");
     await openNote(page, "고치기");
     await typeAtEnd(page, "문장");
-    await page.keyboard.press("Control+Alt+f");
+    await page.keyboard.press("ControlOrMeta+Alt+f");
     await page.getByRole("textbox", { name: "각주 내용" }).fill("처음");
     await page.keyboard.press("Enter");
 

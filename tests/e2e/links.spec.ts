@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, test, treeRow, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test, treeRow, typeAtEnd } from "./app.js";
 
 const TWO_NOTES = "await v.createNote('', '본문'); await v.createNote('', 'Docker 설치');";
 
@@ -85,8 +85,8 @@ test.describe("링크", () => {
     await seed(page, "await v.createNote('', '바깥');");
     await openNote(page, "바깥");
     await typeAtEnd(page, "공식 문서");
-    await page.keyboard.press("Shift+Home");
-    await page.keyboard.press("Control+k");
+    await page.keyboard.press(caretKeys.selectToLineStart);
+    await page.keyboard.press("ControlOrMeta+k");
     const input = page.getByRole("textbox", { name: "링크 주소 또는 노트 제목" });
     await input.fill("learn.microsoft.com/wsl");
     await expect(page.getByRole("listbox", { name: "링크 대상" })).toContainText("https://learn.microsoft.com/wsl");
@@ -105,9 +105,9 @@ test.describe("링크", () => {
     await seed(page, "await v.createNote('', '붙여넣기');");
     await openNote(page, "붙여넣기");
     await typeAtEnd(page, "저장소");
-    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press(caretKeys.selectToLineStart);
     await app.evaluate(({ clipboard }) => clipboard.writeText("https://github.com/x/y"));
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await expect(editorBody(page).locator("a[href='https://github.com/x/y']")).toHaveText("저장소");
   });
 });

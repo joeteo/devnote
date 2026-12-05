@@ -5,7 +5,7 @@ test.describe("노트 안 찾기", () => {
     await seed(page, "await v.createNote('', '찾기');");
     await openNote(page, "찾기");
     await typeAtEnd(page, "버스 하나, **버스** 둘, 마지막 버스");
-    await page.keyboard.press("Control+f");
+    await page.keyboard.press("ControlOrMeta+f");
     const input = page.getByRole("textbox", { name: "이 노트에서 찾을 말" });
     await expect(input).toBeFocused();
     await input.fill("버스");
@@ -33,7 +33,7 @@ test.describe("노트 안 바꾸기", () => {
     await seed(page, "await v.createNote('', '바꾸기');");
     await openNote(page, "바꾸기");
     await typeAtEnd(page, "foo 하나 foo 둘 foo 셋");
-    await page.keyboard.press("Control+h");
+    await page.keyboard.press("ControlOrMeta+h");
     await page.getByRole("textbox", { name: "이 노트에서 찾을 말" }).fill("foo");
     const replacement = page.getByRole("textbox", { name: "바꿀 말" });
     await replacement.fill("bar");
@@ -42,7 +42,7 @@ test.describe("노트 안 바꾸기", () => {
     await page.getByRole("button", { name: "모두 바꾸기" }).click();
     await expect(editorBody(page)).toContainText("bar 하나 bar 둘 bar 셋");
     await page.getByRole("button", { name: "찾기 닫기" }).click();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(editorBody(page)).toContainText("bar 하나 foo 둘 foo 셋");
   });
 });
@@ -67,7 +67,7 @@ test.describe("단축키 목록", () => {
   test("Ctrl+/ 로 열면 묶음별 단축키가 보이고 Esc 로 닫는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '메모');");
     await openNote(page, "메모");
-    await page.keyboard.press("Control+/");
+    await page.keyboard.press("ControlOrMeta+/");
     const sheet = page.getByRole("dialog", { name: "단축키" });
     await expect(sheet.getByRole("heading", { name: "탐색" })).toBeVisible();
     await expect(sheet.getByRole("heading", { name: "서식" })).toBeVisible();

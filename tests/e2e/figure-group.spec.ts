@@ -70,9 +70,9 @@ test.describe("이미지 나란히 배치", () => {
 
     // 묶음 안 두 장을 차례로 끌어내면 묶음이 사라진다
     await editorBody(page).locator("div[data-figgroup] figure img").first().click();
-    await page.keyboard.press("Control+x");
+    await page.keyboard.press("ControlOrMeta+x");
     await editorBody(page).locator("div[data-figgroup] figure img").first().click();
-    await page.keyboard.press("Control+x");
+    await page.keyboard.press("ControlOrMeta+x");
     await expect(editorBody(page).locator("div[data-figgroup]")).toHaveCount(0);
     await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(1);
   });

@@ -8,7 +8,7 @@ test.describe("마크다운", () => {
     await app.evaluate(({ clipboard }) =>
       clipboard.writeText("## 설치\n\n- **WSL** 을 켭니다\n- 재부팅합니다\n\n```powershell\nwsl --install\n```\n\n> [!TIP]\n> 관리자 권한이 필요합니다"),
     );
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
 
     await expect(editorBody(page).locator("h3")).toHaveText("설치");
     await expect(editorBody(page).locator("ul > li")).toHaveCount(2);
@@ -38,14 +38,14 @@ test.describe("마크다운", () => {
     await seed(page, "await v.createNote('', '복사');");
     await openNote(page, "복사");
     await typeAtEnd(page, "굵은 ");
-    await page.keyboard.press("Control+b");
+    await page.keyboard.press("ControlOrMeta+b");
     await page.keyboard.insertText("글자");
-    await page.keyboard.press("Control+b");
+    await page.keyboard.press("ControlOrMeta+b");
     await page.keyboard.insertText(" 와 ");
-    await page.keyboard.press("Control+u");
+    await page.keyboard.press("ControlOrMeta+u");
     await page.keyboard.insertText("밑줄");
-    await page.keyboard.press("Control+a");
-    await page.keyboard.press("Control+Shift+c");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+Shift+c");
 
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("굵은 **글자** 와 밑줄");
     await expect(statusBar(page)).toContainText("마크다운으로 복사했습니다.");

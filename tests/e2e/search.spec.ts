@@ -15,7 +15,7 @@ const SEED = `
 test.describe("모든 노트에서 찾기", () => {
   test("Ctrl+Shift+F 로 열어 부분 일치로 찾고, 배지와 미리보기를 보이고, Enter 로 연다", async ({ page }) => {
     await seed(page, SEED);
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
     await expect(input).toBeFocused();
     await input.fill("타이밍");
@@ -68,7 +68,7 @@ test.describe("모든 노트에서 찾기", () => {
     await editorBody(page).click();
     await page.keyboard.type("레지스터 맵을 정리했다");
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.keyboard.type("레지스터");
     await expect(page.locator(".search-results .search-hit")).toHaveText([/새 메모/]);
     await page.keyboard.press("Escape");
@@ -81,7 +81,7 @@ test.describe("모든 노트에서 찾기", () => {
     const { readFile, writeFile } = await import("node:fs/promises");
     const file = vault + "/notes/밖에서-고칠-노트.html";
     await writeFile(file, (await readFile(file, "utf8")).replace("</h1>", "</h1><p>외부편집기에서추가한문장</p>"), "utf8");
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.keyboard.type("외부편집기");
     await expect(page.locator(".search-results .search-hit")).toHaveText([/밖에서 고칠 노트/], { timeout: 8000 });
   });
@@ -92,7 +92,7 @@ test.describe("모든 노트에서 찾기", () => {
     await treeRow(page, "D").click();
     await treeRow(page, "D 안 노트").click();
     await treeRow(page, "B").click();
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await expect(scope).toHaveText("현재 폴더 (B)");
     await scope.click();
     await page.keyboard.type("안 노트");
@@ -101,7 +101,7 @@ test.describe("모든 노트에서 찾기", () => {
     // 트리로 돌아가 D 를 고르고 다시 열면 D 안에서 찾는다
     await page.keyboard.press("Escape");
     await treeRow(page, "D").click();
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await expect(scope).toHaveText("현재 폴더 (D)");
     await expect(page.locator(".search-results .search-hit")).toHaveText([/D 안 노트/]);
   });
@@ -110,7 +110,7 @@ test.describe("모든 노트에서 찾기", () => {
     const lines = Array.from({ length: 60 }, (_, i) => "<p>채우는 줄 " + i + "</p>").join("");
     await seed(page, `const r = await v.createNote('', '긴 노트'); const n = r.result.note; const html = await v.readNote('', n.fileName);
       await v.saveNote('', n.fileName, html.replace('</h1>', '</h1>' + ${JSON.stringify(lines)} + '<p>여기에 레지스터맵 설명</p><p>두 번째 레지스터맵</p>'));`);
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     const input = page.getByRole("textbox", { name: "모든 노트에서 찾기" });
     await input.fill("레지스터맵");
     const found = page.locator(".search-results .search-line");
@@ -134,7 +134,7 @@ test.describe("모든 노트에서 찾기", () => {
   test("같은 내용의 줄이 여럿이면 누른 그 줄로 가고, 노트별로 접고 펼친다", async ({ page }) => {
     await seed(page, `const r = await v.createNote('', '같은 줄'); const n = r.result.note; const html = await v.readNote('', n.fileName);
       await v.saveNote('', n.fileName, html.replace('</h1>', '</h1><p>노트 앱</p><p>사이</p><p>노트 앱</p>'));`);
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.keyboard.type("노트 앱");
     const lines = page.locator(".search-results .search-line");
     await expect(lines).toHaveCount(2);

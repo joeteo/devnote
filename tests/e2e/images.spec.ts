@@ -27,8 +27,8 @@ test.describe("이미지", () => {
     if (before === null || area === null || grip === null) throw new Error("이미지 위치를 읽지 못했다");
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
-    // 가운데 정렬이라 양쪽이 함께 줄어든다: 본문 폭의 1/4 만큼 끌면 절반
-    await page.mouse.move(grip.x - area.width / 4, grip.y, { steps: 6 });
+    // 가운데 정렬이라 양쪽이 함께 줄어든다: 잡은 자리에서 본문 폭의 1/4 만큼 끌면 절반
+    await page.mouse.move(grip.x + grip.width / 2 - area.width / 4, grip.y + grip.height / 2, { steps: 6 });
     await expect(figure.locator(".figure-size-badge")).toHaveText(/^(49|50|51)%$/);
     await page.mouse.up();
 

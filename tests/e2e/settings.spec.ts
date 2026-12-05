@@ -81,7 +81,8 @@ test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이�
     await dialog.getByRole("button", { name: "정보" }).click();
 
     const version = JSON.parse(await readFile("package.json", "utf8")).version as string;
-    await expect(dialog.getByText(`버전 ${version} · Windows`)).toBeVisible();
+    const platform = ({ win32: "Windows", darwin: "macOS", linux: "Linux" } as Record<string, string>)[process.platform];
+    await expect(dialog.getByText(`버전 ${version} · ${platform}`)).toBeVisible();
     // 설치본이 아니라 확인하지 않는다(시험에서 네트워크로 나가지 않는다)
     await expect(dialog.getByText("개발 실행에서는 업데이트를 확인하지 않습니다.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "업데이트 확인" })).toBeDisabled();

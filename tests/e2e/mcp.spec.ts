@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { statusBar, editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
+import { statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", process.platform === "win32" ? "electron.exe" : "electron");
+const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe", darwin: join("Electron.app", "Contents", "MacOS", "Electron") };
+const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", ELECTRON_BINARY[process.platform] ?? "electron");
 const MCP_SCRIPT = join(PROJECT_ROOT, "out", "main", "mcp.js");
 
 /** Claude Code 처럼 MCP 서버를 띄워 JSON-RPC 로 말한다 */
@@ -184,20 +185,39 @@ test.describe("읽지 못하는 노트", () => {
 test.describe("Claude Code 연결", () => {
   test("설정에서 연결하면 claude mcp add 로 등록하고, 해제하면 지운다", async () => {
     const vault = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
-    // 가짜 claude: 받은 명령을 파일에 남기고 get 은 등록 여부로 답한다(npm 으로 깐 claude.cmd 와 같은 배치 파일)
-    const fake = join(vault, "claude.cmd");
-    await writeFile(
-      fake,
-      [
-        "@echo off",
-        'echo %* >> "%~dp0claude-calls.txt"',
-        'if "%~2"=="get" (if exist "%~dp0registered" (exit /b 0) else (exit /b 1))',
-        'if "%~2"=="add" (echo %* > "%~dp0registered" & exit /b 0)',
-        'if "%~2"=="remove" (if exist "%~dp0registered" del "%~dp0registered" & exit /b 0)',
-        "exit /b 0",
-        "",
-      ].join("\r\n"),
-    );
+    // 가짜 claude: 받은 명령을 파일에 남기고 get 은 등록 여부로 답한다. Windows 는 npm 으로 깐 claude.cmd 와 같은 배치 파일, 그 밖은 셸 스크립트
+    const fake = process.platform === "win32" ? join(vault, "claude.cmd") : join(vault, "claude");
+    if (process.platform === "win32") {
+      await writeFile(
+        fake,
+        [
+          "@echo off",
+          'echo %* >> "%~dp0claude-calls.txt"',
+          'if "%~2"=="get" (if exist "%~dp0registered" (exit /b 0) else (exit /b 1))',
+          'if "%~2"=="add" (echo %* > "%~dp0registered" & exit /b 0)',
+          'if "%~2"=="remove" (if exist "%~dp0registered" del "%~dp0registered" & exit /b 0)',
+          "exit /b 0",
+          "",
+        ].join("\r\n"),
+      );
+    } else {
+      await writeFile(
+        fake,
+        [
+          "#!/bin/sh",
+          'here=$(dirname "$0")',
+          'echo "$*" >> "$here/claude-calls.txt"',
+          'case "$2" in',
+          '  get) [ -f "$here/registered" ] && exit 0 || exit 1 ;;',
+          '  add) echo "$*" > "$here/registered"; exit 0 ;;',
+          '  remove) rm -f "$here/registered"; exit 0 ;;',
+          "esac",
+          "exit 0",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+    }
     const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
@@ -206,6 +226,7 @@ test.describe("Claude Code 연결", () => {
     });
     try {
       const page = await app.firstWindow();
+      await fitTestWindow(app);
       await page.locator(".tree-panel").waitFor();
       await page.getByRole("button", { name: "설정" }).click();
       const dialog = page.getByRole("dialog", { name: "설정" });

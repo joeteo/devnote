@@ -19,7 +19,7 @@ test.describe("휴지통", () => {
     await treeRow(page, "다").click();
     await page.keyboard.press("Delete");
     await expect(treeRow(page, "다")).toHaveCount(0);
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(treeRow(page, "다")).toBeVisible();
   });
 
@@ -107,12 +107,12 @@ test.describe("버전 기록", () => {
     await expect(editorBody(page)).toContainText("메모장이 바꾼 글");
     await expect(statusBar(page)).toContainText("다른 곳에서 수정된 내용을 불러왔습니다");
     await editorBody(page).click();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(editorBody(page)).toContainText("내가 쓴 첫 글");
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain("내가 쓴 첫 글");
 
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+Shift+P");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+Shift+P");
     await page.keyboard.insertText("버전 기록");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "버전 기록" });

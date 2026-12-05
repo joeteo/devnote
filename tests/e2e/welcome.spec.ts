@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { fitTestWindow } from "./app.js";
 
 /**
  * 첫 실행 첫 화면(설계서 13절). 다른 시험과 달리 DEVNOTE_VAULT 를 주지 않고 프로필(settings.json)만으로 띄운다.
@@ -33,7 +34,9 @@ const test = base.extend<Fixtures>({
         env: { ...env, DEVNOTE_USER_DATA: profile, DEVNOTE_TRASH: join(home, "trash") },
       });
       apps.push(app);
-      return { app, page: await app.firstWindow() };
+      const page = await app.firstWindow();
+      await fitTestWindow(app);
+      return { app, page };
     });
     for (const app of apps) await app.close().catch(() => undefined);
   },
@@ -57,9 +60,7 @@ test.describe("첫 화면", () => {
     await expect(page.locator(".tree-panel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "설정" })).toHaveCount(0);
     await page.screenshot({ path: "test-results/welcome.png" });
-    // 개발 실행의 기본 위치(.dev-vault)는 이미 Vault 라 여는 단추로 보인다
-    await expect(page.getByRole("button", { name: "이 Vault 열기" })).toBeVisible();
-    await expect(page.getByText("이미 DevNote Vault입니다. 그대로 엽니다.")).toBeVisible();
+    // 기본 위치(개발 실행은 코드 폴더의 .dev-vault)는 PC 마다 Vault 이기도 아니기도 해서 보지 않는다. 고른 위치로 시험한다
 
     const folder = join(home, "새 Vault");
     await answerFolderDialog(app, folder);

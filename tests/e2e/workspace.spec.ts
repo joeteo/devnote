@@ -20,8 +20,8 @@ test.describe("작업 공간", () => {
   test("트리에서 Ctrl+C·Ctrl+V 로 노트를 복사한다: 같은 폴더면 '(사본)', 다른 폴더면 원래 제목", async ({ page }) => {
     await seed(page, "await v.createCategory('', '보관'); await v.createNote('', '원본 노트');");
     await treeRow(page, "원본 노트").click();
-    await page.locator(".tree").press("Control+c");
-    await page.locator(".tree").press("Control+v");
+    await page.locator(".tree").press("ControlOrMeta+c");
+    await page.locator(".tree").press("ControlOrMeta+v");
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("원본 노트 (사본)");
     await expect(treeRow(page, "원본 노트 (사본)")).toHaveClass(/selected/);
 
@@ -36,12 +36,12 @@ test.describe("작업 공간", () => {
     await seed(page, "await v.createNote('', '메뉴 노트');");
     await treeRow(page, "메뉴 노트").click({ button: "right" });
     await page.getByRole("menuitem", { name: /^복사/ }).click();
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await expect(treeRow(page, "메뉴 노트 (사본)")).toBeVisible();
 
     await treeRow(page, "메뉴 노트").click({ button: "right" });
     await page.getByRole("menuitem", { name: /^이름 바꾸기/ }).click();
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.insertText("바뀐 이름");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "바뀐 이름")).toBeVisible();

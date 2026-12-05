@@ -57,7 +57,7 @@ async function leave(page: Page): Promise<void> {
   // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(물러날 것이 없으면 Esc 로 이미 닫힌다)
   await page.keyboard.press("Escape");
   await page.waitForTimeout(100);
-  if ((await editor.count()) > 0) await page.keyboard.press("Control+Enter");
+  if ((await editor.count()) > 0) await page.keyboard.press("ControlOrMeta+Enter");
   await expect(editor).toHaveCount(0);
 }
 
@@ -86,7 +86,7 @@ test.describe("이미지 편집", () => {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(100);
     await expect(editor).toHaveCount(1);
-    await page.keyboard.press("Control+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(100);
     await expect(editor).toHaveCount(1);
@@ -268,7 +268,7 @@ test.describe("이미지 편집", () => {
     await expect(panel.getByRole("heading")).toContainText("외 1개");
     await panel.getByRole("radio", { name: "파랑" }).first().click();
     await page.keyboard.press("Delete");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await leave(page);
     const [folder = ""] = await imageFolders(vault);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.type, element.strokeColor])).toEqual([
@@ -379,9 +379,9 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "복사");
     const original = await editorBody(page).locator("figure").first().getAttribute("data-img");
     await editorBody(page).locator("figure img").click();
-    await page.keyboard.press("Control+c");
+    await page.keyboard.press("ControlOrMeta+c");
     await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await expect(editorBody(page).locator("figure")).toHaveCount(2);
 
     await openImageEditor(page, 1);

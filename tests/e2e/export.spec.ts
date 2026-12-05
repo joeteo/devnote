@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { editorBody, expect, exportFolder, openNote, pasteImage, seed, statusBar, test, treeRow } from "./app.js";
+import { caretKeys, editorBody, expect, exportFolder, openNote, pasteImage, seed, statusBar, test, treeRow } from "./app.js";
 
 test.describe("내보내기", () => {
   test("노트 우클릭 → HTML: 외부 파일 없이 열리는 파일 하나, 상태바에 '폴더 열기'", async ({ page, vault }) => {
@@ -71,13 +71,13 @@ test.describe("내보내기", () => {
     await openNote(page, "캡처 모음");
     await editorBody(page).click();
     await page.keyboard.type("밑줄 칠 글");
-    await page.keyboard.press("Shift+Home");
-    await page.keyboard.press("Control+U");
+    await page.keyboard.press(caretKeys.selectToLineStart);
+    await page.keyboard.press("ControlOrMeta+U");
     await page.keyboard.press("End");
     await pasteImage(page, 200, 100);
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
 
-    await page.keyboard.press("Control+Shift+P");
+    await page.keyboard.press("ControlOrMeta+Shift+P");
     await page.keyboard.type("이 노트 내보내기");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "내보내기" });

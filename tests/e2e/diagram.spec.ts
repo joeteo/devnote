@@ -6,6 +6,9 @@ import { test, expect, editorBody, exportFolder, noteFile, openNote, readText, s
 /** 여러 시험이 노트에 넣어 두는 시퀀스 */
 const SEQUENCE_NOTE = ["sequenceDiagram", "  participant M as MCU", "  participant S as 센서", "  M->>S: 타이머 인터럽트", "  S-->>M: 측정 완료"].join("\\n");
 
+/** 그린 크기가 본문보다 좁은 흐름도. 시험 창(1024px)의 본문에도 여유 있게 들어간다 */
+const SMALL_NOTE = ["flowchart LR", "  A[시작] --> B[끝]"].join("\\n");
+
 /** 그린 크기가 본문보다 넓은 흐름도 */
 const WIDE_NOTE = ["flowchart LR", "  A[단계 1] --> B[단계 2] --> C[단계 3] --> D[단계 4] --> E[단계 5] --> F[단계 6] --> G[단계 7] --> H[단계 8]"].join("\\n");
 
@@ -56,7 +59,7 @@ test.describe("다이어그램", () => {
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await expect(dialog.getByText("처리", { exact: true }).first()).toBeVisible();
     await dialog.getByText("처리", { exact: true }).first().dblclick();
-    await page.keyboard.press("Control+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await composeKorean(page, "클럭 초기화");
     await page.keyboard.press("Enter");
     await expect(dialog.getByText("클럭 초기화", { exact: true }).first()).toBeVisible();
@@ -76,7 +79,7 @@ test.describe("다이어그램", () => {
     await page.keyboard.up("Alt");
     await expect(dialog.getByRole("button", { name: "되돌리기" })).toBeEnabled();
 
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(dialog).toHaveCount(0);
     await expect(editorBody(page).locator("figure[data-diagram] .diagram-frame svg")).toBeVisible();
     await expect.poll(() => readText(noteFile(vault, "흐름.html")), { timeout: 6000 }).toMatch(/B\[클럭 초기화\][\s\S]*D --&gt; A[\s\S]*style E fill:#FEE2E2,stroke:#EF4444/);
@@ -97,7 +100,7 @@ test.describe("다이어그램", () => {
     await expect(diagrams).toHaveCount(1);
     await expect.poll(() => readText(noteFile(vault, "넣기.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid" data-id="dg_[0-9a-f]{12}">/);
 
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(diagrams).toHaveCount(0);
   });
 
@@ -125,7 +128,7 @@ test.describe("다이어그램", () => {
     await expect(dialog.locator('.mw-popover-panel [title="양쪽 점 끝"]')).toBeHidden();
 
     await reverse.click();
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => readText(noteFile(vault, "뒤집기.html")), { timeout: 6000 }).toContain("A([시작]) --&gt; B[처리]");
   });
@@ -136,7 +139,7 @@ test.describe("다이어그램", () => {
     await insertFlowchart(page);
     const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
     await dialog.getByText("처리 A", { exact: true }).first().dblclick();
-    await page.keyboard.press("Control+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText("새 이름");
     await page.keyboard.press("Escape");
     await expect(dialog.getByText("새 이름", { exact: true }).first()).toBeVisible();
@@ -205,7 +208,7 @@ test.describe("다이어그램", () => {
     await expect(dialog.getByText("요청", { exact: true }).first()).toBeVisible();
     await dialog.getByRole("button", { name: "참여자 넣기" }).click();
     await dialog.getByText("새 참여자", { exact: true }).first().dblclick();
-    await page.keyboard.press("Control+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await composeKorean(page, "센서");
     for (let press = 0; press < 4 && (await dialog.count()) > 0; press += 1) {
       await page.keyboard.press("Escape");
@@ -314,7 +317,7 @@ test.describe("다이어그램", () => {
   });
 
   test("고른 다이어그램의 모서리를 끌면 크기가 바뀌어 저장되고, 손잡이를 더블클릭하면 원래 크기로 돌아간다", async ({ page, vault }) => {
-    await seedDiagramNote(page, "크기");
+    await seedDiagramNote(page, "크기", SMALL_NOTE);
     await openNote(page, "크기");
     const figure = editorBody(page).locator("figure[data-diagram]");
     const card = figure.locator(".diagram-frame");
@@ -364,6 +367,8 @@ test.describe("다이어그램", () => {
     await card.click();
     const handle = figure.locator(".figure-resize-handle.bottom-right");
     const drag = async (toX: number): Promise<void> => {
+      // 고른 뒤에야 손잡이가 보인다
+      await expect(handle).toBeVisible();
       const grip = await handle.boundingBox();
       if (grip === null) throw new Error("손잡이가 보이지 않는다");
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -434,7 +439,7 @@ test.describe("다이어그램", () => {
     expect(markdown).toContain("```mermaid\nsequenceDiagram\n");
     expect(markdown).toContain("M->>S: 타이머 인터럽트");
 
-    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.keyboard.type("타이머 인터럽트");
     await expect(page.locator(".search-panel")).toContainText("상태", { timeout: 6000 });
   });

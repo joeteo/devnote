@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
 
 test.describe("블록 삽입", () => {
   test("/ 를 치면 메뉴가 뜨고, 이어 친 글자로 걸러 Enter 로 넣는다", async ({ page, vault }) => {
@@ -159,7 +159,7 @@ test.describe("콜아웃", () => {
     await page.keyboard.type("/콜아웃");
     await page.keyboard.press("Enter");
     await page.keyboard.type("핵심");
-    await page.keyboard.press("Control+Alt+l");
+    await page.keyboard.press("ControlOrMeta+Alt+l");
     const list = page.getByRole("listbox", { name: "콜아웃 종류" });
     await expect(list.getByRole("option", { name: "정보" })).toBeFocused();
     await expect(list.getByRole("option")).toHaveText(["정보", "요약", "팁", "중요", "주의", "경고"]);
@@ -261,7 +261,7 @@ test.describe("콜아웃", () => {
     await page.keyboard.type("뒤 글");
     await editorBody(page).locator(":scope > p").first().click();
     await page.keyboard.press("End");
-    await page.keyboard.press("Control+Shift+End");
+    await page.keyboard.press(caretKeys.selectToDocumentEnd);
     await page.keyboard.press("Backspace");
     await expect(editorBody(page).locator(".callout")).toHaveCount(0);
     await expect(editorBody(page).locator(":scope > p").first()).toHaveText("앞 글");
@@ -469,7 +469,7 @@ test.describe("코드블록 언어", () => {
     await page.keyboard.type("/코드");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("print(1)");
-    await page.keyboard.press("Control+Alt+l");
+    await page.keyboard.press("ControlOrMeta+Alt+l");
     await expect(page.getByRole("searchbox", { name: "코드 언어 찾기" })).toBeFocused();
     await page.keyboard.type("pyth");
     await page.keyboard.press("Enter");

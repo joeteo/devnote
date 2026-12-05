@@ -33,7 +33,7 @@ test.describe("노트 만들기와 저장", () => {
     await expect(statusBar(page)).toContainText("'개발환경' 폴더를 만들었습니다");
 
     // 새 노트는 바로 열리고 커서가 비어 있는 제목 칸에 있다
-    await page.keyboard.press("Control+N");
+    await page.keyboard.press("ControlOrMeta+N");
     const title = page.getByRole("textbox", { name: "노트 제목" });
     await expect(title).toBeFocused();
     await expect(title).toHaveValue("");
@@ -51,7 +51,7 @@ test.describe("노트 만들기와 저장", () => {
   });
 
   test("새 노트 제목을 비워 두고 본문으로 가면 '제목 없음' 으로 남는다", async ({ page, vault }) => {
-    await page.keyboard.press("Control+N");
+    await page.keyboard.press("ControlOrMeta+N");
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("메모");

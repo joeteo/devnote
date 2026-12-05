@@ -1,6 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { editorBody, expect, seed, statusBar, test, treeRow } from "./app.js";
+import { caretKeys, editorBody, expect, seed, statusBar, test, treeRow } from "./app.js";
 import type { Page } from "@playwright/test";
 
 /** 이 제목의 노트 파일에 형식 밖 태그를 넣는다(다른 프로그램이나 옛 형식이 쓴 것처럼) */
@@ -23,7 +23,7 @@ async function breakNote(root: string, title: string): Promise<void> {
 async function fixOpenNote(page: Page): Promise<void> {
   await page.locator(".unreadable-note-bar").getByRole("button", { name: "읽지 못하는 부분을 빼고 편집" }).click();
   await editorBody(page).click();
-  await page.keyboard.press("Control+End");
+  await page.keyboard.press(caretKeys.documentEnd);
   await page.keyboard.insertText(" 고침");
 }
 

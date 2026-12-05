@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
 
 test.describe("문단 스타일", () => {
   test("제목 1 을 누르면 h2 로, 본문을 누르면 p 로 저장되고 지금 스타일이 눌려 보인다", async ({ page, vault }) => {
@@ -21,11 +21,11 @@ test.describe("문단 스타일", () => {
     await seed(page, "await v.createNote('', '단축키');");
     await openNote(page, "단축키");
     await typeAtEnd(page, "중간 제목");
-    await page.keyboard.press("Control+Alt+2");
+    await page.keyboard.press("ControlOrMeta+Alt+2");
     await expect(editorBody(page).locator("h3")).toHaveText("중간 제목");
     const styles = page.getByRole("radiogroup", { name: "문단 스타일" });
     await expect(styles.getByRole("radio", { checked: true })).toHaveText("제목 2");
-    await page.keyboard.press("Control+Alt+4");
+    await page.keyboard.press("ControlOrMeta+Alt+4");
     await expect(editorBody(page).locator("p")).toHaveText("중간 제목");
   });
 
@@ -51,7 +51,7 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await page.getByRole("button", { name: "가운데 정렬" }).click();
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<p data-align="center">가운데 글</p>');
 
-    await page.keyboard.press("Control+Shift+L");
+    await page.keyboard.press("ControlOrMeta+Shift+L");
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain("<p>가운데 글</p>");
   });
 
@@ -59,7 +59,7 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await seed(page, "await v.createNote('', '코드');");
     await openNote(page, "코드");
     await typeAtEnd(page, "wsl");
-    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press(caretKeys.selectToLineStart);
     await page.getByRole("button", { name: "인라인 코드" }).click();
     await expect(editorBody(page).locator("code")).toHaveText("wsl");
     await expect.poll(() => readText(noteFile(vault, "코드.html")), { timeout: 6000 }).toContain("<p><code>wsl</code></p>");
@@ -73,12 +73,12 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
       clipboard.write([new ClipboardItem({ "text/html": "<p><strong>굵은</strong> 글</p>", "text/plain": "굵은 글" })]),
     );
 
-    await page.keyboard.press("Control+Shift+V");
+    await page.keyboard.press("ControlOrMeta+Shift+V");
     await expect(editorBody(page)).toHaveText("굵은 글");
     await expect(editorBody(page).locator("strong")).toHaveCount(0);
 
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Control+V");
+    await page.keyboard.press("ControlOrMeta+V");
     await expect(editorBody(page).locator("strong")).toHaveText("굵은");
     await expect.poll(() => readText(noteFile(vault, "붙여넣기.html")), { timeout: 6000 }).toContain("<p>굵은 글</p>");
   });
@@ -90,7 +90,7 @@ test.describe("색 고르기", () => {
     await openNote(page, "색");
     await editorBody(page).click();
     await page.keyboard.insertText("초록 글");
-    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press(caretKeys.selectToLineStart);
     await page.getByRole("button", { name: "형광" }).click();
     await expect(page.getByRole("button", { name: "형광 없음" })).toHaveText("");
     const marks = page.locator(".color-grid .swatch-button");
@@ -150,9 +150,9 @@ test.describe("위첨자·아래첨자", () => {
 
     await page.keyboard.press("End");
     await page.keyboard.insertText(" 2");
-    await page.keyboard.press("Control+Shift+Equal");
+    await page.keyboard.press("ControlOrMeta+Shift+Equal");
     await page.keyboard.insertText("10");
-    await page.keyboard.press("Control+Shift+Equal");
+    await page.keyboard.press("ControlOrMeta+Shift+Equal");
     await page.keyboard.insertText(" 끝");
     await expect(editorBody(page).locator("sup")).toHaveText("10");
     await expect(page.getByRole("button", { name: "각주" })).toBeVisible();
