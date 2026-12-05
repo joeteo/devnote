@@ -1,16 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import type { BlockCatalogItem } from "./block-catalog.js";
+import type { SuggestionMenuHandle, SuggestionMenuProps } from "./suggestion-menu.js";
 
-export interface SlashMenuProps {
-  readonly items: readonly BlockCatalogItem[];
-  readonly command: (item: BlockCatalogItem) => void;
-}
-
-export interface SlashMenuHandle {
-  /** 편집기에서 온 키. 메뉴가 처리했으면 true. */
-  onKeyDown(event: KeyboardEvent): boolean;
-}
+export type SlashMenuProps = SuggestionMenuProps<BlockCatalogItem>;
+export type SlashMenuHandle = SuggestionMenuHandle<BlockCatalogItem>;
 
 /** 삽입 메뉴. 편집기 포커스를 그대로 둔 채 키보드로 고른다. */
 export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function SlashMenu({ items, command }, ref) {
@@ -23,6 +17,7 @@ export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function Sl
   }, [active]);
 
   useImperativeHandle(ref, () => ({
+    items,
     onKeyDown(event) {
       if (items.length === 0) return false;
       if (event.key === "ArrowDown") {

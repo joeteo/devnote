@@ -1,9 +1,9 @@
 import { Extension } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
-import { ReactRenderer } from "@tiptap/react";
 import Suggestion from "@tiptap/suggestion";
 import { buildNoteLink, type NoteId } from "@shared/vault-model/index.js";
-import { NoteLinkMenu, type NoteLinkMenuHandle, type NoteLinkMenuProps } from "./NoteLinkMenu.js";
+import { NoteLinkMenu } from "./NoteLinkMenu.js";
+import { renderSuggestionMenu } from "./suggestion-menu.js";
 import type { NoteLinkCandidate, NoteLinkServices } from "./note-link-services.js";
 
 const noteLinkMenuKey = new PluginKey("noteLinkMenu");
@@ -47,24 +47,7 @@ export const NoteLinkSuggestion = Extension.create<NoteLinkSuggestionOptions>({
               marks: [{ type: "link", attrs: { href: buildNoteLink(props.id as NoteId) } }],
             })
             .run(),
-        render: () => {
-          let renderer: ReactRenderer<NoteLinkMenuHandle, NoteLinkMenuProps> | null = null;
-          let unmount: (() => void) | null = null;
-          return {
-            onStart: (props) => {
-              renderer = new ReactRenderer(NoteLinkMenu, { editor: props.editor, props });
-              unmount = props.mount(renderer.element);
-            },
-            onUpdate: (props) => renderer?.updateProps(props),
-            onKeyDown: ({ event }) => renderer?.ref?.onKeyDown(event) ?? false,
-            onExit: () => {
-              unmount?.();
-              renderer?.destroy();
-              renderer = null;
-              unmount = null;
-            },
-          };
-        },
+        render: renderSuggestionMenu(NoteLinkMenu, ["Enter", "Tab"]),
       }),
     ];
   },

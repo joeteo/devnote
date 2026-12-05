@@ -1,15 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { NoteLinkCandidate } from "./note-link-services.js";
+import type { SuggestionMenuHandle, SuggestionMenuProps } from "./suggestion-menu.js";
 
-export interface NoteLinkMenuProps {
-  readonly items: readonly NoteLinkCandidate[];
+export interface NoteLinkMenuProps extends SuggestionMenuProps<NoteLinkCandidate> {
   readonly query: string;
-  readonly command: (item: NoteLinkCandidate) => void;
 }
 
-export interface NoteLinkMenuHandle {
-  onKeyDown(event: KeyboardEvent): boolean;
-}
+export type NoteLinkMenuHandle = SuggestionMenuHandle<NoteLinkCandidate>;
 
 /** 제목에서 검색어와 맞는 부분을 굵게 */
 export function HighlightedTitle({ title, query }: { readonly title: string; readonly query: string }) {
@@ -36,6 +33,7 @@ export const NoteLinkMenu = forwardRef<NoteLinkMenuHandle, NoteLinkMenuProps>(fu
   }, [active]);
 
   useImperativeHandle(ref, () => ({
+    items,
     onKeyDown(event) {
       if (items.length === 0) return false;
       if (event.key === "ArrowDown") {

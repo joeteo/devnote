@@ -1,9 +1,9 @@
 import { Extension, type Editor } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
-import { ReactRenderer } from "@tiptap/react";
 import Suggestion from "@tiptap/suggestion";
 import { BLOCK_CATALOG, filterCatalog, type BlockCatalogItem } from "./block-catalog.js";
-import { SlashMenu, type SlashMenuHandle, type SlashMenuProps } from "./SlashMenu.js";
+import { SlashMenu } from "./SlashMenu.js";
+import { renderSuggestionMenu } from "./suggestion-menu.js";
 
 const slashMenuKey = new PluginKey("slashMenu");
 
@@ -23,24 +23,7 @@ export const SlashCommand = Extension.create({
         },
         items: ({ query }) => [...filterCatalog(BLOCK_CATALOG, query)],
         command: ({ editor, range, props }) => props.insert(editor.chain().focus().deleteRange(range)),
-        render: () => {
-          let renderer: ReactRenderer<SlashMenuHandle, SlashMenuProps> | null = null;
-          let unmount: (() => void) | null = null;
-          return {
-            onStart: (props) => {
-              renderer = new ReactRenderer(SlashMenu, { editor: props.editor, props });
-              unmount = props.mount(renderer.element);
-            },
-            onUpdate: (props) => renderer?.updateProps(props),
-            onKeyDown: ({ event }) => renderer?.ref?.onKeyDown(event) ?? false,
-            onExit: () => {
-              unmount?.();
-              renderer?.destroy();
-              renderer = null;
-              unmount = null;
-            },
-          };
-        },
+        render: renderSuggestionMenu(SlashMenu, ["Enter"]),
       }),
     ];
   },
