@@ -1,0 +1,59 @@
+# 설치 파일 만들기(설계서 13절). npm run dist — 이 OS 의 설치 파일을 dist/ 에 만든다
+appId: io.github.joeteo.devnote
+productName: DevNote
+copyright: © 2026 Jo SooHyun
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  - LICENSE
+  # 패키지에서 앱이 실제로 읽는 파일만 넣는다. 소스맵·타입 선언·같은 코드의 다른 빌드는 뺀다
+  - "!**/*.{map,md,markdown}"
+  - "!**/*.d.{ts,mts,cts}"
+  - "!**/{test,tests,__tests__,docs,example,examples,src}/**"
+  # 내보내기 글꼴(src/main/export/export-fonts.ts). 같은 글꼴의 다른 형식·굵기는 뺀다
+  - "!node_modules/pretendard/**"
+  - node_modules/pretendard/package.json
+  - node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2
+  - "!node_modules/d2coding/**"
+  - node_modules/d2coding/package.json
+  - node_modules/d2coding/fonts/d2coding-full.woff2
+  # MCP 의 다이어그램 검사는 mermaid.core 만 쓴다
+  - "!node_modules/mermaid/dist/{mermaid.js,mermaid.min.js,mermaid.esm.mjs,mermaid.esm.min.mjs}"
+  - "!node_modules/mermaid/dist/chunks/{mermaid.esm,mermaid.esm.min}/**"
+  - "!node_modules/lucide/dist/umd/**"
+  - "!node_modules/pdf-lib/{dist,ts3.4}/**"
+# MCP 서버는 앱 실행 파일을 Node 모드(ELECTRON_RUN_AS_NODE)로 띄운다. 그 퓨즈는 Electron 기본값(켜짐)을 그대로 둔다
+publish:
+  provider: github
+  owner: joeteo
+  repo: devnote
+  releaseType: draft
+
+win:
+  target: nsis
+  icon: icon.ico
+nsis:
+  # 관리자 권한 없이 사용자 폴더에 바로 설치한다(VS Code 사용자 설치판처럼). 업데이트도 권한 창이 없다
+  oneClick: true
+  perMachine: false
+  artifactName: DevNote-Setup-${version}.${ext}
+  include: resources/installer.nsh
+
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.productivity
+  icon: icon.png
+dmg:
+  artifactName: DevNote-${version}-${arch}.${ext}
+
+linux:
+  target: [AppImage, deb]
+  category: Office
+  icon: icon.png
+  maintainer: Jo SooHyun
+  artifactName: DevNote-${version}-${arch}.${ext}

@@ -20,5 +20,5 @@ export interface ThirdPartyEntry {
   readonly text: number;
 }
 
-/** main 빌드가 out/main 에 내는 파일 이름 */
+/** 화면 빌드가 out/renderer 에 내는 파일 이름 */
 export const LICENSE_BUNDLE_FILE = "licenses.json";

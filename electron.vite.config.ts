@@ -12,7 +12,7 @@ const sharedAlias = {
 export default defineConfig({
   main: {
     // dompurify 는 mermaid 의 의존성이다. MCP 의 다이어그램 검사가 mermaid 와 같은 것을 고치도록 묶지 않는다
-    plugins: [externalizeDepsPlugin({ include: ["dompurify"] }), thirdPartyNotices()],
+    plugins: [externalizeDepsPlugin({ include: ["dompurify"] })],
     resolve: { alias: sharedAlias },
     // mcp: Claude Code 가 띄우는 MCP 서버(같은 실행 파일을 Node 모드로). 앱과 같은 main 코드(Vault·검색)를 쓴다
     build: { lib: { entry: { index: resolve(__dirname, "src/main/index.ts"), mcp: resolve(__dirname, "src/mcp/index.ts") } } },
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, "src/renderer"),
-    plugins: [react(), excalidrawAssets()],
+    plugins: [react(), excalidrawAssets(), thirdPartyNotices()],
     resolve: { alias: sharedAlias },
     build: {
       rollupOptions: { input: resolve(__dirname, "src/renderer/index.html") },

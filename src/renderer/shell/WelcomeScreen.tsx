@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { StartupState } from "@shared/ipc/contract.js";
-import appIcon from "../assets/app-icon.svg";
+import appIcon from "../../../resources/icon.svg";
 import { errorMessageOf } from "./notice-store.js";
 import { TopBar } from "./TopBar.js";
 import { UpdateControl, updateText } from "./UpdateStatus.js";

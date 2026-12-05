@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AboutInfo } from "@shared/app-update.js";
 import { ISSUES_URL, feedbackFormUrl } from "@shared/app-links.js";
-import appIcon from "../assets/app-icon.svg";
+import appIcon from "../../../resources/icon.svg";
 import { LicensesView } from "./LicensesView.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { useSettingsStore } from "./settings-store.js";
