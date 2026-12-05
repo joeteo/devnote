@@ -1,10 +1,12 @@
 # v* 태그를 올리면 세 OS 설치 파일을 만들어 GitHub Releases 에 초안으로 올린다(설계서 13절).
-# 초안을 확인하고 Publish 하면 공개되고, 설치된 앱의 자동 업데이트가 그때부터 새 판을 본다
+# 초안을 확인하고 Publish 하면 공개되고, 설치된 앱의 자동 업데이트가 그때부터 새 판을 본다.
+# 손으로 돌리면(workflow_dispatch) 올리지 않고 설치 파일을 만들어 설치판 시험만 한다(릴리스 전 점검)
 name: 릴리스
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,7 +34,7 @@ jobs:
       - run: npm ci
       - run: npx electron-vite build
       # 코드 서명 없이 배포한다. macOS 는 서명 인증서를 찾지 않게 한다
-      - run: npx electron-builder --publish always
+      - run: npx electron-builder --publish ${{ github.event_name == 'push' && 'always' || 'never' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
