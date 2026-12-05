@@ -321,6 +321,8 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   // 저장하지 않은 변경이 없으면 바로 다시 읽고, 있으면 저장을 멈추고 사용자에게 고르게 한다.
   useExternalNoteChange(noteId, knownHtml, (external, html) => {
+    // 이름을 바꾸는 동안에는 앱이 파일을 옮기고 제목을 고쳐 쓴다. 끝나면 파일을 다시 읽어 맞춘다(rename)
+    if (renaming.current) return;
     if (conflicted.current || scheduler.hasPendingChanges) {
       if (!conflicted.current) {
         conflicted.current = true;
@@ -376,6 +378,9 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
         const folder = current === null ? null : folderOfIntro(index, current);
         if (folder !== null) await treeActions.renameCategory(folder, title);
         else if (current !== null) await treeActions.renameNote(current, title);
+        // 앱이 새 제목으로 고쳐 쓴 파일이 이 노트가 아는 내용이다. 그래야 늦게 온 파일 알림을 바깥 변경으로 보지 않는다
+        const renamed = findNoteById(useTreeStore.getState().index, noteId);
+        if (renamed !== null) knownHtml.current = await window.devnote.vault.readNote(renamed.categoryPath, renamed.fileName);
       } finally {
         scheduler.resume();
       }

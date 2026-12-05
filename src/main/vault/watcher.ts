@@ -27,6 +27,11 @@ export interface VaultWatcher {
    * 시간으로 가리지 않으므로 저장 직후 들어온 진짜 외부 변경도 놓치지 않는다.
    */
   rememberWrite(absolutePath: string, content: string): void;
+  /**
+   * 앱이 지울 파일을 알린다. 그 파일의 삭제 이벤트는 파일이 지금 없을 때만 무시한다.
+   * rememberWrite 처럼 시간으로 가리지 않아 디스크가 느려 이벤트가 늦게 와도 새지 않는다.
+   */
+  rememberRemoval(absolutePath: string): void;
   close(): Promise<void>;
 }
 
@@ -76,11 +81,14 @@ export function watchVault(
   const pending = new Map<string, VaultChangeKind>();
   /** Vault 상대 경로 → 앱이 마지막으로 쓴 내용. */
   const written = new Map<string, string>();
+  /** 앱이 지운 파일(Vault 상대 경로). 다시 쓰면 빠진다. */
+  const removed = new Set<string>();
 
-  /** 파일이 지금도 앱이 마지막으로 쓴 그대로인가. */
-  const isOwnWrite = (path: string, kind: VaultChangeKind): boolean => {
+  /** 이 변경이 앱 자신이 한 것인가. 쓴 파일은 지금 내용이 앱이 쓴 그대로, 지운 파일은 지금도 없으면 그렇다. */
+  const isOwnChange = (path: string, kind: VaultChangeKind): boolean => {
+    if (kind === "removed") return removed.has(path) && !existsSync(join(layout.root, path));
     const content = written.get(path);
-    if (content === undefined || kind === "removed") return false;
+    if (content === undefined) return false;
     try {
       return readFileSync(join(layout.root, path), "utf8") === content;
     } catch {
@@ -94,7 +102,7 @@ export function watchVault(
     if (pending.size === 0) return;
 
     const changes = [...pending]
-      .filter(([path, kind]) => !isOwnWrite(path, kind))
+      .filter(([path, kind]) => !isOwnChange(path, kind))
       .map(([path, kind]) => ({ kind, path }));
     pending.clear();
     if (changes.length > 0) onChange(changes);
@@ -132,7 +140,14 @@ export function watchVault(
       suppressedUntil.set(absolutePath, Date.now() + suppressWindowMs);
     },
     rememberWrite(absolutePath: string, content: string): void {
-      written.set(toVaultPath(layout, absolutePath), content);
+      const path = toVaultPath(layout, absolutePath);
+      written.set(path, content);
+      removed.delete(path);
+    },
+    rememberRemoval(absolutePath: string): void {
+      const path = toVaultPath(layout, absolutePath);
+      removed.add(path);
+      written.delete(path);
     },
     async close(): Promise<void> {
       if (timer !== null) {

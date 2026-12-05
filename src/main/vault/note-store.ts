@@ -64,12 +64,21 @@ export async function readNoteRecord(
  * 본문을 저장한다. 스키마 검증을 통과하지 못하면 파일을 건드리지 않고
  * 위반 목록을 돌려준다.
  */
+/** 파일을 건드리기 직전에 불린다. 워처가 앱 자신의 쓰기·지우기를 외부 변경으로 알리지 않게 미리 알린다 */
+export interface FileChangeHooks {
+  /** target 에 html 을 쓰기 직전 */
+  readonly beforeWrite?: (target: string, html: string) => void;
+  /** path 를 지우기 직전 */
+  readonly beforeRemove?: (path: string) => void;
+}
+
 export async function saveNoteHtml(
   layout: VaultLayout,
   categoryPath: string,
   fileName: string,
   html: string,
   now: string,
+  hooks: FileChangeHooks = {},
 ): Promise<SaveOutcome> {
   const normalized = normalizeDocument(html, {
     updatedAt: now,
@@ -88,6 +97,7 @@ export async function saveNoteHtml(
 
   const target = noteFile(layout, categoryPath, fileName);
   await mkdir(toLongPath(categoryDirectory(layout, categoryPath)), { recursive: true });
+  hooks.beforeWrite?.(target, normalized.html);
   await writeFile(toLongPath(target), normalized.html, "utf8");
 
   return {
@@ -185,6 +195,7 @@ export async function renameNote(
   fileName: string,
   title: string,
   now: string,
+  hooks: FileChangeHooks = {},
 ): Promise<SaveOutcome> {
   const html = await readNoteHtml(layout, categoryPath, fileName);
   const retitled = withTitle(html, title, now);
@@ -196,9 +207,11 @@ export async function renameNote(
       ? fileName
       : await uniqueNoteFileName(layout, categoryPath, title);
 
-  const saved = await saveNoteHtml(layout, categoryPath, nextFileName, retitled.html, now);
+  const saved = await saveNoteHtml(layout, categoryPath, nextFileName, retitled.html, now, hooks);
   if (saved.ok && nextFileName !== fileName) {
-    await rm(toLongPath(noteFile(layout, categoryPath, fileName)), { force: true });
+    const previous = noteFile(layout, categoryPath, fileName);
+    hooks.beforeRemove?.(previous);
+    await rm(toLongPath(previous), { force: true });
   }
   return saved;
 }

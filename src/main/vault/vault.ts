@@ -47,6 +47,7 @@ import {
   type CreateNoteOutcome,
   type MoveNoteOutcome,
   type NoteRecord,
+  type FileChangeHooks,
   type SaveOutcome,
 } from "./note-store.js";
 import type { TrashItem } from "./trash.js";
@@ -292,15 +293,19 @@ export async function openVault(
     return vaultPathOf(layout, absolutePath);
   }
 
+  /** 앱이 파일을 건드리기 직전에 워처에 알린다(쓴 내용·지운 파일). 디스크가 느려도 자기 변경이 외부 변경으로 새지 않는다 */
+  const ownFileChanges: FileChangeHooks = {
+    beforeWrite: (target, html) => watcher?.rememberWrite(target, html),
+    beforeRemove: (path) => watcher?.rememberRemoval(path),
+  };
+
   /** 제목과 파일명을 함께 바꾼다. 폴더 순서 목록의 이름도 따라 바꾼다 */
   async function renameNoteAt(categoryPath: string, fileName: string, title: string, author: ChangeAuthor): Promise<SaveOutcome> {
     const previous = noteFile(layout, categoryPath, fileName);
-    const outcome = await renameNoteFile(layout, categoryPath, fileName, title, now());
+    const outcome = await renameNoteFile(layout, categoryPath, fileName, title, now(), ownFileChanges);
     if (outcome.ok) {
-      const after = remember(noteFile(layout, categoryPath, outcome.record.fileName), outcome.html);
+      const after = vaultPathOf(layout, noteFile(layout, categoryPath, outcome.record.fileName));
       const before = vaultPathOf(layout, previous);
-      // 파일명이 바뀌었으면 옛 파일은 지워졌다. 그 삭제 이벤트만 잠깐 무시한다.
-      if (before !== after) claim(previous);
       const orderFile = before === after ? null : await replaceInOrder(categoryPath, fileName, outcome.record.fileName);
       announce([...(before === after ? [after] : [before, after]), ...(orderFile === null ? [] : [orderFile])]);
     }
@@ -434,7 +439,7 @@ export async function openVault(
       // DevNote 가 마지막으로 쓴 것과 다르면 밖에서 바뀐 것이다. 저장하면 바뀌므로 먼저 읽어 둔다
       const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
       const ownBefore = beforeId === undefined ? null : await ownContentOf(beforeId);
-      const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now());
+      const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now(), ownFileChanges);
       if (outcome.ok) {
         announce([remember(file, outcome.html)]);
         await keepSaveVersions(outcome.record.id, before, ownBefore, outcome.html, author);
@@ -618,7 +623,7 @@ export async function openVault(
       if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
       const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
       if (!titled.ok) throw new Error("버전을 읽지 못했습니다");
-      const outcome = await saveNoteHtml(layout, categoryPath, fileName, titled.html, now());
+      const outcome = await saveNoteHtml(layout, categoryPath, fileName, titled.html, now(), ownFileChanges);
       if (outcome.ok) {
         announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
         await versions.snapshot(meta.id, outcome.html, "restore");
