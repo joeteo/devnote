@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, test, treeRow } from "./app.js";
+import { editorBody, expect, insertNoteLink, noteFile, openNote, readText, seed, test, treeRow } from "./app.js";
 
 test.describe("백링크", () => {
   test("다른 노트가 링크하면 노트 끝에 보이고, 누르면 그 노트를 연다. 파일에는 저장하지 않는다", async ({ page, vault }) => {
@@ -28,8 +28,7 @@ test.describe("백링크", () => {
     await expect(page.getByRole("region", { name: "이 노트를 참조하는 노트" })).toHaveCount(0);
     await openNote(page, "쓰는 노트");
     await editorBody(page).click();
-    await page.keyboard.type("[[대상");
-    await page.keyboard.press("Enter");
+    await insertNoteLink(page, "대상", "대상");
     // 자동 저장으로 링크가 파일에 들어간 뒤에 대상 노트를 연다
     await expect.poll(() => readText(noteFile(vault, "쓰는-노트.html")), { timeout: 6000 }).toContain("note://");
     await openNote(page, "대상");

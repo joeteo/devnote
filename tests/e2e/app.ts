@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { _electron as electron, test as base, type ElectronApplication, type Locator, type Page } from "@playwright/test";
+import { _electron as electron, expect, test as base, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -141,6 +141,13 @@ export const caretKeys = {
   selectToDocumentEnd: MAC ? "Meta+Shift+ArrowDown" : "Control+Shift+End",
   selectToLineStart: MAC ? "Meta+Shift+ArrowLeft" : "Shift+Home",
 } as const;
+
+/** 본문 커서 자리에 [[ 로 노트 링크를 넣는다. 찾은 목록에 그 노트가 뜬 뒤에 고른다 */
+export async function insertNoteLink(page: Page, query: string, title: string): Promise<void> {
+  await page.keyboard.type(`[[${query}`);
+  await expect(page.getByRole("listbox", { name: "노트 링크" }).getByRole("option").first()).toContainText(title);
+  await page.keyboard.press("Enter");
+}
 
 /** 본문 끝에 글을 덧붙인다. */
 export async function typeAtEnd(page: Page, text: string): Promise<void> {

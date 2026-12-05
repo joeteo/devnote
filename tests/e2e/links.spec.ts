@@ -1,4 +1,4 @@
-import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test, treeRow, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, insertNoteLink, noteFile, openNote, readText, seed, test, treeRow, typeAtEnd } from "./app.js";
 
 const TWO_NOTES = "await v.createNote('', '본문'); await v.createNote('', 'Docker 설치');";
 
@@ -37,8 +37,7 @@ test.describe("노트 링크", () => {
     await typeAtEnd(page, "WSL 2 엔진을 켭니다.");
     await openNote(page, "본문");
     await editorBody(page).click();
-    await page.keyboard.type("[[Docker");
-    await page.keyboard.press("Enter");
+    await insertNoteLink(page, "Docker", "Docker 설치");
 
     const link = editorBody(page).locator("a[href^='note://']");
     await link.hover();
@@ -54,8 +53,7 @@ test.describe("노트 링크", () => {
     await seed(page, TWO_NOTES);
     await openNote(page, "본문");
     await editorBody(page).click();
-    await page.keyboard.type("[[Docker");
-    await page.keyboard.press("Enter");
+    await insertNoteLink(page, "Docker", "Docker 설치");
     await expect(editorBody(page).locator(".note-link")).toHaveCount(1);
 
     await treeRow(page, "Docker 설치").click({ button: "right" });
