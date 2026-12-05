@@ -519,7 +519,24 @@
 }
 
 .settings-item-text {
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+/* 조작을 이름·설명 아래에 두는 줄(Vault 위치) */
+.settings-item.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+/* 줄 이름 아래 경로. 끝(폴더 이름)이 가장 중요하므로 줄이지 않고 줄을 바꾼다 */
+.settings-item-path {
+  margin-top: 3px;
+  color: var(--muted);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
 }
 
 .settings-item-name {
@@ -539,24 +556,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.settings-item-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 10px 0 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.settings-path {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-code);
-  font-size: 12px;
-  color: var(--text-soft);
 }
 
 /* 켜기/끄기 스위치 */
@@ -649,19 +648,40 @@
   color: var(--text-soft);
 }
 
+/* 연결 상태 배지. 연결됨은 초록, 아니면 회색 */
+.settings-status {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 22%, transparent);
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
 .settings-status::before {
   content: "";
-  display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 6px;
+  margin-right: 5px;
   border-radius: 50%;
-  background: var(--border-strong);
-  vertical-align: 1px;
+  background: var(--muted);
+}
+
+.settings-status.connected {
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+  /* 라이트에서는 더 진하게, 다크에서는 더 밝게 */
+  color: color-mix(in srgb, var(--ok) 72%, var(--text));
 }
 
 .settings-status.connected::before {
   background: var(--ok);
+}
+
+.settings-connector .settings-item-description {
+  margin-top: 5px;
 }
 
 .settings-note {

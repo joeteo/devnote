@@ -62,18 +62,24 @@ function GeneralSection() {
 
   return (
     <>
-      <SettingsRow name="Vault 위치" description="노트와 이미지가 저장되는 폴더입니다.">
-        <span className="settings-path" title={root}>
-          {root}
-        </span>
-      </SettingsRow>
-      <div className="settings-item-actions">
-        <button type="button" className="settings-button" onClick={() => void window.devnote.app.revealVault()}>
-          탐색기에서 보기
-        </button>
-        <button type="button" className="settings-button" onClick={() => void switchVault()}>
-          다른 폴더 열기…
-        </button>
+      {/* 이름 아래 경로 전체, 그 아래 단추. 경로가 길어도 단추를 밀어내지 않고 줄을 바꾼다 */}
+      <div className="settings-item stacked">
+        <div className="settings-item-text">
+          <div className="settings-item-name" title="노트와 이미지가 저장되는 폴더입니다">
+            Vault 위치
+          </div>
+          <div className="settings-item-path" title={root}>
+            {root}
+          </div>
+        </div>
+        <div className="settings-item-control">
+          <button type="button" className="settings-button" onClick={() => void window.devnote.app.revealVault()}>
+            탐색기에서 보기
+          </button>
+          <button type="button" className="settings-button" onClick={() => void switchVault()}>
+            다른 폴더 열기…
+          </button>
+        </div>
       </div>
       <SettingsRow name="지우기 전에 묻기" description="폴더나 여러 항목을 지울 때 묻습니다. 지운 것은 휴지통에서 30일 동안 되살릴 수 있습니다.">
         <button
