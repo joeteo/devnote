@@ -41,12 +41,35 @@ export function followSystemTheme(window: BrowserWindow): void {
 }
 
 /**
- * 메뉴 막대를 두지 않는다. 명령은 앱 안(명령 팔레트, 메뉴)에서 찾는다.
- * macOS 는 복사·붙여넣기 단축키가 메뉴에 달려 있어 기본 메뉴를 남긴다.
+ * macOS 메뉴. 복사·붙여넣기 같은 편집 단축키가 메뉴에 달려 있어(메뉴가 없으면 키가 듣지 않는다) 앱·편집·창 메뉴만 둔다.
+ * 서식 없이 붙여넣기는 다른 OS 의 Ctrl+Shift+V 와 같은 Cmd+Shift+V 로 단다(macOS 기본은 Cmd+Option+Shift+V)
+ */
+function macMenu(): Menu {
+  return Menu.buildFromTemplate([
+    { role: "appMenu" },
+    {
+      label: "편집",
+      submenu: [
+        { role: "undo", label: "실행 취소" },
+        { role: "redo", label: "다시 실행" },
+        { type: "separator" },
+        { role: "cut", label: "잘라내기" },
+        { role: "copy", label: "복사" },
+        { role: "paste", label: "붙여넣기" },
+        { role: "pasteAndMatchStyle", label: "서식 없이 붙여넣기", accelerator: "Cmd+Shift+V" },
+        { role: "selectAll", label: "모두 선택" },
+      ],
+    },
+    { role: "windowMenu" },
+  ]);
+}
+
+/**
+ * 메뉴 막대를 두지 않는다. 명령은 앱 안(명령 팔레트, 메뉴)에서 찾는다. macOS 는 편집 메뉴만 둔다(macMenu).
  * 개발 빌드에서만 F12(개발자 도구)와 Ctrl+R(새로 고침)을 둔다.
  */
 export function installAppMenu(window: BrowserWindow): void {
-  if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === "darwin" ? macMenu() : null);
   if (app.isPackaged) return;
 
   window.webContents.on("before-input-event", (event, input) => {

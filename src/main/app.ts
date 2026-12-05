@@ -12,8 +12,6 @@ import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
 
 let mainWindow: BrowserWindow | null = null;
-/** 앱을 끝내는 중이다. macOS 는 창을 다 닫아도 앱이 남지만, 끝내는 중이면 창이 닫힌 뒤 마저 끝낸다 */
-let quitting = false;
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -81,20 +79,14 @@ export function startApp(): void {
     registerAboutChannel();
 
     mainWindow = createMainWindow();
-
-    app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow();
-    });
   });
 
-  app.on("window-all-closed", () => {
-    if (process.platform !== "darwin" || quitting) app.quit();
-  });
+  // 창 하나짜리 앱이라 창을 닫으면 끝낸다(창 닫기 확인도 "DevNote 를 종료할까요?" 로 묻는다). macOS 도 같다
+  app.on("window-all-closed", () => app.quit());
 
   // 끝낼 때는 창을 먼저 닫아 편집 중인 내용을 저장하게 하고(창 닫기 확인), 창이 닫힌 뒤 Vault 를 닫는다.
   // Vault 를 닫을 때 대기 중인 자동 커밋을 흘려보내고 워처를 닫는다.
   app.on("before-quit", (event) => {
-    quitting = true;
     if (mainWindow !== null && !mainWindow.isDestroyed()) {
       event.preventDefault();
       mainWindow.close();
