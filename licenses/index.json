@@ -1,0 +1,59 @@
+{
+  "packages": {
+    "@excalidraw/excalidraw": "excalidraw.txt",
+    "@radix-ui/*": "radix-ui.txt",
+    "react-remove-scroll-bar": "react-remove-scroll-bar.txt",
+    "fastdom": "fastdom.txt",
+    "strictdom": "strictdom.txt",
+    "woff2sfnt-sfnt2woff": "woff2sfnt-sfnt2woff.txt",
+    "pretendard": "pretendard.txt",
+    "d2coding": "d2coding.txt"
+  },
+  "bundled": [
+    {
+      "name": "Electron",
+      "license": "MIT",
+      "file": "electron.txt"
+    },
+    {
+      "name": "Excalifont",
+      "license": "OFL-1.1",
+      "file": "virgil.txt"
+    },
+    {
+      "name": "Virgil",
+      "license": "OFL-1.1",
+      "file": "virgil.txt"
+    },
+    {
+      "name": "Nunito",
+      "license": "OFL-1.1",
+      "file": "nunito.txt"
+    },
+    {
+      "name": "Lilita One",
+      "license": "OFL-1.1",
+      "file": "lilita.txt"
+    },
+    {
+      "name": "Assistant",
+      "license": "OFL-1.1",
+      "file": "assistant.txt"
+    },
+    {
+      "name": "Cascadia Code",
+      "license": "OFL-1.1",
+      "file": "cascadia.txt"
+    },
+    {
+      "name": "Liberation Sans",
+      "license": "OFL-1.1",
+      "file": "liberation.txt"
+    },
+    {
+      "name": "Comic Shanns",
+      "license": "MIT",
+      "file": "comic-shanns.txt"
+    }
+  ]
+}
