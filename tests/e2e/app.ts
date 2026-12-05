@@ -13,13 +13,21 @@ interface AppFixtures {
   readonly page: Page;
 }
 
+/**
+ * 앱이 이 시간 안에 끝나지 않으면 멈춘 것으로 본다. 느린 가상 머신에서도 넉넉하게 둔다(보통 0.5초 안에 끝난다).
+ * 앱 정리는 시험 시간과 따로 잰다(app 고정 장치의 timeout)
+ */
+const APP_CLOSE_TIMEOUT_MS = 20_000;
+/** app 고정 장치의 정리 시간. 종료를 기다리고, 끝나지 않으면 상태를 모으고 프로세스를 끝낼 만큼 */
+const APP_FIXTURE_TIMEOUT_MS = 45_000;
+
 export const test = base.extend<AppFixtures>({
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: async ({ vault }, use, testInfo) => {
+  app: [async ({ vault }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
@@ -35,7 +43,7 @@ export const test = base.extend<AppFixtures>({
     await use(app);
     // 시험이 이미 실패했으면 편집기가 열린 채 남아 종료 확인이 뜰 수 있다. 그때는 정리만 하고 실패를 덧붙이지 않는다
     if (app.windows().length > 0) await closeApp(app, { reportStuck: testInfo.status === testInfo.expectedStatus });
-  },
+  }, { timeout: APP_FIXTURE_TIMEOUT_MS }],
   page: async ({ app }, use) => {
     const page = await app.firstWindow();
     await fitTestWindow(app);
@@ -46,8 +54,6 @@ export const test = base.extend<AppFixtures>({
 
 export { expect } from "@playwright/test";
 
-/** 앱이 이 시간 안에 끝나지 않으면 멈춘 것으로 본다. 시험 시간(30초)보다 짧아야 그때 상태가 남는다 */
-const APP_CLOSE_TIMEOUT_MS = 10_000;
 
 const within = <T>(work: Promise<T>, ms: number): Promise<T | "timeout"> =>
   Promise.race([work, new Promise<"timeout">((done) => setTimeout(() => done("timeout"), ms))]);
@@ -74,11 +80,22 @@ async function describeStuckApp(app: ElectronApplication): Promise<string> {
  * 통과한 시험 뒤에 앱이 끝나지 않는 것은 앱 문제다(예: 자기 변경을 바깥 변경으로 보고 종료 확인을 띄움)
  */
 export async function closeApp(app: ElectronApplication, { reportStuck = true }: { readonly reportStuck?: boolean } = {}): Promise<void> {
+  const child = app.process();
+  // 끝나지 않을 때 원인을 보도록 끝내는 동안의 표준 오류를 모은다
+  let stderr = "";
+  const collect = (chunk: Buffer): void => {
+    stderr = (stderr + chunk.toString()).slice(-2000);
+  };
+  child.stderr?.on("data", collect);
   const closed = await within(app.close().catch(() => undefined), APP_CLOSE_TIMEOUT_MS);
+  child.stderr?.off("data", collect);
   if (closed !== "timeout") return;
   const state = reportStuck ? await describeStuckApp(app) : "";
-  app.process().kill();
-  if (reportStuck) throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}`);
+  const exited = new Promise((done) => child.once("exit", done));
+  child.kill();
+  // 프로세스가 끝나야 Vault·프로필 폴더를 지울 수 있다(Windows 는 열린 파일을 지우지 못한다)
+  await within(exited, 5000);
+  if (reportStuck) throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}\n끝내는 동안의 표준 오류:\n${stderr}`);
 }
 
 /**
