@@ -455,13 +455,24 @@ describe("워처를 켠 Vault", () => {
     });
 
     try {
+      // macOS(FSEvents)는 감시를 켠 직후 잠깐의 변경을 놓칠 수 있다. 알림이 올 때까지 0.5초마다 다시 쓴다
       const changes = await new Promise<readonly { path: string }[]>((resolve) => {
-        const timer = setTimeout(() => resolve([]), 4000);
+        let writes = 0;
+        const write = (): void => {
+          writes += 1;
+          void writeFile(join(watched.layout.notes, "외부.html"), "x".repeat(writes), "utf8");
+        };
+        const rewrite = setInterval(write, 500);
+        const timer = setTimeout(() => {
+          clearInterval(rewrite);
+          resolve([]);
+        }, 6000);
         watched.onExternalChange((batch) => {
+          clearInterval(rewrite);
           clearTimeout(timer);
           resolve(batch);
         });
-        void writeFile(join(watched.layout.notes, "외부.html"), "x", "utf8");
+        write();
       });
 
       expect(changes.some((change) => change.path.includes("외부.html"))).toBe(true);
