@@ -131,7 +131,7 @@ function Trash() {
                     </div>
                   </div>
                   <div className="trash-entry-actions">
-                    <button type="button" className="dialog-button" onClick={() => void restore(entry)}>
+                    <button type="button" className="dialog-button trash-restore" onClick={() => void restore(entry)}>
                       복원
                     </button>
                     <button type="button" className="trash-delete" aria-label="완전히 삭제" title="완전히 삭제" onClick={() => void remove(entry)}>
