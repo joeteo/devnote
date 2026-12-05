@@ -4,30 +4,48 @@ export interface TreeSelection {
   readonly keys: ReadonlySet<TreeKey>;
   /** 마지막으로 누른 항목. 편집기에 열리는 노트와 새 노트 위치가 이것을 따른다. */
   readonly focus: TreeKey | null;
+  /** Shift 범위의 시작점. 일반 클릭·Ctrl+클릭한 항목이다(VS Code·탐색기와 같다) */
+  readonly anchor: TreeKey | null;
 }
 
-export const EMPTY_SELECTION: TreeSelection = { keys: new Set(), focus: null };
+export const EMPTY_SELECTION: TreeSelection = { keys: new Set(), focus: null, anchor: null };
 
 export function selectOnly(key: TreeKey): TreeSelection {
-  return { keys: new Set([key]), focus: key };
+  return { keys: new Set([key]), focus: key, anchor: key };
 }
 
 export function selectMany(keys: readonly TreeKey[]): TreeSelection {
-  return { keys: new Set(keys), focus: keys[keys.length - 1] ?? null };
+  const last = keys[keys.length - 1] ?? null;
+  return { keys: new Set(keys), focus: last, anchor: last };
 }
 
-/** Ctrl+클릭. 넣거나 빼고, 뺀 것이 초점이면 남은 것 중 마지막으로 옮긴다. */
+/** Ctrl+클릭. 넣거나 빼고, 뺀 것이 초점이면 남은 것 중 마지막으로 옮긴다. 누른 항목이 다음 Shift 범위의 시작점이 된다 */
 export function toggleKey(selection: TreeSelection, key: TreeKey): TreeSelection {
   const keys = new Set(selection.keys);
   if (!keys.has(key)) {
     keys.add(key);
-    return { keys, focus: key };
+    return { keys, focus: key, anchor: key };
   }
 
   keys.delete(key);
-  if (selection.focus !== key) return { keys, focus: selection.focus };
+  if (selection.focus !== key) return { keys, focus: selection.focus, anchor: key };
   const remaining = [...keys];
-  return { keys, focus: remaining[remaining.length - 1] ?? null };
+  const focus = remaining[remaining.length - 1] ?? null;
+  return { keys, focus, anchor: focus === null ? null : key };
+}
+
+/**
+ * Shift+클릭·Shift+↑↓. 시작점부터 target 까지 보이는 순서(rows)대로 고른다.
+ * additive(Ctrl+Shift+클릭)면 이미 고른 것에 더하고, 아니면 그 범위로 바꾼다. 시작점은 그대로 둔다
+ */
+export function selectRange(selection: TreeSelection, rows: readonly TreeKey[], target: TreeKey, additive = false): TreeSelection {
+  const anchor = selection.anchor !== null && rows.includes(selection.anchor) ? selection.anchor : (selection.focus ?? target);
+  const from = rows.indexOf(anchor);
+  const to = rows.indexOf(target);
+  if (from < 0 || to < 0) return selectOnly(target);
+  const range = rows.slice(Math.min(from, to), Math.max(from, to) + 1);
+  const keys = new Set(additive ? [...selection.keys, ...range] : range);
+  return { keys, focus: target, anchor };
 }
 
 /** 트리를 다시 읽은 뒤 사라진 항목을 선택에서 뺀다. */
@@ -38,5 +56,6 @@ export function pruneSelection(
   const keys = new Set([...selection.keys].filter(exists));
   if (keys.size === selection.keys.size) return selection;
   const focus = selection.focus !== null && keys.has(selection.focus) ? selection.focus : null;
-  return { keys, focus };
+  const anchor = selection.anchor !== null && exists(selection.anchor) ? selection.anchor : focus;
+  return { keys, focus, anchor };
 }

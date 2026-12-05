@@ -47,6 +47,17 @@ test.describe("작업 공간", () => {
     await expect(treeRow(page, "바뀐 이름")).toBeVisible();
   });
 
+  test("Shift+클릭과 Shift+↓ 로 이어진 노트를 한꺼번에 고른다", async ({ page }) => {
+    await seed(page, "for (const t of ['가', '나', '다', '라']) await v.createNote('', t);");
+    await treeRow(page, "가").click();
+    await treeRow(page, "다").click({ modifiers: ["Shift"] });
+    await expect(page.locator(".tree-row.selected")).toHaveCount(3);
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(page.locator(".tree-row.selected")).toHaveCount(4);
+    await treeRow(page, "나").click({ modifiers: ["Control"] });
+    await expect(page.locator(".tree-row.selected")).toHaveCount(3);
+  });
+
   test("왼쪽 패널 경계를 끌어 폭을 바꾸고, 다시 열어도 남으며, 두 번 누르면 기본 폭", async ({ page }) => {
     const panel = page.locator(".left-panel");
     const handle = page.locator(".left-resizer");

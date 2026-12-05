@@ -19,7 +19,7 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
-import { selectOnly, toggleKey } from "./selection.js";
+import { selectOnly, selectRange, toggleKey } from "./selection.js";
 import * as actions from "./tree-actions.js";
 import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
@@ -233,14 +233,23 @@ export function CategoryTree() {
     if (position !== undefined) virtualizer.scrollToIndex(position, { align: "auto" });
   }, [selection.focus, rowIndexByKey, virtualizer]);
 
-  const focusRow = (row: TreeRow | undefined): void => {
+  /** 지금 보이는 순서의 항목 키(접힌 폴더 안은 빠진다). Shift 범위에 쓴다 */
+  const visibleKeys = (): TreeKey[] => rows.filter((row) => row.type === "node").map((row) => row.key);
+
+  /** ↑↓ 로 옮긴다. Shift 를 누르고 있으면 시작점부터 범위로 고른다 */
+  const focusRow = (row: TreeRow | undefined, extend = false): void => {
     if (row === undefined || row.type !== "node") return;
-    store().setSelection(selectOnly(row.key));
+    store().setSelection(extend ? selectRange(selection, visibleKeys(), row.key) : selectOnly(row.key));
   };
 
   const onRowClick = (row: TreeRow, event: MouseEvent): void => {
     if (row.type !== "node") return;
     treeRef.current?.focus();
+    // Shift+클릭: 시작점부터 여기까지(Ctrl 도 누르면 더한다). 노트를 열지 않는다
+    if (event.shiftKey) {
+      store().setSelection(selectRange(selection, visibleKeys(), row.key, event.ctrlKey || event.metaKey));
+      return;
+    }
     if (event.ctrlKey || event.metaKey) {
       store().setSelection(toggleKey(selection, row.key));
       return;
@@ -358,11 +367,11 @@ export function CategoryTree() {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
-        focusRow(rows[position + 1]);
+        focusRow(rows[position + 1], event.shiftKey);
         return;
       case "ArrowUp":
         event.preventDefault();
-        focusRow(rows[Math.max(0, position - 1)]);
+        focusRow(rows[Math.max(0, position - 1)], event.shiftKey);
         return;
       case "ArrowRight": {
         if (current?.type !== "node" || current.node.kind !== "category") return;

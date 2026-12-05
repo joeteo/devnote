@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SELECTION, pruneSelection, selectMany, selectOnly, toggleKey } from "../../src/renderer/tree/selection.js";
+import { EMPTY_SELECTION, pruneSelection, selectMany, selectOnly, selectRange, toggleKey } from "../../src/renderer/tree/selection.js";
 
 describe("트리 선택", () => {
   it("일반 클릭은 하나만 남긴다", () => {
@@ -26,6 +26,24 @@ describe("트리 선택", () => {
 
   it("마지막 하나를 빼면 비고 초점도 없다", () => {
     expect(toggleKey(selectOnly("a"), "a")).toEqual(EMPTY_SELECTION);
+  });
+
+  it("Shift: 시작점부터 누른 곳까지 보이는 순서대로 고르고, 시작점은 그대로다", () => {
+    const rows = ["a", "b", "c", "d", "e"];
+    const down = selectRange(selectOnly("b"), rows, "d");
+    expect([...down.keys]).toEqual(["b", "c", "d"]);
+    expect(down.focus).toBe("d");
+    // 같은 시작점에서 반대쪽으로 다시 Shift+클릭하면 범위가 바뀐다
+    const up = selectRange(down, rows, "a");
+    expect([...up.keys]).toEqual(["a", "b"]);
+    expect(up.anchor).toBe("b");
+  });
+
+  it("Ctrl+Shift 는 고른 것에 범위를 더하고, Ctrl+클릭한 곳이 다음 시작점이다", () => {
+    const rows = ["a", "b", "c", "d", "e"];
+    const picked = toggleKey(selectOnly("a"), "d");
+    expect(picked.anchor).toBe("d");
+    expect([...selectRange(picked, rows, "e", true).keys]).toEqual(["a", "d", "e"]);
   });
 
   it("다시 읽은 트리에 없는 항목을 뺀다", () => {
