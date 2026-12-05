@@ -12,21 +12,36 @@ const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe
 const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", ELECTRON_BINARY[process.platform] ?? "electron");
 const MCP_SCRIPT = join(PROJECT_ROOT, "out", "main", "mcp.js");
 
-/** Claude Code 처럼 MCP 서버를 띄워 JSON-RPC 로 말한다 */
+type McpAnswer = { result?: { content?: { text: string }[]; isError?: boolean } };
+
+/** 이 시간 안에 답이 없으면 그 요청에서 멈춘 것으로 보고 실패한다. 시험 시간(30초)보다 짧아야 어디서 멈췄는지 남는다 */
+const MCP_ANSWER_TIMEOUT_MS = 15_000;
+
+/** Claude Code 처럼 MCP 서버를 띄워 JSON-RPC 로 말한다. 서버가 끝나거나 답하지 않으면 표준 오류와 함께 바로 실패한다 */
 class McpClient {
   private buffer = "";
+  private stderr = "";
   private next = 1;
-  private readonly waiting = new Map<number, (message: { result?: { content?: { text: string }[]; isError?: boolean } }) => void>();
+  private readonly waiting = new Map<number, { readonly done: (message: McpAnswer) => void; readonly fail: (error: Error) => void }>();
 
   private constructor(private readonly child: ChildProcessWithoutNullStreams) {
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
       this.buffer += chunk;
       for (let at = this.buffer.indexOf("\n"); at >= 0; at = this.buffer.indexOf("\n")) {
-        const message = JSON.parse(this.buffer.slice(0, at)) as { id: number; result?: { content?: { text: string }[]; isError?: boolean } };
+        const message = JSON.parse(this.buffer.slice(0, at)) as McpAnswer & { id: number };
         this.buffer = this.buffer.slice(at + 1);
-        this.waiting.get(message.id)?.(message);
+        this.waiting.get(message.id)?.done(message);
+        this.waiting.delete(message.id);
       }
+    });
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => {
+      this.stderr = (this.stderr + chunk).slice(-4000);
+    });
+    child.on("exit", (code) => {
+      for (const { fail } of this.waiting.values()) fail(new Error(`MCP 서버가 답하기 전에 끝났습니다(종료 코드 ${code}).\n${this.stderr}`));
+      this.waiting.clear();
     });
   }
 
@@ -38,10 +53,24 @@ class McpClient {
     return client;
   }
 
-  request(method: string, params: unknown): Promise<{ result?: { content?: { text: string }[]; isError?: boolean } }> {
+  request(method: string, params: unknown): Promise<McpAnswer> {
     const id = this.next++;
-    return new Promise((done) => {
-      this.waiting.set(id, done);
+    const name = (params as { name?: string } | null)?.name ?? method;
+    return new Promise((done, fail) => {
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        fail(new Error(`MCP ${name} 가 ${MCP_ANSWER_TIMEOUT_MS / 1000}초 안에 답하지 않았습니다.\n${this.stderr}`));
+      }, MCP_ANSWER_TIMEOUT_MS);
+      this.waiting.set(id, {
+        done: (message) => {
+          clearTimeout(timer);
+          done(message);
+        },
+        fail: (error) => {
+          clearTimeout(timer);
+          fail(error);
+        },
+      });
       this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
     });
   }
@@ -54,8 +83,10 @@ class McpClient {
   }
 
   async close(): Promise<void> {
+    if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+    const exited = new Promise((done) => this.child.once("exit", done));
     this.child.stdin.end();
-    await new Promise((done) => this.child.on("exit", done));
+    await exited;
   }
 }
 
