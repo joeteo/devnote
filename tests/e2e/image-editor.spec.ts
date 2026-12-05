@@ -311,7 +311,10 @@ test.describe("이미지 편집", () => {
     await expect(page.locator(".image-stage textarea")).toBeFocused();
     await page.keyboard.insertText("여기를 체크");
     await page.keyboard.press("Escape");
+    // 쓰기를 마친 뒤 선택 도구로 그 글상자를 누른다
+    await expect(page.locator(".image-stage textarea")).toHaveCount(0);
     await page.keyboard.press("v");
+    await expect(page.getByRole("dialog", { name: "이미지 편집" }).getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
     await click(page, box, [0.25, 0.4]);
     const panel = page.getByRole("complementary", { name: "설정" });
     await expect(panel.getByRole("heading")).toHaveText("텍스트");

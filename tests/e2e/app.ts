@@ -19,7 +19,7 @@ export const test = base.extend<AppFixtures>({
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: async ({ vault }, use) => {
+  app: async ({ vault }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
@@ -33,7 +33,8 @@ export const test = base.extend<AppFixtures>({
       env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault) },
     });
     await use(app);
-    if (app.windows().length > 0) await closeApp(app);
+    // 시험이 이미 실패했으면 편집기가 열린 채 남아 종료 확인이 뜰 수 있다. 그때는 정리만 하고 실패를 덧붙이지 않는다
+    if (app.windows().length > 0) await closeApp(app, { reportStuck: testInfo.status === testInfo.expectedStatus });
   },
   page: async ({ app }, use) => {
     const page = await app.firstWindow();
@@ -68,13 +69,16 @@ async function describeStuckApp(app: ElectronApplication): Promise<string> {
   return `main 이 아는 창 ${String(windows)}개, ${String(screen)}`;
 }
 
-/** 앱을 끝낸다. 끝나지 않으면 그때 상태를 담아 실패하고 프로세스를 끝낸다(다음 시험을 막지 않게) */
-export async function closeApp(app: ElectronApplication): Promise<void> {
+/**
+ * 앱을 끝낸다. 끝나지 않으면 프로세스를 끝내고(다음 시험을 막지 않게), reportStuck 이면 그때 상태를 담아 실패한다.
+ * 통과한 시험 뒤에 앱이 끝나지 않는 것은 앱 문제다(예: 자기 변경을 바깥 변경으로 보고 종료 확인을 띄움)
+ */
+export async function closeApp(app: ElectronApplication, { reportStuck = true }: { readonly reportStuck?: boolean } = {}): Promise<void> {
   const closed = await within(app.close().catch(() => undefined), APP_CLOSE_TIMEOUT_MS);
   if (closed !== "timeout") return;
-  const state = await describeStuckApp(app);
+  const state = reportStuck ? await describeStuckApp(app) : "";
   app.process().kill();
-  throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}`);
+  if (reportStuck) throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}`);
 }
 
 /**
