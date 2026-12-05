@@ -41,22 +41,28 @@ export function loadCodeLanguage(id: string): Promise<void> {
 const tokenCache = new Map<string, ThemedToken[][]>();
 const CACHE_LIMIT = 200;
 
-/** 색 입힌 코드 HTML(줄은 \n). 편집기 장식과 같이 글자색만 입힌다. 그 언어 문법을 먼저 불러 두어야 한다. */
+/**
+ * 색 입힌 코드 HTML(줄은 \n). 편집기 장식과 같이 글자색만 입힌다. 그 언어 문법을 먼저 불러 두어야 한다.
+ * 내보내기용이라 줄마다 시간 제한 없이 끝까지 칠한다. 제한이 있으면 PC 가 바쁠 때 줄 중간부터 색이 틀린 채 굳는다
+ */
 export function highlightedHtml(instance: HighlighterCore, code: string, language: string): string {
   const escape = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return codeTokens(instance, code, language)
+  return codeTokens(instance, code, language, UNLIMITED)
     .map((line) =>
       line.map((token) => (token.color === undefined || token.content.trim() === "" ? escape(token.content) : `<span style="color: ${token.color}">${escape(token.content)}</span>`)).join(""),
     )
     .join("\n");
 }
 
+/** Shiki 의 줄당 시간 제한(ms). 0 이면 없다. 편집기는 기본값(500ms)으로 화면이 멈추지 않게 한다 */
+const UNLIMITED = 0;
+
 /** 줄마다 토큰. 그 언어 문법을 먼저 불러 두어야 한다. */
-export function codeTokens(instance: HighlighterCore, code: string, language: string): ThemedToken[][] {
-  const key = language + "|" + code;
+export function codeTokens(instance: HighlighterCore, code: string, language: string, tokenizeTimeLimit?: number): ThemedToken[][] {
+  const key = `${tokenizeTimeLimit ?? ""}|${language}|${code}`;
   const cached = tokenCache.get(key);
   if (cached !== undefined) return cached;
-  const tokens = instance.codeToTokensBase(code, { lang: language, theme: CODE_THEME });
+  const tokens = instance.codeToTokensBase(code, { lang: language, theme: CODE_THEME, ...(tokenizeTimeLimit === undefined ? {} : { tokenizeTimeLimit }) });
   if (tokenCache.size >= CACHE_LIMIT) tokenCache.delete(tokenCache.keys().next().value as string);
   tokenCache.set(key, tokens);
   return tokens;
