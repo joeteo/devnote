@@ -29,7 +29,7 @@ export const test = base.extend<AppFixtures>({
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.
-      args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
+      args: [".", ...TEST_APP_SWITCHES],
       env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault) },
     });
     await use(app);
@@ -44,6 +44,12 @@ export const test = base.extend<AppFixtures>({
 });
 
 export { expect } from "@playwright/test";
+
+/**
+ * 시험 앱을 띄울 때 붙이는 Chromium 스위치. 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않고,
+ * 화면 배율을 100%로 고정한다(GitHub Actions 가상 머신과 같다. 배율이 다르면 좌표·반올림이 달라진다)
+ */
+export const TEST_APP_SWITCHES = ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--force-device-scale-factor=1"] as const;
 
 /** 시험 창 크기. GitHub Actions 가상 머신의 화면(1024×768)에 들어가는 크기로, 어느 PC 에서 돌려도 같은 화면에서 시험한다 */
 const TEST_WINDOW = { width: 1024, height: 720 } as const;

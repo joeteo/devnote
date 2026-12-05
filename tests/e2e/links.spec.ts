@@ -46,7 +46,7 @@ test.describe("노트 링크", () => {
     await expect(preview).toContainText("Docker 설치");
     await expect(preview).toContainText("WSL 2 엔진을 켭니다.");
 
-    await link.click({ modifiers: ["Control"] });
+    await link.click({ modifiers: ["ControlOrMeta"] });
     await expect(page.locator(".note-title")).toHaveValue("Docker 설치");
   });
 

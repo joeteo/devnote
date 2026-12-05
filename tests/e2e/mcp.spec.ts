@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { TEST_APP_SWITCHES, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe", darwin: join("Electron.app", "Contents", "MacOS", "Electron") };
 const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", ELECTRON_BINARY[process.platform] ?? "electron");
 const MCP_SCRIPT = join(PROJECT_ROOT, "out", "main", "mcp.js");
+/** 트리 메뉴 "탐색기에서 보기"(macOS 는 Finder) */
+const REVEAL_LABEL = process.platform === "darwin" ? "Finder에서 보기" : "탐색기에서 보기";
 
 type McpAnswer = { result?: { content?: { text: string }[]; isError?: boolean } };
 
@@ -169,7 +171,7 @@ test.describe("ID 복사", () => {
     const noteItem = page.getByRole("menuitem", { name: /ID 복사/ });
     await expect(noteItem).toHaveText("ID 복사");
     // 묶음: 복사 | ID 복사·탐색기에서 보기·내보내기·버전 기록 | 이름 바꾸기·휴지통으로
-    await expect(page.getByRole("menuitem", { name: "탐색기에서 보기" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: REVEAL_LABEL })).toBeVisible();
     await expect(page.locator(".context-menu-separator")).toHaveCount(2);
     await noteItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(`부팅 순서 (${noteId})`);
@@ -178,7 +180,7 @@ test.describe("ID 복사", () => {
     await treeRow(page, "펌웨어").click({ button: "right" });
     const folderItem = page.getByRole("menuitem", { name: /경로 복사/ });
     await expect(folderItem).toHaveText("경로 복사");
-    await expect(page.getByRole("menuitem", { name: "탐색기에서 보기" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: REVEAL_LABEL })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /ID 복사/ })).toHaveCount(0);
     await folderItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe("펌웨어");
@@ -252,7 +254,7 @@ test.describe("Claude Code 연결", () => {
     const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
-      args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
+      args: [".", ...TEST_APP_SWITCHES],
       env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_CLAUDE_CLI: fake },
     });
     try {

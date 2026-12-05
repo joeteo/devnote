@@ -267,7 +267,7 @@ test.describe("다이어그램", () => {
     const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
     const before = await code.inputValue();
     await dialog.getByText("처리 A", { exact: true }).first().click();
-    await dialog.getByText("처리 B", { exact: true }).first().click({ modifiers: ["Control"] });
+    await dialog.getByText("처리 B", { exact: true }).first().click({ modifiers: ["ControlOrMeta"] });
     await page.keyboard.press("Delete");
     await expect(code).not.toHaveValue(/처리 A|처리 B/);
     await dialog.getByRole("button", { name: "되돌리기" }).click();

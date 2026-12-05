@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { fitTestWindow } from "./app.js";
+import { TEST_APP_SWITCHES, fitTestWindow } from "./app.js";
 
 /**
  * 첫 실행 첫 화면(설계서 13절). 다른 시험과 달리 DEVNOTE_VAULT 를 주지 않고 프로필(settings.json)만으로 띄운다.
@@ -30,7 +30,7 @@ const test = base.extend<Fixtures>({
         ),
       );
       const app = await electron.launch({
-        args: [".", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"],
+        args: [".", ...TEST_APP_SWITCHES],
         env: { ...env, DEVNOTE_USER_DATA: profile, DEVNOTE_TRASH: join(home, "trash") },
       });
       apps.push(app);

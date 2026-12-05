@@ -22,7 +22,7 @@ test.describe("빠른 열기와 명령 팔레트", () => {
     await expect(palette.getByRole("textbox")).toHaveValue(">");
     await page.keyboard.type("굵게");
     await expect(palette.getByRole("option")).toHaveCount(1);
-    await expect(palette.getByRole("option").locator("kbd")).toHaveText(["Ctrl", "B"]);
+    await expect(palette.getByRole("option").locator("kbd")).toHaveText([process.platform === "darwin" ? "⌘" : "Ctrl", "B"]);
     await expect(palette.getByRole("option", { name: /메모/ })).toHaveCount(0);
 
     await palette.getByRole("textbox").fill("");

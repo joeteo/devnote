@@ -73,7 +73,18 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
       clipboard.write([new ClipboardItem({ "text/html": "<p><strong>굵은</strong> 글</p>", "text/plain": "굵은 글" })]),
     );
 
-    await page.keyboard.press("ControlOrMeta+Shift+V");
+    if (process.platform === "darwin") {
+      // macOS 는 메뉴의 Cmd+Shift+V 가 서식 없이 붙여넣는다. Playwright 는 이 키를 메뉴 명령으로 보내지 못해 메뉴가 부르는 명령을 직접 부른다
+      const accelerator = await app.evaluate(({ Menu }) =>
+        Menu.getApplicationMenu()
+          ?.items.flatMap((item) => item.submenu?.items ?? [])
+          .find((item) => item.role?.toLowerCase() === "pasteandmatchstyle")?.accelerator,
+      );
+      expect(accelerator).toBe("Cmd+Shift+V");
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.pasteAndMatchStyle());
+    } else {
+      await page.keyboard.press("Control+Shift+V");
+    }
     await expect(editorBody(page)).toHaveText("굵은 글");
     await expect(editorBody(page).locator("strong")).toHaveCount(0);
 

@@ -54,7 +54,7 @@ test.describe("작업 공간", () => {
     await expect(page.locator(".tree-row.selected")).toHaveCount(3);
     await page.keyboard.press("Shift+ArrowDown");
     await expect(page.locator(".tree-row.selected")).toHaveCount(4);
-    await treeRow(page, "나").click({ modifiers: ["Control"] });
+    await treeRow(page, "나").click({ modifiers: ["ControlOrMeta"] });
     await expect(page.locator(".tree-row.selected")).toHaveCount(3);
   });
 
