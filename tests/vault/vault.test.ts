@@ -414,6 +414,27 @@ describe("휴지통", () => {
     await expect.poll(() => vault.trashEntries().then((entries) => entries.length)).toBe(0);
     expect(sent).toHaveLength(1);
   });
+
+  it("오래된 항목 하나를 OS 휴지통으로 넘기지 못해도 나머지는 정리하고, 실패한 것은 남긴다", async () => {
+    const category = (await vault.createCategory("", "정리")).path;
+    await vault.close();
+    vault = await openVault(root, { now: () => "2026-01-01T00:00:00.000Z", watch: false, trash: TEST_TRASH });
+    const stuck = await createdNote(category, "막히는 노트");
+    const fine = await createdNote(category, "보낼 노트");
+    // 새것부터 정리하므로 막히는 것을 나중에 지워 먼저 걸리게 한다
+    await vault.trashNote(category, fine.fileName);
+    const stuckEntry = await vault.trashNote(category, stuck.fileName);
+    await vault.close();
+    vault = await openVault(root, {
+      now: () => NOW,
+      watch: false,
+      housekeeping: true,
+      trash: async (path) => {
+        if (path.endsWith(stuck.fileName)) throw new Error("경로가 너무 길다");
+      },
+    });
+    await expect.poll(() => vault.trashEntries().then((entries) => entries.map((entry) => entry.id))).toEqual([stuckEntry.id]);
+  });
 });
 
 describe("외부 변경 알림", () => {

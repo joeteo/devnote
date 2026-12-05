@@ -75,16 +75,41 @@ function Trash() {
     reload();
   };
 
+  const emptyAll = async (): Promise<void> => {
+    if (entries === null || entries.length === 0) return;
+    const confirmed = await askConfirm({
+      title: `휴지통의 항목 ${entries.length}개를 모두 완전히 삭제할까요?`,
+      body: "되살릴 수 없습니다.",
+      confirmLabel: "휴지통 비우기",
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      for (const entry of entries) await window.devnote.vault.deleteTrash(entry.id);
+      reportNotice({ level: "info", text: "휴지통을 비웠습니다" });
+    } catch (cause) {
+      reportError("휴지통을 다 비우지 못했습니다", cause);
+    }
+    reload();
+  };
+
   return (
     <div className="history-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div className="history-dialog trash" role="dialog" aria-label="휴지통">
         <header className="history-header">
-          <h2>휴지통</h2>
-          <button type="button" className="history-close" aria-label="닫기" title="닫기 (Esc)" onClick={close}>
-            <X size={15} aria-hidden />
-          </button>
+          <h2>
+            휴지통
+            <span className="history-header-note">30일이 지나면 지워집니다</span>
+          </h2>
+          <div className="history-header-actions">
+            <button type="button" className="trash-empty" disabled={entries === null || entries.length === 0} onClick={() => void emptyAll()}>
+              휴지통 비우기
+            </button>
+            <button type="button" className="history-close" aria-label="닫기" title="닫기 (Esc)" onClick={close}>
+              <X size={15} aria-hidden />
+            </button>
+          </div>
         </header>
-        <p className="history-note">지운 노트와 폴더는 30일 동안 여기 있다가 지워집니다.</p>
         {entries !== null && entries.length === 0 ? (
           <div className="history-empty">
             <Trash2 size={22} aria-hidden />

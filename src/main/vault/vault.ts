@@ -408,9 +408,14 @@ export async function openVault(
   async function housekeep(): Promise<void> {
     const trashItem = options.trash;
     if (trashItem !== undefined) {
+      // 하나가 실패해도(긴 경로 등) 나머지는 정리한다. 실패한 것은 다음에 열 때 다시 해 본다
       for (const entry of await expiredTrash(layout)) {
-        await trashItem(trashedContentOf(layout, entry));
-        await removeFromTrash(layout, entry.id);
+        try {
+          await trashItem(trashedContentOf(layout, entry));
+          await removeFromTrash(layout, entry.id);
+        } catch {
+          continue;
+        }
       }
     }
     const keep = new Set<string>([...indexNotesById(await buildTree(layout)).keys(), ...(await listTrash(layout)).flatMap((entry) => entry.noteIds)]);

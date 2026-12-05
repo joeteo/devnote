@@ -56,6 +56,34 @@
   white-space: nowrap;
 }
 
+.history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-empty {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.trash-empty:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--error);
+}
+
+.trash-empty:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
 .history-close {
   width: 28px;
   height: 28px;
@@ -188,14 +216,6 @@
 
 .history-empty .history-empty-hint {
   max-width: 420px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.history-note {
-  margin: 0;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: 12px;
 }

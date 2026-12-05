@@ -65,6 +65,25 @@ test.describe("휴지통", () => {
     await expect(confirm).toContainText("되살릴 수 없습니다");
     await confirm.getByRole("button", { name: "완전히 삭제" }).click();
     await expect(trash.getByText("휴지통이 비어 있습니다.")).toBeVisible();
+    await expect(trash.getByRole("button", { name: "휴지통 비우기" })).toBeDisabled();
+  });
+
+  test("휴지통 비우기는 확인을 받고 모두 지운다", async ({ page }) => {
+    await seed(page, "for (const t of ['하나', '둘', '셋']) await v.createNote('', t);");
+    for (const title of ["하나", "둘", "셋"]) {
+      await treeRow(page, title).click();
+      await page.keyboard.press("Delete");
+      await expect(treeRow(page, title)).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "휴지통" }).click();
+    const trash = page.getByRole("dialog", { name: "휴지통" });
+    await expect(trash.locator(".trash-entry")).toHaveCount(3);
+    if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-trash2.png` });
+    await trash.getByRole("button", { name: "휴지통 비우기" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("휴지통의 항목 3개를 모두 완전히 삭제할까요?");
+    await confirm.getByRole("button", { name: "휴지통 비우기" }).click();
+    await expect(trash.getByText("휴지통이 비어 있습니다.")).toBeVisible();
   });
 });
 
