@@ -12,7 +12,6 @@ files:
   # 패키지에서 앱이 실제로 읽는 파일만 넣는다. 소스맵·타입 선언·같은 코드의 다른 빌드는 뺀다
   - "!**/*.{map,md,markdown}"
   - "!**/*.d.{ts,mts,cts}"
-  - "!**/{test,tests,__tests__,docs,example,examples,src}/**"
   # 내보내기 글꼴(src/main/export/export-fonts.ts). 같은 글꼴의 다른 형식·굵기는 뺀다
   - "!node_modules/pretendard/**"
   - node_modules/pretendard/package.json

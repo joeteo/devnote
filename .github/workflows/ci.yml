@@ -1,0 +1,39 @@
+# 푸시·PR 마다 시험한다(설계서 13절). 단위 시험과 E2E 를 세 OS 에서 돌린다.
+# Windows 를 기준으로 삼고, macOS·Linux 의 E2E 는 첫 배포 뒤 맞춰 가는 중이라 실패해도 전체를 막지 않는다
+name: 시험
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npx electron-vite build
+      - name: E2E (Linux 는 가상 화면에서)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum npx playwright test
+      - name: E2E
+        if: runner.os != 'Linux'
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-${{ matrix.os }}
+          path: test-results/
+          retention-days: 7
