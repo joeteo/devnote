@@ -9,6 +9,9 @@ test.describe("각주", () => {
     const input = page.getByRole("textbox", { name: "각주 내용" });
     await input.fill("TW8819 데이터시트 9.3절");
     await input.press("Enter");
+    // 각주 칸이 닫히고 본문으로 돌아온 뒤에 이어 친다
+    await expect(input).toHaveCount(0);
+    await expect(editorBody(page)).toBeFocused();
     await page.keyboard.type(".");
 
     await expect(page.getByRole("region", { name: "각주" })).toContainText("TW8819 데이터시트 9.3절");

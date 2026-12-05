@@ -40,7 +40,8 @@ async function click(page: Page, box: Box, at: [number, number]): Promise<void> 
 async function openImageEditor(page: Page, nth = 0): Promise<void> {
   await editorBody(page).locator("figure img").nth(nth).dblclick();
   await page.locator(".image-stage .excalidraw canvas").first().waitFor();
-  await page.waitForTimeout(400);
+  // 엔진이 지난 편집을 쌓고 화면에 맞춘 뒤 편집 화면에 초점을 준다. 그때부터 키·끌기를 받는다
+  await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeFocused();
 }
 
 async function pastedNote(page: Page, title: string): Promise<void> {
@@ -188,10 +189,13 @@ test.describe("이미지 편집", () => {
     await panel.getByRole("radio", { name: "긴 점선" }).click();
     await page.keyboard.press("t");
     await click(page, box, [0.1, 0.6]);
+    // 글상자 입력 칸이 뜬 뒤에 친다
+    await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
     await page.keyboard.insertText("크기");
     await panel.getByRole("button", { name: "글자 크기 늘리기" }).click();
-    await page.keyboard.insertText(" 바로");
+    // 패널 단추는 초점을 가져가지 않는다. 쓰던 칸에 그대로 이어 친다
     await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
+    await page.keyboard.insertText(" 바로");
     await leave(page);
     const scene = async () => (await savedScene(vault, folder)).elements as unknown as { type: string; endArrowhead?: string; strokeStyle: string; fontSize?: number; text?: string }[];
     await expect.poll(async () => (await scene()).length, { timeout: 6000 }).toBe(3);

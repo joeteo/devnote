@@ -27,6 +27,8 @@ test.describe("창", () => {
 test.describe("노트 만들기와 저장", () => {
   test("폴더와 노트를 만들고 쓰면 파일에 저장된다", async ({ page, vault }) => {
     await page.getByRole("button", { name: "새 폴더" }).click();
+    // 트리에 이름 칸이 뜬 뒤에 친다
+    await expect(page.locator(".tree-name-input")).toBeFocused();
     await page.keyboard.insertText("개발환경");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "개발환경")).toBeVisible();
