@@ -1,0 +1,268 @@
+/* 버전 기록·휴지통 창. 내보내기·설정 창과 같은 절제된 모양 */
+.history-backdrop {
+  position: fixed;
+  inset: env(titlebar-area-height, 38px) 0 0 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.history-dialog {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+.history-dialog.versions {
+  width: min(1080px, calc(100vw - 64px));
+  height: min(760px, calc(100vh - 110px));
+}
+
+.history-dialog.trash {
+  width: min(620px, calc(100vw - 48px));
+  max-height: calc(100vh - 120px);
+}
+
+.history-header {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-header h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.history-header-note {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.history-close:hover {
+  background: var(--hover);
+}
+
+.history-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.history-list {
+  flex: 0 0 220px;
+  padding: 8px 8px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+  overflow-y: auto;
+}
+
+.history-day {
+  margin: 10px 8px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.history-version {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-version:hover {
+  background: var(--hover);
+}
+
+.history-version.selected {
+  background: var(--selected, var(--hover));
+  font-weight: 600;
+}
+
+.history-version-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-author {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.history-author.ai {
+  color: var(--link);
+}
+
+.history-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.history-preview-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 40px 48px;
+}
+
+.history-preview-title {
+  margin: 0 0 18px;
+  font-family: var(--font-reading);
+  font-size: calc(var(--body-size) * 1.8);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.history-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 10px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.history-footer-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.history-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 40px 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.history-empty p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.history-empty .history-empty-hint {
+  max-width: 420px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.history-note {
+  margin: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trash-list {
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.trash-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 18px;
+}
+
+.trash-entry:hover {
+  background: var(--hover);
+}
+
+.trash-entry-icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.trash-entry-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.trash-entry-title {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-entry-meta {
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-entry-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-delete {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.trash-delete:hover {
+  color: var(--error);
+}

@@ -1,4 +1,6 @@
-import type { PathLengthReport, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import type { PathLengthReport, RestoredTrashItem, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { askConfirm } from "../shell/confirm-store.js";
+import { useSettingsStore } from "../shell/settings-store.js";
 import { placeInOrder } from "@shared/vault-model/child-order.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
@@ -182,23 +184,75 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
   }
 }
 
-/** 노트와 카테고리를 휴지통으로 옮긴다. 열린 노트가 그 안에 있으면 닫는다. */
+/** 지우기 전에 물을 말. 노트 하나나 빈 폴더 하나면 묻지 않는다(설계서 7.3절) */
+function deleteQuestion(items: TreeItems): string | null {
+  const count = itemCount(items);
+  const notesInFolders = items.categories.reduce((total, category) => total + notesUnder(category).length, 0);
+  if (count === 1 && notesInFolders === 0) return null;
+  const folder = items.categories[0];
+  if (count === 1 && folder !== undefined) return `'${folder.title}' 폴더와 안의 노트 ${notesInFolders}개를 휴지통으로 옮길까요?`;
+  return `${withObjectParticle(subjectOf(items))} 휴지통으로 옮길까요?`;
+}
+
+/** 마지막으로 지운 묶음. 트리의 Ctrl+Z 가 되살린다 */
+let lastTrashed: readonly string[] = [];
+
+/** 노트와 카테고리를 휴지통으로 옮긴다. 열린 노트가 그 안에 있으면 닫는다. 알림의 [되돌리기]·Ctrl+Z 로 되살린다 */
 export async function trashItems(items: TreeItems): Promise<void> {
   if (itemCount(items) === 0) return;
+  const question = deleteQuestion(items);
+  if (question !== null && useSettingsStore.getState().app.confirmDelete) {
+    const confirmed = await askConfirm({ title: question, body: "휴지통에서 30일 동안 되살릴 수 있습니다.", confirmLabel: "휴지통으로 옮기기" });
+    if (!confirmed) return;
+  }
   const workspace = useWorkspaceStore.getState();
   const trashedIds = new Set([...items.notes, ...items.categories.flatMap(notesUnder)].map((note) => note.id));
 
   await flushAllPendingSaves();
   if (workspace.openNoteId !== null && trashedIds.has(workspace.openNoteId)) workspace.close();
+  const entries: string[] = [];
   try {
-    for (const category of items.categories) await vault().trashCategory(category.path);
-    for (const note of items.notes) await vault().trashNote(note.categoryPath, note.fileName);
+    for (const category of items.categories) entries.push((await vault().trashCategory(category.path)).id);
+    for (const note of items.notes) entries.push((await vault().trashNote(note.categoryPath, note.fileName)).id);
     await store().reload();
-    reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 휴지통으로 옮겼습니다` });
+    lastTrashed = entries;
+    reportNotice({
+      level: "info",
+      text: `${withObjectParticle(subjectOf(items))} 휴지통으로 옮겼습니다`,
+      action: { label: "되돌리기", run: () => void restoreTrashed(entries) },
+    });
   } catch (cause) {
     await store().reload();
+    if (entries.length > 0) lastTrashed = entries;
     reportError("휴지통으로 옮기지 못했습니다", cause);
   }
+}
+
+/** 휴지통 항목들을 원래 자리로 되살리고 트리에서 고른다 */
+export async function restoreTrashed(entryIds: readonly string[]): Promise<void> {
+  if (entryIds.length === 0) return;
+  if (entryIds === lastTrashed) lastTrashed = [];
+  const restored: RestoredTrashItem[] = [];
+  try {
+    // 지운 순서의 거꾸로 되살려야 순서 자리가 맞는다
+    for (const id of [...entryIds].reverse()) restored.push(await vault().restoreTrash(id));
+  } catch (cause) {
+    reportError("되살리지 못했습니다", cause);
+  }
+  await store().reload();
+  if (restored.length === 0) return;
+  const keys = restored.map((item) => (item.kind === "note" ? noteKey(item.categoryPath, item.fileName) : categoryKey(item.path)));
+  for (const item of restored) store().reveal(item.kind === "note" ? item.categoryPath : item.path.split("/").slice(0, -1).join("/"));
+  store().setSelection(selectMany(keys));
+  const movedToRoot = restored.some((item) => item.movedToRoot);
+  reportNotice({ level: "info", text: movedToRoot ? "되살렸습니다. 원래 폴더가 없어 맨 위에 두었습니다." : "되살렸습니다" });
+}
+
+/** 트리의 Ctrl+Z: 마지막으로 지운 것을 되살린다. 없으면 false */
+export function undoLastTrash(): boolean {
+  if (lastTrashed.length === 0) return false;
+  void restoreTrashed(lastTrashed);
+  return true;
 }
 
 /**

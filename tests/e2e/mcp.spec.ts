@@ -68,7 +68,7 @@ async function seedDiagramNote(page: Page, title: string): Promise<void> {
 }
 
 test.describe("MCP", () => {
-  test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {
+  test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 버전 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "부팅 순서");
     await openNote(page, "부팅 순서");
     const mcp = await McpClient.start(vault);
@@ -87,12 +87,13 @@ test.describe("MCP", () => {
       await expect(mcp.tool("edit_diagram", { diagram_id: diagramId, code: "flowchart TD\n  A[리셋 --> B" })).rejects.toThrow(/Mermaid/);
       await mcp.tool("edit_diagram", { diagram_id: diagramId, code: "stateDiagram-v2\n  [*] --> Idle" });
 
-      const commits = (await page.evaluate("window.devnote.vault.commits(5)")) as { message: string }[];
-      expect(commits[0]?.message).toMatch(/^AI: /);
+      const versions = (await page.evaluate(`window.devnote.vault.versions("${noteId}")`)) as { author: string }[];
+      expect(versions[0]?.author).toBe("ai");
 
       await mcp.tool("delete_note", { id: noteId });
       await expect(treeRow(page, "부팅 순서")).toHaveCount(0);
-      expect(readdirSync(join(vault, ".test-trash")).some((name) => name.endsWith(".html"))).toBe(true);
+      const trashed = (await page.evaluate("window.devnote.vault.trashEntries()")) as { title: string; author: string }[];
+      expect(trashed[0]).toMatchObject({ title: "부팅 순서", author: "ai" });
     } finally {
       await mcp.close();
     }

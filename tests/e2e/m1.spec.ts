@@ -104,13 +104,17 @@ test.describe("트리 재배치", () => {
     await seed(page, "const a = (await v.createCategory('', '버릴 곳')).path; await v.createNote(a, '안의 노트');");
     await treeRow(page, "버릴 곳").click();
     await page.keyboard.press("Delete");
+    // 노트가 든 폴더는 묻는다
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("'버릴 곳' 폴더와 안의 노트 1개를 휴지통으로 옮길까요?");
+    await confirm.getByRole("button", { name: "휴지통으로 옮기기" }).click();
     await expect(statusBar(page)).toContainText("'버릴 곳'을 휴지통으로 옮겼습니다", { timeout: 10_000 });
     await expect(treeRow(page, "버릴 곳")).toHaveCount(0);
     expect(existsSync(noteFile(vault, "버릴-곳"))).toBe(false);
-    // 시험에서는 Windows 휴지통 대신 DEVNOTE_TRASH 폴더로 간다
-    const sent = await readdir(join(vault, ".test-trash"));
-    expect(sent.some((name) => name.endsWith("버릴-곳"))).toBe(true);
-    expect(existsSync(join(vault, ".trash"))).toBe(false);
+    // 앱 휴지통(.devnote/trash)에 들어간다
+    const entries = (await page.evaluate("window.devnote.vault.trashEntries()")) as { title: string; noteCount: number }[];
+    expect(entries[0]).toMatchObject({ title: "버릴 곳", noteCount: 1 });
+    expect(existsSync(join(vault, ".devnote", "trash"))).toBe(true);
   });
 
   test("깊은 곳으로 옮기면 경로 길이를 경고한다", async ({ page }) => {

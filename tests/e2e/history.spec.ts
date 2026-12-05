@@ -1,0 +1,112 @@
+import { writeFile } from "node:fs/promises";
+import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, treeRow, typeAtEnd } from "./app.js";
+
+const shotDir = process.env["DEVNOTE_SHOT_DIR"];
+
+test.describe("휴지통", () => {
+  test("노트를 지우면 묻지 않고, 알림의 되돌리기와 트리 Ctrl+Z 로 원래 자리에 돌아온다", async ({ page }) => {
+    await seed(page, "const f = (await v.createCategory('', '폴더')).path; for (const t of ['가', '나', '다']) await v.createNote(f, t);");
+    await treeRow(page, "폴더").click();
+    await treeRow(page, "나").click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(treeRow(page, "나")).toHaveCount(0);
+    await statusBar(page).getByRole("button", { name: "되돌리기" }).click();
+    await expect(treeRow(page, "나")).toBeVisible();
+    const order = page.locator(".tree-row .tree-label");
+    await expect(order).toContainText(["폴더", "가", "나", "다"]);
+
+    await treeRow(page, "다").click();
+    await page.keyboard.press("Delete");
+    await expect(treeRow(page, "다")).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await expect(treeRow(page, "다")).toBeVisible();
+  });
+
+  test("노트가 든 폴더는 물어보고, 설정에서 끄면 묻지 않는다", async ({ page }) => {
+    await seed(page, "const a = (await v.createCategory('', '큰 폴더')).path; await v.createNote(a, '안'); const b = (await v.createCategory('', '둘째 폴더')).path; await v.createNote(b, '안2');");
+    await treeRow(page, "큰 폴더").click();
+    await page.keyboard.press("Delete");
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("'큰 폴더' 폴더와 안의 노트 1개를 휴지통으로 옮길까요?");
+    if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-confirm.png` });
+    await confirm.getByRole("button", { name: "취소" }).click();
+    await expect(treeRow(page, "큰 폴더")).toBeVisible();
+
+    await page.evaluate("window.devnote.app.updateSettings({ confirmDelete: false })");
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await treeRow(page, "둘째 폴더").click();
+    await page.keyboard.press("Delete");
+    await expect(treeRow(page, "둘째 폴더")).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
+
+  test("휴지통 창에서 복원하고, 완전히 삭제는 확인을 받는다", async ({ page }) => {
+    await seed(page, "const f = (await v.createCategory('', '보관')).path; await v.createNote(f, '살릴 노트'); await v.createNote(f, '버릴 노트');");
+    await treeRow(page, "보관").click();
+    for (const title of ["살릴 노트", "버릴 노트"]) {
+      await treeRow(page, title).click();
+      await page.keyboard.press("Delete");
+      await expect(treeRow(page, title)).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "휴지통" }).click();
+    const trash = page.getByRole("dialog", { name: "휴지통" });
+    await expect(trash.locator(".trash-entry")).toHaveCount(2);
+    await expect(trash.locator(".trash-entry").first()).toContainText("보관 · 방금");
+    if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-trash.png` });
+
+    await trash.locator(".trash-entry", { hasText: "살릴 노트" }).getByRole("button", { name: "복원" }).click();
+    await expect(treeRow(page, "살릴 노트")).toBeVisible();
+    await expect(trash.locator(".trash-entry")).toHaveCount(1);
+
+    await trash.locator(".trash-entry", { hasText: "버릴 노트" }).getByRole("button", { name: "완전히 삭제" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("되살릴 수 없습니다");
+    await confirm.getByRole("button", { name: "완전히 삭제" }).click();
+    await expect(trash.getByText("휴지통이 비어 있습니다.")).toBeVisible();
+  });
+});
+
+test.describe("버전 기록", () => {
+  test("다른 프로그램이 고친 내용을 다시 읽은 것은 Ctrl+Z 로 무르고, 버전 기록에서 골라 되돌린다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '기록 노트'); await v.createNote('', '다른 노트');");
+    await openNote(page, "기록 노트");
+    await typeAtEnd(page, "내가 쓴 첫 글");
+    // 노트를 떠나면 이번 편집이 버전으로 남는다
+    await openNote(page, "다른 노트");
+    await openNote(page, "기록 노트");
+    await expect(editorBody(page)).toContainText("내가 쓴 첫 글");
+
+    // 메모장으로 고친 것처럼 파일을 바꾼다
+    const file = noteFile(vault, "기록-노트.html");
+    const html = await readText(file);
+    await writeFile(file, html.replace("내가 쓴 첫 글", "메모장이 바꾼 글"), "utf8");
+    await expect(editorBody(page)).toContainText("메모장이 바꾼 글");
+    await expect(statusBar(page)).toContainText("다른 곳에서 수정된 내용을 불러왔습니다");
+    await editorBody(page).click();
+    await page.keyboard.press("Control+z");
+    await expect(editorBody(page)).toContainText("내가 쓴 첫 글");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain("내가 쓴 첫 글");
+
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+Shift+P");
+    await page.keyboard.insertText("버전 기록");
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "버전 기록" });
+    await expect(dialog.locator(".history-version").first()).toBeVisible();
+    await expect(dialog.locator(".history-list")).toContainText("외부 프로그램");
+    await expect(dialog.locator(".history-list")).toContainText("나");
+    if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-versions.png` });
+
+    // 메모장이 바꾸기 전, 내가 쓴 버전을 골라 되돌린다
+    const mine = dialog.locator(".history-version", { hasText: "나" }).last();
+    await mine.click();
+    await expect(dialog.locator(".history-preview")).toContainText("내가 쓴 첫 글");
+    await dialog.getByRole("button", { name: "이 버전으로 되돌리기" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(statusBar(page)).toContainText("버전으로 되돌렸습니다");
+    await expect(editorBody(page)).toContainText("내가 쓴 첫 글");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain("내가 쓴 첫 글");
+  });
+});

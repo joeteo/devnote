@@ -17,6 +17,8 @@ import { ContextMenu } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
 import { validateDocument } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
+import { useNoteReload } from "./note-reload.js";
+import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { NoteTitle } from "./NoteTitle.js";
@@ -222,12 +224,15 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
       prepareToClose: () => prepareToClose.current(),
     });
     return () => {
-      // 노트를 바꾸거나 닫을 때 기다리지 않고 바로 저장한다. 내용은 호출 순간 떠 간다.
-      void scheduler.flush();
+      // 노트를 바꾸거나 닫을 때 기다리지 않고 바로 저장한다. 내용은 호출 순간 떠 간다. 저장되면 이번 편집을 버전으로 남긴다
+      void scheduler
+        .flush()
+        .then(() => window.devnote.vault.settleNote(noteId))
+        .catch(() => undefined);
       unregister();
       scheduler.dispose();
     };
-  }, [scheduler]);
+  }, [scheduler, noteId]);
 
   useOutline(editor, scrollRef);
   const editLink = useCallback(() => setLinkEditing(true), []);
@@ -255,11 +260,12 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
     const stops = [
       registerCommand({ id: "note.find", title: "이 노트에서 찾기", shortcut: "Ctrl+F", run: open(false) }),
       registerCommand({ id: "note.replace", title: "이 노트에서 바꾸기", shortcut: "Ctrl+H", run: open(true) }),
+      registerCommand({ id: "note.versions", title: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(noteId) }),
     ];
     return () => {
       for (const stop of stops) stop();
     };
-  }, [editor]);
+  }, [editor, noteId]);
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
@@ -306,6 +312,14 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
     showDocument(next);
     if (!validateDocument(html).ok) setReadOnly(true);
   };
+
+  // 버전 기록에서 되돌렸다. 다시 읽은 것도 편집 한 번이라 Ctrl+Z 로 무를 수 있다
+  useNoteReload(noteId, (html) => {
+    const next = parseNoteDocument(html);
+    if (next === null) return;
+    knownHtml.current = html;
+    showExternal(next, html);
+  });
 
   // 저장하지 않은 변경이 없으면 바로 다시 읽고, 있으면 저장을 멈추고 사용자에게 고르게 한다.
   useExternalNoteChange(noteId, knownHtml, (external, html) => {

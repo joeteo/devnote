@@ -14,6 +14,8 @@ export interface AppSettings {
   readonly lastNoteByVault: Readonly<Record<string, string>>;
   /** 마지막으로 내보낸 폴더. 다음 내보내기의 저장 창이 여기서 열린다. null 이면 바탕화면 */
   readonly exportFolder: string | null;
+  /** 폴더(노트가 든)나 여러 개를 지울 때 묻는다(설계서 7.3절) */
+  readonly confirmDelete: boolean;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -26,7 +28,7 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmDelete: true };
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -48,6 +50,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     vaultPath: typeof path === "string" && path.trim() !== "" ? path : null,
     lastNoteByVault: Object.fromEntries(lastNotes),
     exportFolder: typeof exportFolder === "string" && exportFolder.trim() !== "" ? exportFolder : null,
+    confirmDelete: record["confirmDelete"] !== false,
   };
 }
 

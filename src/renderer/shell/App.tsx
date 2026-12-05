@@ -18,6 +18,10 @@ import { ExportDialog } from "../export/ExportDialog.js";
 import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
 import { TopBar } from "./TopBar.js";
+import { ConfirmDialog } from "./ConfirmDialog.js";
+import { VersionHistoryDialog } from "../history/VersionHistoryDialog.js";
+import { TrashDialog } from "../history/TrashDialog.js";
+import { useHistoryDialogs } from "../history/history-store.js";
 import "./shell.css";
 
 function lastSegmentOf(path: string): string {
@@ -43,6 +47,7 @@ export function App() {
       registerCommand({ id: "app.settings", title: "설정", shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
       registerCommand({ id: "app.shortcuts", title: "단축키 목록", shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
       registerCommand({ id: "app.toggleOutline", title: "목차 패널 접기·펼치기", run: () => setSidePanelOpen((open) => !open) }),
+      registerCommand({ id: "app.trash", title: "휴지통", run: () => useHistoryDialogs.getState().showTrash() }),
       registerCommand({
         id: "search.rebuild",
         title: "검색 색인 다시 만들기",
@@ -95,6 +100,9 @@ export function App() {
       {paletteOpen && <CommandPalette />}
       {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
       <ExportDialog />
+      <VersionHistoryDialog />
+      <TrashDialog />
+      <ConfirmDialog />
     </div>
   );
 }

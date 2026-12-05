@@ -14,7 +14,8 @@ import {
   type Modifier,
 } from "@dnd-kit/core";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FolderPlus, Plus } from "lucide-react";
+import { FolderPlus, Plus, Trash2 } from "lucide-react";
+import { useHistoryDialogs } from "../history/history-store.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
@@ -301,7 +302,10 @@ export function CategoryTree() {
       ...(targetKeys.length !== 1
         ? []
         : target.kind === "note"
-          ? [{ label: "ID 복사", detail: target.id, run: () => copyReference(labeledId(target.title, target.id), "ID") }]
+          ? [
+              { label: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(target.id) },
+              { label: "ID 복사", detail: target.id, run: () => copyReference(labeledId(target.title, target.id), "ID") },
+            ]
           : [{ label: "경로 복사", detail: target.path, run: () => copyReference(target.path, "경로") }]),
       { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
       {
@@ -333,6 +337,11 @@ export function CategoryTree() {
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (editing !== null) return;
     // 트리에 초점이 있을 때 Ctrl+C·Ctrl+V 는 노트 복사·붙여넣기(키 자리로 받는다)
+    // Ctrl+Z: 방금 지운 것을 되살린다(탐색기처럼)
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyZ") {
+      if (actions.undoLastTrash()) event.preventDefault();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")) {
       event.preventDefault();
       if (event.code === "KeyC") actions.copyNotes(selectedNotes(focusNode));
@@ -575,6 +584,9 @@ export function CategoryTree() {
           onClick={() => startCreateCategory()}
         >
           <FolderPlus size={15} aria-hidden />
+        </button>
+        <button type="button" className="tree-new-category" aria-label="휴지통" title="휴지통" onClick={() => useHistoryDialogs.getState().showTrash()}>
+          <Trash2 size={15} aria-hidden />
         </button>
       </div>
 

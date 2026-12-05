@@ -43,6 +43,7 @@ async function installedFamilies(): Promise<readonly string[]> {
 
 function GeneralSection() {
   const [root, setRoot] = useState("");
+  const confirmDelete = useSettingsStore((state) => state.app.confirmDelete);
   useEffect(() => {
     void window.devnote.vault.info().then((info) => setRoot(info.root));
   }, []);
@@ -74,6 +75,18 @@ function GeneralSection() {
           다른 폴더 열기…
         </button>
       </div>
+      <SettingsRow name="지우기 전에 묻기" description="폴더나 여러 항목을 지울 때 묻습니다. 지운 것은 휴지통에서 30일 동안 되살릴 수 있습니다.">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={confirmDelete}
+          aria-label="지우기 전에 묻기"
+          className={confirmDelete ? "settings-switch on" : "settings-switch"}
+          onClick={() => void useSettingsStore.getState().updateApp({ confirmDelete: !confirmDelete })}
+        >
+          <span className="settings-switch-knob" />
+        </button>
+      </SettingsRow>
     </>
   );
 }
