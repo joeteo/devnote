@@ -1,8 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "pretendard/dist/web/variable/pretendardvariable.css";
-import "@fontsource/noto-serif-kr/400.css";
-import "@fontsource/noto-serif-kr/700.css";
 import { App } from "./shell/App.js";
 import { WelcomeScreen } from "./shell/WelcomeScreen.js";
 import { registerBundledFonts } from "./styles/fonts.js";

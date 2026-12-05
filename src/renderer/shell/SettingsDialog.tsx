@@ -112,8 +112,7 @@ function AppearanceSection() {
   const fonts = useMemo<readonly SelectOption<string | null>[]>(
     () => [
       { value: null, label: "Pretendard (기본)", fontFamily: "var(--font-body)" },
-      { value: "Noto Serif KR", label: "Noto Serif KR", fontFamily: '"Noto Serif KR"' },
-      ...families.filter((family) => family !== "Noto Serif KR").map((family) => ({ value: family, label: family, fontFamily: `"${family}"` })),
+      ...families.map((family) => ({ value: family, label: family, fontFamily: `"${family}"` })),
     ],
     [families],
   );

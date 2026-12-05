@@ -22,15 +22,22 @@ test.describe("설정", () => {
     await page.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
 
-    // 글꼴은 찾기 칸에 몇 글자 치고 Enter
+    // 글꼴은 이 PC 에 설치된 것 중에서 고른다. 찾기 칸에 몇 글자 치고 Enter
     await dialog.getByRole("button", { name: "본문 글꼴" }).click();
-    await page.getByRole("searchbox", { name: "본문 글꼴 찾기" }).fill("Noto Serif");
-    await page.keyboard.press("Enter");
-    await expect(editorBody(page)).toHaveCSS("font-family", /Noto Serif KR/);
+    const options = page.getByRole("listbox", { name: "본문 글꼴" }).getByRole("option");
+    await expect(options.first()).toHaveText("Pretendard (기본)");
+    const installed = (await options.count()) > 1 ? ((await options.nth(1).textContent()) ?? "") : null;
+    if (installed === null) {
+      await page.keyboard.press("Escape");
+    } else {
+      await page.getByRole("searchbox", { name: "본문 글꼴 찾기" }).fill(installed);
+      await page.keyboard.press("Enter");
+      await expect.poll(() => editorBody(page).evaluate((element) => getComputedStyle(element).fontFamily)).toContain(installed);
+    }
 
     await expect
       .poll(async () => JSON.parse(await readFile(join(vault, "vault.json"), "utf8")).appearance)
-      .toEqual({ bodyFont: "Noto Serif KR", bodyFontSize: 18 });
+      .toEqual({ bodyFont: installed, bodyFontSize: 18 });
 
     // Esc 는 열린 목록이 없으면 설정 창을 닫는다
     await expect(page.getByRole("listbox", { name: "본문 글꼴" })).toHaveCount(0);

@@ -5,7 +5,7 @@ import subsetFont from "subset-font";
 
 /**
  * 내보낸 HTML 에 넣는 글꼴. 실제로 쓴 글자만 남겨 woff2 로 내장한다(설계서 9.2절).
- * 번들 글꼴(Pretendard·D2Coding·Noto Serif KR)만 넣는다. 이 PC 에 설치된 글꼴은 이름만 앞에 둔다.
+ * 번들 글꼴(Pretendard·D2Coding)만 넣는다. 이 PC 에 설치된 글꼴은 이름만 앞에 둔다.
  */
 
 const require = createRequire(import.meta.url);
@@ -124,19 +124,6 @@ async function d2coding(text: string): Promise<string> {
   return faceCss({ family: "D2Coding", weight: "400", style: "normal", file, ranges: null, rangeText: null }, dataUrl(bytes));
 }
 
-/** Noto Serif KR 은 글자 범위로 나뉜 파일들이다. 쓴 글자가 든 파일만 줄여 넣는다 */
-async function notoSerif(text: string): Promise<string[]> {
-  const faces = await Promise.all(
-    ["400", "700"].map(async (weight) => {
-      const cssFile = packageFile(`@fontsource/noto-serif-kr/${weight}.css`);
-      return parseFontFaces(await readFile(cssFile, "utf8"), cssFile);
-    }),
-  );
-  return subsetFaces(faces.flat(), text + ALWAYS);
-}
-
-export const BUNDLED_SERIF = "Noto Serif KR";
-
 export interface FontRequest {
   /** 화면에 보이는 모든 글자 */
   readonly text: string;
@@ -153,7 +140,6 @@ export async function embeddedFontCss(request: FontRequest): Promise<string> {
   const rules = await Promise.all([
     pretendard(request.text, request.forPrint),
     request.codeText === "" ? Promise.resolve("") : d2coding(request.codeText),
-    request.bodyFont === BUNDLED_SERIF ? notoSerif(request.text).then((faces) => faces.join("\n")) : Promise.resolve(""),
   ]);
   return rules.filter((rule) => rule !== "").join("\n");
 }
