@@ -45,6 +45,16 @@ export interface LinkedNote {
   readonly fileName: string;
 }
 
+/** 저장 형식에 맞지 않아 앱이 읽기 전용으로 여는 노트. 업데이트 뒤나 파일을 밖에서 고친 뒤에 생긴다 */
+export interface UnreadableNote {
+  readonly id: string | null;
+  readonly title: string;
+  readonly categoryPath: string;
+  readonly fileName: string;
+  /** 첫 번째 이유와 나머지 수("허용되지 않은 태그: font 외 2곳") */
+  readonly reason: string;
+}
+
 /** 찾을 곳을 한 칸으로 좁힌다 */
 export type SearchFieldFilter = "title" | "body" | "code" | "captions";
 

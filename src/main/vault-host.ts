@@ -8,7 +8,7 @@ import { registerSearchBridge } from "@main/ipc/search-bridge.js";
 import { registerExportBridge } from "@main/ipc/export-bridge.js";
 import { ExportService } from "@main/export/export-service.js";
 import { startSearchService, type SearchService } from "@main/search/search-service.js";
-import { openVault, VAULT_CONFIG_FILE, type TrashItem, type VaultSession } from "@main/vault/index.js";
+import { openVault, VAULT_CONFIG_FILE, VaultTooNewError, vaultFormatOf, type TrashItem, type VaultSession } from "@main/vault/index.js";
 import { updateAppSettings } from "@main/app-settings.js";
 
 /**
@@ -77,6 +77,8 @@ export class VaultHost {
     });
     ipcMain.handle(APP_CHANNEL.switchVault, async (_event, folder: unknown) => {
       if (typeof folder !== "string" || folder.trim() === "") throw new Error("폴더가 아니다");
+      // 열 수 없는 Vault 면 지금 Vault 를 닫기 전에 멈춘다
+      if (vaultFormatOf(folder) === "too-new") throw new VaultTooNewError(folder);
       await this.close();
       await this.open(folder);
       await updateAppSettings({ vaultPath: folder });

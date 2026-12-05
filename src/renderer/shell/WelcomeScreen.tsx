@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { StartupState } from "@shared/ipc/contract.js";
 import appIcon from "../assets/app-icon.svg";
 import { errorMessageOf } from "./notice-store.js";
 import { TopBar } from "./TopBar.js";
+import { UpdateControl, updateText } from "./UpdateStatus.js";
+import { useUpdateStore, watchUpdates } from "./update-store.js";
 import "./shell.css";
 
 /** 이보다 긴 Vault 경로는 깊은 폴더에서 Windows 경로 길이 제한(260자)에 걸릴 수 있다(설계서 8.1절) */
@@ -18,6 +20,8 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
   const [target, setTarget] = useState(state.suggested);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const update = useUpdateStore((store) => store.state);
+  useEffect(() => watchUpdates(), []);
 
   const open = async (folder: string): Promise<void> => {
     setBusy(true);
@@ -43,7 +47,7 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
   const retryMissing = async (): Promise<void> => {
     const next = await window.devnote.app.startup();
     if (next.kind === "ready") window.location.reload();
-    else if (state.missing !== null) setError("아직 찾을 수 없습니다. 드라이브나 폴더가 연결돼 있는지 확인해 주세요.");
+    else if (state.problem !== null) setError("아직 찾을 수 없습니다. 드라이브나 폴더가 연결돼 있는지 확인해 주세요.");
   };
 
   return (
@@ -67,16 +71,28 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
             </div>
           </div>
 
-          {state.missing !== null && (
+          {state.problem?.kind === "missing" && (
             <div className="welcome-missing" role="alert">
               <div>
                 <strong>지난번에 쓰던 Vault를 찾을 수 없습니다.</strong>
-                <div className="welcome-path">{state.missing}</div>
+                <div className="welcome-path">{state.problem.path}</div>
                 <div className="welcome-missing-reason">폴더를 옮기거나 지웠거나, 외장 드라이브가 연결되지 않았을 수 있습니다.</div>
               </div>
               <button type="button" className="settings-button" onClick={() => void retryMissing()}>
                 다시 찾기
               </button>
+            </div>
+          )}
+          {state.problem?.kind === "too-new" && (
+            <div className="welcome-missing" role="alert">
+              <div>
+                <strong>지난번에 쓰던 Vault는 더 새 버전의 DevNote로 저장됐습니다.</strong>
+                <div className="welcome-path">{state.problem.path}</div>
+                <div className="welcome-missing-reason">
+                  {update.kind === "idle" ? "DevNote를 업데이트하면 열 수 있습니다." : updateText(update, true)}
+                </div>
+              </div>
+              <UpdateControl state={update} />
             </div>
           )}
 

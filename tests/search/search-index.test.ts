@@ -5,7 +5,7 @@ import type { NoteText } from "@main/search/note-text.js";
 
 let index: SearchIndex;
 
-function put(path: string, categoryPath: string, categoryTitles: string, text: Partial<NoteText> & { readonly title: string }): void {
+function put(path: string, categoryPath: string, categoryTitles: string, text: Partial<NoteText> & { readonly title: string }, problem: string | null = null): void {
   index.upsert({
     path,
     categoryPath,
@@ -14,6 +14,7 @@ function put(path: string, categoryPath: string, categoryTitles: string, text: P
     mtimeMs: 1,
     size: 1,
     text: { id: `n_${path.length.toString().padStart(12, "0")}`, body: "", code: "", captions: "", links: [], ...text },
+    problem,
   });
 }
 
@@ -86,5 +87,15 @@ describe("검색 색인", () => {
     expect(index.backlinks("n_target000001").map((note) => note.title)).toEqual(["가리키는 노트", "또 가리키는 노트"]);
     index.remove("notes/x.html");
     expect(index.backlinks("n_target000001").map((note) => note.title)).toEqual(["또 가리키는 노트"]);
+  });
+
+  it("저장 형식에 맞지 않는 노트를 이유와 함께 모아 보인다", () => {
+    put("notes/a.html", "", "", { title: "멀쩡한 노트" });
+    put("notes/b.html", "", "", { title: "망가진 노트" }, "허용되지 않은 태그: font 외 1곳");
+    expect(index.unreadable()).toEqual([
+      { id: expect.stringMatching(/^n_/), title: "망가진 노트", categoryPath: "", fileName: "b.html", reason: "허용되지 않은 태그: font 외 1곳" },
+    ]);
+    put("notes/b.html", "", "", { title: "망가진 노트" });
+    expect(index.unreadable()).toEqual([]);
   });
 });

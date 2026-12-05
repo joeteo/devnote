@@ -175,6 +175,23 @@
   text-decoration: underline;
 }
 
+.status-problem {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--warn);
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-problem:hover {
+  text-decoration: underline;
+}
+
 .status-notice-group {
   min-width: 0;
   display: flex;

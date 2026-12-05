@@ -1,20 +1,27 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, dialog, ipcMain, type BrowserWindow } from "electron";
-import { APP_CHANNEL, type PickedFolder, type StartupState } from "@shared/ipc/contract.js";
-import { VAULT_CONFIG_FILE } from "@main/vault/index.js";
+import { APP_CHANNEL, type PickedFolder, type StartupState, type VaultProblem } from "@shared/ipc/contract.js";
+import { VAULT_CONFIG_FILE, vaultFormatOf } from "@main/vault/index.js";
 import { appSettings } from "@main/app-settings.js";
 
 /**
  * 앱을 띄울 때 열 Vault(설계서 13절). 시험용 DEVNOTE_VAULT > 설정의 지난번 Vault.
- * 정해진 것이 없거나 지난번 Vault 를 찾지 못하면 null — 첫 화면에서 사용자가 고른다.
+ * 정해진 것이 없거나 지난번 Vault 를 열 수 없으면 null — 첫 화면에서 사용자가 고른다.
  * 지난번 Vault 가 사라졌을 때 그 자리에 빈 Vault 를 새로 만들지 않는다(노트가 사라진 것처럼 보인다).
  */
 export function vaultToOpen(): string | null {
   const override = process.env["DEVNOTE_VAULT"];
   if (override !== undefined) return override;
   const chosen = appSettings().vaultPath;
-  return chosen !== null && isVault(chosen) ? chosen : null;
+  return chosen !== null && problemOf(chosen) === null ? chosen : null;
+}
+
+/** 지난번 Vault 를 열 수 없는 까닭. 열 수 있으면 null */
+function problemOf(folder: string): VaultProblem | null {
+  if (!isVault(folder)) return { kind: "missing", path: folder };
+  if (vaultFormatOf(folder) === "too-new") return { kind: "too-new", path: folder };
+  return null;
 }
 
 function isVault(folder: string): boolean {
@@ -31,7 +38,8 @@ export function registerStartupChannel(hasVault: () => boolean, windowOf: () => 
   ipcMain.handle(APP_CHANNEL.startup, (): StartupState => {
     if (hasVault()) return { kind: "ready" };
     const suggested = suggestedVaultPath();
-    return { kind: "choose", missing: appSettings().vaultPath, suggested: { path: suggested, isVault: isVault(suggested) } };
+    const chosen = appSettings().vaultPath;
+    return { kind: "choose", problem: chosen === null ? null : problemOf(chosen), suggested: { path: suggested, isVault: isVault(suggested) } };
   });
   ipcMain.handle(APP_CHANNEL.pickFolder, async (_event, defaultPath: unknown): Promise<PickedFolder | null> => {
     const window = windowOf();

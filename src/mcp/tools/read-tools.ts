@@ -1,5 +1,5 @@
-import { COMPOSITE_FILE, ORIGINAL_FILE, assetFile, type TreeCategory } from "@main/vault/index.js";
-import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN } from "@shared/schema/index.js";
+import { COMPOSITE_FILE, CURRENT_SCHEMA_VERSION, ORIGINAL_FILE, assetFile, type TreeCategory } from "@main/vault/index.js";
+import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN, validateDocument } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 import { existsSync } from "node:fs";
 import { ToolError, type ToolSpec } from "../protocol.js";
@@ -90,6 +90,37 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
   throw new ToolError(`알 수 없는 ID 입니다: ${id}. DevNote ID 는 n_(노트)·dg_(다이어그램)·img_(이미지) 로 시작합니다.`);
 }
 
+/** 한 노트에서 보일 형식 위반 수 */
+const VIOLATIONS_PER_NOTE = 10;
+
+/** 앱이 읽지 못하는(저장 형식에 맞지 않는) 노트와 고칠 곳(설계서 13절) */
+async function checkNotes(context: ToolContext): Promise<string> {
+  const vault = await context.vault.open();
+  await vault.search.refresh();
+  const broken = await vault.search.unreadable();
+  const lines = [`DevNote 저장 형식 버전: ${CURRENT_SCHEMA_VERSION}`];
+  if (broken.length === 0) {
+    lines.push("읽지 못하는 노트가 없습니다.");
+    return lines.join("\n");
+  }
+  lines.push(
+    `읽지 못하는 노트 ${broken.length}개. 앱은 이 노트들을 읽기 전용으로 연다.`,
+    "고치는 법: get_style_guide 로 지금 형식을 읽고, read_note 로 노트를 읽어 write_note 로 형식에 맞는 본문을 통째로 다시 쓴다. 형식에 없는 요소는 버리지 말고 가장 가까운 허용 요소(문단·코드 블록·표 등)로 옮겨 내용을 지킨다.",
+  );
+  for (const note of broken) {
+    lines.push(`- ${note.title === "" ? note.fileName : note.title}${note.id === null ? " (ID 없음)" : ` (${note.id})`} — 폴더 경로: ${note.categoryPath}`);
+    const html = await vault.session.readNote(note.categoryPath, note.fileName).catch(() => null);
+    const result = html === null ? null : validateDocument(html);
+    if (result === null || result.ok) {
+      lines.push(`  · ${note.reason}`);
+      continue;
+    }
+    for (const violation of result.violations.slice(0, VIOLATIONS_PER_NOTE)) lines.push(`  · ${violation.path}: ${violation.detail}`);
+    if (result.violations.length > VIOLATIONS_PER_NOTE) lines.push(`  · 외 ${result.violations.length - VIOLATIONS_PER_NOTE}곳`);
+  }
+  return lines.join("\n");
+}
+
 export function readTools(context: ToolContext): readonly ToolSpec[] {
   return [
     {
@@ -99,6 +130,15 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       inputSchema: { type: "object", properties: {} },
       readOnly: true,
       run: async () => STYLE_GUIDE,
+    },
+    {
+      name: "check_notes",
+      title: "읽지 못하는 노트 찾기",
+      description:
+        "DevNote 앱이 읽지 못하는(저장 형식에 맞지 않는) 노트와 고칠 곳을 돌려준다. 앱을 업데이트한 뒤나 파일을 다른 프로그램으로 고친 뒤 노트가 읽기 전용으로 열릴 때 쓴다. 고치는 법도 함께 알려 준다.",
+      inputSchema: { type: "object", properties: {} },
+      readOnly: true,
+      run: async () => checkNotes(context),
     },
     {
       name: "get_tree",

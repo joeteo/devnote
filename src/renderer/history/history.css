@@ -249,6 +249,16 @@
   font-size: 12px;
 }
 
+/* 읽지 못하는 노트 목록의 안내 */
+.unreadable-intro {
+  margin: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .trash-list {
   margin: 0;
   padding: 6px 0;

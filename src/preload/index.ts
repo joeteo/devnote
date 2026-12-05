@@ -118,6 +118,7 @@ const api: DevNoteApi = {
     query: (input, options) => ipcRenderer.invoke(SEARCH_CHANNEL.query, input, options),
     backlinks: (noteId) => ipcRenderer.invoke(SEARCH_CHANNEL.backlinks, noteId),
     rebuild: () => ipcRenderer.invoke(SEARCH_CHANNEL.rebuild),
+    unreadable: () => ipcRenderer.invoke(SEARCH_CHANNEL.unreadable),
     onUpdated(listener) {
       const handler = (): void => listener();
       ipcRenderer.on(SEARCH_EVENT.updated, handler);

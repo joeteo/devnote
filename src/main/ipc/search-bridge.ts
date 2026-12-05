@@ -14,6 +14,7 @@ export function registerSearchBridge(search: SearchService, windowOf: () => Brow
     return search.backlinks(noteId);
   });
   ipcMain.handle(SEARCH_CHANNEL.rebuild, () => search.rebuild());
+  ipcMain.handle(SEARCH_CHANNEL.unreadable, () => search.unreadable());
   const unsubscribe = search.onUpdated(() => windowOf()?.webContents.send(SEARCH_EVENT.updated));
 
   return () => {

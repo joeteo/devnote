@@ -18,6 +18,8 @@ import { ExportDialog } from "../export/ExportDialog.js";
 import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
 import { watchUpdates } from "./update-store.js";
+import { watchUnreadable } from "./unreadable-store.js";
+import { UnreadableNotesDialog } from "./UnreadableNotesDialog.js";
 import { TopBar } from "./TopBar.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { VersionHistoryDialog } from "../history/VersionHistoryDialog.js";
@@ -79,9 +81,11 @@ export function App() {
     void useSettingsStore.getState().load();
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
     const stopUpdates = watchUpdates();
+    const stopUnreadable = watchUnreadable();
     return () => {
       closed = true;
       stopUpdates();
+      stopUnreadable();
       stopLastNote?.();
       stopExpanded?.();
       stopBeforeClose();
@@ -105,6 +109,7 @@ export function App() {
       <ExportDialog />
       <VersionHistoryDialog />
       <TrashDialog />
+      <UnreadableNotesDialog />
       <ConfirmDialog />
     </div>
   );

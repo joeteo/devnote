@@ -17,6 +17,7 @@ import {
 import { parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 import { ensureVaultStructure, writeVaultConfig, type VaultConfig } from "./config.js";
+import { upgradeVaultFormat } from "./format-upgrade.js";
 import { normalizeAppearance, type VaultAppearance } from "@shared/app-settings.js";
 import {
   ensureCategory,
@@ -198,7 +199,7 @@ export async function openVault(
   const now = options.now ?? (() => new Date().toISOString());
   const layout = layoutOf(root);
 
-  let config = await ensureVaultStructure(layout, now());
+  let config = await upgradeVaultFormat(layout, await ensureVaultStructure(layout, now()));
   // 예전 판이 남긴 git 기록. 버전 기록(설계서 7.1절)으로 바뀌어 쓰지 않는다
   await rm(toLongPath(join(layout.root, ".devnote", "history")), { recursive: true, force: true });
 

@@ -3,12 +3,12 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "./sqlite.js";
 import type { NoteText } from "./note-text.js";
 import { usesTrigram, type SearchQuery, type SearchTerm } from "./search-query.js";
-import type { LinkedNote, SearchField, SearchHit, SearchLine, SearchOptions, SearchSnippet as Snippet } from "@shared/search.js";
+import type { LinkedNote, SearchField, SearchHit, SearchLine, SearchOptions, SearchSnippet as Snippet, UnreadableNote } from "@shared/search.js";
 
 export type { LinkedNote, SearchField, SearchHit, SearchOptions };
 
 /** 색인 형식이 바뀌면 올린다. 다르면 지우고 다시 만든다(색인은 파생물이다). */
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
 
 /** 색인 칸. 순서가 bm25 가중치 순서다. */
 const COLUMNS: readonly SearchField[] = ["title", "category", "captions", "body", "code"];
@@ -29,6 +29,8 @@ export interface IndexedNote {
   readonly mtimeMs: number;
   readonly size: number;
   readonly text: NoteText;
+  /** 저장 형식에 맞지 않으면 그 이유. 맞으면 null */
+  readonly problem: string | null;
 }
 
 export interface FileSignature {
@@ -98,7 +100,8 @@ export class SearchIndex {
         title TEXT NOT NULL,
         category_titles TEXT NOT NULL,
         mtime REAL NOT NULL,
-        size INTEGER NOT NULL
+        size INTEGER NOT NULL,
+        problem TEXT
       );
       CREATE INDEX notes_id ON notes (id);
       CREATE VIRTUAL TABLE note_text USING fts5(title, category, captions, body, code, tokenize = 'trigram');
@@ -140,8 +143,8 @@ export class SearchIndex {
   upsert(note: IndexedNote): void {
     this.remove(note.path);
     const result = this.db
-      .prepare("INSERT INTO notes (path, id, category_path, file_name, title, category_titles, mtime, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(note.path, note.text.id, note.categoryPath, note.fileName, note.text.title, note.categoryTitles, note.mtimeMs, note.size);
+      .prepare("INSERT INTO notes (path, id, category_path, file_name, title, category_titles, mtime, size, problem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(note.path, note.text.id, note.categoryPath, note.fileName, note.text.title, note.categoryTitles, note.mtimeMs, note.size, note.problem);
     const rowid = Number(result.lastInsertRowid);
     this.db
       .prepare("INSERT INTO note_text (rowid, title, category, captions, body, code) VALUES (?, ?, ?, ?, ?, ?)")
@@ -207,6 +210,16 @@ export class SearchIndex {
       .sort((a, b) => b.score - a.score || a.position - b.position)
       .slice(0, limit)
       .map((entry) => entry.hit);
+  }
+
+  /** 저장 형식에 맞지 않는 노트들. 폴더·제목 순 */
+  unreadable(): UnreadableNote[] {
+    return this.db
+      .prepare(
+        `SELECT id, title, category_path AS categoryPath, file_name AS fileName, problem AS reason
+         FROM notes WHERE problem IS NOT NULL ORDER BY category_path, title`,
+      )
+      .all() as unknown as UnreadableNote[];
   }
 
   /** 이 노트를 가리키는 노트들. 자기 자신은 뺀다. */

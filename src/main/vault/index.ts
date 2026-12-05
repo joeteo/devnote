@@ -72,6 +72,7 @@ export {
   CURRENT_SCHEMA_VERSION,
   type VaultConfig,
 } from "./config.js";
+export { VaultTooNewError, vaultFormatOf } from "./format-upgrade.js";
 
 export type { ChangeAuthor } from "./change-author.js";
 

@@ -108,4 +108,14 @@ test.describe("첫 화면", () => {
     const { existsSync } = await import("node:fs");
     expect(existsSync(gone)).toBe(false);
   });
+
+  test("지난번 Vault 가 더 새 버전의 DevNote 로 저장됐으면 열지 않고 업데이트를 안내한다", async ({ home, launch }) => {
+    const newer = join(home, "새 형식 Vault");
+    await mkdir(newer, { recursive: true });
+    await writeFile(join(newer, "vault.json"), JSON.stringify({ schemaVersion: 99, createdAt: "2026-12-01T00:00:00.000Z" }));
+    const { page } = await launch({ vaultPath: newer });
+    await expect(page.getByText("지난번에 쓰던 Vault는 더 새 버전의 DevNote로 저장됐습니다.")).toBeVisible();
+    await expect(page.locator(".tree-panel")).toHaveCount(0);
+    await page.screenshot({ path: "test-results/welcome-too-new.png" });
+  });
 });

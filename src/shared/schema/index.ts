@@ -11,6 +11,7 @@ export {
   type DocumentMeta,
 } from "./document-meta.js";
 export { validateDocument, validateFragment } from "./validate.js";
+export { documentProblem } from "./problem.js";
 export { serializeFragment } from "./serialize.js";
 export {
   collectFootnoteReferences,

@@ -1,6 +1,7 @@
 import { useSaveStatusStore, type SaveStatus } from "../editor/save-status-store.js";
-import { X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { useNoticeStore } from "./notice-store.js";
+import { useUnreadableStore } from "./unreadable-store.js";
 
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -15,10 +16,18 @@ export function StatusBar() {
   const clear = useNoticeStore((state) => state.clear);
   const hold = useNoticeStore((state) => state.hold);
   const saveStatus = useSaveStatusStore((state) => state.status);
+  const unreadable = useUnreadableStore((state) => state.notes.length);
 
-  if (saveStatus.kind === "idle" && notice === null) return null;
+  if (saveStatus.kind === "idle" && notice === null && unreadable === 0) return null;
   return (
     <footer className="status-bar" role="status">
+      {/* 고칠 때까지 남는다(VS Code 의 문제 수처럼) */}
+      {unreadable > 0 && (
+        <button type="button" className="status-problem" onClick={() => useUnreadableStore.getState().showList()}>
+          <TriangleAlert size={12} aria-hidden />
+          읽지 못하는 노트 {unreadable}개
+        </button>
+      )}
       <SaveStatusText status={saveStatus} />
       {notice !== null && (
         <span className="status-notice-group" onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>

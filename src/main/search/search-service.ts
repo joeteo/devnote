@@ -9,6 +9,8 @@ import {
   toLongPath,
   type VaultLayout,
 } from "@main/vault/index.js";
+import { documentProblem } from "@shared/schema/index.js";
+import type { UnreadableNote } from "@shared/search.js";
 import { extractNoteText } from "./note-text.js";
 import { SearchIndex, type FileSignature, type IndexedNote, type LinkedNote, type SearchHit, type SearchOptions } from "./search-index.js";
 import { parseSearchQuery } from "./search-query.js";
@@ -18,6 +20,8 @@ export interface SearchService {
   readonly ready: Promise<void>;
   search(input: string, options?: SearchOptions): Promise<SearchHit[]>;
   backlinks(noteId: string): Promise<LinkedNote[]>;
+  /** 저장 형식에 맞지 않는 노트들. 색인이 노트를 읽을 때 검사해 둔 것이다 */
+  unreadable(): Promise<UnreadableNote[]>;
   /** 색인을 비우고 처음부터 다시 만든다(전체 재색인). */
   rebuild(): Promise<void>;
   /** 워처 없이 쓸 때(MCP) 검색 직전에 부른다. 바뀐 파일만 다시 읽는다 */
@@ -95,7 +99,7 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
       return null;
     }
     const html = await readFile(file, "utf8");
-    return { ...location, categoryTitles: titles, mtimeMs: info.mtimeMs, size: info.size, text: extractNoteText(html) };
+    return { ...location, categoryTitles: titles, mtimeMs: info.mtimeMs, size: info.size, text: extractNoteText(html), problem: documentProblem(html) };
   }
 
   /** 읽기는 한꺼번에, 쓰기는 한 묶음으로. */
@@ -166,6 +170,8 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
     },
 
     backlinks: async (noteId) => index.backlinks(noteId),
+
+    unreadable: async () => index.unreadable(),
 
     rebuild: () =>
       enqueue(async () => {

@@ -1,7 +1,7 @@
 import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
-import type { LinkedNote, SearchHit, SearchOptions } from "../search.js";
+import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
 import type { AppJobResult, ExportJobRequest } from "../app-job.js";
 import type { AboutInfo, UpdateState } from "../app-update.js";
@@ -55,6 +55,8 @@ export const SEARCH_CHANNEL = {
   query: "search:query",
   backlinks: "search:backlinks",
   rebuild: "search:rebuild",
+  /** 저장 형식에 맞지 않는 노트들 */
+  unreadable: "search:unreadable",
 } as const;
 
 /** 내보내기(설계서 10절). */
@@ -115,9 +117,16 @@ export const APP_CHANNEL = {
 
 /**
  * 앱을 띄울 때의 상태. 열 Vault 가 정해져 있지 않거나(첫 실행) 지난번 Vault 를 찾지 못하면 첫 화면에서 고른다.
- * missing: 지난번에 연 Vault 경로(찾지 못했을 때), suggested: 새 Vault 의 기본 위치
+ * problem: 지난번 Vault 를 열지 못한 까닭(없음 · 더 새 형식), suggested: 새 Vault 의 기본 위치
  */
-export type StartupState = { readonly kind: "ready" } | { readonly kind: "choose"; readonly missing: string | null; readonly suggested: PickedFolder };
+export type StartupState =
+  | { readonly kind: "ready" }
+  | { readonly kind: "choose"; readonly problem: VaultProblem | null; readonly suggested: PickedFolder };
+
+export interface VaultProblem {
+  readonly kind: "missing" | "too-new";
+  readonly path: string;
+}
 
 export interface PickedFolder {
   readonly path: string;
@@ -373,6 +382,8 @@ export interface DevNoteApi {
     backlinks(noteId: string): Promise<readonly LinkedNote[]>;
     /** 색인을 비우고 다시 만든다 */
     rebuild(): Promise<void>;
+    /** 저장 형식에 맞지 않아 읽기 전용으로 열리는 노트들(색인이 노트를 읽을 때 검사한 것) */
+    unreadable(): Promise<readonly UnreadableNote[]>;
     /** 등록 해제 함수를 돌려준다. */
     onUpdated(listener: () => void): () => void;
   };

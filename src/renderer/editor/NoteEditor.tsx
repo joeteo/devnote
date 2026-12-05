@@ -15,7 +15,7 @@ import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
 import { figureIdAt } from "./figure-id.js";
 import { ContextMenu } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
-import { validateDocument } from "@shared/schema/index.js";
+import { documentProblem } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
 import { useNoteReload } from "./note-reload.js";
 import { useHistoryDialogs } from "../history/history-store.js";
@@ -80,7 +80,7 @@ export function NoteEditor() {
 }
 
 function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
-  const [loaded, setLoaded] = useState<{ readonly html: string; readonly document: NoteDocument; readonly unreadable: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<{ readonly html: string; readonly document: NoteDocument; readonly problem: string | null } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   // 처음 열 때 한 번만 읽는다. 이후 위치가 바뀌어도 편집 중인 내용이 진실이다.
@@ -95,7 +95,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
         const parsed = parseNoteDocument(html);
         if (parsed === null) setFailure("노트 형식을 읽을 수 없습니다");
         // 저장 형식에 맞지 않으면(밖에서 고친 파일) 편집기가 모르는 부분을 버리므로 읽기 전용으로 연다
-        else setLoaded({ html, document: parsed, unreadable: !validateDocument(html).ok });
+        else setLoaded({ html, document: parsed, problem: documentProblem(html) });
       })
       .catch((cause: unknown) => {
         if (!cancelled) setFailure(errorMessageOf(cause));
@@ -113,7 +113,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
     );
   }
   if (loaded === null) return <div className="editor-empty" />;
-  return <NoteEditorBody note={note} document={loaded.document} fileHtml={loaded.html} unreadable={loaded.unreadable} />;
+  return <NoteEditorBody note={note} document={loaded.document} fileHtml={loaded.html} problem={loaded.problem} />;
 }
 
 interface NoteEditorBodyProps {
@@ -122,10 +122,11 @@ interface NoteEditorBodyProps {
   /** 처음 읽은 파일 내용 그대로. 바깥 변경과 자기 쓰기를 가린다. */
   readonly fileHtml: string;
   /** 저장 형식에 맞지 않는 내용. 사용자가 고르기 전에는 읽기 전용이다 */
-  readonly unreadable: boolean;
+  /** 저장 형식에 맞지 않으면 그 이유. 읽기 전용으로 연다 */
+  readonly problem: string | null;
 }
 
-function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBodyProps) {
+function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: NoteEditorBodyProps) {
   const noteId = note.id;
   const renaming = useRef(false);
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
@@ -136,7 +137,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
   const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly caption: string } | null>(null);
-  const [readOnly, setReadOnly] = useState(unreadable);
+  const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
   // 폴더 노트는 제목이 곧 그 폴더 이름이라 위치 표시는 부모 폴더까지만 보인다(같은 이름이 두 줄 보이지 않게)
@@ -180,7 +181,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
     // Chromium 맞춤법 검사는 한국어 조사와 명령어에 밑줄을 긋는다. 개발 노트에서는 방해가 된다.
     editorProps: { attributes: { spellcheck: "false", class: "note-content" } },
     content: storedToEditorHtml(document.bodyHtml),
-    editable: !unreadable,
+    editable: initialProblem === null,
     onUpdate: () => scheduler.markDirty(),
   });
 
@@ -307,7 +308,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
   /** 밖에서 바뀐 내용을 보인다. 저장 형식에 맞지 않으면 읽기 전용으로 바꾼다 */
   const showExternal = (next: NoteDocument, html: string): void => {
     showDocument(next);
-    if (!validateDocument(html).ok) setReadOnly(true);
+    if (documentProblem(html) !== null) setReadOnly(true);
   };
 
   // 버전 기록에서 되돌렸다. 다시 읽은 것도 편집 한 번이라 Ctrl+Z 로 무를 수 있다
@@ -391,7 +392,7 @@ function NoteEditorBody({ note, document, fileHtml, unreadable }: NoteEditorBody
       {find !== null && (
         <FindBar editor={editor} initial={find.initial} focusRequest={find.request} replacing={find.replacing} onClose={() => setFind(null)} />
       )}
-      {readOnly && <UnreadableNoteBar onEdit={() => setReadOnly(false)} />}
+      {readOnly && <UnreadableNoteBar note={note} onEdit={() => setReadOnly(false)} />}
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}

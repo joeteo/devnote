@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -94,6 +94,22 @@ describe("MCP 도구(Vault)", () => {
 
   it("없는 노트 ID 는 지금 연 Vault 경로와 함께 알린다(다른 Vault 에서 복사한 ID)", async () => {
     await expect(call("read_note", { id: "다른 노트 (n_0123456789ab)" })).rejects.toThrow(`지금 DevNote 가 연 Vault(${root})에 없습니다`);
+  });
+
+  it("check_notes 는 앱이 읽지 못하는 노트와 고칠 곳을 알리고, 고치면 빠진다", async () => {
+    expect(await call("check_notes", {})).toContain("읽지 못하는 노트가 없습니다");
+    const created = await call("create_note", { folder: "", title: "옛 노트", body: "<p>본문</p>" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    // 다른 프로그램이 형식 밖의 태그를 넣었다
+    const fileName = (await readdir(join(root, "notes"))).find((name) => name.endsWith(".html")) ?? "";
+    const file = join(root, "notes", fileName);
+    await writeFile(file, (await readFile(file, "utf8")).replace("<p>본문</p>", "<p><font color=\"red\">본문</font></p>"));
+
+    const report = await call("check_notes", {});
+    expect(report).toContain(`옛 노트 (${id})`);
+    expect(report).toContain("font");
+    await call("write_note", { id, body: "<p>본문</p>" });
+    expect(await call("check_notes", {})).toContain("읽지 못하는 노트가 없습니다");
   });
 
   it("본문이 형식에 맞지 않으면 노트를 만들지 않는다", async () => {
