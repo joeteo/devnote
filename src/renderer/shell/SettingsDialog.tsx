@@ -8,6 +8,7 @@ import { useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { McpSection } from "./McpSection.js";
 import { AboutSection } from "./AboutSection.js";
+import { REVEAL_LABEL } from "../ui/platform.js";
 
 /** 설정 분류 */
 type Section = "general" | "appearance" | "mcp" | "about";
@@ -76,7 +77,7 @@ function GeneralSection() {
         </div>
         <div className="settings-item-control">
           <button type="button" className="settings-button" onClick={() => void window.devnote.app.revealVault()}>
-            탐색기에서 보기
+            {REVEAL_LABEL}
           </button>
           <button type="button" className="settings-button" onClick={() => void switchVault()}>
             다른 Vault 열기…

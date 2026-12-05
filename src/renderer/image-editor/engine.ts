@@ -8,7 +8,7 @@ import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
-import { IS_MAC } from "../ui/shortcut-label.js";
+import { IS_MAC } from "../ui/platform.js";
 
 /**
  * 엔진(Excalidraw)을 앱의 도구·스타일로 다룬다. 화면은 앱 것이고, 그리기·고르기·되돌리기는 엔진이 한다(설계서 5절).

@@ -1,9 +1,9 @@
+import { IS_MAC } from "./platform.js";
+
 /**
  * 화면에 적는 단축키(설계서 13절). 단축키는 앱 안에서 "Ctrl+Shift+F" 처럼 한 가지로 쓰고(키 처리는 Ctrl 과 Cmd 를 함께 받는다),
  * 화면에 적을 때만 OS 에 맞춘다. macOS 는 기호(⌥⇧⌘)를 이 순서로 붙여 쓴다.
  */
-
-export const IS_MAC = navigator.userAgent.includes("Macintosh");
 
 const MAC_MODIFIERS: Readonly<Record<string, string>> = { Alt: "⌥", Shift: "⇧", Ctrl: "⌘" };
 const MAC_ORDER = ["Alt", "Shift", "Ctrl"];

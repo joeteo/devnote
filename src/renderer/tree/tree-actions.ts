@@ -17,7 +17,7 @@ import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, not
 const vault = () => window.devnote.vault;
 
 /** 우클릭 "탐색기에서 보기". macOS 는 Finder */
-export const REVEAL_LABEL = navigator.userAgent.includes("Mac") ? "Finder에서 보기" : "탐색기에서 보기";
+export { REVEAL_LABEL } from "../ui/platform.js";
 
 /** 탐색기를 열어 노트(fileName)나 폴더(null)를 골라 둔 채 보인다 */
 export function revealInFileManager(categoryPath: string, fileName: string | null): void {
