@@ -17,6 +17,7 @@ import { SidePanel } from "./SidePanel.js";
 import { ExportDialog } from "../export/ExportDialog.js";
 import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
+import { watchUpdates } from "./update-store.js";
 import { TopBar } from "./TopBar.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 import { VersionHistoryDialog } from "../history/VersionHistoryDialog.js";
@@ -77,8 +78,10 @@ export function App() {
     });
     void useSettingsStore.getState().load();
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
+    const stopUpdates = watchUpdates();
     return () => {
       closed = true;
+      stopUpdates();
       stopLastNote?.();
       stopExpanded?.();
       stopBeforeClose();

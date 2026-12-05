@@ -47,6 +47,7 @@
     "@visimer/dom": "^1.1.5",
     "@visimer/react": "^1.1.5",
     "d2coding": "1.3.2",
+    "electron-updater": "6.8.11",
     "katex": "0.19.1",
     "lucide": "1.83.0",
     "lucide-react": "1.83.0",

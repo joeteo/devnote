@@ -68,4 +68,40 @@ test.describe("설정", () => {
     await expect(page.getByRole("button", { name: "글꼴" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "글자 크기" })).toHaveCount(0);
   });
+test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이트 스위치는 설정에 남는다", async ({ page, vault }) => {
+    await page.getByRole("button", { name: "설정" }).click();
+    const dialog = page.getByRole("dialog", { name: "설정" });
+    await dialog.getByRole("button", { name: "정보" }).click();
+
+    const version = JSON.parse(await readFile("package.json", "utf8")).version as string;
+    await expect(dialog.getByText(`버전 ${version} · Windows`)).toBeVisible();
+    // 설치본이 아니라 확인하지 않는다(시험에서 네트워크로 나가지 않는다)
+    await expect(dialog.getByText("개발 실행에서는 업데이트를 확인하지 않습니다.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "업데이트 확인" })).toBeDisabled();
+    await expect(dialog.getByText("© 2026 Jo SooHyun")).toBeVisible();
+
+    const autoUpdate = dialog.getByRole("switch", { name: "자동으로 업데이트" });
+    await expect(autoUpdate).toHaveAttribute("aria-checked", "true");
+    await autoUpdate.click();
+    await expect(autoUpdate).toHaveAttribute("aria-checked", "false");
+    await expect
+      .poll(async () => JSON.parse(await readFile(join(vault, ".profile", "settings.json"), "utf8")).autoUpdate)
+      .toBe(false);
+
+    await dialog.getByRole("button", { name: "라이선스 보기" }).click();
+    const licenses = dialog;
+    await licenses.getByRole("button", { name: /^DevNote/ }).click();
+    await expect(licenses.getByText("Copyright (c) 2026 Jo SooHyun")).toBeVisible();
+    await licenses.getByRole("textbox", { name: "오픈소스 찾기" }).fill("excalidraw");
+    const row = licenses.getByRole("button", { name: /@excalidraw\/excalidraw/ });
+    await row.click();
+    await expect(licenses.getByText("Copyright (c) 2020 Excalidraw")).toBeVisible();
+    await page.screenshot({ path: "test-results/about-licenses.png" });
+
+    // Esc 는 설정 창을 닫기 전에 정보로 돌아간다
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByRole("button", { name: "라이선스 보기" })).toBeVisible();
+    await page.screenshot({ path: "test-results/about.png" });
+  });
 });
+

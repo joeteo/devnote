@@ -8,6 +8,13 @@ import { DEFAULT_APP_SETTINGS, normalizeAppSettings, type AppSettings } from "@s
 const settingsFile = (): string => join(app.getPath("userData"), "settings.json");
 
 let current: AppSettings = DEFAULT_APP_SETTINGS;
+const listeners = new Set<(settings: AppSettings) => void>();
+
+/** 설정이 바뀌면 불린다(업데이트 켜기·끄기). 해제 함수를 돌려준다 */
+export function onAppSettingsChanged(listener: (settings: AppSettings) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 export async function loadAppSettings(): Promise<AppSettings> {
   try {
@@ -28,6 +35,7 @@ export async function updateAppSettings(patch: Partial<AppSettings>): Promise<Ap
   current = normalizeAppSettings({ ...current, ...patch });
   nativeTheme.themeSource = current.theme;
   await writeFile(settingsFile(), `${JSON.stringify(current, null, 2)}\n`, "utf8");
+  for (const listener of listeners) listener(current);
   return current;
 }
 

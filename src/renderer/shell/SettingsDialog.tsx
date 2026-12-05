@@ -7,14 +7,16 @@ import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { McpSection } from "./McpSection.js";
+import { AboutSection } from "./AboutSection.js";
 
-/** 설정 분류. 기능이 생기는 마일스톤에 하나씩 늘어난다(정보는 M8). */
-type Section = "general" | "appearance" | "mcp";
+/** 설정 분류 */
+type Section = "general" | "appearance" | "mcp" | "about";
 
 const SECTIONS: readonly (readonly [Section, string])[] = [
   ["general", "일반"],
   ["appearance", "모양"],
   ["mcp", "MCP"],
+  ["about", "정보"],
 ];
 
 const THEMES: readonly SelectOption<ThemeChoice>[] = [
@@ -166,7 +168,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
           </nav>
           <main className="settings-content">
             <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : <McpSection />}
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection />}
           </main>
         </div>
       </div>

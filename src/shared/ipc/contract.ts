@@ -4,6 +4,8 @@ import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { LinkedNote, SearchHit, SearchOptions } from "../search.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
 import type { AppJobResult, ExportJobRequest } from "../app-job.js";
+import type { AboutInfo, UpdateState } from "../app-update.js";
+import type { LicenseBundle } from "../third-party-notices.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -103,6 +105,21 @@ export const APP_CHANNEL = {
   revealVault: "app:reveal-vault",
   pickVaultFolder: "app:pick-vault-folder",
   switchVault: "app:switch-vault",
+  about: "app:about",
+  licenses: "app:licenses",
+} as const;
+
+/** 업데이트(설계서 13절) */
+export const UPDATE_CHANNEL = {
+  state: "update:state",
+  /** 사용자가 누른 확인 */
+  check: "update:check",
+  /** 받아 둔 새 판으로 다시 시작 */
+  install: "update:install",
+} as const;
+
+export const UPDATE_EVENT = {
+  changed: "update:changed",
 } as const;
 
 /**
@@ -249,6 +266,15 @@ export interface DevNoteApi {
     pickVaultFolder(): Promise<string | null>;
     /** 그 폴더를 Vault 로 열고 창을 새로 읽는다. 먼저 저장할 것을 흘려보내고 부른다. */
     switchVault(folder: string): Promise<void>;
+    about(): Promise<AboutInfo>;
+    /** DevNote 와 함께 쓴 오픈소스의 라이선스. 빌드에 없으면(빌드 전 개발 실행) null */
+    licenses(): Promise<LicenseBundle | null>;
+  };
+  readonly update: {
+    state(): Promise<UpdateState>;
+    check(): Promise<void>;
+    install(): Promise<void>;
+    onChanged(listener: (state: UpdateState) => void): () => void;
   };
   readonly vault: {
     info(): Promise<VaultInfo>;

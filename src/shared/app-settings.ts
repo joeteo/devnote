@@ -16,6 +16,8 @@ export interface AppSettings {
   readonly exportFolder: string | null;
   /** 노트 하나를 지울 때도 묻는다. 여러 항목·노트가 든 폴더는 이것과 관계없이 늘 묻는다(설계서 7.3절) */
   readonly confirmSingleDelete: boolean;
+  /** 새 판을 스스로 확인해 받아 둔다. 끄면 정보 화면의 [업데이트 확인] 으로만 확인한다(설계서 13절) */
+  readonly autoUpdate: boolean;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -28,7 +30,7 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true };
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -51,6 +53,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     lastNoteByVault: Object.fromEntries(lastNotes),
     exportFolder: typeof exportFolder === "string" && exportFolder.trim() !== "" ? exportFolder : null,
     confirmSingleDelete: record["confirmSingleDelete"] === true,
+    autoUpdate: record["autoUpdate"] !== false,
   };
 }
 

@@ -4,6 +4,7 @@ import { registerAssetScheme } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
+import { registerAboutChannel } from "@main/ipc/about-bridge.js";
 import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
 import { trashItem } from "@main/system-trash.js";
 import { VaultHost } from "@main/vault-host.js";
@@ -87,6 +88,7 @@ export function startApp(): void {
     registerExternalLinkChannel();
     registerSettingsChannel();
     registerClaudeCodeChannel();
+    registerAboutChannel();
 
     mainWindow = createMainWindow();
 

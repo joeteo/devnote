@@ -1,4 +1,10 @@
-/** 앱에 들어간 서드파티 라이선스 고지. 빌드가 만들고(build/third-party-notices.ts) 설정 "정보" 가 보인다. */
+/** 라이선스 고지. 빌드가 만들고(build/third-party-notices.ts) 설정 "정보" 의 라이선스 창이 보인다. */
+export interface LicenseBundle {
+  /** DevNote 자신의 라이선스 전문(저장소의 LICENSE) */
+  readonly app: string;
+  readonly thirdParty: ThirdPartyNotices;
+}
+
 export interface ThirdPartyNotices {
   /** 라이선스 전문. 같은 글은 한 번만 담는다 */
   readonly texts: readonly string[];
@@ -15,4 +21,4 @@ export interface ThirdPartyEntry {
 }
 
 /** main 빌드가 out/main 에 내는 파일 이름 */
-export const THIRD_PARTY_NOTICES_FILE = "third-party-notices.json";
+export const LICENSE_BUNDLE_FILE = "licenses.json";

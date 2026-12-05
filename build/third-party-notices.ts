@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
-import { THIRD_PARTY_NOTICES_FILE, type ThirdPartyEntry, type ThirdPartyNotices } from "../src/shared/third-party-notices";
+import { LICENSE_BUNDLE_FILE, type LicenseBundle, type ThirdPartyEntry, type ThirdPartyNotices } from "../src/shared/third-party-notices";
 
 /**
  * 앱에 들어가는 라이브러리의 라이선스 고지를 모은다. package.json 의 dependencies 에서 시작해 의존성을 끝까지 따라가고,
@@ -98,7 +98,7 @@ function licenseName(pkg: PackageJson): string {
   return names.length > 0 ? names.join(" OR ") : "MIT"; // 이름이 비어 있는 패키지(khroma)는 전문이 MIT 다
 }
 
-/** main 빌드에 붙인다. out/main/third-party-notices.json 을 낸다 */
+/** main 빌드에 붙인다. DevNote 의 LICENSE 와 서드파티 고지를 out/main/licenses.json 으로 낸다 */
 export function thirdPartyNotices(): Plugin {
   return {
     name: "devnote-third-party-notices",
@@ -107,7 +107,8 @@ export function thirdPartyNotices(): Plugin {
       if (missing.length > 0) {
         this.error(`라이선스 전문을 찾지 못한 패키지가 있습니다. licenses/ 에 넣고 index.json 에 적으세요: ${missing.join(", ")}`);
       }
-      this.emitFile({ type: "asset", fileName: THIRD_PARTY_NOTICES_FILE, source: JSON.stringify(notices) });
+      const bundle: LicenseBundle = { app: readFileSync(join(process.cwd(), "LICENSE"), "utf8"), thirdParty: notices };
+      this.emitFile({ type: "asset", fileName: LICENSE_BUNDLE_FILE, source: JSON.stringify(bundle) });
     },
   };
 }

@@ -7,7 +7,8 @@
     "strictdom": "strictdom.txt",
     "woff2sfnt-sfnt2woff": "woff2sfnt-sfnt2woff.txt",
     "pretendard": "pretendard.txt",
-    "d2coding": "d2coding.txt"
+    "d2coding": "d2coding.txt",
+    "lazy-val": "lazy-val.txt"
   },
   "bundled": [
     {

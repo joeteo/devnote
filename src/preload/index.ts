@@ -5,6 +5,8 @@ import {
   CLAUDE_CODE_CHANNEL,
   EXPORT_CHANNEL,
   JOB_CHANNEL,
+  UPDATE_CHANNEL,
+  UPDATE_EVENT,
   SEARCH_CHANNEL,
   SEARCH_EVENT,
   VAULT_CHANNEL,
@@ -42,6 +44,20 @@ const api: DevNoteApi = {
     revealVault: () => ipcRenderer.invoke(APP_CHANNEL.revealVault),
     pickVaultFolder: () => ipcRenderer.invoke(APP_CHANNEL.pickVaultFolder),
     switchVault: (folder) => ipcRenderer.invoke(APP_CHANNEL.switchVault, folder),
+    about: () => ipcRenderer.invoke(APP_CHANNEL.about),
+    licenses: () => ipcRenderer.invoke(APP_CHANNEL.licenses),
+  },
+  update: {
+    state: () => ipcRenderer.invoke(UPDATE_CHANNEL.state),
+    check: () => ipcRenderer.invoke(UPDATE_CHANNEL.check),
+    install: () => ipcRenderer.invoke(UPDATE_CHANNEL.install),
+    onChanged(listener) {
+      const handler = (_event: unknown, state: Parameters<typeof listener>[0]): void => listener(state);
+      ipcRenderer.on(UPDATE_EVENT.changed, handler);
+      return () => {
+        ipcRenderer.off(UPDATE_EVENT.changed, handler);
+      };
+    },
   },
   vault: {
     info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),
