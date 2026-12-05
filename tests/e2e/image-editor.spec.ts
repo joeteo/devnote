@@ -12,6 +12,15 @@ interface Box {
   readonly height: number;
 }
 
+/** 도구 글자(단축키)별 도구 이름. 도구 막대 단추 이름이 "이름 (글자)" 다 */
+const TOOL_NAMES: Readonly<Record<string, string>> = { v: "선택", r: "사각형", o: "동그라미", a: "화살표", l: "선", p: "펜", h: "형광펜", t: "텍스트", n: "번호", m: "모자이크", b: "블러" };
+
+/** 도구 글자를 누르고 그 도구가 켜진 뒤에 넘어간다(켜지기 전에 누르거나 끌지 않게) */
+async function chooseTool(page: Page, key: string): Promise<void> {
+  await page.keyboard.press(key);
+  await expect(page.getByRole("dialog", { name: "이미지 편집" }).getByRole("button", { name: `${TOOL_NAMES[key] ?? key} (${key.toUpperCase()})` })).toHaveAttribute("aria-pressed", "true");
+}
+
 /** 편집 화면에 맞춰 보이는 이미지의 자리. 엔진은 원본을 90% 안쪽에 맞추고, 원래 크기보다 키우지 않는다 */
 async function imageBox(page: Page, size: [number, number]): Promise<Box> {
   const stage = await page.locator(".image-stage").boundingBox();
@@ -81,7 +90,7 @@ test.describe("이미지 편집", () => {
     if (folder === undefined) throw new Error("이미지 폴더가 없다");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await page.keyboard.press("Escape");
@@ -101,7 +110,7 @@ test.describe("이미지 편집", () => {
     const [folder] = await imageFolders(vault);
     if (folder === undefined) throw new Error("이미지 폴더가 없다");
     await openImageEditor(page);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.6, 0.4], [1.3, 0.8]);
     await leave(page);
@@ -122,7 +131,7 @@ test.describe("이미지 편집", () => {
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
     await expect(editor.getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await leave(page);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(1);
@@ -138,10 +147,10 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "곡선");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
-    await page.keyboard.press("a");
+    await chooseTool(page, "a");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
-    await page.keyboard.press("v");
+    await chooseTool(page, "v");
     await click(page, box, [0.5, 0.6]);
     await drag(page, box, [0.5, 0.6], [0.5, 0.25]);
     await leave(page);
@@ -157,7 +166,7 @@ test.describe("이미지 편집", () => {
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
     await requestClose();
@@ -182,12 +191,12 @@ test.describe("이미지 편집", () => {
     await openImageEditor(page);
     const panel = page.locator(".image-tool-panel");
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("a");
+    await chooseTool(page, "a");
     await drag(page, box, [0.1, 0.2], [0.6, 0.2]);
     await panel.getByRole("radio", { name: "열린 화살표" }).click();
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await panel.getByRole("radio", { name: "긴 점선" }).click();
-    await page.keyboard.press("t");
+    await chooseTool(page, "t");
     await click(page, box, [0.1, 0.6]);
     // 글상자 입력 칸이 뜬 뒤에 친다
     await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
@@ -212,11 +221,11 @@ test.describe("이미지 편집", () => {
     await openImageEditor(page);
     const panel = page.locator(".image-tool-panel");
     const level = panel.getByRole("slider", { name: "굵기" });
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await level.fill("4");
-    await page.keyboard.press("a");
+    await chooseTool(page, "a");
     await expect(level).toHaveValue("2");
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await expect(level).toHaveValue("4");
     await leave(page);
   });
@@ -225,7 +234,7 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "편집");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
@@ -249,7 +258,7 @@ test.describe("이미지 편집", () => {
 
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("o");
+    await chooseTool(page, "o");
     await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
     await drag(page, box, [0.5, 0.1], [0.7, 0.4]);
     const panel = page.getByRole("complementary", { name: "설정" });
@@ -261,12 +270,12 @@ test.describe("이미지 편집", () => {
   test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
     await pastedNote(page, "고르기");
     await openImageEditor(page);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
-    await page.keyboard.press("a");
+    await chooseTool(page, "a");
     await drag(page, box, [0.5, 0.2], [0.8, 0.6]);
-    await page.keyboard.press("v");
+    await chooseTool(page, "v");
     await drag(page, box, [0.02, 0.05], [0.95, 0.9]);
     const panel = page.getByRole("complementary", { name: "설정" });
     await expect(panel.getByRole("heading")).toContainText("외 1개");
@@ -285,14 +294,14 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "번호");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("n");
+    await chooseTool(page, "n");
     for (const x of [0.2, 0.5, 0.8]) await click(page, box, [x, 0.5]);
-    await page.keyboard.press("v");
+    await chooseTool(page, "v");
     await click(page, box, [0.8, 0.5]);
     await page.keyboard.press("Delete");
-    await page.keyboard.press("n");
+    await chooseTool(page, "n");
     await click(page, box, [0.8, 0.8]);
-    await page.keyboard.press("v");
+    await chooseTool(page, "v");
     await click(page, box, [0.2, 0.5]);
     await page.keyboard.press("7");
     await leave(page);
@@ -306,16 +315,14 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "글자");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("t");
+    await chooseTool(page, "t");
     await click(page, box, [0.2, 0.4]);
     await expect(page.locator(".image-stage textarea")).toBeFocused();
     await page.keyboard.insertText("여기를 체크");
+    // Esc 로 쓰기를 마치면 선택 도구가 되고 그 글상자를 고른다
     await page.keyboard.press("Escape");
-    // 쓰기를 마친 뒤 선택 도구로 그 글상자를 누른다
     await expect(page.locator(".image-stage textarea")).toHaveCount(0);
-    await page.keyboard.press("v");
     await expect(page.getByRole("dialog", { name: "이미지 편집" }).getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
-    await click(page, box, [0.25, 0.4]);
     const panel = page.getByRole("complementary", { name: "설정" });
     await expect(panel.getByRole("heading")).toHaveText("텍스트");
     await panel.getByRole("radiogroup", { name: "배경" }).getByRole("radio", { name: "연한노랑" }).click();
@@ -333,7 +340,7 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "자르기");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await drag(page, box, [0.8, 0.2], [0.95, 0.5]);
     await page.keyboard.press("c");
     const corner = page.locator('[data-crop-handle="se"]');
@@ -369,7 +376,7 @@ test.describe("이미지 편집", () => {
     await pastedNote(page, "넓혀 자르기");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("r");
+    await chooseTool(page, "r");
     await drag(page, box, [0.7, 0.3], [1.3, 0.7]);
     await page.keyboard.press("c");
     const frame = await page.locator('[data-crop-handle="move"]').boundingBox();
@@ -423,7 +430,7 @@ test.describe("이미지 편집", () => {
     // 버전 1 은 열어서 고치면 버전 2 로 저장되고, 번호는 이어서 5 다
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await page.keyboard.press("n");
+    await chooseTool(page, "n");
     await click(page, box, [0.5, 0.8]);
     await leave(page);
     await expect.poll(async () => (await savedScene(vault, folder)).version).toBe(2);
@@ -454,7 +461,7 @@ test.describe("이미지 편집", () => {
     await expect(editorBody(page).locator("figure img")).toHaveCount(1);
     await openImageEditor(page);
     const box = await imageBox(page, [200, 100]);
-    await page.keyboard.press("m");
+    await chooseTool(page, "m");
     await drag(page, box, [-0.1, -0.1], [1.1, 1.1]);
     await leave(page);
     const [folder = ""] = await imageFolders(vault);
