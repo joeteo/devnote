@@ -59,6 +59,7 @@ test.describe("첫 화면", () => {
     await page.screenshot({ path: "test-results/welcome.png" });
     // 개발 실행의 기본 위치(.dev-vault)는 이미 Vault 라 여는 단추로 보인다
     await expect(page.getByRole("button", { name: "이 Vault 열기" })).toBeVisible();
+    await expect(page.getByText("이미 DevNote Vault입니다. 그대로 엽니다.")).toBeVisible();
 
     const folder = join(home, "새 Vault");
     await answerFolderDialog(app, folder);
@@ -98,7 +99,7 @@ test.describe("첫 화면", () => {
   test("지난번 Vault 를 찾지 못하면 그 자리에 새로 만들지 않고 알린다", async ({ home, launch }) => {
     const gone = join(home, "빠진 드라이브", "DevNote");
     const { page } = await launch({ vaultPath: gone });
-    await expect(page.getByText("지난번에 연 Vault를 찾을 수 없습니다.")).toBeVisible();
+    await expect(page.getByText("지난번에 쓰던 Vault를 찾을 수 없습니다.")).toBeVisible();
     await expect(page.getByText(gone, { exact: true })).toBeVisible();
     await page.screenshot({ path: "test-results/welcome-missing.png" });
 

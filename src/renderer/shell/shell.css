@@ -787,31 +787,24 @@
   border-color: var(--link);
 }
 
-/* Vault 를 고르기 전의 첫 화면 */
-.welcome {
-  height: 100%;
-  display: grid;
-  grid-template-rows: 38px minmax(0, 1fr);
-  background: var(--surface);
-}
-
-.welcome-body {
+/* Vault 를 고르기 전의 첫 화면: 빈 앱 화면 위의 창 */
+.welcome-dialog {
+  width: 520px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 100px);
   overflow-y: auto;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-
-.welcome-panel {
-  width: 480px;
-  max-width: 100%;
+  padding: 22px 26px 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }
 
 .welcome-head {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .welcome-head img {
@@ -820,7 +813,7 @@
 
 .welcome-head h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text);
 }
@@ -864,7 +857,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
 }
 
 .welcome-location {
@@ -898,6 +891,18 @@
 
 .welcome-missing .welcome-path {
   margin-top: 3px;
+}
+
+.welcome-missing-reason {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.welcome-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .welcome-warning {

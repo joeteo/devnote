@@ -47,12 +47,20 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
   };
 
   return (
-    <div className="welcome">
-      <TopBar vaultName="" />
-      <main className="welcome-body">
-        <div className="welcome-panel">
+    <>
+      {/* 뒤에 빈 앱 화면을 깔고 그 위에 창을 띄운다. Vault 없이는 할 일이 없어 창은 닫히지 않는다 */}
+      <div className="shell" aria-hidden>
+        <TopBar vaultName="" />
+        <div className="shell-body">
+          <div className="left-panel" />
+          <main className="shell-center" />
+          <aside className="side-panel" />
+        </div>
+      </div>
+      <div className="settings-backdrop">
+        <div className="welcome-dialog" role="dialog" aria-label="Vault 정하기">
           <div className="welcome-head">
-            <img src={appIcon} alt="" width={48} height={48} />
+            <img src={appIcon} alt="" width={40} height={40} />
             <div>
               <h1>DevNote</h1>
               <p>노트를 저장할 폴더(Vault)를 정합니다.</p>
@@ -62,8 +70,9 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
           {state.missing !== null && (
             <div className="welcome-missing" role="alert">
               <div>
-                <strong>지난번에 연 Vault를 찾을 수 없습니다.</strong>
+                <strong>지난번에 쓰던 Vault를 찾을 수 없습니다.</strong>
                 <div className="welcome-path">{state.missing}</div>
+                <div className="welcome-missing-reason">폴더를 옮기거나 지웠거나, 외장 드라이브가 연결되지 않았을 수 있습니다.</div>
               </div>
               <button type="button" className="settings-button" onClick={() => void retryMissing()}>
                 다시 찾기
@@ -82,6 +91,7 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
                 위치 바꾸기…
               </button>
             </div>
+            {target.isVault && <p className="welcome-hint">이미 DevNote Vault입니다. 그대로 엽니다.</p>}
             {target.path.length > LONG_PATH && (
               <p className="welcome-warning">경로가 깁니다. 폴더를 깊게 만들면 Windows 경로 길이 제한에 걸릴 수 있어 짧은 위치를 권합니다.</p>
             )}
@@ -108,7 +118,7 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
             </p>
           )}
         </div>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }
