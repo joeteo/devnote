@@ -107,7 +107,23 @@ export const APP_CHANNEL = {
   switchVault: "app:switch-vault",
   about: "app:about",
   licenses: "app:licenses",
+  /** 열린 Vault 가 있는가, 없으면 첫 화면에 보일 것 */
+  startup: "app:startup",
+  /** 첫 화면의 새 Vault 위치 고르기. 확인 창 없이 폴더만 고른다 */
+  pickFolder: "app:pick-folder",
 } as const;
+
+/**
+ * 앱을 띄울 때의 상태. 열 Vault 가 정해져 있지 않거나(첫 실행) 지난번 Vault 를 찾지 못하면 첫 화면에서 고른다.
+ * missing: 지난번에 연 Vault 경로(찾지 못했을 때), suggested: 새 Vault 의 기본 위치
+ */
+export type StartupState = { readonly kind: "ready" } | { readonly kind: "choose"; readonly missing: string | null; readonly suggested: string };
+
+export interface PickedFolder {
+  readonly path: string;
+  /** 이미 DevNote Vault 다 */
+  readonly isVault: boolean;
+}
 
 /** 업데이트(설계서 13절) */
 export const UPDATE_CHANNEL = {
@@ -269,6 +285,8 @@ export interface DevNoteApi {
     about(): Promise<AboutInfo>;
     /** DevNote 와 함께 쓴 오픈소스의 라이선스. 빌드에 없으면(빌드 전 개발 실행) null */
     licenses(): Promise<LicenseBundle | null>;
+    startup(): Promise<StartupState>;
+    pickFolder(defaultPath: string): Promise<PickedFolder | null>;
   };
   readonly update: {
     state(): Promise<UpdateState>;

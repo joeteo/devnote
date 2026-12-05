@@ -35,7 +35,7 @@ async function vaultRootOf(options: VaultAccessOptions): Promise<string> {
     chosen = null;
   }
   if (typeof chosen !== "string" || chosen.trim() === "") {
-    throw new ToolError("DevNote 앱에서 Vault 를 한 번 연 뒤에 다시 시도해 주세요(앱 설정에 Vault 위치가 아직 없습니다).");
+    throw new ToolError("DevNote 앱을 실행해 노트를 저장할 Vault 를 먼저 고른 뒤 다시 시도해 주세요(앱 설정에 Vault 위치가 아직 없습니다).");
   }
   return resolve(chosen);
 }

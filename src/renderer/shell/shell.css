@@ -787,6 +787,137 @@
   border-color: var(--link);
 }
 
+/* Vault 를 고르기 전의 첫 화면 */
+.welcome {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 38px minmax(0, 1fr);
+  background: var(--surface);
+}
+
+.welcome-body {
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.welcome-panel {
+  width: 480px;
+  max-width: 100%;
+}
+
+.welcome-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.welcome-head img {
+  display: block;
+}
+
+.welcome-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.welcome-head p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.welcome-missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.welcome-missing .settings-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.welcome-missing strong {
+  font-weight: 600;
+}
+
+.welcome-option {
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+.welcome-option.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.welcome-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.welcome-location .welcome-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-path {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.welcome-missing .welcome-path {
+  margin-top: 3px;
+}
+
+.welcome-warning {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--warn) 75%, var(--text));
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.welcome-error {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--error);
+}
+
 /* 설정 "정보" */
 .about-head {
   display: flex;

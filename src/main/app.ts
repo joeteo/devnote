@@ -1,29 +1,17 @@
-import { join } from "node:path";
 import { BrowserWindow, app } from "electron";
 import { registerAssetScheme } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
 import { registerAboutChannel } from "@main/ipc/about-bridge.js";
-import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
+import { loadAppSettings, registerSettingsChannel } from "@main/app-settings.js";
+import { registerStartupChannel, vaultToOpen } from "@main/vault-choice.js";
 import { trashItem } from "@main/system-trash.js";
 import { VaultHost } from "@main/vault-host.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
 
 let mainWindow: BrowserWindow | null = null;
-
-/**
- * 열 Vault. DEVNOTE_VAULT(시험) > 설정 창에서 고른 폴더 > 기본 위치.
- * 기본 위치는 설치판이 문서 폴더, 개발 모드가 코드 폴더 안 .dev-vault(git 이 추적하지 않는다). M8 에서 첫 실행 때 고르게 한다.
- */
-function vaultRoot(): string {
-  const override = process.env["DEVNOTE_VAULT"];
-  if (override !== undefined) return override;
-  const chosen = appSettings().vaultPath;
-  if (chosen !== null) return chosen;
-  return app.isPackaged ? join(app.getPath("documents"), "DevNote") : join(app.getAppPath(), ".dev-vault");
-}
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -79,10 +67,10 @@ export function startApp(): void {
 
   void app.whenReady().then(async () => {
     await loadAppSettings();
-    const root = vaultRoot();
-    await host.open(root);
-    // MCP 서버는 앱 설정의 Vault 를 따라간다. 기본 위치로 열었어도 그 위치를 적어 둔다(시험용 DEVNOTE_VAULT 는 적지 않는다)
-    if (process.env["DEVNOTE_VAULT"] === undefined && appSettings().vaultPath === null) await updateAppSettings({ vaultPath: root });
+    // 열 Vault 가 없으면 Vault 없이 창을 띄우고 첫 화면에서 고른다(설계서 13절)
+    const root = vaultToOpen();
+    if (root !== null) await host.open(root);
+    registerStartupChannel(() => host.current !== null, () => mainWindow);
     host.registerChannels();
     registerCloseGuardChannel();
     registerExternalLinkChannel();

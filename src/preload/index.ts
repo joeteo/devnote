@@ -46,6 +46,8 @@ const api: DevNoteApi = {
     switchVault: (folder) => ipcRenderer.invoke(APP_CHANNEL.switchVault, folder),
     about: () => ipcRenderer.invoke(APP_CHANNEL.about),
     licenses: () => ipcRenderer.invoke(APP_CHANNEL.licenses),
+    startup: () => ipcRenderer.invoke(APP_CHANNEL.startup),
+    pickFolder: (defaultPath) => ipcRenderer.invoke(APP_CHANNEL.pickFolder, defaultPath),
   },
   update: {
     state: () => ipcRenderer.invoke(UPDATE_CHANNEL.state),
