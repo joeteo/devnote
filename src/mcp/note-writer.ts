@@ -51,6 +51,15 @@ export async function assertValidBody(body: string): Promise<void> {
   if (!checked.ok) throw new ToolError(violationReport(checked.violations));
 }
 
+/** 저장하며 새로 생긴 다이어그램의 ID. 고친 뒤 노트를 다시 읽지 않아도 되게 결과에 붙인다. 없으면 빈 글 */
+export function addedDiagramsLine(before: string, saved: string): string {
+  if (saved === "") return "";
+  const known = new Set((before === "" ? [] : diagramsOf(before)).flatMap((diagram) => (diagram.id === null ? [] : [diagram.id])));
+  const added = diagramsOf(saved).filter((diagram) => diagram.id !== null && !known.has(diagram.id));
+  if (added.length === 0) return "";
+  return `\n새 다이어그램: ${added.map((diagram) => (diagram.caption === "" ? diagram.id : `${diagram.caption} (${diagram.id})`)).join(", ")}`;
+}
+
 /** 본문만 바꾼다. 제목·ID·만든 시각은 그대로 둔다 */
 export async function saveNoteBody(vault: OpenedVault, note: TreeNote, body: string): Promise<string> {
   const before = await vault.session.readNote(note.categoryPath, note.fileName);

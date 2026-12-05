@@ -5,6 +5,8 @@ import { ToolError } from "./protocol.js";
 /** 트리에서 노트·폴더를 찾는다. 도구가 받는 노트는 ID, 폴더는 경로("개발환경-구축/심화", 맨 위는 "")다. */
 
 export interface VaultTree {
+  /** 지금 연 Vault 폴더. 찾지 못했을 때 어느 Vault 를 봤는지 알린다 */
+  readonly vaultRoot: string;
   readonly root: TreeCategory;
   readonly notes: ReadonlyMap<string, TreeNote>;
   readonly folders: ReadonlyMap<string, TreeCategory>;
@@ -22,7 +24,7 @@ export async function loadTree(session: VaultSession): Promise<VaultTree> {
     }
   };
   walk(root);
-  return { root, notes, folders };
+  return { vaultRoot: session.layout.root, root, notes, folders };
 }
 
 /** 사용자가 붙여 넣은 "제목 (n_…)" · "캡션 (dg_…)" 에서 ID 를 꺼낸다. 없으면 받은 글 그대로 */
@@ -32,8 +34,16 @@ export function pastedId(text: string, prefix: "n" | "dg" | "img"): string {
 
 export function requireNote(tree: VaultTree, id: string): TreeNote {
   const note = tree.notes.get(pastedId(id, "n"));
-  if (note === undefined) throw new ToolError(`노트 ${id} 를 찾지 못했습니다. search_notes 나 get_tree 로 ID 를 확인해 주세요.`);
+  if (note === undefined) throw new ToolError(noteNotFound(tree, id));
   return note;
+}
+
+/** ID 를 찾지 못했을 때. 사용자가 앱에서 다른 Vault 로 바꾸기 전에 복사한 ID 일 수 있다 */
+export function noteNotFound(tree: VaultTree, id: string): string {
+  return [
+    `노트 ${id} 를 찾지 못했습니다. 지금 DevNote 가 연 Vault(${tree.vaultRoot})에 없습니다.`,
+    "ID 를 잘못 옮긴 것이면 search_notes 나 get_tree 로 확인하고, 다른 Vault 의 노트라면 DevNote 앱에서 그 Vault 를 연 뒤 다시 부탁해 달라고 사용자에게 알려 주세요.",
+  ].join(" ");
 }
 
 /** 폴더 경로를 정리한다. 앞뒤 "/" 와 "\\" 는 무시한다 */

@@ -92,6 +92,10 @@ describe("MCP 도구(Vault)", () => {
     await rm(other, { recursive: true, force: true });
   });
 
+  it("없는 노트 ID 는 지금 연 Vault 경로와 함께 알린다(다른 Vault 에서 복사한 ID)", async () => {
+    await expect(call("read_note", { id: "다른 노트 (n_0123456789ab)" })).rejects.toThrow(`지금 DevNote 가 연 Vault(${root})에 없습니다`);
+  });
+
   it("본문이 형식에 맞지 않으면 노트를 만들지 않는다", async () => {
     await expect(call("create_note", { folder: "", title: "틀림", body: "<div>모름</div>" })).rejects.toThrow("형식에 맞지 않는 곳");
     expect(await call("get_tree", {})).not.toContain("틀림");
@@ -113,11 +117,19 @@ describe("MCP 도구(Vault)", () => {
       body: '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre><figcaption>캡션</figcaption></figure>',
     });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
-    const diagramId = /data-id="(dg_[0-9a-f]{12})"/.exec(await call("read_note", { id }))?.[1] ?? "";
+    // 앱이 붙인 다이어그램 ID 는 만든 결과에 담겨, 노트를 다시 읽지 않아도 된다
+    const diagramId = /새 다이어그램: 캡션 \((dg_[0-9a-f]{12})\)/.exec(created)?.[1] ?? "";
     expect(diagramId).not.toBe("");
+    expect(await call("read_note", { id })).toContain(`data-id="${diagramId}"`);
     expect(await call("find", { id: diagramId })).toContain("캡션");
     await expect(call("find", { id: "x_1" })).rejects.toThrow("알 수 없는 ID");
-  });
+
+    // 고칠 때는 이번에 새로 생긴 것만 알린다
+    const edited = await call("edit_note", { id, old_text: "</figure>", new_text: '</figure><figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart LR\n  C --&gt; D</code></pre><figcaption>둘째</figcaption></figure>' });
+    expect(edited).toMatch(/새 다이어그램: 둘째 \(dg_[0-9a-f]{12}\)$/);
+    expect(edited).not.toContain(diagramId);
+    expect(await call("edit_note", { id, old_text: "둘째", new_text: "둘째 그림" })).not.toContain("새 다이어그램");
+  }, 20_000);
 
   it("before·after·at 으로 노트·폴더를 놓고, 붙여 넣은 \"제목 (ID)\" 를 받는다", async () => {
     const idOf = (text: string): string => /\((n_[0-9a-f]{12})/.exec(text)?.[1] ?? "";

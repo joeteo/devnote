@@ -5,7 +5,7 @@ import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../too
 import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
-import { assertValidBody, saveNoteBody, saveNoteFile } from "../note-writer.js";
+import { addedDiagramsLine, assertValidBody, saveNoteBody, saveNoteFile } from "../note-writer.js";
 
 /** 노트 쓰기 도구. 모두 저장 관문(스키마 검사·다이어그램 검사)을 지나고, 기록에 "AI:" 로 남는다 */
 
@@ -22,7 +22,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "create_note",
       title: "노트 만들기",
-      description: `폴더에 새 노트를 만든다. body 를 주면 본문까지 채운다. 만든 노트의 ID 를 돌려준다. "이 노트 아래에 만들어 줘" 는 after 에 그 노트 ID 를 준다. ${POSITION_NOTE}`,
+      description: `폴더에 새 노트를 만든다. body 를 주면 본문까지 채운다. 만든 노트의 ID 와 새 다이어그램 ID 를 돌려준다. "이 노트 아래에 만들어 줘" 는 after 에 그 노트 ID 를 준다. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
         properties: { folder: { ...FOLDER_SCHEMA, description: "만들 폴더 경로. before·after 를 주면 빼도 된다" }, title: { type: "string", description: "노트 제목" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
@@ -42,9 +42,9 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const created = await vault.session.createNote(folder.path, title, "ai");
           if (!created.outcome.ok) throw new ToolError(`노트를 만들지 못했습니다: ${created.outcome.violations[0]?.detail ?? "형식 오류"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
-          if (body !== "") await saveNoteBody(vault, note, body);
+          const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
-          return `노트를 만들었습니다: "${note.title}" (${note.id}, 폴더: ${folderTitleOf(tree, folder.path)})`;
+          return `노트를 만들었습니다: "${note.title}" (${note.id}, 폴더: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}`;
         }),
     },
     {
@@ -58,15 +58,16 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
-          await saveNoteBody(vault, note, requiredString(args, "body"));
-          return `본문을 저장했습니다: ${describeNote(tree, note)}`;
+          const before = await vault.session.readNote(note.categoryPath, note.fileName);
+          const saved = await saveNoteBody(vault, note, requiredString(args, "body"));
+          return `본문을 저장했습니다: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
     {
       name: "edit_note",
       title: "노트 일부 고치기",
       description:
-        "본문에서 old_text 를 찾아 new_text 로 바꾼다(read_note 본문과 글자 그대로 같아야 한다). 여러 곳이면 replace_all 을 주거나 old_text 를 더 길게 잡는다.",
+        "본문에서 old_text 를 찾아 new_text 로 바꾼다(read_note 본문과 글자 그대로 같아야 한다). 여러 곳이면 replace_all 을 주거나 old_text 를 더 길게 잡는다. 새로 생긴 다이어그램의 ID 를 돌려준다(다시 읽지 않아도 된다).",
       inputSchema: {
         type: "object",
         properties: {
@@ -91,8 +92,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           if (count === 0) throw new ToolError("old_text 를 본문에서 찾지 못했습니다. read_note 로 지금 본문을 읽고 글자 그대로 주세요(들여쓰기 포함).");
           const all = optionalBoolean(args, "replace_all", false);
           if (count > 1 && !all) throw new ToolError(`old_text 가 본문에 ${count}곳 있습니다. 앞뒤를 더 붙여 한 곳만 맞게 하거나 replace_all 을 주세요.`);
-          await saveNoteBody(vault, note, all ? body.split(oldText).join(newText) : body.replace(oldText, () => newText));
-          return `${all ? count : 1}곳을 고쳤습니다: ${describeNote(tree, note)}`;
+          const saved = await saveNoteBody(vault, note, all ? body.split(oldText).join(newText) : body.replace(oldText, () => newText));
+          return `${all ? count : 1}곳을 고쳤습니다: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
     {
