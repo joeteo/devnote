@@ -48,6 +48,7 @@ import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
 import { useExportStore } from "../export/export-store.js";
+import { useKeyboardPreview } from "./keyboard-preview.js";
 
 const ROOT_DROP_ID = "tree-root";
 /** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
@@ -237,14 +238,18 @@ export function CategoryTree() {
   /** 지금 보이는 순서의 항목 키(접힌 폴더 안은 빠진다). Shift 범위에 쓴다 */
   const visibleKeys = (): TreeKey[] => rows.filter((row) => row.type === "node").map((row) => row.key);
 
-  /** ↑↓ 로 옮긴다. Shift 를 누르고 있으면 시작점부터 범위로 고른다 */
+  const preview = useKeyboardPreview(actions.openNote);
+
+  /** 방향키로 옮긴다. Shift 를 누르고 있으면 시작점부터 범위로 고른다. 노트 하나로 옮기면 잠시 뒤 본문에 보인다 */
   const focusRow = (row: TreeRow | undefined, extend = false): void => {
     if (row === undefined || row.type !== "node") return;
     store().setSelection(extend ? selectRange(selection, visibleKeys(), row.key) : selectOnly(row.key));
+    preview.schedule(!extend && row.node.kind === "note" ? row.node : null);
   };
 
   const onRowClick = (row: TreeRow, event: MouseEvent): void => {
     if (row.type !== "node") return;
+    preview.cancel();
     treeRef.current?.focus();
     // Shift+클릭: 시작점부터 여기까지(Ctrl 도 누르면 더한다). 노트를 열지 않는다
     if (event.shiftKey) {
@@ -410,6 +415,7 @@ export function CategoryTree() {
       case "Enter":
         if (current?.type !== "node") return;
         event.preventDefault();
+        preview.cancel();
         if (current.node.kind === "category") store().toggleExpanded(current.node.path);
         else actions.openNote(current.node);
         return;
@@ -559,6 +565,8 @@ export function CategoryTree() {
             className="tree"
             style={{ height: virtualizer.getTotalSize(), width: contentWidth }}
             onKeyDown={onTreeKeyDown}
+            // 본문을 누르는 등 트리를 떠나면 기다리던 노트를 열지 않는다
+            onBlur={preview.cancel}
           >
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index];

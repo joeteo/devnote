@@ -1,4 +1,4 @@
-import { expect, openNote, seed, test, treeRow } from "./app.js";
+import { editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
 
 test.describe("작업 공간", () => {
   test("다시 열면 직전에 보던 노트가 열려 있고 트리에서 골라져 있다", async ({ page }) => {
@@ -45,6 +45,34 @@ test.describe("작업 공간", () => {
     await page.keyboard.insertText("바뀐 이름");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "바뀐 이름")).toBeVisible();
+  });
+
+test("트리에 초점이 있으면 방향키로 옮긴 노트가 Enter 없이 본문에 보이고, 초점은 트리에 남는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '가'); await v.createCategory('', '폴더'); await v.createNote('', '나'); await v.createNote('', '다');");
+    const title = page.getByRole("textbox", { name: "노트 제목" });
+    await treeRow(page, "가").click();
+    await expect(title).toHaveValue("가");
+
+    // 폴더 줄에서는 본문을 그대로 둔다
+    await page.keyboard.press("ArrowDown");
+    await expect(treeRow(page, "폴더")).toHaveClass(/selected/);
+    await page.waitForTimeout(400);
+    await expect(title).toHaveValue("가");
+
+    await page.keyboard.press("ArrowDown");
+    await expect(title).toHaveValue("나");
+    await expect(page.locator(".tree")).toBeFocused();
+
+    // 본문을 고치는 중의 방향키는 글 커서만 옮긴다
+    await page.locator(".tree").press("ArrowUp");
+    await expect(treeRow(page, "폴더")).toHaveClass(/selected/);
+    await treeRow(page, "나").click();
+    await expect(title).toHaveValue("나");
+    await editorBody(page).click();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(400);
+    await expect(title).toHaveValue("나");
+    await expect(treeRow(page, "나")).toHaveClass(/selected/);
   });
 
   test("Shift+클릭과 Shift+↓ 로 이어진 노트를 한꺼번에 고른다", async ({ page }) => {
