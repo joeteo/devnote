@@ -2,6 +2,8 @@
 appId: io.github.joeteo.devnote
 productName: DevNote
 copyright: © 2026 Jo SooHyun
+# 크롬 화면 문구는 한국어·영어만 넣는다(앱 화면 문구는 앱이 정한다). 언어 파일 50여 개가 설치 크기의 1할이다
+electronLanguages: [ko, en-US]
 directories:
   output: dist
   buildResources: resources
@@ -39,9 +41,15 @@ win:
   target: nsis
   icon: icon.ico
 nsis:
-  # 관리자 권한 없이 사용자 폴더에 바로 설치한다(VS Code 사용자 설치판처럼). 업데이트도 권한 창이 없다
-  oneClick: true
+  # 설치·제거 모두 진행 막대와 완료 화면을 보인다(일반 설치 창). 관리자 권한 없이 사용자 폴더에만 설치해 설치 대상·위치는 묻지 않는다
+  # (installer.nsh 의 customInstallMode). 업데이트는 화면 없이 조용히 설치된다(update-service)
+  oneClick: false
   perMachine: false
+  allowToChangeInstallationDirectory: false
+  installerLanguages: [ko_KR]
+  language: "1042"
+  # 앱 묶음을 zip 으로 넣어 설치 폴더에 바로 푼다(7z 는 임시 폴더에 풀고 다시 복사해 진행 막대가 여러 번 차고 오래 걸린다)
+  useZip: true
   artifactName: DevNote-${version}-windows-${arch}-setup.${ext}
   include: resources/installer.nsh
 
