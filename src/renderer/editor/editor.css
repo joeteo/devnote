@@ -1543,3 +1543,8 @@ body.table-column-dragging {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
+
+/* 링크는 글자 높이보다 줄이 높다. 위아래 여백도 링크로 받아 줄 어디를 눌러도(Ctrl+클릭·미리보기) 링크다. 줄 간격은 그대로다 */
+.note-body .ProseMirror a[href] {
+  padding-block: max(0px, calc((1lh - 1.2em) / 2));
+}

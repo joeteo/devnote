@@ -52,6 +52,28 @@ test.describe("노트 링크", () => {
     await expect(treeRow(page, "본문")).not.toHaveClass(/selected/);
   });
 
+  for (const edge of ["top", "bottom"] as const) {
+    test(`링크 글자보다 높은 줄의 ${edge === "top" ? "위" : "아래"} 끝을 Ctrl+클릭해도 그 노트를 연다`, async ({ page }) => {
+      await seed(page, TWO_NOTES);
+      await openNote(page, "본문");
+      await editorBody(page).click();
+      await page.keyboard.insertText("앞 글 ");
+      await insertNoteLink(page, "Docker", "Docker 설치");
+      await page.keyboard.insertText(" 뒤 글");
+      const link = editorBody(page).locator("a[href^='note://']");
+      const box = await link.boundingBox();
+      const line = await link.evaluate((anchor) => {
+        const rect = anchor.closest("p")?.getBoundingClientRect();
+        return rect === undefined ? null : { top: rect.top, bottom: rect.bottom };
+      });
+      if (box === null || line === null) throw new Error("링크가 없다");
+      await page.keyboard.down("ControlOrMeta");
+      await page.mouse.click(box.x + box.width / 2, edge === "top" ? line.top + 1.5 : line.bottom - 1.5);
+      await page.keyboard.up("ControlOrMeta");
+      await expect(page.locator(".note-title")).toHaveValue("Docker 설치");
+    });
+  }
+
   test("가리키는 노트를 지우면 취소선이 된다", async ({ page }) => {
     await seed(page, TWO_NOTES);
     await openNote(page, "본문");
