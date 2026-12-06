@@ -3,22 +3,22 @@ import type { TreeCategory } from "@main/vault/index.js";
 import { ToolError } from "./protocol.js";
 import { optionalString } from "./tool-args.js";
 import type { OpenedVault } from "./vault-access.js";
-import { loadTree, normalizeFolderPath, noteNotFound, pastedId, requireFolder, type VaultTree } from "./vault-notes.js";
+import { loadTree, normalizeFolderPath, noteNotFound, pastedId, requireFolder, TOP_LEVEL, type VaultTree } from "./vault-notes.js";
 
 /**
  * 만들기·옮기기 도구의 자리 지정. before·after 는 기준(노트 ID 나 폴더 경로) 위·아래, at 은 폴더의 맨 앞·맨 끝이다.
  * 주지 않으면 앱에서 새로 만들 때와 같은 자리(폴더 맨 끝)에 놓인다.
  */
 
-const ANCHOR = "노트 ID(n_…) 나 폴더 경로";
+const ANCHOR = "A note ID (n_…) or folder path";
 
 export const POSITION_PROPERTIES = {
-  before: { type: "string", description: `이 항목 바로 위에 놓는다. ${ANCHOR}. 그 항목이 든 폴더에 놓이므로 폴더를 따로 주지 않아도 된다` },
-  after: { type: "string", description: `이 항목 바로 아래에 놓는다. ${ANCHOR}. 그 항목이 든 폴더에 놓이므로 폴더를 따로 주지 않아도 된다` },
-  at: { type: "string", enum: ["first", "last"], description: "폴더의 맨 앞(first)·맨 끝(last)에 놓는다" },
+  before: { type: "string", description: `Place it directly above this item. ${ANCHOR}. It goes into that item's folder, so no folder is needed.` },
+  after: { type: "string", description: `Place it directly below this item. ${ANCHOR}. It goes into that item's folder, so no folder is needed.` },
+  at: { type: "string", enum: ["first", "last"], description: "Place it at the start (first) or end (last) of the folder." },
 } as const;
 
-export const POSITION_NOTE = "before·after·at 은 하나만 준다. 셋 다 없으면 앱에서 새로 만들 때와 같은 자리(폴더 맨 끝)다.";
+export const POSITION_NOTE = "Give only one of before, after, or at. Without any of them, it goes where the app puts new items (the end of the folder).";
 
 /** 기준 항목: 그 부모 폴더와 순서 목록 속 이름 */
 interface Anchor {
@@ -38,9 +38,9 @@ function anchorOf(tree: VaultTree, reference: string): Anchor {
   const noteId = pastedId(reference, "n");
   const note = tree.notes.get(noteId);
   if (note !== undefined) return { parentPath: note.categoryPath, name: note.fileName };
-  if (/^n_[0-9a-f]{12}$/.test(noteId)) throw new ToolError(`기준 ${noteNotFound(tree, noteId)}`);
+  if (/^n_[0-9a-f]{12}$/.test(noteId)) throw new ToolError(`Anchor: ${noteNotFound(tree, noteId)}`);
   const folder = requireFolder(tree, reference);
-  if (folder.path === "") throw new ToolError("맨 위 폴더는 기준이 될 수 없습니다. at 을 쓰세요.");
+  if (folder.path === "") throw new ToolError("The top-level folder can't be an anchor. Use at instead.");
   const segments = folder.path.split("/");
   return { parentPath: segments.slice(0, -1).join("/"), name: segments[segments.length - 1] ?? "" };
 }
@@ -52,9 +52,9 @@ export function readPosition(tree: VaultTree, args: Args): Position | null {
   const at = optionalString(args, "at");
   const given = [before, after, at].filter((value) => value !== undefined && value.trim() !== "");
   if (given.length === 0) return null;
-  if (given.length > 1) throw new ToolError("before·after·at 은 하나만 주세요.");
+  if (given.length > 1) throw new ToolError("Give only one of before, after, or at.");
   if (at !== undefined && at.trim() !== "") {
-    if (at !== "first" && at !== "last") throw new ToolError('at 은 "first" 나 "last" 여야 합니다.');
+    if (at !== "first" && at !== "last") throw new ToolError('at must be "first" or "last".');
     return { placement: { side: at }, parentPath: null };
   }
   const side = before !== undefined && before.trim() !== "" ? "before" : "after";
@@ -70,13 +70,13 @@ export function targetFolder(tree: VaultTree, folderArg: string | undefined, pos
   if (folderArg !== undefined) {
     const folder = requireFolder(tree, folderArg);
     if (position?.parentPath != null && position.parentPath !== folder.path) {
-      throw new ToolError(`기준 항목은 "${position.parentPath || "(맨 위)"}" 폴더에 있습니다. ${argName} 를 빼거나 그 폴더로 맞춰 주세요.`);
+      throw new ToolError(`The anchor item is in the "${position.parentPath || TOP_LEVEL}" folder. Remove ${argName} or set it to that folder.`);
     }
     return folder;
   }
   if (position?.parentPath != null) return requireFolder(tree, position.parentPath);
   if (fallback !== null) return requireFolder(tree, fallback);
-  throw new ToolError(`${argName} 나 before·after 중 하나가 필요합니다.`);
+  throw new ToolError(`Either ${argName} or before/after is required.`);
 }
 
 /** name 항목을 parentPath 폴더 안 자리에 놓는다. 트리를 다시 읽어 지금 보이는 순서에서 정한다 */

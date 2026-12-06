@@ -8,6 +8,7 @@ import { NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { folderTitleOf, loadTree, requireFolder, requireNote } from "../vault-notes.js";
 import { noteMaterial } from "../note-material.js";
 import { imageFileOf } from "./read-tools.js";
+import { countOf } from "../counts.js";
 
 /** 이미지 넣기, 내보내기(앱과 같은 HTML·PDF·마크다운), 재가공 재료 */
 
@@ -24,14 +25,14 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
   return [
     {
       name: "import_image",
-      title: "이미지 가져오기",
+      title: "Import an image",
       description:
-        "이미지 파일(PNG·JPEG 등)을 Vault 에 넣고, 노트 본문에 넣을 figure HTML 을 돌려준다. 돌려받은 HTML 을 edit_note·write_note 로 원하는 자리에 넣어야 노트에 보인다.",
+        "Adds an image file (PNG, JPEG, etc.) to the vault and returns figure HTML for the note body. The image shows up in the note only after you insert that HTML where you want it with edit_note or write_note.",
       inputSchema: {
         type: "object",
         properties: {
-          file_path: { type: "string", description: "이미지 파일의 절대 경로" },
-          caption: { type: "string", description: "이미지 아래 캡션(권장)" },
+          file_path: { type: "string", description: "Absolute path of the image file" },
+          caption: { type: "string", description: "Caption below the image (recommended)" },
         },
         required: ["file_path"],
       },
@@ -39,33 +40,33 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
       run: (args) =>
         writing(context, async (vault) => {
           const path = requiredString(args, "file_path");
-          if (!isAbsolute(path)) throw new ToolError("file_path 는 절대 경로여야 합니다.");
+          if (!isAbsolute(path)) throw new ToolError("file_path must be an absolute path.");
           const info = await stat(path).catch(() => null);
-          if (info === null || !info.isFile()) throw new ToolError(`파일을 찾지 못했습니다: ${path}`);
-          if (info.size > MAX_IMAGE_BYTES) throw new ToolError("이미지가 너무 큽니다(50MB 넘음).");
+          if (info === null || !info.isFile()) throw new ToolError(`File not found: ${path}`);
+          if (info.size > MAX_IMAGE_BYTES) throw new ToolError("The image is too large (over 50 MB).");
           const bytes = await readFile(path);
           const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
           const png = isPng ? bytes : await context.jobs.convertImage(path);
           const imported = await vault.session.importImage(png, "ai");
           const caption = optionalString(args, "caption")?.trim() ?? "";
           const figure = `<figure data-img="${imported.imageId}"><img src="" width="${imported.width}" height="${imported.height}">${caption === "" ? "" : `<figcaption>${escapeHtml(caption)}</figcaption>`}</figure>`;
-          return [`이미지를 넣었습니다(${imported.imageId}, ${imported.width}×${imported.height}). 아래 HTML 을 노트 본문의 원하는 자리에 넣으세요(img 의 src 는 앱이 채웁니다):`, figure].join("\n");
+          return [`Imported the image (${imported.imageId}, ${imported.width}×${imported.height}). Insert the HTML below where you want it in the note body (the app fills in the img src):`, figure].join("\n");
         }),
     },
     {
       name: "export_notes",
-      title: "내보내기",
+      title: "Export",
       description:
-        "노트·폴더를 앱의 내보내기와 똑같이 HTML(파일 하나에 글꼴·이미지 포함)·PDF(A4)·마크다운(이미지는 옆 .assets 폴더) 파일로 만든다. 여러 개면 트리 순서로 한 파일에 묶는다.",
+        "Exports notes and folders exactly like the app's Export: HTML (a single file with fonts and images embedded), PDF (A4), or Markdown (images in a .assets folder next to it). Multiple targets are combined into one file in tree order.",
       inputSchema: {
         type: "object",
         properties: {
-          targets: { type: "array", items: { type: "string" }, description: "노트 ID(n_…)나 폴더 경로" },
+          targets: { type: "array", items: { type: "string" }, description: "Note IDs (n_…) or folder paths" },
           format: { type: "string", enum: FORMATS, description: "html · pdf · markdown" },
-          output_path: { type: "string", description: "쓸 파일의 절대 경로(확장자는 형식에 맞춘다)" },
-          include_toc: { type: "boolean", description: "목차를 넣는다(기본 false). HTML 은 왼쪽, PDF 는 첫 장, 마크다운은 맨 앞" },
-          include_subfolders: { type: "boolean", description: "폴더를 줄 때 하위 폴더까지(기본 true)" },
-          pdf_margin: { type: "string", enum: MARGINS, description: "PDF 여백(기본 normal)" },
+          output_path: { type: "string", description: "Absolute path of the file to write (the extension is matched to the format)" },
+          include_toc: { type: "boolean", description: "Include a table of contents (default false): on the left in HTML, on the first page in PDF, at the top in Markdown" },
+          include_subfolders: { type: "boolean", description: "Include subfolders when a folder is given (default true)" },
+          pdf_margin: { type: "string", enum: MARGINS, description: "PDF margins (default normal)" },
         },
         required: ["targets", "format", "output_path"],
       },
@@ -73,7 +74,7 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
       run: async (args) => {
         const format = oneOf(requiredString(args, "format"), FORMATS, "format");
         let path = requiredString(args, "output_path");
-        if (!isAbsolute(path)) throw new ToolError("output_path 는 절대 경로여야 합니다.");
+        if (!isAbsolute(path)) throw new ToolError("output_path must be an absolute path.");
         if (extname(path).toLowerCase() !== EXTENSION[format]) path = `${path}${EXTENSION[format]}`;
         const vault = await context.vault.open();
         const tree = await loadTree(vault.session);
@@ -92,14 +93,14 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
           pdfMargin: oneOf(optionalString(args, "pdf_margin") ?? "normal", MARGINS, "pdf_margin"),
           path,
         });
-        return [`내보냈습니다: ${report.path} (노트 ${report.noteCount}개, ${Math.round(report.bytes / 1024)}KB)`, ...report.warnings].join("\n");
+        return [`Exported: ${report.path} (${countOf(report.noteCount, "note")}, ${Math.round(report.bytes / 1024)} KB)`, ...report.warnings].join("\n");
       },
     },
     {
       name: "export_note_for_ai",
-      title: "재가공 재료 받기",
+      title: "Get material for other documents",
       description:
-        "노트를 PPT·Word 등 다른 문서로 만들 재료를 JSON 으로 준다: 제목 구조(outline), 의미 단위 블록(문단·목록·코드·표·다이어그램 Mermaid·수식 등), 이미지의 실제 파일 절대 경로(path).",
+        "Returns JSON material for turning a note into another document such as PowerPoint or Word: the heading structure (outline), semantic blocks (paragraphs, lists, code, tables, Mermaid diagrams, equations, etc.), and the absolute file path of each image (path).",
       inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA }, required: ["id"] },
       readOnly: true,
       run: async (args) => {

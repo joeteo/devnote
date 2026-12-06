@@ -14,9 +14,9 @@ import type { OpenedVault } from "./vault-access.js";
 const MAX_REPORTED = 20;
 
 function violationReport(violations: readonly Violation[]): string {
-  const lines = violations.slice(0, MAX_REPORTED).map((violation) => `- ${violation.path === "" ? "(문서)" : violation.path}: ${violation.detail}`);
-  const more = violations.length > MAX_REPORTED ? [`- … 그 밖에 ${violations.length - MAX_REPORTED}곳`] : [];
-  return ["노트를 저장하지 않았습니다. DevNote 형식에 맞지 않는 곳이 있습니다:", ...lines, ...more, "get_style_guide 의 형식대로 고쳐 다시 보내 주세요."].join("\n");
+  const lines = violations.slice(0, MAX_REPORTED).map((violation) => `- ${violation.path === "" ? "(document)" : violation.path}: ${violation.detail}`);
+  const more = violations.length > MAX_REPORTED ? [`- … and ${violations.length - MAX_REPORTED} more`] : [];
+  return ["The note wasn't saved. Some parts don't match the DevNote format:", ...lines, ...more, "Fix them to match the format in get_style_guide and send again."].join("\n");
 }
 
 /** 이전에 없던 코드의 다이어그램만 본다(원래 깨져 있던 것 때문에 다른 수정을 막지 않는다) */
@@ -26,10 +26,10 @@ async function assertDiagramsDraw(before: string, after: string): Promise<void> 
   for (const diagram of diagramsOf(after)) {
     if (known.has(diagram.code)) continue;
     const checked = await checkDiagram(diagram.code);
-    if (checked.ok === false) problems.push(`- 다이어그램 ${diagram.order}${diagram.id === null ? "" : `(${diagram.id})`}: ${checked.error}`);
+    if (checked.ok === false) problems.push(`- Diagram #${diagram.order}${diagram.id === null ? "" : ` (${diagram.id})`}: ${checked.error}`);
   }
   if (problems.length > 0) {
-    throw new ToolError(["노트를 저장하지 않았습니다. Mermaid 가 그리지 못하는 다이어그램이 있습니다:", ...problems].join("\n"));
+    throw new ToolError(["The note wasn't saved. Mermaid can't render some diagrams:", ...problems].join("\n"));
   }
 }
 
@@ -43,7 +43,7 @@ export async function saveNoteFile(vault: OpenedVault, note: TreeNote, before: s
 
 /** 저장하지 않고 본문만 검사한다(새 노트를 만들기 전에) */
 export async function assertValidBody(body: string): Promise<void> {
-  const empty = createEmptyDocument("n_000000000000", "검사", new Date().toISOString());
+  const empty = createEmptyDocument("n_000000000000", "Check", new Date().toISOString());
   if (!empty.ok) return;
   const candidate = joinNote(splitNote(empty.html), body.trim());
   await assertDiagramsDraw(empty.html, candidate);
@@ -57,7 +57,7 @@ export function addedDiagramsLine(before: string, saved: string): string {
   const known = new Set((before === "" ? [] : diagramsOf(before)).flatMap((diagram) => (diagram.id === null ? [] : [diagram.id])));
   const added = diagramsOf(saved).filter((diagram) => diagram.id !== null && !known.has(diagram.id));
   if (added.length === 0) return "";
-  return `\n새 다이어그램: ${added.map((diagram) => (diagram.caption === "" ? diagram.id : `${diagram.caption} (${diagram.id})`)).join(", ")}`;
+  return `\n${added.length === 1 ? "New diagram" : "New diagrams"}: ${added.map((diagram) => (diagram.caption === "" ? diagram.id : `${diagram.caption} (${diagram.id})`)).join(", ")}`;
 }
 
 /** 본문만 바꾼다. 제목·ID·만든 시각은 그대로 둔다 */

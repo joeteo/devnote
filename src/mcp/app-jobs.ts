@@ -46,11 +46,11 @@ async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
     const exitCode = await new Promise<number | null>((done, fail) => {
       const timer = setTimeout(() => {
         child.kill();
-        fail(new ToolError("DevNote 가 제시간에 끝내지 못했습니다. 잠시 뒤 다시 시도해 주세요."));
+        fail(new ToolError("DevNote didn't finish in time. Try again in a moment."));
       }, TIMEOUT_MS[job.kind]);
       child.on("error", (cause) => {
         clearTimeout(timer);
-        fail(new ToolError(`DevNote 를 띄우지 못했습니다: ${cause.message}`));
+        fail(new ToolError(`Couldn't start DevNote: ${cause.message}`));
       });
       child.on("exit", (code) => {
         clearTimeout(timer);
@@ -61,7 +61,7 @@ async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
     try {
       result = JSON.parse(await readFile(appJobResultFile(jobFile), "utf8")) as AppJobResult;
     } catch {
-      throw new ToolError(`DevNote 가 결과를 남기지 않고 끝났습니다(종료 코드 ${String(exitCode)}). ${errors.trim()}`.trim());
+      throw new ToolError(`DevNote exited without a result (exit code ${String(exitCode)}). ${errors.trim()}`.trim());
     }
     if (!result.ok) throw new ToolError(result.error);
     return result.value;

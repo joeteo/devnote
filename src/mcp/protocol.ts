@@ -90,17 +90,17 @@ export function createDispatcher(info: ServerInfo, tools: readonly ToolSpec[]): 
       case "tools/call": {
         const call = asRecord(params);
         const tool = typeof call["name"] === "string" ? byName.get(call["name"]) : undefined;
-        if (tool === undefined) throw new RpcError(INVALID_PARAMS, `없는 도구: ${String(call["name"])}`);
+        if (tool === undefined) throw new RpcError(INVALID_PARAMS, `Unknown tool: ${String(call["name"])}`);
         try {
           const text = await tool.run(asRecord(call["arguments"]));
           return { content: [{ type: "text", text }], isError: false };
         } catch (cause) {
-          const text = cause instanceof ToolError ? cause.message : `처리하지 못했습니다: ${errorText(cause)}`;
+          const text = cause instanceof ToolError ? cause.message : `Couldn't complete the request: ${errorText(cause)}`;
           return { content: [{ type: "text", text }], isError: true };
         }
       }
       default:
-        throw new RpcError(METHOD_NOT_FOUND, `지원하지 않는 메서드: ${method}`);
+        throw new RpcError(METHOD_NOT_FOUND, `Method not supported: ${method}`);
     }
   };
 }
@@ -116,7 +116,7 @@ export function serveStdio(info: ServerInfo, tools: readonly ToolSpec[], input: 
   const handle = async (message: Request): Promise<unknown> => {
     const isRequest = message.id !== undefined && message.id !== null;
     if (typeof message.method !== "string") {
-      return isRequest ? { jsonrpc: "2.0", id: message.id, error: { code: INVALID_REQUEST, message: "method 가 없다" } } : null;
+      return isRequest ? { jsonrpc: "2.0", id: message.id, error: { code: INVALID_REQUEST, message: "Missing method" } } : null;
     }
     // 알림(initialized·cancelled 등)은 답하지 않는다
     if (!isRequest) return null;
@@ -135,7 +135,7 @@ export function serveStdio(info: ServerInfo, tools: readonly ToolSpec[], input: 
     try {
       parsed = JSON.parse(line);
     } catch {
-      send({ jsonrpc: "2.0", id: null, error: { code: PARSE_ERROR, message: "JSON 이 아니다" } });
+      send({ jsonrpc: "2.0", id: null, error: { code: PARSE_ERROR, message: "Invalid JSON" } });
       return;
     }
     queue = queue.then(async () => {

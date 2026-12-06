@@ -26,7 +26,7 @@ export interface NoteParts {
 export function splitNote(html: string): NoteParts {
   const titleEnd = html.indexOf("</h1>");
   const articleEnd = html.lastIndexOf("</article>");
-  if (titleEnd < 0 || articleEnd < titleEnd) throw new ToolError("노트 파일 형식을 읽을 수 없습니다(article·h1 이 없습니다).");
+  if (titleEnd < 0 || articleEnd < titleEnd) throw new ToolError("Can't read the note file format (no article or h1).");
   const bodyStart = titleEnd + "</h1>".length;
   return { head: html.slice(0, bodyStart), body: html.slice(bodyStart, articleEnd).replace(/^\n/, "").replace(/\s+$/, ""), tail: html.slice(articleEnd) };
 }
@@ -51,7 +51,7 @@ function walk(node: ParsedNode, visit: (element: ParsedElement) => boolean): voi
 
 function articleOf(html: string): ParsedElement {
   const article = findArticle(parseDocumentFragment(html));
-  if (article === null) throw new ToolError("노트 파일 형식을 읽을 수 없습니다(article 이 없습니다).");
+  if (article === null) throw new ToolError("Can't read the note file format (no article).");
   return article;
 }
 

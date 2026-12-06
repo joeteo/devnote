@@ -27,7 +27,7 @@ async function vaultRootOf(options: VaultAccessOptions): Promise<string> {
   const override = process.env["DEVNOTE_VAULT"];
   if (override !== undefined && override !== "") return resolve(override);
   if (options.pinnedVault !== null) return resolve(options.pinnedVault);
-  if (options.userData === null) throw new ToolError("DevNote Vault 위치를 모릅니다. DevNote 설정에서 Claude Code 를 다시 연결해 주세요.");
+  if (options.userData === null) throw new ToolError("DevNote doesn't know where the vault is. Reconnect Claude Code in DevNote settings.");
   let chosen: unknown = null;
   try {
     chosen = (JSON.parse(await readFile(join(options.userData, "settings.json"), "utf8")) as Record<string, unknown>)["vaultPath"];
@@ -35,7 +35,7 @@ async function vaultRootOf(options: VaultAccessOptions): Promise<string> {
     chosen = null;
   }
   if (typeof chosen !== "string" || chosen.trim() === "") {
-    throw new ToolError("DevNote 앱을 실행해 노트를 저장할 Vault 를 먼저 고른 뒤 다시 시도해 주세요(앱 설정에 Vault 위치가 아직 없습니다).");
+    throw new ToolError("No vault is set in the app settings yet. Open the DevNote app, choose a vault to store notes in, and try again.");
   }
   return resolve(chosen);
 }
@@ -50,7 +50,7 @@ export class VaultAccess {
     if (this.current?.root === root) return this.current;
     await this.close();
     // 없는 폴더에 Vault 를 새로 만들지 않는다. 앱이 만든 Vault 만 연다
-    if (!existsSync(join(root, VAULT_CONFIG_FILE))) throw new ToolError(`DevNote Vault 가 아닙니다: ${root}`);
+    if (!existsSync(join(root, VAULT_CONFIG_FILE))) throw new ToolError(`Not a DevNote vault: ${root}`);
     const session = await openVault(root, { watch: false });
     const search = startSearchService(session.layout);
     session.onChange((paths) => search.notifyChanged(paths));

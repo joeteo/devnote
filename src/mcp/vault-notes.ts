@@ -32,6 +32,9 @@ export function pastedId(text: string, prefix: "n" | "dg" | "img"): string {
   return new RegExp(`\\b${prefix}_[0-9a-f]{12}\\b`).exec(text)?.[0] ?? text.trim();
 }
 
+/** 맨 위 폴더의 이름(맨 위 폴더는 경로도 이름도 비어 있다) */
+export const TOP_LEVEL = "(top level)";
+
 export function requireNote(tree: VaultTree, id: string): TreeNote {
   const note = tree.notes.get(pastedId(id, "n"));
   if (note === undefined) throw new ToolError(noteNotFound(tree, id));
@@ -41,8 +44,8 @@ export function requireNote(tree: VaultTree, id: string): TreeNote {
 /** ID 를 찾지 못했을 때. 사용자가 앱에서 다른 Vault 로 바꾸기 전에 복사한 ID 일 수 있다 */
 export function noteNotFound(tree: VaultTree, id: string): string {
   return [
-    `노트 ${id} 를 찾지 못했습니다. 지금 DevNote 가 연 Vault(${tree.vaultRoot})에 없습니다.`,
-    "ID 를 잘못 옮긴 것이면 search_notes 나 get_tree 로 확인하고, 다른 Vault 의 노트라면 DevNote 앱에서 그 Vault 를 연 뒤 다시 부탁해 달라고 사용자에게 알려 주세요.",
+    `Couldn't find note ${id}. It isn't in the vault DevNote has open (${tree.vaultRoot}).`,
+    "If the ID was copied wrong, check it with search_notes or get_tree. If the note is in another vault, tell the user to open that vault in the DevNote app and ask again.",
   ].join(" ");
 }
 
@@ -53,14 +56,14 @@ export function normalizeFolderPath(path: string): string {
 
 export function requireFolder(tree: VaultTree, path: string): TreeCategory {
   const folder = tree.folders.get(normalizeFolderPath(path));
-  if (folder === undefined) throw new ToolError(`폴더 "${path}" 를 찾지 못했습니다. get_tree 의 경로를 써 주세요(맨 위는 빈 문자열).`);
+  if (folder === undefined) throw new ToolError(`Couldn't find folder "${path}". Use a path from get_tree (the top level is an empty string).`);
   return folder;
 }
 
-/** "개발환경 구축 / 심화". 맨 위면 "(맨 위)" */
+/** "개발환경 구축 / 심화". 맨 위면 TOP_LEVEL */
 export function folderTitleOf(tree: VaultTree, path: string): string {
   const segments = splitCategoryPath(path);
-  if (segments.length === 0) return "(맨 위)";
+  if (segments.length === 0) return TOP_LEVEL;
   const titles: string[] = [];
   for (let depth = 1; depth <= segments.length; depth += 1) {
     const folder = tree.folders.get(joinCategoryPath(segments.slice(0, depth)));
@@ -70,5 +73,5 @@ export function folderTitleOf(tree: VaultTree, path: string): string {
 }
 
 export function describeNote(tree: VaultTree, note: TreeNote): string {
-  return `"${note.title}" (${note.id}, 폴더: ${folderTitleOf(tree, note.categoryPath)})`;
+  return `"${note.title}" (${note.id}, folder: ${folderTitleOf(tree, note.categoryPath)})`;
 }

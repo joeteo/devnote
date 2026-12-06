@@ -16,5 +16,5 @@ export async function writing<T>(context: ToolContext, work: (vault: OpenedVault
   }
 }
 
-export const NOTE_ID_SCHEMA = { type: "string", description: "노트 ID(n_ 로 시작)" } as const;
-export const FOLDER_SCHEMA = { type: "string", description: "폴더 경로. get_tree 에 나오는 경로이고 맨 위는 빈 문자열이다" } as const;
+export const NOTE_ID_SCHEMA = { type: "string", description: "Note ID (starts with n_)" } as const;
+export const FOLDER_SCHEMA = { type: "string", description: "Folder path as shown by get_tree. The top level is an empty string." } as const;

@@ -6,6 +6,7 @@ import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, require
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
 import { addedDiagramsLine, assertValidBody, saveNoteBody, saveNoteFile } from "../note-writer.js";
+import { countOf } from "../counts.js";
 
 /** 노트 쓰기 도구. 모두 저장 관문(스키마 검사·다이어그램 검사)을 지나고, 기록에 "AI:" 로 남는다 */
 
@@ -15,24 +16,24 @@ function countOccurrences(text: string, needle: string): number {
   return count;
 }
 
-const BODY_SCHEMA = { type: "string", description: "본문 HTML(제목 h1 은 빼고). 형식은 get_style_guide" } as const;
+const BODY_SCHEMA = { type: "string", description: "Body HTML, without the h1 title. See get_style_guide for the format." } as const;
 
 export function writeTools(context: ToolContext): readonly ToolSpec[] {
   return [
     {
       name: "create_note",
-      title: "노트 만들기",
-      description: `폴더에 새 노트를 만든다. body 를 주면 본문까지 채운다. 만든 노트의 ID 와 새 다이어그램 ID 를 돌려준다. "이 노트 아래에 만들어 줘" 는 after 에 그 노트 ID 를 준다. ${POSITION_NOTE}`,
+      title: "Create a note",
+      description: `Creates a new note in a folder. If body is given, the body is filled in too. Returns the new note's ID and any new diagram IDs. For "create it below this note", pass that note's ID as after. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: { ...FOLDER_SCHEMA, description: "만들 폴더 경로. before·after 를 주면 빼도 된다" }, title: { type: "string", description: "노트 제목" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
+        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in. Optional when before or after is given." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
         required: ["title"],
       },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const title = requiredString(args, "title").trim();
-          if (title === "") throw new ToolError("title 이 비었습니다.");
+          if (title === "") throw new ToolError("title is empty.");
           const tree = await loadTree(vault.session);
           const position = readPosition(tree, args);
           const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder");
@@ -40,17 +41,17 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
           if (body !== "") await assertValidBody(body);
           const created = await vault.session.createNote(folder.path, title, "ai");
-          if (!created.outcome.ok) throw new ToolError(`노트를 만들지 못했습니다: ${created.outcome.violations[0]?.detail ?? "형식 오류"}`);
+          if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
           const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
-          return `노트를 만들었습니다: "${note.title}" (${note.id}, 폴더: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}`;
+          return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}`;
         }),
     },
     {
       name: "write_note",
-      title: "노트 본문 바꾸기",
-      description: "노트 본문 전체를 body 로 바꾼다. 제목·ID 는 그대로다. 일부만 고칠 때는 edit_note 가 낫다.",
+      title: "Replace a note's body",
+      description: "Replaces the whole note body with body. The title and ID stay the same. For partial edits, use edit_note instead.",
       inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA, body: BODY_SCHEMA }, required: ["id", "body"] },
       readOnly: false,
       destructive: true,
@@ -60,21 +61,21 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
           const saved = await saveNoteBody(vault, note, requiredString(args, "body"));
-          return `본문을 저장했습니다: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
+          return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
     {
       name: "edit_note",
-      title: "노트 일부 고치기",
+      title: "Edit part of a note",
       description:
-        "본문에서 old_text 를 찾아 new_text 로 바꾼다(read_note 본문과 글자 그대로 같아야 한다). 여러 곳이면 replace_all 을 주거나 old_text 를 더 길게 잡는다. 새로 생긴 다이어그램의 ID 를 돌려준다(다시 읽지 않아도 된다).",
+        "Finds old_text in the body and replaces it with new_text. old_text must match the read_note body exactly. If it appears more than once, pass replace_all or include more surrounding text. Returns the IDs of any new diagrams, so there's no need to read the note again.",
       inputSchema: {
         type: "object",
         properties: {
           id: NOTE_ID_SCHEMA,
-          old_text: { type: "string", description: "바꿀 부분(본문 HTML 그대로)" },
-          new_text: { type: "string", description: "새 내용(HTML)" },
-          replace_all: { type: "boolean", description: "모든 곳을 바꾼다(기본 false)" },
+          old_text: { type: "string", description: "The part to replace (exactly as in the body HTML)" },
+          new_text: { type: "string", description: "New content (HTML)" },
+          replace_all: { type: "boolean", description: "Replace every occurrence (default false)" },
         },
         required: ["id", "old_text", "new_text"],
       },
@@ -85,28 +86,28 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const oldText = requiredString(args, "old_text");
           const newText = requiredString(args, "new_text");
-          if (oldText === "") throw new ToolError("old_text 가 비었습니다.");
+          if (oldText === "") throw new ToolError("old_text is empty.");
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
           const body = splitNote(before).body;
           const count = countOccurrences(body, oldText);
-          if (count === 0) throw new ToolError("old_text 를 본문에서 찾지 못했습니다. read_note 로 지금 본문을 읽고 글자 그대로 주세요(들여쓰기 포함).");
+          if (count === 0) throw new ToolError("Couldn't find old_text in the body. Read the current body with read_note and pass the text exactly, including indentation.");
           const all = optionalBoolean(args, "replace_all", false);
-          if (count > 1 && !all) throw new ToolError(`old_text 가 본문에 ${count}곳 있습니다. 앞뒤를 더 붙여 한 곳만 맞게 하거나 replace_all 을 주세요.`);
+          if (count > 1 && !all) throw new ToolError(`old_text appears ${count} times in the body. Add surrounding text so it matches only once, or pass replace_all.`);
           const saved = await saveNoteBody(vault, note, all ? body.split(oldText).join(newText) : body.replace(oldText, () => newText));
-          return `${all ? count : 1}곳을 고쳤습니다: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
+          return `Replaced ${countOf(all ? count : 1, "occurrence")}: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
     {
       name: "edit_diagram",
-      title: "다이어그램 고치기",
+      title: "Edit a diagram",
       description:
-        "다이어그램(dg_…)의 Mermaid 코드를 바꾼다. 종류는 가리지 않고(흐름도·시퀀스·상태도·클래스도 등) Mermaid 가 그리는지만 본다. 같은 ID 가 여러 노트에 있으면 note_id 를 함께 준다.",
+        "Replaces the Mermaid code of a diagram (dg_…). Any diagram type works (flowchart, sequence, state, class, and more); it only checks that Mermaid can render it. If the same ID is in more than one note, also pass note_id.",
       inputSchema: {
         type: "object",
         properties: {
-          diagram_id: { type: "string", description: "다이어그램 ID(dg_ 로 시작)" },
-          code: { type: "string", description: "새 Mermaid 코드" },
-          note_id: { ...NOTE_ID_SCHEMA, description: "그 다이어그램이 든 노트(같은 ID 가 여러 노트에 있을 때만)" },
+          diagram_id: { type: "string", description: "Diagram ID (starts with dg_)" },
+          code: { type: "string", description: "New Mermaid code" },
+          note_id: { ...NOTE_ID_SCHEMA, description: "The note that contains the diagram (only when the same ID is in more than one note)" },
         },
         required: ["diagram_id", "code"],
       },
@@ -114,7 +115,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       run: (args) =>
         writing(context, async (vault) => {
           const diagramId = pastedId(requiredString(args, "diagram_id"), "dg");
-          if (!DIAGRAM_ID_PATTERN.test(diagramId)) throw new ToolError(`다이어그램 ID 가 아닙니다: ${diagramId}`);
+          if (!DIAGRAM_ID_PATTERN.test(diagramId)) throw new ToolError(`Not a diagram ID: ${diagramId}`);
           const code = requiredString(args, "code").replace(/\s+$/, "");
           const tree = await loadTree(vault.session);
           const noteId = optionalString(args, "note_id");
@@ -125,44 +126,44 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
             if (html.includes(`data-id="${diagramId}"`)) places.push({ note, html });
           }
           const place = places[0];
-          if (place === undefined) throw new ToolError(`다이어그램 ${diagramId} 를 찾지 못했습니다.`);
-          if (places.length > 1) throw new ToolError(`다이어그램 ${diagramId} 가 여러 노트에 있습니다: ${places.map((item) => item.note.id).join(", ")}. note_id 를 주세요.`);
+          if (place === undefined) throw new ToolError(`Couldn't find diagram ${diagramId}.`);
+          if (places.length > 1) throw new ToolError(`Diagram ${diagramId} is in more than one note: ${places.map((item) => item.note.id).join(", ")}. Pass note_id.`);
           const after = withDiagramCode(place.html, diagramId, code);
-          if (after === null) throw new ToolError(`다이어그램 ${diagramId} 를 찾지 못했습니다.`);
+          if (after === null) throw new ToolError(`Couldn't find diagram ${diagramId}.`);
           const saved = await saveNoteFile(vault, place.note, place.html, after);
           const diagram = diagramsOf(saved).find((item) => item.id === diagramId);
-          return `다이어그램을 고쳤습니다: ${describeNote(tree, place.note)} 의 ${diagram?.order ?? "?"}번째 다이어그램`;
+          return `Edited diagram #${diagram?.order ?? "?"} in note ${describeNote(tree, place.note)}`;
         }),
     },
     {
       name: "rename_note",
-      title: "노트 이름 바꾸기",
-      description: "노트 제목(과 파일 이름)을 바꾼다. 폴더 노트면 폴더 이름도 함께 바뀐다.",
-      inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA, title: { type: "string", description: "새 제목" } }, required: ["id", "title"] },
+      title: "Rename a note",
+      description: "Changes the note title (and its file name). For a folder note, the folder is renamed too.",
+      inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA, title: { type: "string", description: "New title" } }, required: ["id", "title"] },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const title = requiredString(args, "title").trim();
-          if (title === "") throw new ToolError("title 이 비었습니다.");
+          if (title === "") throw new ToolError("title is empty.");
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           const folder = tree.folders.get(note.categoryPath);
           if (folder !== undefined && folder.introNoteId === note.id) {
             await vault.session.renameCategory(folder.path, title);
-            return `폴더 노트와 폴더 이름을 "${title}" 로 바꿨습니다.`;
+            return `Renamed the folder note and its folder to "${title}".`;
           }
           const outcome = await vault.session.renameNote(note.categoryPath, note.fileName, title, "ai");
-          if (!outcome.ok) throw new ToolError(`이름을 바꾸지 못했습니다: ${outcome.violations[0]?.detail ?? "형식 오류"}`);
-          return `이름을 바꿨습니다: "${title}" (${note.id})`;
+          if (!outcome.ok) throw new ToolError(`Couldn't rename the note: ${outcome.violations[0]?.detail ?? "format error"}`);
+          return `Renamed: "${title}" (${note.id})`;
         }),
     },
     {
       name: "move_note",
-      title: "노트 옮기기",
-      description: `노트를 다른 폴더로 옮기거나 같은 폴더 안에서 자리를 바꾼다. 노트 링크와 이미지 경로는 앱이 맞춘다. "이 노트를 맨 위로" 는 at: "first" 만 준다. ${POSITION_NOTE}`,
+      title: "Move a note",
+      description: `Moves a note to another folder or to a new position in the same folder. The app updates note links and image paths. For "move this note to the top", pass only at: "first". ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { id: NOTE_ID_SCHEMA, folder: { ...FOLDER_SCHEMA, description: "옮길 폴더 경로. 없으면 지금 폴더(또는 before·after 기준의 폴더)" }, ...POSITION_PROPERTIES },
+        properties: { id: NOTE_ID_SCHEMA, folder: { ...FOLDER_SCHEMA, description: "Destination folder path. Defaults to the current folder (or the before/after anchor's folder)." }, ...POSITION_PROPERTIES },
         required: ["id"],
       },
       readOnly: false,
@@ -172,19 +173,19 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const position = readPosition(tree, args);
           if (position?.placement.side === "before" || position?.placement.side === "after") {
-            if (position.parentPath === note.categoryPath && position.placement.anchor === note.fileName) throw new ToolError("자기 자신을 기준으로 삼을 수 없습니다.");
+            if (position.parentPath === note.categoryPath && position.placement.anchor === note.fileName) throw new ToolError("An item can't be its own anchor.");
           }
           const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder", note.categoryPath);
-          if (folder.path === note.categoryPath && position === null) return "이미 그 폴더에 있습니다.";
+          if (folder.path === note.categoryPath && position === null) return "It's already in that folder.";
           const fileName = folder.path === note.categoryPath ? note.fileName : (await vault.session.moveNote(note.categoryPath, note.fileName, folder.path, "ai")).fileName;
           if (position !== null) await applyPosition(vault, folder.path, fileName, position);
-          return folder.path === note.categoryPath ? `자리를 바꿨습니다: "${note.title}" (${folderTitleOf(tree, folder.path)})` : `옮겼습니다: "${note.title}" → ${folderTitleOf(tree, folder.path)}`;
+          return folder.path === note.categoryPath ? `Reordered: "${note.title}" (${folderTitleOf(tree, folder.path)})` : `Moved: "${note.title}" → ${folderTitleOf(tree, folder.path)}`;
         }),
     },
     {
       name: "delete_note",
-      title: "노트 지우기",
-      description: "노트를 DevNote 휴지통으로 보낸다(30일 동안 앱에서 되살릴 수 있다). 사용자가 지우라고 했을 때만 쓴다.",
+      title: "Delete a note",
+      description: "Moves the note to the DevNote trash, where it can be restored in the app for 30 days. Use only when the user asks to delete it.",
       inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA }, required: ["id"] },
       readOnly: false,
       destructive: true,
@@ -193,54 +194,54 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           await vault.session.trashNote(note.categoryPath, note.fileName, "ai");
-          return `휴지통으로 보냈습니다: ${describeNote(tree, note)}`;
+          return `Moved to trash: ${describeNote(tree, note)}`;
         }),
     },
     {
       name: "create_folder",
-      title: "폴더 만들기",
-      description: `parent 폴더 안에 새 폴더를 만들고 그 경로를 돌려준다. ${POSITION_NOTE}`,
+      title: "Create a folder",
+      description: `Creates a new folder inside parent and returns its path. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { parent: { ...FOLDER_SCHEMA, description: "부모 폴더 경로(맨 위는 빈 문자열). before·after 를 주면 빼도 된다" }, title: { type: "string", description: "폴더 이름" }, ...POSITION_PROPERTIES },
+        properties: { parent: { ...FOLDER_SCHEMA, description: "Parent folder path (an empty string for the top level). Optional when before or after is given." }, title: { type: "string", description: "Folder name" }, ...POSITION_PROPERTIES },
         required: ["title"],
       },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const title = requiredString(args, "title").trim();
-          if (title === "") throw new ToolError("title 이 비었습니다.");
+          if (title === "") throw new ToolError("title is empty.");
           const tree = await loadTree(vault.session);
           const position = readPosition(tree, args);
           const parent = targetFolder(tree, optionalString(args, "parent"), position, "parent");
           const created = await vault.session.createCategory(parent.path, title);
           if (position !== null) await applyPosition(vault, parent.path, created.path.split("/").pop() ?? "", position);
-          return `폴더를 만들었습니다: "${title}" — 경로: ${created.path}`;
+          return `Created folder: "${title}" — path: ${created.path}`;
         }),
     },
     {
       name: "rename_folder",
-      title: "폴더 이름 바꾸기",
-      description: "폴더의 보이는 이름을 바꾼다(경로는 그대로다).",
-      inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA, title: { type: "string", description: "새 이름" } }, required: ["folder", "title"] },
+      title: "Rename a folder",
+      description: "Changes the folder's display name. Its path stays the same.",
+      inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA, title: { type: "string", description: "New name" } }, required: ["folder", "title"] },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const title = requiredString(args, "title").trim();
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
-          if (folder.path === "" || title === "") throw new ToolError("맨 위 폴더는 이름을 바꿀 수 없고, title 은 비울 수 없습니다.");
+          if (folder.path === "" || title === "") throw new ToolError("The top-level folder can't be renamed, and title can't be empty.");
           await vault.session.renameCategory(folder.path, title);
-          return `폴더 이름을 "${title}" 로 바꿨습니다.`;
+          return `Renamed the folder to "${title}".`;
         }),
     },
     {
       name: "move_folder",
-      title: "폴더 옮기기",
-      description: `폴더를 안의 노트와 함께 new_parent 폴더 안으로 옮기거나 같은 부모 안에서 자리를 바꾸고, 새 경로를 돌려준다. ${POSITION_NOTE}`,
+      title: "Move a folder",
+      description: `Moves a folder and its notes into new_parent, or to a new position under the same parent, and returns the new path. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: FOLDER_SCHEMA, new_parent: { ...FOLDER_SCHEMA, description: "옮길 곳(부모 폴더 경로). 없으면 지금 부모(또는 before·after 기준의 폴더)" }, ...POSITION_PROPERTIES },
+        properties: { folder: FOLDER_SCHEMA, new_parent: { ...FOLDER_SCHEMA, description: "Destination parent folder path. Defaults to the current parent (or the before/after anchor's folder)." }, ...POSITION_PROPERTIES },
         required: ["folder"],
       },
       readOnly: false,
@@ -248,25 +249,25 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
-          if (folder.path === "") throw new ToolError("맨 위 폴더는 옮길 수 없습니다.");
+          if (folder.path === "") throw new ToolError("The top-level folder can't be moved.");
           const segments = folder.path.split("/");
           const currentParent = segments.slice(0, -1).join("/");
           const position = readPosition(tree, args);
           if ((position?.placement.side === "before" || position?.placement.side === "after") && position.parentPath === currentParent && position.placement.anchor === segments[segments.length - 1]) {
-            throw new ToolError("자기 자신을 기준으로 삼을 수 없습니다.");
+            throw new ToolError("An item can't be its own anchor.");
           }
           const parent = targetFolder(tree, optionalString(args, "new_parent"), position, "new_parent", currentParent);
-          if (parent.path === folder.path || parent.path.startsWith(`${folder.path}/`)) throw new ToolError("자기 자신이나 그 안으로는 옮길 수 없습니다.");
-          if (parent.path === currentParent && position === null) return "이미 그 폴더에 있습니다.";
+          if (parent.path === folder.path || parent.path.startsWith(`${folder.path}/`)) throw new ToolError("A folder can't be moved into itself or one of its subfolders.");
+          if (parent.path === currentParent && position === null) return "It's already in that folder.";
           const path = parent.path === currentParent ? folder.path : (await vault.session.moveCategory(folder.path, parent.path, "ai")).path;
           if (position !== null) await applyPosition(vault, parent.path, path.split("/").pop() ?? "", position);
-          return parent.path === currentParent ? `자리를 바꿨습니다: "${folder.title}" — 경로: ${path}` : `옮겼습니다: "${folder.title}" — 새 경로: ${path}`;
+          return parent.path === currentParent ? `Reordered: "${folder.title}" — path: ${path}` : `Moved: "${folder.title}" — new path: ${path}`;
         }),
     },
     {
       name: "delete_folder",
-      title: "폴더 지우기",
-      description: "폴더를 안의 노트와 함께 DevNote 휴지통으로 보낸다(30일 동안 앱에서 되살릴 수 있다). 사용자가 지우라고 했을 때만 쓴다.",
+      title: "Delete a folder",
+      description: "Moves the folder and its notes to the DevNote trash, where they can be restored in the app for 30 days. Use only when the user asks to delete it.",
       inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA }, required: ["folder"] },
       readOnly: false,
       destructive: true,
@@ -274,9 +275,9 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
-          if (folder.path === "") throw new ToolError("맨 위 폴더는 지울 수 없습니다.");
+          if (folder.path === "") throw new ToolError("The top-level folder can't be deleted.");
           await vault.session.trashCategory(folder.path, "ai");
-          return `휴지통으로 보냈습니다: 폴더 "${folder.title}" (노트 ${folder.noteCount}개)`;
+          return `Moved to trash: folder "${folder.title}" (${countOf(folder.noteCount, "note")})`;
         }),
     },
   ];

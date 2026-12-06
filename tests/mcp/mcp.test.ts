@@ -31,7 +31,7 @@ describe("MCP 프로토콜", () => {
   it("도구 실패는 isError 결과로, 없는 도구는 오류로 돌려준다", async () => {
     expect(await dispatch("tools/call", { name: "echo", arguments: { text: "가" } })).toEqual({ content: [{ type: "text", text: "가" }], isError: false });
     expect(await dispatch("tools/call", { name: "fail", arguments: {} })).toEqual({ content: [{ type: "text", text: "고칠 곳" }], isError: true });
-    await expect(dispatch("tools/call", { name: "없음" })).rejects.toThrow("없는 도구");
+    await expect(dispatch("tools/call", { name: "없음" })).rejects.toThrow("Unknown tool");
   });
 });
 
@@ -88,16 +88,16 @@ describe("MCP 도구(Vault)", () => {
   it("Vault 가 아닌 폴더는 열지 않는다", async () => {
     const other = await mkdtemp(join(tmpdir(), "devnote-not-vault-"));
     const access = new VaultAccess({ pinnedVault: other, userData: null });
-    await expect(access.open()).rejects.toThrow("DevNote Vault 가 아닙니다");
+    await expect(access.open()).rejects.toThrow("Not a DevNote vault");
     await rm(other, { recursive: true, force: true });
   });
 
   it("없는 노트 ID 는 지금 연 Vault 경로와 함께 알린다(다른 Vault 에서 복사한 ID)", async () => {
-    await expect(call("read_note", { id: "다른 노트 (n_0123456789ab)" })).rejects.toThrow(`지금 DevNote 가 연 Vault(${root})에 없습니다`);
+    await expect(call("read_note", { id: "다른 노트 (n_0123456789ab)" })).rejects.toThrow(`It isn't in the vault DevNote has open (${root}).`);
   });
 
   it("check_notes 는 앱이 읽지 못하는 노트와 고칠 곳을 알리고, 고치면 빠진다", async () => {
-    expect(await call("check_notes", {})).toContain("읽지 못하는 노트가 없습니다");
+    expect(await call("check_notes", {})).toContain("No unreadable notes");
     const created = await call("create_note", { folder: "", title: "옛 노트", body: "<p>본문</p>" });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
     // 다른 프로그램이 형식 밖의 태그를 넣었다
@@ -109,20 +109,20 @@ describe("MCP 도구(Vault)", () => {
     expect(report).toContain(`옛 노트 (${id})`);
     expect(report).toContain("font");
     await call("write_note", { id, body: "<p>본문</p>" });
-    expect(await call("check_notes", {})).toContain("읽지 못하는 노트가 없습니다");
+    expect(await call("check_notes", {})).toContain("No unreadable notes");
   });
 
   it("본문이 형식에 맞지 않으면 노트를 만들지 않는다", async () => {
-    await expect(call("create_note", { folder: "", title: "틀림", body: "<div>모름</div>" })).rejects.toThrow("형식에 맞지 않는 곳");
+    await expect(call("create_note", { folder: "", title: "틀림", body: "<div>모름</div>" })).rejects.toThrow("don't match the DevNote format");
     expect(await call("get_tree", {})).not.toContain("틀림");
   });
 
   it("edit_note 는 여러 곳이면 거부하고, replace_all 이면 모두 바꾼다", async () => {
     const created = await call("create_note", { folder: "", title: "반복", body: "<p>값</p><p>값</p>" });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
-    await expect(call("edit_note", { id, old_text: "값", new_text: "새 값" })).rejects.toThrow("2곳");
-    await expect(call("edit_note", { id, old_text: "없는 글", new_text: "x" })).rejects.toThrow("찾지 못했습니다");
-    expect(await call("edit_note", { id, old_text: "값", new_text: "새 값", replace_all: true })).toContain("2곳");
+    await expect(call("edit_note", { id, old_text: "값", new_text: "새 값" })).rejects.toThrow("appears 2 times");
+    await expect(call("edit_note", { id, old_text: "없는 글", new_text: "x" })).rejects.toThrow("Couldn't find old_text");
+    expect(await call("edit_note", { id, old_text: "값", new_text: "새 값", replace_all: true })).toContain("Replaced 2 occurrences");
     expect(await call("read_note", { id })).toContain("<p>새 값</p>");
   });
 
@@ -134,17 +134,17 @@ describe("MCP 도구(Vault)", () => {
     });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
     // 앱이 붙인 다이어그램 ID 는 만든 결과에 담겨, 노트를 다시 읽지 않아도 된다
-    const diagramId = /새 다이어그램: 캡션 \((dg_[0-9a-f]{12})\)/.exec(created)?.[1] ?? "";
+    const diagramId = /New diagram: 캡션 \((dg_[0-9a-f]{12})\)/.exec(created)?.[1] ?? "";
     expect(diagramId).not.toBe("");
     expect(await call("read_note", { id })).toContain(`data-id="${diagramId}"`);
     expect(await call("find", { id: diagramId })).toContain("캡션");
-    await expect(call("find", { id: "x_1" })).rejects.toThrow("알 수 없는 ID");
+    await expect(call("find", { id: "x_1" })).rejects.toThrow("Unknown ID");
 
     // 고칠 때는 이번에 새로 생긴 것만 알린다
     const edited = await call("edit_note", { id, old_text: "</figure>", new_text: '</figure><figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart LR\n  C --&gt; D</code></pre><figcaption>둘째</figcaption></figure>' });
-    expect(edited).toMatch(/새 다이어그램: 둘째 \(dg_[0-9a-f]{12}\)$/);
+    expect(edited).toMatch(/New diagram: 둘째 \(dg_[0-9a-f]{12}\)$/);
     expect(edited).not.toContain(diagramId);
-    expect(await call("edit_note", { id, old_text: "둘째", new_text: "둘째 그림" })).not.toContain("새 다이어그램");
+    expect(await call("edit_note", { id, old_text: "둘째", new_text: "둘째 그림" })).not.toContain("New diagram");
   }, 20_000);
 
   it("before·after·at 으로 노트·폴더를 놓고, 붙여 넣은 \"제목 (ID)\" 를 받는다", async () => {
@@ -156,10 +156,10 @@ describe("MCP 도구(Vault)", () => {
     const middle = idOf(await call("create_note", { after: `가 개요 (${first})`, title: "UART" }));
     await call("create_note", { before: middle, title: "부트" });
     await call("create_folder", { after: last, title: "드라이버" });
-    const order = async (): Promise<string[]> => [...(await call("get_tree", { folder: "펌웨어" })).matchAll(/^\s+(?:- |\[폴더\] )([^(—]+?)\s*(?:\(|—)/gm)].map((match) => match[1] ?? "");
+    const order = async (): Promise<string[]> => [...(await call("get_tree", { folder: "펌웨어" })).matchAll(/^\s+(?:- |\[folder\] )([^(—]+?)\s*(?:\(|—)/gm)].map((match) => match[1] ?? "");
     expect(await order()).toEqual(["가 개요", "부트", "UART", "하 정리", "드라이버"]);
 
-    expect(await call("move_note", { id: last, at: "first" })).toContain("자리를 바꿨습니다");
+    expect(await call("move_note", { id: last, at: "first" })).toContain("Reordered");
     await call("move_folder", { folder: "펌웨어/드라이버", before: first });
     expect(await order()).toEqual(["하 정리", "드라이버", "가 개요", "부트", "UART"]);
 
@@ -169,9 +169,9 @@ describe("MCP 도구(Vault)", () => {
     await call("move_note", { id: kept, after: middle });
     expect(await order()).toEqual(["하 정리", "드라이버", "가 개요", "부트", "UART", "옛 노트"]);
 
-    await expect(call("create_note", { folder: "보관", after: first, title: "x" })).rejects.toThrow("기준 항목은");
-    await expect(call("create_note", { before: first, at: "last", title: "x" })).rejects.toThrow("하나만");
-    await expect(call("create_note", { title: "x" })).rejects.toThrow("folder 나 before·after");
-    await expect(call("move_note", { id: first, after: first })).rejects.toThrow("자기 자신");
+    await expect(call("create_note", { folder: "보관", after: first, title: "x" })).rejects.toThrow("The anchor item is in");
+    await expect(call("create_note", { before: first, at: "last", title: "x" })).rejects.toThrow("Give only one of before, after, or at");
+    await expect(call("create_note", { title: "x" })).rejects.toThrow("Either folder or before/after");
+    await expect(call("move_note", { id: first, after: first })).rejects.toThrow("its own anchor");
   });
 });
