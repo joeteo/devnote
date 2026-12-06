@@ -240,11 +240,16 @@ test.describe("이미지 편집", () => {
     const box = await imageBox(page, [400, 200]);
     await chooseTool(page, "n");
     for (const x of [0.2, 0.5, 0.8]) await click(page, box, [x, 0.5]);
+    const nextNumber = page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" });
+    await expect(nextNumber).toHaveValue("4");
     await chooseTool(page, "v");
     await click(page, box, [0.8, 0.5]);
     await page.keyboard.press("Delete");
     await chooseTool(page, "n");
+    // 3 을 지운 것이 반영된 뒤에 찍는다. 찍은 번호가 생기면 다음 번호가 4 로 오른다
+    await expect(nextNumber).toHaveValue("3");
     await click(page, box, [0.8, 0.8]);
+    await expect(nextNumber).toHaveValue("4");
     await chooseTool(page, "v");
     await click(page, box, [0.2, 0.5]);
     await page.keyboard.press("7");

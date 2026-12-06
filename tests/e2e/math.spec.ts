@@ -1,4 +1,4 @@
-import { editorBody, expect, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
 
 test.describe("수식", () => {
   test("$…$ 를 닫으면 문장 안 수식이 되고 data-math 로 저장된다", async ({ page, vault }) => {
@@ -86,7 +86,7 @@ test.describe("수식", () => {
     const input = page.getByRole("textbox", { name: "LaTeX" });
     await expect(input).toBeFocused();
     await expect(page.getByRole("dialog", { name: "수식" })).toContainText("Shift+Enter 줄바꿈");
-    await input.press("ControlOrMeta+End");
+    await input.press(caretKeys.documentEnd);
     const oneLine = (await input.boundingBox())?.height ?? 0;
     for (const line of ["b = 2", "c = 3", "d = 4"]) {
       await input.press("Shift+Enter");
