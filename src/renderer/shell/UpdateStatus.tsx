@@ -16,7 +16,9 @@ export function updateText(state: UpdateState, automatic: boolean): string {
     case "downloading":
       return `${state.version} 받는 중… ${state.percent}%`;
     case "ready":
-      return `${withObjectParticle(state.version)} 받았습니다. 다시 시작하면 적용됩니다.`;
+      return state.needsPassword
+        ? `${withObjectParticle(state.version)} 받았습니다. [설치]를 누르면 시스템 관리자 비밀번호를 묻고 설치합니다.`
+        : `${withObjectParticle(state.version)} 받았습니다. 다시 시작하면 적용됩니다.`;
     case "available":
       return `새 버전 ${state.version}이 나왔습니다. 내려받아 설치해 주세요.`;
     case "error":
@@ -29,7 +31,7 @@ export function UpdateControl({ state }: { readonly state: UpdateState }) {
   if (state.kind === "ready") {
     return (
       <button type="button" className="settings-button primary" onClick={() => void install()}>
-        다시 시작
+        {state.needsPassword ? "설치" : "다시 시작"}
       </button>
     );
   }

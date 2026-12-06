@@ -35,8 +35,18 @@ export function watchUpdates(): () => void {
     if (state.kind === "ready" && previous.kind !== "ready") {
       reportNotice({
         level: "info",
-        text: `DevNote ${withObjectParticle(state.version)} 받았습니다. 다시 시작하면 적용됩니다.`,
-        action: { label: "다시 시작", run: () => void useUpdateStore.getState().install() },
+        text: state.needsPassword
+          ? `DevNote ${withObjectParticle(state.version)} 받았습니다. 설치할 때 시스템 관리자 비밀번호를 묻습니다.`
+          : `DevNote ${withObjectParticle(state.version)} 받았습니다. 다시 시작하면 적용됩니다.`,
+        action: { label: state.needsPassword ? "설치" : "다시 시작", run: () => void useUpdateStore.getState().install() },
+      });
+    }
+    // 자동으로 설치할 수 없는 OS(서명 없는 macOS)는 받을 곳을 알린다
+    if (state.kind === "available" && previous.kind !== "available") {
+      reportNotice({
+        level: "info",
+        text: `DevNote 새 버전 ${state.version}이 나왔습니다.`,
+        action: { label: "내려받기", run: () => void window.devnote.app.openExternal(state.url) },
       });
     }
   };

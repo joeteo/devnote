@@ -35,12 +35,17 @@ export class UpdateService {
     autoUpdater.on("download-progress", (progress: ProgressInfo) => {
       if (this.state.kind === "downloading") this.set({ ...this.state, percent: Math.round(progress.percent) });
     });
-    autoUpdater.on("update-downloaded", (info: UpdateInfo) => this.set({ kind: "ready", version: info.version }));
+    autoUpdater.on("update-downloaded", (info: UpdateInfo) => this.set({ kind: "ready", version: info.version, needsPassword: UpdateService.needsPassword() }));
     autoUpdater.on("error", (error: Error) => {
       // 이미 받아 둔 판이 있으면 그 상태를 지킨다
       if (this.state.kind === "ready") return;
       this.set(this.manual ? { kind: "error", message: error.message } : { kind: "idle" });
     });
+  }
+
+  /** Linux 패키지(deb)는 시스템에 설치하므로 설치할 때 관리자 비밀번호를 묻는다. AppImage 는 파일만 바꿔 묻지 않는다 */
+  private static needsPassword(): boolean {
+    return process.platform === "linux" && process.env["APPIMAGE"] === undefined;
   }
 
   private static supported(): boolean {
@@ -63,8 +68,9 @@ export class UpdateService {
     return this.run(true);
   }
 
+  /** 받아 둔 판을 설치하고 다시 띄운다. 설치 창 없이 조용히 설치한다(Windows 의 일반 설치 창이 업데이트 때 뜨지 않게) */
   install(): void {
-    if (this.state.kind === "ready") autoUpdater.quitAndInstall();
+    if (this.state.kind === "ready") autoUpdater.quitAndInstall(true, true);
   }
 
   dispose(): void {
