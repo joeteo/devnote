@@ -64,10 +64,16 @@ test.describe("다이어그램", () => {
     await page.keyboard.press("Enter");
     await expect(dialog.getByText("클럭 초기화", { exact: true }).first()).toBeVisible();
 
-    await dialog.getByText("처리 B", { exact: true }).first().click();
-    await dialog.getByRole("button", { name: "색", exact: true }).click();
-    await dialog.getByRole("button", { name: "강조 빨강" }).click();
+    // 이름을 바꾸면 편집 화면이 그림을 다시 그린다. 다시 그리는 동안 고른 것과 메뉴가 사라질 수 있어, 다 그린 뒤의 도형을 다시 골라 칠한다
+    await expect(async () => {
+      await dialog.getByText("처리 B", { exact: true }).first().click({ timeout: 2000 });
+      await dialog.getByRole("button", { name: "색", exact: true }).click({ timeout: 2000 });
+      await dialog.getByRole("button", { name: "강조 빨강" }).click({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
 
+    // 칠한 뒤에도 다시 그린다. 그린 도형이 보인 뒤에 자리를 잰다
+    await expect(dialog.getByText("처리 A", { exact: true }).first()).toBeVisible();
+    await expect(dialog.getByText("시작", { exact: true }).first()).toBeVisible();
     const from = await dialog.getByText("처리 A", { exact: true }).first().boundingBox();
     const to = await dialog.getByText("시작", { exact: true }).first().boundingBox();
     if (from === null || to === null) throw new Error("도형이 보이지 않습니다");
