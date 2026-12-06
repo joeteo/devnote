@@ -101,6 +101,16 @@ Vault 는 보통 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 
 
 [Issues](https://github.com/joeteo/devnote/issues) 에 남긴다. 설정 → 정보에 바로 가는 단추가 있다.
 
+## 개발
+
+```bash
+npm ci
+npm run dev          # 개발 실행
+npm test             # 단위 시험
+npm run test:e2e     # 실제 앱을 띄우는 E2E 시험
+npm run dist         # 이 OS 의 설치 파일(dist/)
+```
+
 ## 라이선스
 
 [MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/) 와 앱의 설정 → 정보 → 라이선스에 있다.
