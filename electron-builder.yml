@@ -45,8 +45,10 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: false
-  installerLanguages: [ko_KR]
-  language: "1042"
+  # 설치 창 언어는 영어·한국어. 시작할 때 고르게 하고(기본 영어), 고른 언어는 앱의 첫 화면 언어가 된다(installer.nsh)
+  installerLanguages: [en_US, ko_KR]
+  language: "1033"
+  displayLanguageSelector: true
   # 앱 묶음을 zip 으로 넣어 설치 폴더에 바로 푼다(7z 는 임시 폴더에 풀고 다시 복사해 진행 막대가 여러 번 차고 오래 걸린다)
   useZip: true
   artifactName: DevNote-${version}-windows-${arch}-setup.${ext}
