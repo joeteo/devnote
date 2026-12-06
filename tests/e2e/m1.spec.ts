@@ -24,18 +24,22 @@ test.describe("창", () => {
   });
 
   test("상단 바의 앱 아이콘과 Vault 이름은 OS 창 버튼과 겹치지 않는다", async ({ app, page }) => {
-    const logo = await page.locator(".top-bar-logo").boundingBox();
-    if (logo === null) throw new Error("앱 아이콘이 없다");
+    await expect(page.locator(".top-bar-vault")).toBeVisible();
     if (process.platform === "darwin") {
-      // macOS 신호등(빨강·노랑·초록, 너비 약 52px)이 끝난 뒤에 앱 아이콘이 온다
+      // macOS 는 맥 창 관례대로 앱 아이콘 없이 Vault 이름을 창 가운데에 둔다. 신호등(너비 약 52px)과 겹치지 않는다
+      await expect(page.locator(".top-bar-logo")).toBeHidden();
+      const vault = await page.locator(".top-bar-vault").boundingBox();
+      const bar = await page.locator(".top-bar").boundingBox();
       const lights = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition() ?? null);
-      if (lights === null) throw new Error("신호등 자리를 읽지 못했다");
-      expect(logo.x).toBeGreaterThanOrEqual(lights.x + 52 + 8);
+      if (vault === null || bar === null || lights === null) throw new Error("상단 바·Vault 이름·신호등 자리를 읽지 못했다");
+      expect(Math.abs(vault.x + vault.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(2);
+      expect(vault.x).toBeGreaterThanOrEqual(lights.x + 52 + 8);
     } else {
-      // Windows·Linux 는 창 버튼이 오른쪽에 있어 왼쪽 끝에서 시작한다
+      // Windows·Linux 는 창 버튼이 오른쪽에 있어 앱 아이콘이 왼쪽 끝에서 시작한다
+      const logo = await page.locator(".top-bar-logo").boundingBox();
+      if (logo === null) throw new Error("앱 아이콘이 없다");
       expect(logo.x).toBeLessThan(40);
     }
-    await expect(page.locator(".top-bar-vault")).toBeVisible();
   });
 });
 

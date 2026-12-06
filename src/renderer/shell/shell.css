@@ -19,9 +19,23 @@
   user-select: none;
 }
 
-/* macOS 는 왼쪽 위에 신호등 버튼이 있다(window-chrome 의 trafficLightPosition). 그 자리를 비운다 */
+/* macOS 는 왼쪽 위에 신호등 버튼이 있다(window-chrome 의 trafficLightPosition). 그 자리를 비운다.
+   맥 창 관례대로 앱 아이콘은 두지 않고(독·메뉴 막대가 맡는다) Vault 이름은 창 가운데에 흐리게 둔다 */
 [data-platform="mac"] .top-bar {
+  position: relative;
   padding-left: 80px;
+}
+
+[data-platform="mac"] .top-bar-logo {
+  display: none;
+}
+
+[data-platform="mac"] .top-bar-vault {
+  position: absolute;
+  left: 50%;
+  max-width: calc(100% - 240px);
+  transform: translateX(-50%);
+  color: var(--muted);
 }
 
 .top-bar button,
