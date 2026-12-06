@@ -61,7 +61,8 @@ mac:
     - target: zip
       arch: [x64, arm64]
   category: public.app-category.productivity
-  icon: icon.png
+  # 독에서 다른 앱과 크기가 맞게 여백을 둔 그림(scripts/app-icons.cjs)
+  icon: icon-mac.png
   artifactName: DevNote-${version}-macos-${arch}.${ext}
   # 개발자 인증서 없이 임시(ad-hoc) 서명한다. 서명이 아예 없으면 Apple 실리콘에서 "손상되어 열 수 없음" 이 되고,
   # 임시 서명이면 시스템 설정의 [그래도 열기] 로 열 수 있다

@@ -1,4 +1,5 @@
 import { Settings } from "lucide-react";
+import appIcon from "../../../resources/icon.svg";
 
 interface TopBarProps {
   readonly vaultName: string;
@@ -10,11 +11,7 @@ interface TopBarProps {
 export function TopBar({ vaultName, onOpenSettings }: TopBarProps) {
   return (
     <header className="top-bar">
-      <svg className="top-bar-logo" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="DevNote">
-        <rect width="24" height="24" rx="5" fill="currentColor" />
-        <path d="M8 7h5.4L17 10.6V17H8z" fill="none" stroke="var(--panel)" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M13.4 7v3.6H17" fill="none" stroke="var(--panel)" strokeWidth="1.8" strokeLinejoin="round" />
-      </svg>
+      <img className="top-bar-logo" src={appIcon} width="16" height="16" alt="DevNote" draggable={false} />
       <span className="top-bar-vault" title={vaultName}>
         {vaultName}
       </span>
