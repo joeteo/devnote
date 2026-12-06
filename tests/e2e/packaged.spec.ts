@@ -49,6 +49,9 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
     await page.getByRole("button", { name: "만들기" }).click();
     await expect(page.locator(".tree-panel")).toBeVisible();
     expect(existsSync(join(vault, "vault.json"))).toBe(true);
+    // 샘플 노트가 설치판의 resources 에서 복사됐다
+    expect(existsSync(join(vault, "notes", "시작하기", "DevNote-둘러보기.html"))).toBe(true);
+    await expect(page.locator(".tree-row").filter({ hasText: "시작하기" })).toHaveCount(1);
     expect(await page.evaluate(async () => (await window.devnote.app.licenses())?.thirdParty.entries.length ?? 0)).toBeGreaterThan(100);
     await closeApp(launched);
 

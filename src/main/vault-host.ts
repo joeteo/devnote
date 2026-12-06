@@ -10,6 +10,7 @@ import { ExportService } from "@main/export/export-service.js";
 import { startSearchService, type SearchService } from "@main/search/search-service.js";
 import { openVault, VAULT_CONFIG_FILE, VaultTooNewError, vaultFormatOf, type TrashItem, type VaultSession } from "@main/vault/index.js";
 import { updateAppSettings } from "@main/app-settings.js";
+import { addSampleNotes } from "@main/sample-vault.js";
 
 /**
  * 지금 연 Vault 하나를 맡는다. 열기·닫기와, 다른 폴더로 바꿔 열기.
@@ -79,7 +80,10 @@ export class VaultHost {
       if (typeof folder !== "string" || folder.trim() === "") throw new Error("폴더가 아니다");
       // 열 수 없는 Vault 면 지금 Vault 를 닫기 전에 멈춘다
       if (vaultFormatOf(folder) === "too-new") throw new VaultTooNewError(folder);
+      const created = !existsSync(join(folder, VAULT_CONFIG_FILE));
       await this.close();
+      // 사용자가 고른 곳에 새로 만드는 Vault 에만 샘플을 넣는다. 열면서 색인·트리가 샘플을 읽는다
+      if (created) await addSampleNotes(folder);
       await this.open(folder);
       await updateAppSettings({ vaultPath: folder });
       this.windowOf()?.webContents.reload();

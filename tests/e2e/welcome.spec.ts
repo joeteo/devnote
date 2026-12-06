@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +73,16 @@ test.describe("첫 화면", () => {
     await expect(page.locator(".top-bar-vault")).toHaveText("새 Vault");
     await expect.poll(() => savedVaultPath(home)).toBe(folder);
     expect(JSON.parse(await readFile(join(folder, "vault.json"), "utf8")).schemaVersion).toBe(1);
+
+    // 새 Vault 에는 샘플 노트가 있다. 형식 검사를 지나 편집할 수 있게 열리고, 그림·다이어그램이 그려진다
+    await page.locator(".tree-row").filter({ hasText: "시작하기" }).first().click();
+    await page.locator(".tree-row").filter({ hasText: "DevNote 둘러보기" }).click();
+    const body = page.locator(".note-body .ProseMirror");
+    await expect(body).toHaveAttribute("contenteditable", "true");
+    await expect(body.locator("figure img").first()).toHaveJSProperty("complete", true);
+    expect(await body.locator("figure img").first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(body.locator("figure[data-diagram] svg")).toHaveCount(2);
+    await expect(body.locator('a[href^="note://"]')).toHaveText("노트 링크와 백링크");
   });
 
   test("경로가 길면 짧은 위치를 권한다", async ({ home, launch }) => {
@@ -95,6 +106,8 @@ test.describe("첫 화면", () => {
     await expect(page.locator(".tree-panel")).toBeVisible();
     await expect(page.locator(".top-bar-vault")).toHaveText("쓰던 Vault");
     await expect.poll(() => savedVaultPath(home)).toBe(existing);
+    // 샘플 노트는 새로 만드는 Vault 에만 넣는다
+    expect(existsSync(join(existing, "notes", "시작하기"))).toBe(false);
   });
 
   test("지난번 Vault 를 찾지 못하면 그 자리에 새로 만들지 않고 알린다", async ({ home, launch }) => {

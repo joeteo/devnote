@@ -24,6 +24,10 @@ files:
   - "!node_modules/mermaid/dist/chunks/{mermaid.esm,mermaid.esm.min}/**"
   - "!node_modules/lucide/dist/umd/**"
   - "!node_modules/pdf-lib/{dist,ts3.4}/**"
+# 새 Vault 에 넣는 샘플 노트(src/main/sample-vault.ts)
+extraResources:
+  - from: resources/sample-vault
+    to: sample-vault
 # MCP 서버는 앱 실행 파일을 Node 모드(ELECTRON_RUN_AS_NODE)로 띄운다. 그 퓨즈는 Electron 기본값(켜짐)을 그대로 둔다
 publish:
   provider: github
