@@ -234,6 +234,19 @@ test.describe("이미지 편집", () => {
     ]);
   });
 
+  test("번호: 쉬지 않고 빠르게 세 번 찍어도 1·2·3 이 모두 제자리에 생긴다", async ({ page, vault }) => {
+    await pastedNote(page, "빠른 번호");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await chooseTool(page, "n");
+    // 사람이 연달아 누르듯 기다리지 않고 누른다. 바쁠 때 앞 누르기의 마무리보다 다음 누르기가 먼저 와도 번호가 빠지지 않아야 한다
+    for (const x of [0.2, 0.5, 0.8]) await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.5);
+    await expect(page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" })).toHaveValue("4");
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "text").map((element) => element.text).sort()).toEqual(["1", "2", "3"]);
+  });
+
   test("번호: 1·2·3 을 찍고 3 을 지운 뒤 다시 찍으면 3, 번호를 고르고 숫자 키를 누르면 그 번호가 된다", async ({ page, vault }) => {
     await pastedNote(page, "번호");
     await openImageEditor(page);

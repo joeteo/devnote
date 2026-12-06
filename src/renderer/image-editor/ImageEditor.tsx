@@ -116,6 +116,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const initialJson = useRef<string | null>(null);
   /** 누르기 직전에 있던 요소. 떼었을 때 새로 생긴 것을 가린다 */
   const knownIds = useRef(new Set<string>());
+  /** 앱이 마무리 때 직접 넣은 요소(번호·글상자). 엔진이 그 누르기로 만든 요소를 셀 때 뺀다 */
+  const appAddedIds = useRef(new Set<string>());
   const toolAtDown = useRef<ToolId>("select");
   /** 지금 도구로 방금 그린 개체. 패널에서 바꾼 설정이 여기에도 들어간다. 도구를 바꾸면 비운다 */
   const lastDrawn = useRef<{ readonly tool: ToolId; readonly ids: readonly string[] } | null>(null);
@@ -450,25 +452,30 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     });
     const stopUp = api.onPointerUp((_tool, _state, event) => {
       const straight = event.shiftKey;
+      // 누를 때의 도구·자리·요소를 뗀 순간에 붙잡는다. 마무리는 엔진이 요소를 만든 뒤(다음 틈)에 하는데,
+      // 바쁠 때는 그 사이에 다음 누르기가 먼저 와서 이 값들을 덮는다(빠르게 찍은 번호가 빠지거나 겹쳤다)
+      // 떼자마자 다른 도구 키를 눌러도 누를 때의 도구로 마무리한다
+      const current = toolAtDown.current;
+      const origin = pointerOrigin.current;
+      const known = knownIds.current;
       window.setTimeout(() => {
-        // 떼자마자 다른 도구 키를 눌러도 누를 때의 도구로 마무리한다
-        const current = toolAtDown.current;
-        const origin = pointerOrigin.current;
         // 화살표·선은 끌어서만 그린다. 누르기만 하면 엔진이 점을 이어 찍는 모드로 들어가 끝없이 그려지므로 바로 마치고, 점처럼 짧은 선은 지운다
         if ((current === "arrow" || current === "line") && host !== null && api.getAppState().multiElement !== null) {
           sendKey(host, { key: "Escape", code: "Escape" });
           window.setTimeout(() => {
-            const stray = liveElements(api).filter((element) => !knownIds.current.has(element.id) && (element.type === "arrow" || element.type === "line") && Math.hypot(element.width, element.height) < 4);
+            const stray = liveElements(api).filter((element) => !known.has(element.id) && (element.type === "arrow" || element.type === "line") && Math.hypot(element.width, element.height) < 4);
             removeElements(api, stray);
           }, 0);
           return;
         }
-        const created = liveElements(api).filter((element) => !knownIds.current.has(element.id));
+        // 엔진이 이 누르기로 만든 요소. 빠르게 연달아 누르면 앞 누르기의 마무리가 넣은 번호가 아직 적어 둔 요소에 없을 수 있어, 앱이 넣은 것은 뺀다
+        const created = liveElements(api).filter((element) => !known.has(element.id) && !appAddedIds.current.has(element.id));
         const currentStyle = styleRef.current;
         if (current === "counter" && origin !== null && created.length === 0) {
           // 정해 둔 다음 번호가 있으면 그 번호를 찍고 하나 올린다
           const chosen = counterNextRef.current;
           const counterIds = addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
+          for (const id of counterIds) appAddedIds.current.add(id);
           lastDrawn.current = { tool: current, ids: counterIds };
           if (chosen !== null) setCounterNext(chosen + 1);
           return;
@@ -477,6 +484,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           const drawn = finishNewElements(api, current, created, currentStyle, scale);
           const target = drawn ?? (origin === null ? undefined : textBoxAt(liveElements(api), origin.x, origin.y)) ?? (origin === null ? undefined : createTextBox(api, origin.x, origin.y, null, null, currentStyle, scale));
           if (target !== undefined) {
+            appAddedIds.current.add(target.id);
             lastDrawn.current = { tool: current, ids: [target.id] };
             textEditStarted.current = false;
             startTextEdit(api, host, target, currentStyle, scale, () => textEditStarted.current);
