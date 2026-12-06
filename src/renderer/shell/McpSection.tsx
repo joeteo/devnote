@@ -49,15 +49,15 @@ export function McpSection() {
     // 연결은 Claude Code 의 권한 설정도 바꿀 수 있어 먼저 묻는다. 연결한 뒤에는 아래 스위치로 바꾼다
     let autoApprove = false;
     if (connect) {
-      // 기본(Enter)은 Claude Code 의 원래 동작대로 매번 묻기. 원하는 사람만 묻지 않기를 고른다
+      // 권하는 쪽은 묻지 않기(기본 단추). 매번 묻게 둘 사람은 옆 단추를 고른다
       const choice = await askChoice({
         title: "Claude Code가 DevNote 도구를 쓸 때 허락을 묻지 않게 할까요?",
-        body: "나중에 이 화면에서 바꿀 수 있습니다.",
-        confirmLabel: "매번 묻기",
-        alternativeLabel: "묻지 않기",
+        body: "나중에 설정 > MCP에서 바꿀 수 있습니다.",
+        confirmLabel: "묻지 않기",
+        alternativeLabel: "매번 묻기",
       });
       if (choice === "cancel") return;
-      autoApprove = choice === "alternative";
+      autoApprove = choice === "confirm";
     }
     setBusy(true);
     try {

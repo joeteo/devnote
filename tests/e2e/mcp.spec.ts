@@ -272,10 +272,10 @@ test.describe("Claude Code 연결", () => {
       await ask.getByRole("button", { name: "취소" }).click();
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       expect(existsSync(join(vault, "registered"))).toBe(false);
-      // 기본(Enter)은 매번 묻기: 연결하지만 허용 규칙은 넣지 않는다
+      // 기본 단추는 권하는 묻지 않기다. 매번 묻기를 고르면 연결하지만 허용 규칙은 넣지 않는다
       await dialog.getByRole("button", { name: "연결", exact: true }).click();
-      await expect(ask.getByRole("button", { name: "매번 묻기" })).toBeFocused();
-      await page.keyboard.press("Enter");
+      await expect(ask.getByRole("button", { name: "묻지 않기" })).toBeFocused();
+      await ask.getByRole("button", { name: "매번 묻기" }).click();
       await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();
       const registered = await readFile(join(vault, "registered"), "utf8");
       expect(registered).toContain("ELECTRON_RUN_AS_NODE=1");
