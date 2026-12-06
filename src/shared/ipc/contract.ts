@@ -72,6 +72,7 @@ export const CLAUDE_CODE_CHANNEL = {
   info: "claude-code:info",
   connect: "claude-code:connect",
   disconnect: "claude-code:disconnect",
+  setAutoApprove: "claude-code:set-auto-approve",
 } as const;
 
 /** missing: 이 PC 에서 claude 를 찾지 못했다 */
@@ -79,6 +80,8 @@ export type ClaudeCodeStatus = "missing" | "disconnected" | "connected";
 
 export interface ClaudeCodeInfo {
   readonly status: ClaudeCodeStatus;
+  /** Claude Code 가 DevNote 도구를 묻지 않고 쓰는가(사용자 설정의 허용 규칙) */
+  readonly autoApprove: boolean;
   /** 터미널에서 직접 할 때 쓰는 명령(등록·확인·삭제) */
   readonly commands: { readonly add: string; readonly check: string; readonly remove: string };
 }
@@ -400,8 +403,11 @@ export interface DevNoteApi {
   readonly claudeCode: {
     /** 상태 확인에 1~2초 걸린다(등록되어 있으면 Claude Code 가 서버를 한 번 띄워 본다) */
     info(): Promise<ClaudeCodeInfo>;
-    connect(): Promise<ClaudeCodeInfo>;
+    /** autoApprove: 연결할 때 고른 "DevNote 도구를 쓸 때 묻지 않기" */
+    connect(autoApprove: boolean): Promise<ClaudeCodeInfo>;
     disconnect(): Promise<ClaudeCodeInfo>;
+    /** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다 */
+    setAutoApprove(allowed: boolean): Promise<ClaudeCodeInfo>;
   };
   /** 창 없는 내보내기 화면만 쓴다 */
   readonly job: {

@@ -4,10 +4,12 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { app } from "electron";
 import type { ClaudeCodeInfo, ClaudeCodeStatus } from "@shared/ipc/contract.js";
+import { isAutoApproved, setAutoApproved } from "./claude-code-permissions.js";
 
 /**
  * Claude Code 연결(설계서 11.7절). Claude Code 의 CLI(claude mcp add·get·remove)로 DevNote MCP 서버를 사용자 범위에 등록한다.
- * 설정 파일을 직접 고치지 않는다. 등록 형식은 Claude Code 가 정하고 바꿀 수 있기 때문이다.
+ * 등록은 설정 파일을 직접 고치지 않는다. 등록 형식은 Claude Code 가 정하고 바꿀 수 있기 때문이다.
+ * "묻지 않기" 허용 규칙만 CLI 가 없어 claude-code-permissions 가 사용자 설정 파일에서 넣고 뺀다.
  */
 
 export const MCP_SERVER_NAME = "devnote";
@@ -106,16 +108,26 @@ async function statusOf(cli: string | null): Promise<ClaudeCodeStatus> {
 
 export async function claudeCodeInfo(): Promise<ClaudeCodeInfo> {
   const cli = findClaudeCli();
-  return { status: await statusOf(cli), commands: commands() };
+  return { status: await statusOf(cli), autoApprove: await isAutoApproved(MCP_SERVER_NAME), commands: commands() };
 }
 
-/** 등록한다. 이미 있으면 지금 앱 위치로 다시 등록한다(앱을 옮기거나 다시 깔았을 때) */
-export async function connectClaudeCode(): Promise<ClaudeCodeInfo> {
+/**
+ * 등록한다. 이미 있으면 지금 앱 위치로 다시 등록한다(앱을 옮기거나 다시 깔았을 때).
+ * autoApprove: 연결할 때 사용자가 고른 "DevNote 도구를 쓸 때 묻지 않기"
+ */
+export async function connectClaudeCode(autoApprove: boolean): Promise<ClaudeCodeInfo> {
   const cli = findClaudeCli();
   if (cli === null) throw new Error("Claude Code가 설치되어 있지 않습니다");
   await runClaude(cli, ["mcp", "remove", "--scope", "user", MCP_SERVER_NAME]);
   const added = await runClaude(cli, addArgs(mcpLaunch()));
   if (added.code !== 0) throw new Error(added.output.trim() === "" ? "claude mcp add 가 실패했습니다" : added.output.trim());
+  await setAutoApproved(MCP_SERVER_NAME, autoApprove);
+  return claudeCodeInfo();
+}
+
+/** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다. 허용 규칙을 넣고 뺀다 */
+export async function setClaudeCodeAutoApprove(allowed: boolean): Promise<ClaudeCodeInfo> {
+  await setAutoApproved(MCP_SERVER_NAME, allowed);
   return claudeCodeInfo();
 }
 
@@ -123,6 +135,8 @@ export async function disconnectClaudeCode(): Promise<ClaudeCodeInfo> {
   const cli = findClaudeCli();
   if (cli === null) throw new Error("Claude Code가 설치되어 있지 않습니다");
   const removed = await runClaude(cli, ["mcp", "remove", "--scope", "user", MCP_SERVER_NAME]);
+  // 연결이 없으면 허용 규칙도 남기지 않는다. 다시 연결할 때 다시 묻는다
+  await setAutoApproved(MCP_SERVER_NAME, false);
   const info = await claudeCodeInfo();
   if (info.status === "connected") throw new Error(removed.output.trim() === "" ? "claude mcp remove 가 실패했습니다" : removed.output.trim());
   return info;

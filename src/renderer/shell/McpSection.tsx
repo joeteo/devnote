@@ -1,7 +1,9 @@
 import { ChevronDown, ChevronRight, Copy, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ClaudeCodeInfo } from "@shared/ipc/contract.js";
+import { askChoice } from "./confirm-store.js";
 import { reportError, reportNotice } from "./notice-store.js";
+import { SettingsRow } from "./SettingsRow.js";
 
 /** Claude Code 설치 안내 */
 const SETUP_URL = "https://code.claude.com/docs/en/setup";
@@ -44,9 +46,22 @@ export function McpSection() {
   }, []);
 
   const change = async (connect: boolean): Promise<void> => {
+    // 연결은 Claude Code 의 권한 설정도 바꿀 수 있어 먼저 묻는다. 연결한 뒤에는 아래 스위치로 바꾼다
+    let autoApprove = false;
+    if (connect) {
+      // 기본(Enter)은 Claude Code 의 원래 동작대로 매번 묻기. 원하는 사람만 묻지 않기를 고른다
+      const choice = await askChoice({
+        title: "Claude Code가 DevNote 도구를 쓸 때 허락을 묻지 않게 할까요?",
+        body: "나중에 이 화면에서 바꿀 수 있습니다.",
+        confirmLabel: "매번 묻기",
+        alternativeLabel: "묻지 않기",
+      });
+      if (choice === "cancel") return;
+      autoApprove = choice === "alternative";
+    }
     setBusy(true);
     try {
-      setInfo(await (connect ? window.devnote.claudeCode.connect() : window.devnote.claudeCode.disconnect()));
+      setInfo(await (connect ? window.devnote.claudeCode.connect(autoApprove) : window.devnote.claudeCode.disconnect()));
       reportNotice({
         level: "info",
         text: connect ? "Claude Code에 연결했습니다. 새로 여는 Claude Code 세션부터 DevNote를 씁니다." : "Claude Code 연결을 해제했습니다. 노트는 그대로입니다.",
@@ -55,6 +70,14 @@ export function McpSection() {
       reportError(connect ? "Claude Code에 연결하지 못했습니다" : "연결을 해제하지 못했습니다", cause);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const changeAutoApprove = async (allowed: boolean): Promise<void> => {
+    try {
+      setInfo(await window.devnote.claudeCode.setAutoApprove(allowed));
+    } catch (cause) {
+      reportError("Claude Code 설정을 바꾸지 못했습니다", cause);
     }
   };
 
@@ -92,6 +115,20 @@ export function McpSection() {
           )}
         </div>
       </div>
+      {status === "connected" && info !== null && (
+        <SettingsRow name="DevNote 도구를 쓸 때 묻지 않기" description="켜면 Claude Code가 DevNote 노트를 찾고 고칠 때마다 허락을 묻지 않습니다. 끄면 도구를 쓸 때마다 묻습니다.">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={info.autoApprove}
+            aria-label="DevNote 도구를 쓸 때 묻지 않기"
+            className={info.autoApprove ? "settings-switch on" : "settings-switch"}
+            onClick={() => void changeAutoApprove(!info.autoApprove)}
+          >
+            <span className="settings-switch-knob" />
+          </button>
+        </SettingsRow>
+      )}
       <p className="settings-note">연결을 해제해도 노트는 그대로입니다. 연결하거나 해제하면 새로 여는 세션부터 적용됩니다.</p>
       {info !== null && (
         <>

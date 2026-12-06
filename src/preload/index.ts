@@ -135,8 +135,9 @@ const api: DevNoteApi = {
   },
   claudeCode: {
     info: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.info),
-    connect: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.connect),
+    connect: (autoApprove) => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.connect, autoApprove),
     disconnect: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.disconnect),
+    setAutoApprove: (allowed) => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.setAutoApprove, allowed),
   },
   job: {
     exportRequest: () => ipcRenderer.invoke(JOB_CHANNEL.exportRequest),
