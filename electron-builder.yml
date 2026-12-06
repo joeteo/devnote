@@ -42,7 +42,7 @@ nsis:
   # 관리자 권한 없이 사용자 폴더에 바로 설치한다(VS Code 사용자 설치판처럼). 업데이트도 권한 창이 없다
   oneClick: true
   perMachine: false
-  artifactName: DevNote-Setup-${version}.${ext}
+  artifactName: DevNote-${version}-windows-${arch}-setup.${ext}
   include: resources/installer.nsh
 
 mac:
@@ -52,11 +52,11 @@ mac:
   category: public.app-category.productivity
   icon: icon.png
 dmg:
-  artifactName: DevNote-${version}-${arch}.${ext}
+  artifactName: DevNote-${version}-macos-${arch}.${ext}
 
 linux:
   target: [AppImage, deb]
   category: Office
   icon: icon.png
   maintainer: Jo SooHyun
-  artifactName: DevNote-${version}-${arch}.${ext}
+  artifactName: DevNote-${version}-linux-${arch}.${ext}

@@ -40,10 +40,10 @@
 
 | OS | 파일 |
 |---|---|
-| Windows 10·11 | `DevNote-Setup-<버전>.exe` |
-| macOS (Apple 실리콘) | `DevNote-<버전>-arm64.dmg` |
-| macOS (Intel) | `DevNote-<버전>-x64.dmg` |
-| Linux | `DevNote-<버전>-x86_64.AppImage` 또는 `.deb` |
+| Windows 10·11 | `DevNote-<버전>-windows-x64-setup.exe` |
+| macOS (Apple 실리콘) | `DevNote-<버전>-macos-arm64.dmg` |
+| macOS (Intel) | `DevNote-<버전>-macos-x64.dmg` |
+| Linux | `DevNote-<버전>-linux-x86_64.AppImage` 또는 `DevNote-<버전>-linux-amd64.deb` |
 
 DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고한다.
 
