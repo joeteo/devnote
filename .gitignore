@@ -9,3 +9,12 @@ playwright-report/
 .dev-vault/
 # 이미지 편집 엔진 글꼴(빌드가 node_modules 에서 복사한다)
 src/renderer/public/excalidraw-assets/
+
+# Local-only files: personal agent rules, secrets, editor settings
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.env
+.env.*
+.vscode/
+.idea/
