@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { TEST_APP_SWITCHES, closeApp, editorBody } from "../../tests/e2e/app.js";
-import { MAIN_TITLE, SAMPLE_FOLDER } from "../sample-vault/content.js";
+import type { Locale } from "../../src/shared/i18n/index.js";
+import { TEST_APP_SWITCHES, closeApp, editorBody, prepareProfile } from "../../tests/e2e/app.js";
+import { SAMPLE_CONTENT } from "../sample-vault/content/index.js";
 
 /**
  * 문서·사이트용 화면을 실제 앱으로 찍는다. 샘플 노트가 든 Vault 를 연다.
@@ -20,29 +21,45 @@ export interface Session {
   readonly app: ElectronApplication;
   readonly page: Page;
   readonly vault: string;
+  /** 앱 화면과 장면이 치는 글의 언어 */
+  readonly language: Locale;
 }
 
-export async function launch(): Promise<Session & { home: string }> {
+/** 앱을 띄우기 전에 home(이 실행의 임시 폴더)을 꾸리고 앱에 더 넘길 환경 변수를 돌려준다 */
+export type Environment = (home: string) => Promise<Readonly<Record<string, string>>>;
+
+/** 녹화할 장면. prepare 는 녹화 전에 화면을 꾸린다(새 노트 열기 등) */
+export interface Scene {
+  readonly act: (session: Session) => Promise<void>;
+  readonly prepare?: (session: Session) => Promise<void>;
+  readonly environment?: Environment;
+}
+
+/** 그 언어의 화면으로 샘플 노트를 연 앱을 띄운다 */
+export async function launch(language: Locale, environment?: Environment): Promise<Session & { home: string }> {
   const home = await mkdtemp(join(tmpdir(), "devnote-capture-"));
   const vault = join(home, "DevNote");
-  await cp(join(ROOT, "resources", "sample-vault"), vault, { recursive: true });
+  const sample = SAMPLE_CONTENT[language];
+  await cp(join(ROOT, "resources", "sample-vault", language), vault, { recursive: true });
+  await prepareProfile(join(home, "profile"), language);
   const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
+  const extra = (await environment?.(home)) ?? {};
   const app = await electron.launch({
     cwd: ROOT,
     args: [".", ...TEST_APP_SWITCHES],
-    env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(home, "profile"), DEVNOTE_TRASH: join(home, "trash"), DEVNOTE_EXPORT_DIR: join(home, "exports") },
+    env: { ...env, ...extra, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(home, "profile"), DEVNOTE_TRASH: join(home, "trash"), DEVNOTE_EXPORT_DIR: join(home, "exports") },
   });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }, size) => {
     for (const window of BrowserWindow.getAllWindows()) window.setSize(size.width, size.height);
   }, WINDOW);
   await page.locator(".tree-panel").waitFor();
-  await page.locator(".tree-row").filter({ hasText: SAMPLE_FOLDER }).first().click();
-  await page.locator(".tree-row").filter({ hasText: MAIN_TITLE }).click();
+  await page.locator(".tree-row").filter({ hasText: sample.folder }).first().click();
+  await page.locator(".tree-row").filter({ hasText: sample.mainTitle }).click();
   await editorBody(page).waitFor();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(800);
-  return { app, page, home, vault };
+  return { app, page, home, vault, language };
 }
 
 export async function shot(page: Page, path: string): Promise<void> {
@@ -61,31 +78,28 @@ const GIF_FILTER = "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=
 const MP4_ARGS = ["-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", "-c:v", "libx264", "-crf", "20", "-preset", "slow", "-movflags", "+faststart"];
 
 /**
- * 하는 동안의 화면을 남긴다. 화면 송출은 바뀐 화면만 보내므로 프레임마다 다음 프레임까지의 시간을 적어 ffmpeg 에 넘긴다.
- * prepare 는 녹화 전에 화면을 꾸린다(새 노트 열기 등)
+ * 그 언어로 장면을 하는 동안의 화면을 남긴다.
+ * 화면 송출은 바뀐 화면만 보내므로 프레임마다 다음 프레임까지의 시간을 적어 ffmpeg 에 넘긴다
  */
-export async function record(
-  outputs: Outputs,
-  act: (session: Session) => Promise<void>,
-  prepare?: (session: Session) => Promise<void>,
-): Promise<void> {
+export async function record(outputs: Outputs, language: Locale, scene: Scene): Promise<void> {
   const frames = await mkdtemp(join(tmpdir(), "devnote-frames-"));
-  const { app, page, home, vault } = await launch();
+  const { home, ...session } = await launch(language, scene.environment);
+  const { app, page } = session;
   const shots: { file: string; at: number }[] = [];
   try {
-    await prepare?.({ app, page, vault });
-    const session = await page.context().newCDPSession(page);
-    session.on("Page.screencastFrame", (frame: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
+    await scene.prepare?.(session);
+    const screencast = await page.context().newCDPSession(page);
+    screencast.on("Page.screencastFrame", (frame: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
       const file = join(frames, `${String(shots.length).padStart(5, "0")}.png`);
       shots.push({ file, at: frame.metadata.timestamp ?? Date.now() / 1000 });
       void writeFile(file, Buffer.from(frame.data, "base64"));
-      void session.send("Page.screencastFrameAck", { sessionId: frame.sessionId });
+      void screencast.send("Page.screencastFrameAck", { sessionId: frame.sessionId });
     });
-    await session.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    await screencast.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
     await page.waitForTimeout(800);
-    await act({ app, page, vault });
+    await scene.act(session);
     await page.waitForTimeout(1500);
-    await session.send("Page.stopScreencast");
+    await screencast.send("Page.stopScreencast");
     await page.waitForTimeout(300);
   } finally {
     await closeApp(app);
