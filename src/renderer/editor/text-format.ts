@@ -37,14 +37,16 @@ export const HIGHLIGHT_CHOICES: readonly HighlightColor[] = HIGHLIGHT_COLORS;
 export interface BlockStyleChoice {
   /** 화면 이름의 메시지 항목 */
   readonly label: "heading1" | "heading2" | "heading3" | "normalText";
+  /** 서식 막대 단추에 보이는 짧은 이름의 메시지 항목. 단추가 한 줄에 들어가게 한다 */
+  readonly buttonLabel: "heading1Button" | "heading2Button" | "heading3Button" | "normalTextButton";
   /** null 이면 본문(p). */
   readonly level: 2 | 3 | 4 | null;
   readonly shortcut: string;
 }
 
 export const BLOCK_STYLES: readonly BlockStyleChoice[] = [
-  { label: "heading1", level: 2, shortcut: "Ctrl+Alt+1" },
-  { label: "heading2", level: 3, shortcut: "Ctrl+Alt+2" },
-  { label: "heading3", level: 4, shortcut: "Ctrl+Alt+3" },
-  { label: "normalText", level: null, shortcut: "Ctrl+Alt+4" },
+  { label: "heading1", buttonLabel: "heading1Button", level: 2, shortcut: "Ctrl+Alt+1" },
+  { label: "heading2", buttonLabel: "heading2Button", level: 3, shortcut: "Ctrl+Alt+2" },
+  { label: "heading3", buttonLabel: "heading3Button", level: 4, shortcut: "Ctrl+Alt+3" },
+  { label: "normalText", buttonLabel: "normalTextButton", level: null, shortcut: "Ctrl+Alt+4" },
 ];

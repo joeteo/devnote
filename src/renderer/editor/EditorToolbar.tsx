@@ -94,6 +94,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             type="button"
             role="radio"
             aria-checked={style === blockStyle}
+            aria-label={text[style.label]}
             className={style === blockStyle ? "block-style-button active" : "block-style-button"}
             title={`${text[style.label]} (${shortcutLabel(style.shortcut)})`}
             onMouseDown={(event) => event.preventDefault()}
@@ -102,7 +103,7 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
               else chain().setHeading({ level: style.level }).run();
             }}
           >
-            {text[style.label]}
+            {text[style.buttonLabel]}
           </button>
         ))}
       </div>
