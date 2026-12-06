@@ -19,6 +19,11 @@
   user-select: none;
 }
 
+/* macOS 는 왼쪽 위에 신호등 버튼이 있다(window-chrome 의 trafficLightPosition). 그 자리를 비운다 */
+[data-platform="mac"] .top-bar {
+  padding-left: 80px;
+}
+
 .top-bar button,
 .top-bar input {
   -webkit-app-region: no-drag;

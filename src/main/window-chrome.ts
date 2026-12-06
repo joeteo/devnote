@@ -19,7 +19,8 @@ function chromeColors(): { readonly panel: string; readonly symbol: string; read
 export function windowChromeOptions(): BrowserWindowConstructorOptions {
   const colors = chromeColors();
   if (process.platform === "darwin") {
-    return { titleBarStyle: "hiddenInset", backgroundColor: colors.surface };
+    // 신호등을 상단 바 세로 가운데에 둔다. 상단 바는 그 자리만큼 왼쪽을 비운다(shell.css 의 [data-platform="mac"])
+    return { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 13 }, backgroundColor: colors.surface };
   }
   return {
     titleBarStyle: "hidden",

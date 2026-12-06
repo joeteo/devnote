@@ -22,6 +22,21 @@ test.describe("창", () => {
     expect(hasMenu).toBe(process.platform === "darwin");
     await expect(page.locator(".top-bar")).toHaveCSS("-webkit-app-region", "drag");
   });
+
+  test("상단 바의 앱 아이콘과 Vault 이름은 OS 창 버튼과 겹치지 않는다", async ({ app, page }) => {
+    const logo = await page.locator(".top-bar-logo").boundingBox();
+    if (logo === null) throw new Error("앱 아이콘이 없다");
+    if (process.platform === "darwin") {
+      // macOS 신호등(빨강·노랑·초록, 너비 약 52px)이 끝난 뒤에 앱 아이콘이 온다
+      const lights = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition() ?? null);
+      if (lights === null) throw new Error("신호등 자리를 읽지 못했다");
+      expect(logo.x).toBeGreaterThanOrEqual(lights.x + 52 + 8);
+    } else {
+      // Windows·Linux 는 창 버튼이 오른쪽에 있어 왼쪽 끝에서 시작한다
+      expect(logo.x).toBeLessThan(40);
+    }
+    await expect(page.locator(".top-bar-vault")).toBeVisible();
+  });
 });
 
 test.describe("노트 만들기와 저장", () => {

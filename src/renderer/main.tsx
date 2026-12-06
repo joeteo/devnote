@@ -4,9 +4,12 @@ import "pretendard/dist/web/variable/pretendardvariable.css";
 import { App } from "./shell/App.js";
 import { WelcomeScreen } from "./shell/WelcomeScreen.js";
 import { registerBundledFonts } from "./styles/fonts.js";
+import { IS_MAC } from "./ui/platform.js";
 import "./styles/theme.css";
 
 registerBundledFonts();
+// OS 마다 다른 창 모양(macOS 신호등 자리 등)을 CSS 가 고른다
+document.documentElement.dataset["platform"] = IS_MAC ? "mac" : "pc";
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root 가 없다");
