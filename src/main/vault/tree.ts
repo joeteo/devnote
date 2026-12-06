@@ -3,6 +3,7 @@ import { joinCategoryPath, splitCategoryPath, type NoteId } from "@shared/vault-
 import { listCategoryChildren, readCategoryMeta } from "./category-store.js";
 import { segmentOfNoteFileName, type VaultLayout } from "./layout.js";
 import { readNoteHtml } from "./note-store.js";
+import { vaultText } from "./messages/index.js";
 
 export interface TreeNote {
   readonly kind: "note";
@@ -27,8 +28,6 @@ export interface TreeCategory {
 }
 
 export type TreeEntry = TreeCategory | TreeNote;
-
-const ROOT_TITLE = "전체";
 
 /**
  * Vault 를 통째로 읽어 트리를 만든다.
@@ -57,7 +56,7 @@ async function buildCategory(
         : buildNote(layout, categoryPath, entry.name),
     ),
   );
-  const ordered = built.filter((child): child is TreeEntry => null !== child);
+  const ordered = built.filter((child): child is TreeEntry => child !== null);
   const subCategories = ordered.filter((child): child is TreeCategory => child.kind === "category");
   const presentNotes = ordered.filter((child): child is TreeNote => child.kind === "note");
 
@@ -70,11 +69,11 @@ async function buildCategory(
   return {
     kind: "category",
     path: categoryPath,
-    title: "" === categoryPath ? ROOT_TITLE : meta.title,
+    title: categoryPath === "" ? vaultText().rootFolderTitle : meta.title,
     depth,
     children: ordered,
     noteCount,
-    introNoteId: "" === categoryPath ? null : introNoteId,
+    introNoteId: categoryPath === "" ? null : introNoteId,
   };
 }
 
@@ -91,12 +90,12 @@ async function buildNote(
   }
 
   const meta = readDocumentMeta(html);
-  if (null === meta) return null;
+  if (meta === null) return null;
 
   return {
     kind: "note",
     id: meta.id as NoteId,
-    title: "" === meta.title ? segmentOfNoteFileName(fileName) : meta.title,
+    title: meta.title === "" ? segmentOfNoteFileName(fileName) : meta.title,
     categoryPath,
     fileName,
     updated: meta.updated,
@@ -113,7 +112,7 @@ export function indexNotesById(root: TreeCategory): ReadonlyMap<NoteId, TreeNote
 
   const walk = (category: TreeCategory): void => {
     for (const child of category.children) {
-      if ("category" === child.kind) walk(child);
+      if (child.kind === "category") walk(child);
       else index.set(child.id, child);
     }
   };
@@ -133,9 +132,9 @@ export function breadcrumbOf(root: TreeCategory, categoryPath: string): readonly
     accumulated = appendSegment(accumulated, segment);
     const next = current.children.find(
       (child): child is TreeCategory =>
-        "category" === child.kind && child.path === accumulated,
+        child.kind === "category" && child.path === accumulated,
     );
-    if (undefined === next) break;
+    if (next === undefined) break;
     trail.push(next);
     current = next;
   }

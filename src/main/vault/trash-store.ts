@@ -5,6 +5,7 @@ import { removeTreeWithRetry, renameWithRetry } from "./fs-retry.js";
 import type { ChangeAuthor } from "./change-author.js";
 import type { VaultLayout } from "./layout.js";
 import { toLongPath } from "./path-guard.js";
+import { vaultText } from "./messages/index.js";
 
 /**
  * 앱의 휴지통(설계서 7.3절). 지운 노트·폴더를 원래 자리 정보와 함께 30일 둔다.
@@ -46,7 +47,7 @@ export function trashFolder(layout: VaultLayout): string {
 }
 
 function entryFolder(layout: VaultLayout, id: string): string {
-  if (!ENTRY_ID.test(id)) throw new Error(`휴지통 항목이 아니다: ${id}`);
+  if (!ENTRY_ID.test(id)) throw new Error(vaultText().notTrashEntry(id));
   return join(trashFolder(layout), id);
 }
 
@@ -110,7 +111,7 @@ export async function listTrash(layout: VaultLayout): Promise<readonly TrashEntr
 
 export async function trashEntry(layout: VaultLayout, id: string): Promise<TrashEntry> {
   const found = (await listTrash(layout)).find((entry) => entry.id === id);
-  if (found === undefined) throw new Error("휴지통에 없는 항목입니다");
+  if (found === undefined) throw new Error(vaultText().trashEntryMissing);
   return found;
 }
 

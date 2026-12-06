@@ -188,7 +188,7 @@
 .diagram-canvas .mw-popover-btn[title="Animate edge"],
 .diagram-canvas .mw-popover-btn[title^="Edge curve"],
 .diagram-canvas .mw-popover-btn[title="Duplicate"],
-.diagram-canvas .mw-popover-btn[title="복제"],
+.diagram-canvas .mw-popover-btn[data-visimer-title="Duplicate"],
 .diagram-canvas .mw-popover-btn[title="Wrap in fragment"] {
   display: none;
 }
@@ -205,11 +205,11 @@
 
 /* 보이지 않는 선(배치를 억지로 맞추는 용도)과 점 끝은 내놓지 않는다. 배치는 늘 자동이고, 점 끝은 흐름도에 쓸 일이 없다 */
 .diagram-canvas .mw-popover-panel [title="Invisible"],
-.diagram-canvas .mw-popover-panel [title="보이지 않는 선"],
+.diagram-canvas .mw-popover-panel [data-visimer-title="Invisible"],
 .diagram-canvas .mw-popover-panel [title="Dot"],
-.diagram-canvas .mw-popover-panel [title="점 끝"],
+.diagram-canvas .mw-popover-panel [data-visimer-title="Dot"],
 .diagram-canvas .mw-popover-panel [title="Double dot"],
-.diagram-canvas .mw-popover-panel [title="양쪽 점 끝"] {
+.diagram-canvas .mw-popover-panel [data-visimer-title="Double dot"] {
   display: none;
 }
 

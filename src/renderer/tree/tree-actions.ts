@@ -4,24 +4,21 @@ import { useSettingsStore } from "../shell/settings-store.js";
 import { placeInOrder } from "@shared/vault-model/child-order.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
-import { withObjectParticle } from "@shared/i18n/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
 import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
+import { treeText, type TreeSubject } from "./messages/index.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
 const vault = () => window.devnote.vault;
 
-/** 우클릭 "탐색기에서 보기". macOS 는 Finder */
-export { REVEAL_LABEL } from "../ui/platform.js";
-
 /** 탐색기를 열어 노트(fileName)나 폴더(null)를 골라 둔 채 보인다 */
 export function revealInFileManager(categoryPath: string, fileName: string | null): void {
-  vault().reveal(categoryPath, fileName).catch((cause: unknown) => reportError("탐색기를 열지 못했습니다", cause));
+  vault().reveal(categoryPath, fileName).catch((cause: unknown) => reportError(treeText().revealFailed, cause));
 }
 const store = () => useTreeStore.getState();
 
@@ -35,19 +32,18 @@ function worstReport(reports: readonly PathLengthReport[]): PathLengthReport | n
   );
 }
 
-/** 알림에 쓸 대상 이름. 하나면 따옴표 친 이름, 여럿이면 개수. */
-function subjectOf(items: TreeItems): string {
+/** 알림에 쓸 대상. 하나면 이름, 여럿이면 개수. */
+function subjectOf(items: TreeItems): TreeSubject {
   const count = itemCount(items);
-  if (count === 1) return `'${items.notes[0]?.title ?? items.categories[0]?.title ?? ""}'`;
-  if (items.categories.length === 0) return `노트 ${count}개`;
-  return `항목 ${count}개`;
+  if (count === 1) return { kind: "one", title: items.notes[0]?.title ?? items.categories[0]?.title ?? "" };
+  return { kind: items.categories.length === 0 ? "notes" : "items", count };
 }
 
 function reportPathLength(report: PathLengthReport): void {
   if (report.status === "ok") return;
-  const limit = report.status === "tooLong" ? `제한(${report.limit}자)을 넘습니다` : `제한(${report.limit}자)에 가깝습니다`;
-  const text = `경로가 ${report.length}자로 Windows ${limit}. 상위 폴더 이름을 줄이거나 Vault를 더 짧은 경로로 옮기세요.`;
-  reportNotice({ level: report.status === "tooLong" ? "error" : "warn", text });
+  const text = treeText();
+  const message = report.status === "tooLong" ? text.pathTooLong(report.length, report.limit) : text.pathNearLimit(report.length, report.limit);
+  reportNotice({ level: report.status === "tooLong" ? "error" : "warn", text: message });
 }
 
 export function openNote(note: TreeNoteNode): void {
@@ -64,33 +60,35 @@ export function revealNote(note: TreeNoteNode): void {
 
 /** 폴더 노트를 만들어 연다(이미 있으면 연다) */
 export async function addFolderNote(category: TreeCategoryNode): Promise<void> {
+  const text = treeText();
   try {
     await flushAllPendingSaves();
     const reply = await vault().createFolderNote(category.path);
     await store().reload();
     if (!reply.result.ok) {
-      reportNotice({ level: "error", text: `폴더 노트를 만들지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+      reportNotice({ level: "error", text: `${text.createFolderNoteFailed}: ${reply.result.violations[0]?.detail ?? text.validationFailed}` });
       return;
     }
     store().setExpanded(category.path, true);
     store().setSelection(selectOnly(categoryKey(category.path)));
     useWorkspaceStore.getState().open(reply.result.note.id);
   } catch (cause) {
-    reportError("폴더 노트를 만들지 못했습니다", cause);
+    reportError(text.createFolderNoteFailed, cause);
   }
 }
 
 /** 폴더 노트를 휴지통으로 보내고 폴더만 남긴다 */
 export async function removeFolderNote(category: TreeCategoryNode): Promise<void> {
+  const text = treeText();
   try {
     await flushAllPendingSaves();
     const intro = introNoteOf(category);
     if (intro !== null && useWorkspaceStore.getState().openNoteId === intro.id) useWorkspaceStore.getState().close();
     await vault().removeFolderNote(category.path);
     await store().reload();
-    reportNotice({ level: "info", text: `'${category.title}' 폴더 노트를 휴지통으로 옮겼습니다` });
+    reportNotice({ level: "info", text: text.folderNoteTrashed(category.title) });
   } catch (cause) {
-    reportError("폴더 노트를 지우지 못했습니다", cause);
+    reportError(text.removeFolderNoteFailed, cause);
   }
 }
 
@@ -101,16 +99,14 @@ export function revealAndOpenNote(note: TreeNoteNode, reveal?: NoteReveal): void
   else useWorkspaceStore.getState().openAt(note.id, reveal);
 }
 
-/** 제목을 받기 전 새 노트의 이름. 편집기 제목 칸은 비어 있고 "제목을 입력하세요" 가 보인다. */
-export const UNTITLED_NOTE_TITLE = "제목 없음";
-
-/** 새 노트를 만들어 열고, 편집기 제목 칸에서 제목을 받는다. */
+/** 새 노트를 만들어 열고, 편집기 제목 칸에서 제목을 받는다. 그 전까지 이름은 "제목 없음" 이다. */
 export async function createNote(parentPath: string): Promise<void> {
+  const text = treeText();
   try {
-    const reply = await vault().createNote(parentPath, UNTITLED_NOTE_TITLE);
+    const reply = await vault().createNote(parentPath, text.untitledNote);
     await store().reload();
     if (!reply.result.ok) {
-      reportNotice({ level: "error", text: `노트를 만들지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+      reportNotice({ level: "error", text: `${text.createNoteFailed}: ${reply.result.violations[0]?.detail ?? text.validationFailed}` });
       return;
     }
     const note = reply.result.note;
@@ -119,7 +115,7 @@ export async function createNote(parentPath: string): Promise<void> {
     useWorkspaceStore.getState().openUntitled(note.id);
     if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
   } catch (cause) {
-    reportError("노트를 만들지 못했습니다", cause);
+    reportError(text.createNoteFailed, cause);
   }
 }
 
@@ -127,13 +123,15 @@ export async function createNote(parentPath: string): Promise<void> {
 export function copyNotes(notes: readonly TreeNoteNode[]): void {
   if (notes.length === 0) return;
   useNoteClipboard.getState().copy(notes);
-  reportNotice({ level: "info", text: notes.length === 1 ? `'${notes[0]?.title ?? ""}' 노트를 복사했습니다` : `노트 ${notes.length}개를 복사했습니다` });
+  const text = treeText();
+  reportNotice({ level: "info", text: notes.length === 1 ? text.noteCopied(notes[0]?.title ?? "") : text.notesCopied(notes.length) });
 }
 
 /** 복사해 둔 노트를 그 폴더에 붙인다(Ctrl+V). 같은 폴더면 "(사본)". 하나면 붙인 노트를 연다 */
 export async function pasteNotes(categoryPath: string): Promise<void> {
   const copied = useNoteClipboard.getState().notes;
   if (copied.length === 0) return;
+  const text = treeText();
   try {
     // 편집 중인 내용까지 사본에 들어가게 먼저 저장한다
     await flushAllPendingSaves();
@@ -141,7 +139,7 @@ export async function pasteNotes(categoryPath: string): Promise<void> {
     for (const note of copied) {
       const reply = await vault().copyNote(note.categoryPath, note.fileName, categoryPath);
       if (!reply.result.ok) {
-        reportNotice({ level: "error", text: `노트를 붙여 넣지 못했습니다: ${reply.result.violations[0]?.detail ?? "검증 실패"}` });
+        reportNotice({ level: "error", text: `${text.pasteFailed}: ${reply.result.violations[0]?.detail ?? text.validationFailed}` });
         continue;
       }
       pasted.push(noteKey(reply.result.note.categoryPath, reply.result.note.fileName));
@@ -152,34 +150,36 @@ export async function pasteNotes(categoryPath: string): Promise<void> {
     store().reveal(categoryPath);
     if (pasted.length > 0) store().setSelection(selectMany(pasted));
   } catch (cause) {
-    reportError("노트를 붙여 넣지 못했습니다", cause);
+    reportError(text.pasteFailed, cause);
   }
 }
 
 export async function createCategory(parentPath: string, title: string): Promise<void> {
+  const text = treeText();
   try {
     const reply = await vault().createCategory(parentPath, title);
     await store().reload();
     store().reveal(parentPath);
     store().setSelection(selectOnly(categoryKey(reply.path)));
-    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: `'${title}' 폴더를 만들었습니다` });
+    if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: text.folderCreated(title) });
     else reportPathLength(reply.pathReport);
   } catch (cause) {
-    reportError("폴더를 만들지 못했습니다", cause);
+    reportError(text.createFolderFailed, cause);
   }
 }
 
 export async function renameNote(note: TreeNoteNode, title: string): Promise<void> {
+  const text = treeText();
   try {
     const reply = await vault().renameNote(note.categoryPath, note.fileName, title);
     await store().reload();
     if (!reply.ok) {
-      reportNotice({ level: "error", text: `이름을 바꾸지 못했습니다: ${reply.violations[0]?.detail ?? "검증 실패"}` });
+      reportNotice({ level: "error", text: `${text.renameFailed}: ${reply.violations[0]?.detail ?? text.validationFailed}` });
       return;
     }
     store().setSelection(selectOnly(noteKey(reply.note.categoryPath, reply.note.fileName)));
   } catch (cause) {
-    reportError("이름을 바꾸지 못했습니다", cause);
+    reportError(text.renameFailed, cause);
   }
 }
 
@@ -188,7 +188,7 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
     await vault().renameCategory(category.path, title);
     await store().reload();
   } catch (cause) {
-    reportError("이름을 바꾸지 못했습니다", cause);
+    reportError(treeText().renameFailed, cause);
   }
 }
 
@@ -197,14 +197,15 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
  * 노트 하나·빈 폴더 하나는 설정 "노트 하나를 지울 때도 묻기" 를 켰을 때만 묻는다
  */
 function deleteQuestion(items: TreeItems): string | null {
+  const text = treeText();
   const count = itemCount(items);
   const notesInFolders = items.categories.reduce((total, category) => total + notesUnder(category).length, 0);
   if (count === 1 && notesInFolders === 0) {
-    return useSettingsStore.getState().app.confirmSingleDelete ? `${withObjectParticle(subjectOf(items))} 휴지통으로 옮길까요?` : null;
+    return useSettingsStore.getState().app.confirmSingleDelete ? text.trashQuestion(subjectOf(items)) : null;
   }
   const folder = items.categories[0];
-  if (count === 1 && folder !== undefined) return `'${folder.title}' 폴더와 안의 노트 ${notesInFolders}개를 휴지통으로 옮길까요?`;
-  return `${withObjectParticle(subjectOf(items))} 휴지통으로 옮길까요?`;
+  if (count === 1 && folder !== undefined) return text.trashFolderQuestion(folder.title, notesInFolders);
+  return text.trashQuestion(subjectOf(items));
 }
 
 /** 마지막으로 지운 묶음. 트리의 Ctrl+Z 가 되살린다 */
@@ -213,9 +214,10 @@ let lastTrashed: readonly string[] = [];
 /** 노트와 카테고리를 휴지통으로 옮긴다. 열린 노트가 그 안에 있으면 닫는다. 알림의 [되돌리기]·Ctrl+Z 로 되살린다 */
 export async function trashItems(items: TreeItems): Promise<void> {
   if (itemCount(items) === 0) return;
+  const text = treeText();
   const question = deleteQuestion(items);
   if (question !== null) {
-    const confirmed = await askConfirm({ title: question, body: "휴지통에서 30일 동안 되살릴 수 있습니다.", confirmLabel: "휴지통으로 옮기기" });
+    const confirmed = await askConfirm({ title: question, body: text.trashConfirmBody, confirmLabel: text.trashConfirm });
     if (!confirmed) return;
   }
   const workspace = useWorkspaceStore.getState();
@@ -231,26 +233,27 @@ export async function trashItems(items: TreeItems): Promise<void> {
     lastTrashed = entries;
     reportNotice({
       level: "info",
-      text: `${withObjectParticle(subjectOf(items))} 휴지통으로 옮겼습니다`,
-      action: { label: "되돌리기", run: () => void restoreTrashed(entries) },
+      text: text.trashed(subjectOf(items)),
+      action: { label: text.undo, run: () => void restoreTrashed(entries) },
     });
   } catch (cause) {
     await store().reload();
     if (entries.length > 0) lastTrashed = entries;
-    reportError("휴지통으로 옮기지 못했습니다", cause);
+    reportError(text.trashFailed, cause);
   }
 }
 
 /** 휴지통 항목들을 원래 자리로 되살리고 트리에서 고른다 */
 export async function restoreTrashed(entryIds: readonly string[]): Promise<void> {
   if (entryIds.length === 0) return;
+  const text = treeText();
   if (entryIds === lastTrashed) lastTrashed = [];
   const restored: RestoredTrashItem[] = [];
   try {
     // 지운 순서의 거꾸로 되살려야 순서 자리가 맞는다
     for (const id of [...entryIds].reverse()) restored.push(await vault().restoreTrash(id));
   } catch (cause) {
-    reportError("되살리지 못했습니다", cause);
+    reportError(text.restoreFailed, cause);
   }
   await store().reload();
   if (restored.length === 0) return;
@@ -258,7 +261,7 @@ export async function restoreTrashed(entryIds: readonly string[]): Promise<void>
   for (const item of restored) store().reveal(item.kind === "note" ? item.categoryPath : item.path.split("/").slice(0, -1).join("/"));
   store().setSelection(selectMany(keys));
   const movedToRoot = restored.some((item) => item.movedToRoot);
-  reportNotice({ level: "info", text: movedToRoot ? "되살렸습니다. 원래 폴더가 없어 맨 위에 두었습니다." : "되살렸습니다" });
+  reportNotice({ level: "info", text: movedToRoot ? text.restoredToTop : text.restored });
 }
 
 /** 트리의 Ctrl+Z: 마지막으로 지운 것을 되살린다. 없으면 false */
@@ -278,6 +281,7 @@ export function undoLastTrash(): boolean {
  */
 export async function placeItems(items: TreeItems, parentPath: string, anchor: TreeNode, side: "before" | "after"): Promise<void> {
   if (itemCount(items) === 0) return;
+  const text = treeText();
   await flushAllPendingSaves();
   // 트리에 보이던 순서를 지킨다
   const position = new Map([...store().index.keys()].map((key, at) => [key, at]));
@@ -311,18 +315,19 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
     );
     await vault().setChildOrder(parentPath, order);
   } catch (cause) {
-    reportError("옮기지 못했습니다", cause);
+    reportError(text.moveFailed, cause);
   }
   await store().reload();
   store().reveal(parentPath);
   if (placed.length > 0) store().setSelection(selectMany(placed.map((entry) => entry.key)));
   const worst = worstReport(reports);
   if (worst !== null && worst.status !== "ok") reportPathLength(worst);
-  else if (movedAny) reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 옮겼습니다` });
+  else if (movedAny) reportNotice({ level: "info", text: text.moved(subjectOf(items)) });
 }
 
 export async function moveItems(items: TreeItems, targetPath: string): Promise<void> {
   if (itemCount(items) === 0) return;
+  const text = treeText();
   const movedKeys: string[] = [];
   const reports: PathLengthReport[] = [];
 
@@ -339,7 +344,7 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
       if (moved.note !== null) movedKeys.push(noteKey(moved.note.categoryPath, moved.note.fileName));
     }
   } catch (cause) {
-    reportError("옮기지 못했습니다", cause);
+    reportError(text.moveFailed, cause);
   }
   await store().reload();
   store().reveal(targetPath);
@@ -348,5 +353,5 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
 
   const worst = worstReport(reports);
   if (worst !== null && worst.status !== "ok") reportPathLength(worst);
-  else reportNotice({ level: "info", text: `${withObjectParticle(subjectOf(items))} 옮겼습니다` });
+  else reportNotice({ level: "info", text: text.moved(subjectOf(items)) });
 }

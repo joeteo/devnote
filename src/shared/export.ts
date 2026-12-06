@@ -60,13 +60,13 @@ export function markdownAssetsFolder(fileBaseName: string): string {
   return `${fileBaseName}.assets`;
 }
 
-/** 파일 이름에 쓸 수 없는 글자(Windows 금지 문자·제어 문자)를 뺀다. 비면 "내보내기" */
-export function exportFileName(title: string): string {
+/** 파일 이름에 쓸 수 없는 글자(Windows 금지 문자·제어 문자)를 뺀다. 비면 fallback */
+export function exportFileName(title: string, fallback: string): string {
   const cleaned = [...title]
     .map((character) => (character.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(character) ? " " : character))
     .join("")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/[. ]+$/, "");
-  return cleaned === "" ? "내보내기" : cleaned.slice(0, 120);
+  return cleaned === "" ? fallback : cleaned.slice(0, 120);
 }

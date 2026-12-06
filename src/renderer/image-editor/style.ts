@@ -54,16 +54,18 @@ export interface EditorStyle {
 const [TOP_ROW = []] = PALETTE_ROWS;
 export const RED = TOP_ROW[0]?.hex ?? "#f03e3e";
 
-/** 형광펜 색 8가지(다른 색은 고르지 않는다). 반투명으로 칠해도 잘 보이는 부드러운 형광 계열 */
-export const HIGHLIGHT_COLORS: readonly { readonly name: string; readonly hex: string }[] = [
-  { name: "노랑", hex: "#ffe600" },
-  { name: "연두", hex: "#94d82d" },
-  { name: "민트", hex: "#63e6be" },
-  { name: "하늘", hex: "#22b8cf" },
-  { name: "연보라", hex: "#b197fc" },
-  { name: "분홍", hex: "#f06595" },
-  { name: "코랄", hex: "#ff8787" },
-  { name: "주황", hex: "#ffa94d" },
+export type HighlightColorId = "yellow" | "lime" | "mint" | "sky" | "lavender" | "pink" | "coral" | "orange";
+
+/** 형광펜 색 8가지(다른 색은 고르지 않는다). 반투명으로 칠해도 잘 보이는 부드러운 형광 계열. 이름은 imageEditorText().highlightColorName */
+export const HIGHLIGHT_COLORS: readonly { readonly id: HighlightColorId; readonly hex: string }[] = [
+  { id: "yellow", hex: "#ffe600" },
+  { id: "lime", hex: "#94d82d" },
+  { id: "mint", hex: "#63e6be" },
+  { id: "sky", hex: "#22b8cf" },
+  { id: "lavender", hex: "#b197fc" },
+  { id: "pink", hex: "#f06595" },
+  { id: "coral", hex: "#ff8787" },
+  { id: "orange", hex: "#ffa94d" },
 ];
 
 export const DEFAULT_STYLE: EditorStyle = {

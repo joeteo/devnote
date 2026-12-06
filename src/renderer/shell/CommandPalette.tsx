@@ -4,7 +4,9 @@ import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { allCommands, onCommandsChanged, type AppCommand } from "./commands.js";
 import { COMMAND_PREFIX, usePaletteStore } from "./palette-store.js";
+import { compareText } from "@shared/i18n/index.js";
 import { shortcutKeys } from "../ui/shortcut-label.js";
+import { shellText } from "./messages/index.js";
 
 const NOTE_LIMIT = 30;
 
@@ -24,7 +26,7 @@ function filterCommands(commands: readonly AppCommand[], query: string): readonl
   const matched = commands.filter((command) => words.every((word) => command.title.toLowerCase().includes(word)));
   const first = words[0];
   const rank = (command: AppCommand): number => (first !== undefined && command.title.toLowerCase().startsWith(first) ? 0 : 1);
-  return [...matched].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, "ko"));
+  return [...matched].sort((a, b) => rank(a) - rank(b) || compareText(a.title, b.title));
 }
 
 function Shortcut({ value }: { readonly value: string }) {
@@ -39,6 +41,7 @@ function Shortcut({ value }: { readonly value: string }) {
 
 /** Ctrl+P(노트만)·Ctrl+Shift+P(명령만). 노트와 명령을 한 목록에 섞지 않는다. */
 export function CommandPalette() {
+  const text = shellText();
   const { input } = usePaletteStore();
   const store = usePaletteStore.getState;
   const index = useTreeStore((state) => state.index);
@@ -101,22 +104,22 @@ export function CommandPalette() {
 
   return (
     <div className="palette-backdrop" onMouseDown={() => store().hide()}>
-      <div className="palette" role="dialog" aria-label={commandMode ? "명령 팔레트" : "빠른 열기"} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="palette" role="dialog" aria-label={commandMode ? text.commandPalette : text.quickOpen} onMouseDown={(event) => event.stopPropagation()}>
         <div className="palette-input">
-          <span className="palette-mode">{commandMode ? "명령" : "노트"}</span>
+          <span className="palette-mode">{commandMode ? text.commandsMode : text.notesMode}</span>
           <input
             ref={inputRef}
             type="text"
-            aria-label={commandMode ? "명령 찾기" : "노트 이름으로 열기"}
-            placeholder={commandMode ? "실행할 명령 이름" : "열 노트 이름 (> 를 치면 명령)"}
+            aria-label={commandMode ? text.searchCommands : text.openNoteByName}
+            placeholder={commandMode ? text.commandPlaceholder : text.notePlaceholder}
             spellCheck={false}
             value={input}
             onChange={(event) => store().setInput(event.target.value)}
             onKeyDown={onKeyDown}
           />
         </div>
-        <div className="palette-list" role="listbox" aria-label={commandMode ? "명령" : "노트"} ref={listRef}>
-          {entries.length === 0 && <p className="palette-empty">{commandMode ? "맞는 명령이 없습니다." : "맞는 노트가 없습니다."}</p>}
+        <div className="palette-list" role="listbox" aria-label={commandMode ? text.commandsMode : text.notesMode} ref={listRef}>
+          {entries.length === 0 && <p className="palette-empty">{commandMode ? text.noMatchingCommands : text.noMatchingNotes}</p>}
           {entries.map((entry, position) => (
             <div
               key={entry.key}

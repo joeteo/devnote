@@ -5,6 +5,7 @@ import { reportError } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { bumpImageVersion } from "./asset-versions.js";
+import { editorText } from "./messages/index.js";
 
 export interface ImageEditSession {
   readonly imageId: string;
@@ -62,7 +63,7 @@ export function useImageEditing(editor: Editor, noteId: string) {
         }
         setSession({ imageId: begun.imageId, caption: node.textContent, scene: begun.scene });
       } catch (cause) {
-        reportError("이미지 편집을 열지 못했습니다", cause);
+        reportError(editorText().imageEditorFailed, cause);
       }
     },
     [editor, noteId],

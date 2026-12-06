@@ -2,7 +2,7 @@ import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { Locale } from "../i18n/locales.js";
-import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search.js";
+import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search/index.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
 import type { AppJobResult, ExportJobRequest } from "../app-job.js";
 import type { AboutInfo, UpdateState } from "../app-update.js";

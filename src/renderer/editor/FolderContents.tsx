@@ -4,6 +4,7 @@ import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { selectOnly } from "../tree/selection.js";
 import { categoryKey, findNoteById, folderOfIntro, introNoteOf, noteCountTitle } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 폴더 노트의 글 끝 "이 폴더 안"(설계서 8.3절). 바로 아래 항목(하위 폴더·노트)을 트리 순서로 보인다. 문서가 아니다 — 앱이 트리에서 그린다.
@@ -19,6 +20,7 @@ export function FolderContents({ noteId }: { readonly noteId: string }) {
   const folders = children.filter((child) => child.kind === "category").length;
   const notes = children.length - folders;
 
+  const text = editorText();
   const open = (child: TreeNode): void => {
     if (child.kind === "note") {
       revealAndOpenNote(child);
@@ -36,13 +38,13 @@ export function FolderContents({ noteId }: { readonly noteId: string }) {
   };
 
   return (
-    <section className="folder-contents" aria-label="이 폴더 안">
+    <section className="folder-contents" aria-label={text.inThisFolder}>
       <div className="folder-contents-inner">
         <h2 className="folder-contents-title">
-          이 폴더 안 <span>{[folders > 0 ? `폴더 ${folders}` : "", notes > 0 ? `노트 ${notes}` : ""].filter((part) => part !== "").join(" · ")}</span>
+          {text.inThisFolder} <span>{[folders > 0 ? text.folderCount(folders) : "", notes > 0 ? text.noteCount(notes) : ""].filter((part) => part !== "").join(" · ")}</span>
         </h2>
         {children.length === 0 ? (
-          <p className="folder-contents-empty">아직 아무것도 없습니다.</p>
+          <p className="folder-contents-empty">{text.emptyFolder}</p>
         ) : (
           children.map((child) => (
             <button key={child.kind === "note" ? child.id : child.path} type="button" className="folder-entry" onClick={() => open(child)}>

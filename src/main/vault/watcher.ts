@@ -129,7 +129,7 @@ export function watchVault(
     if (kind !== null) record(kind, absolutePath);
   });
   // 감시가 끊겨도 앱은 계속 쓴다. 외부 변경 알림만 멈춘다.
-  watcher.on("error", (cause) => console.error("Vault 감시 오류", cause));
+  watcher.on("error", (cause) => console.error("Vault watcher error", cause));
 
   // fs.watch 는 만들 때 바로 감시를 시작한다.
   const ready = Promise.resolve();

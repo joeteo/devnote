@@ -25,6 +25,7 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { VersionHistoryDialog } from "../history/VersionHistoryDialog.js";
 import { TrashDialog } from "../history/TrashDialog.js";
 import { useHistoryDialogs } from "../history/history-store.js";
+import { shellText } from "./messages/index.js";
 import "./shell.css";
 
 function lastSegmentOf(path: string): string {
@@ -44,21 +45,22 @@ export function App() {
   const paletteOpen = usePaletteStore((state) => state.open);
 
   useEffect(() => {
+    const text = shellText();
     const unregister = [
-      registerCommand({ id: "palette.notes", title: "빠른 열기", shortcut: "Ctrl+P", run: () => usePaletteStore.getState().show("notes") }),
-      registerCommand({ id: "palette.commands", title: "명령 팔레트", shortcut: "Ctrl+Shift+P", run: () => usePaletteStore.getState().show("commands") }),
-      registerCommand({ id: "app.settings", title: "설정", shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
-      registerCommand({ id: "app.shortcuts", title: "단축키 목록", shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
-      registerCommand({ id: "app.toggleOutline", title: "목차 패널 접기·펼치기", run: () => setSidePanelOpen((open) => !open) }),
-      registerCommand({ id: "app.trash", title: "휴지통", run: () => useHistoryDialogs.getState().showTrash() }),
+      registerCommand({ id: "palette.notes", title: text.quickOpen, shortcut: "Ctrl+P", run: () => usePaletteStore.getState().show("notes") }),
+      registerCommand({ id: "palette.commands", title: text.commandPalette, shortcut: "Ctrl+Shift+P", run: () => usePaletteStore.getState().show("commands") }),
+      registerCommand({ id: "app.settings", title: text.settings, shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
+      registerCommand({ id: "app.shortcuts", title: text.keyboardShortcutsCommand, shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
+      registerCommand({ id: "app.toggleOutline", title: text.toggleOutline, run: () => setSidePanelOpen((open) => !open) }),
+      registerCommand({ id: "app.trash", title: text.trash, run: () => useHistoryDialogs.getState().showTrash() }),
       registerCommand({
         id: "search.rebuild",
-        title: "검색 색인 다시 만들기",
+        title: text.rebuildSearchIndex,
         run: () => {
-          reportNotice({ level: "info", text: "검색 색인을 다시 만들고 있습니다" });
+          reportNotice({ level: "info", text: text.rebuildingSearchIndex });
           window.devnote.search.rebuild().then(
-            () => reportNotice({ level: "info", text: "검색 색인을 다시 만들었습니다" }),
-            (cause: unknown) => reportError("검색 색인을 다시 만들지 못했습니다", cause),
+            () => reportNotice({ level: "info", text: text.rebuiltSearchIndex }),
+            (cause: unknown) => reportError(text.couldNotRebuildSearchIndex, cause),
           );
         },
       }),

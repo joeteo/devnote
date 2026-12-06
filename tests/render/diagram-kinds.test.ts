@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { DIAGRAM_KINDS, diagramKindOf } from "@shared/diagram/diagram-kinds.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { diagramKindOf, diagramKinds } from "@shared/diagram/diagram-kinds.js";
+import { setActiveLocale } from "@shared/i18n/index.js";
 import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 
 describe("다이어그램 종류", () => {
@@ -12,11 +13,22 @@ describe("다이어그램 종류", () => {
   });
 
   it("흐름도·시퀀스 두 가지를 내놓는다", () => {
-    expect(DIAGRAM_KINDS.map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
+    expect(diagramKinds().map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
   });
 
+  afterEach(() => setActiveLocale("ko"));
+
   it("예시 코드는 자기 종류로 읽힌다", () => {
-    for (const kind of DIAGRAM_KINDS) expect(diagramKindOf(kind.sample)?.id).toBe(kind.id);
+    for (const kind of diagramKinds()) expect(diagramKindOf(kind.sample)?.id).toBe(kind.id);
+  });
+
+  it("이름과 예시 글자는 화면 언어를 따른다", () => {
+    setActiveLocale("en");
+    const [flowchart, sequence] = diagramKinds();
+    expect(flowchart?.name).toBe("Flowchart");
+    expect(flowchart?.sample).toContain("A([Start]) --> B[Process]");
+    expect(sequence?.sample).toContain("A->>B: Request");
+    for (const kind of diagramKinds()) expect(diagramKindOf(kind.sample)?.id).toBe(kind.id);
   });
 });
 

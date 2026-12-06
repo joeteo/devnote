@@ -10,10 +10,10 @@ import {
   type VaultLayout,
 } from "@main/vault/index.js";
 import { documentProblem } from "@shared/schema/index.js";
-import type { UnreadableNote } from "@shared/search.js";
+import type { UnreadableNote } from "@shared/search/index.js";
 import { extractNoteText } from "./note-text.js";
 import { SearchIndex, type FileSignature, type IndexedNote, type LinkedNote, type SearchHit, type SearchOptions } from "./search-index.js";
-import { parseSearchQuery } from "./search-query.js";
+import { parseSearchQuery } from "@shared/search/query.js";
 
 export interface SearchService {
   /** 처음 맞추기(바뀐 파일만 다시 읽기)가 끝나면 풀린다. */
@@ -171,7 +171,18 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
 
     backlinks: async (noteId) => index.backlinks(noteId),
 
-    unreadable: async () => index.unreadable(),
+    // 색인에 적힌 이유는 색인을 만든 프로세스의 언어(MCP 는 영어)다. 지금 화면 언어로 다시 검사해 돌려준다
+    unreadable: async () =>
+      Promise.all(
+        index.unreadable().map(async (note) => {
+          try {
+            const html = await readFile(toLongPath(noteFile(layout, note.categoryPath, note.fileName)), "utf8");
+            return { ...note, reason: documentProblem(html) ?? note.reason };
+          } catch {
+            return note;
+          }
+        }),
+      ),
 
     rebuild: () =>
       enqueue(async () => {

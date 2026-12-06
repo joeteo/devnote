@@ -841,7 +841,7 @@
 }
 
 .note-body figure[data-img]:not(.has-caption) figcaption::before {
-  content: "캡션을 입력하세요";
+  content: attr(data-placeholder);
   position: absolute;
   inset: 0;
   color: var(--faint);
@@ -882,7 +882,7 @@
 }
 
 .note-body figure[data-diagram]:not(.has-caption) figcaption::before {
-  content: "캡션을 입력하세요";
+  content: attr(data-placeholder);
   position: absolute;
   inset: 0;
   color: var(--faint);

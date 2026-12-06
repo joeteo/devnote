@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyScene, parseScene, serializeScene, type SceneV1, type SceneV2 } from "@shared/scene/index.js";
+import { setActiveLocale } from "@shared/i18n/index.js";
+import { PALETTE, emptyScene, parseScene, sceneText, serializeScene, type SceneV1, type SceneV2 } from "@shared/scene/index.js";
 
 const FULL: SceneV1 = {
   version: 1,
@@ -66,5 +67,19 @@ describe("장면 읽기(버전 2)", () => {
     expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "i", type: "image", x: 0, y: 0 }] })).ok).toBe(false);
     expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "x", type: "rectangle" }] })).ok).toBe(false);
     expect(parseScene(JSON.stringify({ ...V2, elements: "x" })).ok).toBe(false);
+  });
+});
+
+describe("장면 문구의 언어", () => {
+  it("거부 까닭과 팔레트 색 이름이 화면 언어를 따른다", () => {
+    setActiveLocale("en");
+    try {
+      const parsed = parseScene(JSON.stringify({ ...FULL, shapes: [{ type: "star" }] }));
+      expect(!parsed.ok && parsed.reason).toBe("shape 1 is invalid");
+      expect(PALETTE.map((color) => sceneText().paletteColorName(color.id))).toContain("Red");
+    } finally {
+      setActiveLocale("ko");
+    }
+    expect(sceneText().paletteColorName("red")).toBe("빨강");
   });
 });

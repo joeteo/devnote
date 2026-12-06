@@ -1,11 +1,13 @@
 import type { LanguageRegistration } from "shiki/core";
+import { renderText } from "./messages/index.js";
 
 type LanguageModule = { readonly default: LanguageRegistration[] };
 
 export interface CodeLanguage {
   /** 저장 형식의 data-lang 값. */
   readonly id: string;
-  readonly name: string;
+  /** 고유 이름(Bash·C 등). 화면 언어를 따르는 이름(일반 텍스트)은 없고 codeLanguageName 이 준다 */
+  readonly name?: string;
   /** 하이라이팅 문법. 없으면 색을 입히지 않는다. 쓸 때만 불러온다. */
   readonly load?: () => Promise<LanguageModule>;
 }
@@ -47,7 +49,7 @@ export const CODE_LANGUAGES: readonly CodeLanguage[] = [
   { id: "dockerfile", name: "Dockerfile", load: () => import("shiki/langs/dockerfile.mjs") },
   { id: "diff", name: "Diff", load: () => import("shiki/langs/diff.mjs") },
   { id: "markdown", name: "Markdown", load: () => import("shiki/langs/markdown.mjs") },
-  { id: PLAIN_TEXT, name: "일반 텍스트" },
+  { id: PLAIN_TEXT },
 ];
 
 /** 마크다운 펜스에 흔히 쓰는 다른 이름. 예: sh, js */
@@ -83,6 +85,8 @@ export function resolveCodeLanguage(name: string | null | undefined): string {
   return STORABLE_LANGUAGE.test(id) ? id : PLAIN_TEXT;
 }
 
+/** 화면에 보일 언어 이름. 목록에 없으면 id 그대로 */
 export function codeLanguageName(id: string): string {
+  if (id === PLAIN_TEXT) return renderText().plainText;
   return CODE_LANGUAGES.find((language) => language.id === id)?.name ?? id;
 }

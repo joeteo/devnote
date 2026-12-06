@@ -5,6 +5,7 @@ import { createDiagramId } from "@shared/vault-model/index.js";
 import type { EditorView, NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { renderDiagram } from "../diagram/mermaid-render.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 다이어그램(설계서 4.4절). 저장 형식은 figure[data-diagram]>pre>code[data-lang=mermaid]+figcaption 이고
@@ -82,6 +83,7 @@ class DiagramView implements NodeView {
     this.frame.className = "diagram-frame";
     sizer.append(this.frame);
     this.contentDOM = document.createElement("figcaption");
+    this.contentDOM.dataset["placeholder"] = editorText().captionPlaceholder;
     this.dom.append(sizer, this.contentDOM);
     // 고칠 수 있을 때만 크기 손잡이와 편집 화면을 둔다(버전 기록 미리보기는 보기만 한다)
     if (onEdit !== null) this.addEditing(sizer, onEdit);
@@ -130,7 +132,7 @@ class DiagramView implements NodeView {
         return;
       }
       const title = document.createElement("strong");
-      title.textContent = "다이어그램을 그리지 못했습니다";
+      title.textContent = editorText().diagramRenderFailed;
       const detail = document.createElement("span");
       detail.textContent = result.error;
       this.frame.replaceChildren(title, detail);

@@ -4,6 +4,7 @@ import { assetUrl } from "@shared/ipc/contract.js";
 import type { Scene } from "@shared/scene/index.js";
 import { bakeEffects, effectRegions, isEffect } from "./effects.js";
 import { CANVAS_BACKGROUND, insideImage, resultArea, sceneElements } from "./excalidraw-scene.js";
+import { imageEditorText } from "./messages/index.js";
 
 /** 표시를 그린 캔버스 둘레 여백. 선 굵기·화살촉이 범위 밖으로 나가는 만큼 */
 const OVERLAY_PADDING = 64;
@@ -11,7 +12,7 @@ const OVERLAY_PADDING = 64;
 /** 원본을 캔버스에 그릴 수 있게 읽는다. */
 export async function loadOriginal(imageId: string): Promise<ImageBitmap> {
   const response = await fetch(assetUrl(imageId, "original.png"));
-  if (!response.ok) throw new Error(`원본을 읽지 못했습니다 (${response.status})`);
+  if (!response.ok) throw new Error(imageEditorText().originalLoadFailed(response.status));
   return createImageBitmap(await response.blob());
 }
 
@@ -26,7 +27,7 @@ export async function renderComposite(image: ImageBitmap, scene: Scene): Promise
   const area = resultArea(scene.base, elements, scene.crop);
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(area.w)), Math.max(1, Math.round(area.h)));
   const context = canvas.getContext("2d");
-  if (context === null) throw new Error("캔버스를 만들지 못했습니다");
+  if (context === null) throw new Error(imageEditorText().canvasCreateFailed);
   if (!insideImage(scene.base, area)) {
     context.fillStyle = CANVAS_BACKGROUND;
     context.fillRect(0, 0, canvas.width, canvas.height);

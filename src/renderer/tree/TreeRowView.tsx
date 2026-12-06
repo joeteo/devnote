@@ -4,6 +4,7 @@ import type { CSSProperties, MouseEvent } from "react";
 import { TreeNameInput } from "./TreeNameInput.js";
 import { noteCountTitle, type TreeRow } from "./tree-model.js";
 import { useUnreadableStore } from "../shell/unreadable-store.js";
+import { treeText } from "./messages/index.js";
 
 export const ROW_HEIGHT = 28;
 export const BASE_INDENT = 8;
@@ -45,7 +46,7 @@ export function TreeRowView(props: TreeRowViewProps) {
       <div className="tree-row draft" style={{ ...style, paddingLeft: indentOf(row.level, false) }}>
         <TreeNameInput
           initialValue=""
-          label="새 폴더 이름"
+          label={treeText().newFolderName}
           onCommit={props.onCommitName}
           onCancel={props.onCancelEdit}
         />
@@ -63,6 +64,7 @@ interface TreeNodeRowProps extends TreeRowViewProps {
 
 function TreeNodeRow(props: TreeNodeRowProps) {
   const { nodeRow, style } = props;
+  const text = treeText();
   const node = nodeRow.node;
   const isCategory = node.kind === "category";
   const targetPath = node.kind === "category" ? node.path : node.categoryPath;
@@ -112,14 +114,14 @@ function TreeNodeRow(props: TreeNodeRowProps) {
         </span>
       )}
       {node.kind === "category" && node.introNoteId !== null && (
-        <span className="tree-folder-note" title="폴더 노트가 있습니다. 이름을 누르면 엽니다" aria-label="폴더 노트">
+        <span className="tree-folder-note" title={text.hasFolderNote} aria-label={text.folderNote}>
           <FileText size={12} aria-hidden />
         </span>
       )}
       {props.renaming ? (
         <TreeNameInput
           initialValue={node.title}
-          label="새 이름"
+          label={text.newName}
           onCommit={props.onCommitName}
           onCancel={props.onCancelEdit}
         />
@@ -129,12 +131,12 @@ function TreeNodeRow(props: TreeNodeRowProps) {
         </span>
       )}
       {unreadable && !props.renaming && node.kind === "note" && (
-        <span className="tree-problem" title="DevNote가 읽지 못하는 부분이 있습니다. 열면 읽기 전용입니다." aria-label="읽지 못하는 노트">
+        <span className="tree-problem" title={text.unreadableNoteHint} aria-label={text.unreadableNote}>
           <TriangleAlert size={12} aria-hidden />
         </span>
       )}
       {unreadable && !props.renaming && node.kind === "category" && (
-        <span className="tree-problem-dot" title="안에 DevNote가 읽지 못하는 노트가 있습니다" aria-label="읽지 못하는 노트가 있음" />
+        <span className="tree-problem-dot" title={text.unreadableInsideHint} aria-label={text.unreadableInside} />
       )}
       {node.kind === "category" && !props.renaming && (
         <span className="tree-count" title={noteCountTitle(node.noteCount)}>

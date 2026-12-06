@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CURRENT_SCHEMA_VERSION, writeVaultConfig, type VaultConfig } from "./config.js";
 import type { VaultLayout } from "./layout.js";
+import { vaultText } from "./messages/index.js";
 
 /**
  * Vault 형식 버전(vault.json 의 schemaVersion)을 앱과 맞춘다(설계서 13절).
@@ -19,7 +20,7 @@ const UPGRADES: readonly FormatUpgrade[] = [];
 
 export class VaultTooNewError extends Error {
   constructor(readonly root: string) {
-    super("이 Vault는 더 새 버전의 DevNote로 저장됐습니다. DevNote를 업데이트한 뒤 여세요.");
+    super(vaultText().vaultTooNew);
   }
 }
 
@@ -38,7 +39,7 @@ export async function upgradeVaultFormat(layout: VaultLayout, config: VaultConfi
   let current = config;
   while (current.schemaVersion < CURRENT_SCHEMA_VERSION) {
     const step = UPGRADES.find((upgrade) => upgrade.from === current.schemaVersion);
-    if (step === undefined) throw new Error(`Vault 형식 ${current.schemaVersion} 을 바꾸는 단계가 없습니다`);
+    if (step === undefined) throw new Error(vaultText().missingUpgradeStep(current.schemaVersion));
     await step.run(layout);
     current = { ...current, schemaVersion: current.schemaVersion + 1 };
     await writeVaultConfig(layout, current);

@@ -35,7 +35,6 @@ import { useEditorCommands } from "./editor-commands.js";
 import { FindBar } from "./FindBar.js";
 import { registerCommand } from "../shell/commands.js";
 import type { MarkdownResult } from "./markdown-export.js";
-import { withTopicParticle } from "@shared/i18n/korean.js";
 import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
@@ -61,6 +60,7 @@ const DiagramEditor = lazy(() => import("../diagram/DiagramEditor.js").then((mod
 import "@shared/render/note-content.css";
 import "./editor.css";
 import { focusEditorNow } from "./focus-now.js";
+import { editorText } from "./messages/index.js";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
 
@@ -72,7 +72,7 @@ export function NoteEditor() {
   if (note === null) {
     return (
       <div className="editor-empty">
-        <p className="empty-state">트리에서 노트를 선택하거나 새 노트를 만드세요.</p>
+        <p className="empty-state">{editorText().noNoteOpen}</p>
       </div>
     );
   }
@@ -93,7 +93,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
       .then((html) => {
         if (cancelled) return;
         const parsed = parseNoteDocument(html);
-        if (parsed === null) setFailure("노트 형식을 읽을 수 없습니다");
+        if (parsed === null) setFailure(editorText().noteFormatUnreadable);
         // 저장 형식에 맞지 않으면(밖에서 고친 파일) 편집기가 모르는 부분을 버리므로 읽기 전용으로 연다
         else setLoaded({ html, document: parsed, problem: documentProblem(html) });
       })
@@ -108,7 +108,7 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
   if (failure !== null) {
     return (
       <div className="editor-empty">
-        <p className="empty-state error">노트를 열지 못했습니다: {failure}</p>
+        <p className="empty-state error">{editorText().openNoteFailed(failure)}</p>
       </div>
     );
   }
@@ -127,6 +127,7 @@ interface NoteEditorBodyProps {
 }
 
 function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: NoteEditorBodyProps) {
+  const text = editorText();
   const noteId = note.id;
   const renaming = useRef(false);
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
@@ -167,7 +168,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   const editor = useEditor({
     extensions: editorExtensions({
-      placeholder: "내용을 입력하세요. / 로 표·코드·이미지를 넣습니다",
+      placeholder: text.bodyPlaceholder,
       interactive: true,
       noteLinks,
       editFootnote: setFootnoteAt,
@@ -206,7 +207,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           if (reply.ok) {
             knownHtml.current = reply.html;
             status.setSaved(new Date());
-          } else status.setFailed(reply.violations[0]?.detail ?? "검증 실패");
+          } else status.setFailed(reply.violations[0]?.detail ?? editorText().validationFailed);
         } catch (cause) {
           status.setFailed(errorMessageOf(cause));
         }
@@ -256,9 +257,9 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
       setFind((current) => ({ initial, request: (current?.request ?? 0) + 1, replacing }));
     };
     const stops = [
-      registerCommand({ id: "note.find", title: "이 노트에서 찾기", shortcut: "Ctrl+F", run: open(false) }),
-      registerCommand({ id: "note.replace", title: "이 노트에서 바꾸기", shortcut: "Ctrl+H", run: open(true) }),
-      registerCommand({ id: "note.versions", title: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(noteId) }),
+      registerCommand({ id: "note.find", title: text.findInNote, shortcut: "Ctrl+F", run: open(false) }),
+      registerCommand({ id: "note.replace", title: text.replaceInNote, shortcut: "Ctrl+H", run: open(true) }),
+      registerCommand({ id: "note.versions", title: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(noteId) }),
     ];
     return () => {
       for (const stop of stops) stop();
@@ -332,7 +333,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
       return;
     }
     showExternal(external, html);
-    reportNotice({ level: "info", text: "다른 곳에서 수정된 내용을 불러왔습니다" });
+    reportNotice({ level: "info", text: text.externalChangeLoaded });
   });
 
   const resolveConflict = (keep: "external" | "mine"): void => {
@@ -385,7 +386,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
         scheduler.resume();
       }
     } catch (cause) {
-      reportError("이름을 바꾸지 못했습니다", cause);
+      reportError(text.renameFailed, cause);
     } finally {
       renaming.current = false;
     }
@@ -447,7 +448,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           y={figureMenu.y}
           items={[
             {
-              label: "ID 복사",
+              label: text.copyId,
               run: () => {
                 // 예전 노트의 다이어그램은 열 때 ID 를 받고 저장할 때 파일에 들어간다. AI 가 찾을 수 있게 바로 저장한다
                 if (!readOnly && !knownHtml.current.includes(figureMenu.id)) {
@@ -491,7 +492,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
         />
       )}
       {diagramEditing.session !== null && (
-        <ScreenBoundary failMessage="다이어그램 편집 화면을 열지 못했습니다" onFail={diagramEditing.close}>
+        <ScreenBoundary failMessage={text.diagramEditorFailed} onFail={diagramEditing.close}>
           <Suspense fallback={<div className="diagram-editor" aria-hidden />}>
             <DiagramEditor
               source={diagramEditing.session.source}
@@ -515,12 +516,12 @@ function createNoteLinkServices(editLink: () => void): NoteLinkServices {
     open: (href) => {
       const noteId = parseNoteLink(href);
       if (noteId === null) {
-        void window.devnote.app.openExternal(href).catch((cause: unknown) => reportError("링크를 열지 못했습니다", cause));
+        void window.devnote.app.openExternal(href).catch((cause: unknown) => reportError(editorText().openLinkFailed, cause));
         return;
       }
       const note = findNoteById(useTreeStore.getState().index, noteId);
       if (note === null) {
-        reportNotice({ level: "info", text: "가리키는 노트가 없습니다" });
+        reportNotice({ level: "info", text: editorText().linkTargetMissing });
         return;
       }
       // 트리 밖에서 여는 길이다. 트리에서도 펼쳐 골라 둔다
@@ -535,7 +536,7 @@ async function importImageFile(file: File): Promise<ImportedImage | null> {
   try {
     return await window.devnote.vault.importImage(await toPngBytes(file));
   } catch (cause) {
-    reportError("이미지를 넣지 못했습니다", cause);
+    reportError(editorText().insertImageFailed, cause);
     return null;
   }
 }
@@ -544,9 +545,6 @@ async function importImageFile(file: File): Promise<ImportedImage | null> {
 function copyMarkdown({ markdown, losses }: MarkdownResult): void {
   void navigator.clipboard
     .writeText(markdown)
-    .then(() => {
-      const lost = losses.length === 0 ? "" : ` ${withTopicParticle(losses.join(", "))} 마크다운에 담기지 않았습니다.`;
-      reportNotice({ level: "info", text: `마크다운으로 복사했습니다.${lost}` });
-    })
-    .catch((cause: unknown) => reportError("복사하지 못했습니다", cause));
+    .then(() => reportNotice({ level: "info", text: editorText().copiedAsMarkdown(losses) }))
+    .catch((cause: unknown) => reportError(editorText().copyFailed, cause));
 }

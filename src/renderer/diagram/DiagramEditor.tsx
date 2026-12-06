@@ -16,6 +16,7 @@ import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
+import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 
@@ -34,7 +35,8 @@ interface DiagramEditorProps {
 type ButtonIcon = ComponentType<{ readonly size?: number }>;
 
 interface AddButton {
-  readonly label: string;
+  /** 단추 이름. 새로 넣는 도형의 글자도 된다 */
+  readonly label: DiagramEditorLabel;
   readonly icon: ButtonIcon;
   readonly run: (engine: Engine, code: string) => void;
 }
@@ -46,21 +48,21 @@ interface Engine {
 
 const ACCENT_COLOR = "#2563EB";
 
-const addShape = (shape: ShapeId, label: string, icon: ButtonIcon): AddButton => ({
+const addShape = (shape: ShapeId, label: DiagramEditorLabel, icon: ButtonIcon): AddButton => ({
   label,
   icon,
-  run: ({ view }) => view.addNode(shape, label),
+  run: ({ view }) => view.addNode(shape, diagramEditorText()[label]),
 });
 
 const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
   flowchart: [
-    addShape("rect", "처리", shapeIcon("rect")),
-    addShape("diamond", "판단", shapeIcon("diamond")),
-    addShape("stadium", "시작·끝", shapeIcon("stadium")),
-    addShape("cylinder", "저장소", shapeIcon("cylinder")),
-    addShape("circle", "원", shapeIcon("circle")),
+    addShape("rect", "shapeProcess", shapeIcon("rect")),
+    addShape("diamond", "shapeDiamond", shapeIcon("diamond")),
+    addShape("stadium", "shapeStadium", shapeIcon("stadium")),
+    addShape("cylinder", "shapeCylinder", shapeIcon("cylinder")),
+    addShape("circle", "shapeCircle", shapeIcon("circle")),
   ],
-  sequence: [{ label: "참여자", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: "새 참여자" }) }],
+  sequence: [{ label: "participant", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: diagramEditorText().newParticipant }) }],
 };
 
 /** 흐름도의 배치 방향 */
@@ -206,15 +208,16 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     return () => window.removeEventListener("keydown", listener, true);
   }, []);
 
-  const title = kind?.name ?? "다이어그램";
+  const text = diagramEditorText();
+  const title = kind?.name ?? text.diagram;
   return (
-    <div ref={rootRef} className="diagram-editor" role="dialog" aria-label="다이어그램 편집" tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={rootRef} className="diagram-editor" role="dialog" aria-label={text.editDiagram} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="diagram-editor-bar">
         <div className="diagram-editor-history">
-          <button type="button" className="diagram-editor-icon" aria-label="되돌리기" title={`되돌리기 (${shortcutLabel("Ctrl+Z")})`} disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
+          <button type="button" className="diagram-editor-icon" aria-label={text.undo} title={text.undoWithShortcut(shortcutLabel("Ctrl+Z"))} disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
             <Undo2 size={15} aria-hidden />
           </button>
-          <button type="button" className="diagram-editor-icon" aria-label="다시 실행" title={`다시 실행 (${shortcutLabel("Ctrl+Shift+Z")})`} disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
+          <button type="button" className="diagram-editor-icon" aria-label={text.redo} title={text.redoWithShortcut(shortcutLabel("Ctrl+Shift+Z"))} disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
             <Redo2 size={15} aria-hidden />
           </button>
         </div>
@@ -224,21 +227,21 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
         </div>
         <button type="button" className={codeOpen ? "diagram-editor-toggle active" : "diagram-editor-toggle"} aria-pressed={codeOpen} onClick={() => setCodeOpen((open) => !open)}>
           <Code2 size={14} aria-hidden />
-          코드
+          {text.code}
         </button>
-        <button type="button" className="diagram-editor-done" title={`완료 (Esc · ${shortcutLabel("Ctrl+Enter")})`} onClick={finish}>
+        <button type="button" className="diagram-editor-done" title={text.doneWithShortcut(shortcutLabel("Ctrl+Enter"))} onClick={finish}>
           <Check size={14} aria-hidden />
-          완료
+          {text.done}
           <kbd>Esc</kbd>
         </button>
       </div>
       <div className="diagram-editor-body">
-        <div className="diagram-tool-rail" role="toolbar" aria-label="도구" aria-orientation="vertical">
-          <button type="button" aria-label="선택" title="선택 (V)" aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
+        <div className="diagram-tool-rail" role="toolbar" aria-label={text.tools} aria-orientation="vertical">
+          <button type="button" aria-label={text.select} title={text.selectWithShortcut} aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
             <MousePointer2 size={17} aria-hidden />
           </button>
           {kind?.id === "flowchart" && (
-            <button type="button" aria-label="연결" title="연결 (C) · 선택 도구에서 Alt 를 누르고 끌어도 됩니다" aria-pressed={tool === "connect"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("connect")}>
+            <button type="button" aria-label={text.connect} title={text.connectWithShortcut} aria-pressed={tool === "connect"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("connect")}>
               <Spline size={17} aria-hidden />
             </button>
           )}
@@ -248,8 +251,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               <button
                 key={button.label}
                 type="button"
-                aria-label={`${button.label} 넣기`}
-                title={`${button.label} 넣기`}
+                aria-label={text.insertItem(text[button.label])}
+                title={text.insertItem(text[button.label])}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => engine !== null && button.run(engine, code)}
               >
@@ -259,10 +262,10 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           {direction !== null && (
             <>
               <span className="diagram-tool-divider" aria-hidden />
-              <button type="button" aria-label="위에서 아래로" title="위에서 아래로" aria-pressed={direction === "TD"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("TD")}>
+              <button type="button" aria-label={text.topToBottom} title={text.topToBottom} aria-pressed={direction === "TD"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("TD")}>
                 <ArrowDown size={17} aria-hidden />
               </button>
-              <button type="button" aria-label="왼쪽에서 오른쪽으로" title="왼쪽에서 오른쪽으로" aria-pressed={direction === "LR"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("LR")}>
+              <button type="button" aria-label={text.leftToRight} title={text.leftToRight} aria-pressed={direction === "LR"} onMouseDown={(event) => event.preventDefault()} onClick={() => setDirection("LR")}>
                 <ArrowRight size={17} aria-hidden />
               </button>
             </>
@@ -272,8 +275,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               <span className="diagram-tool-divider" aria-hidden />
               <button
                 type="button"
-                aria-label="번호 붙이기"
-                title="메시지에 번호 붙이기"
+                aria-label={text.numberMessages}
+                title={text.numberMessagesTitle}
                 aria-pressed={/^\s*autonumber\b/m.test(code)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => engine?.editor.dispatch({ type: "seq.toggleAutonumber" })}
@@ -311,7 +314,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
         {codeOpen && (
           <textarea
             className="diagram-code"
-            aria-label="Mermaid 코드"
+            aria-label={text.mermaidCode}
             spellCheck={false}
             value={code}
             onChange={(event) => setCode(event.target.value)}

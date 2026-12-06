@@ -1,6 +1,7 @@
 import { readFile, rename, writeFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { claudeCodeText } from "./messages/index.js";
 
 /**
  * "DevNote 도구를 쓸 때 묻지 않기"(설계서 11.7절). Claude Code 사용자 설정(settings.json)의 permissions.allow 에
@@ -29,9 +30,9 @@ export function hasAllowRule(settings: unknown, rule: string): boolean {
 
 /** 규칙을 넣거나 뺀 새 설정. 다른 키와 다른 규칙의 순서는 그대로다. 설정이 객체가 아니면 고치지 않고 거부한다 */
 export function withAllowRule(settings: unknown, rule: string, allowed: boolean): JsonObject {
-  if (!isObject(settings)) throw new Error("Claude Code 설정 파일 형식을 읽을 수 없습니다");
+  if (!isObject(settings)) throw new Error(claudeCodeText().settingsUnreadable);
   const permissions = isObject(settings["permissions"]) ? settings["permissions"] : {};
-  if (permissions["allow"] !== undefined && !Array.isArray(permissions["allow"])) throw new Error("Claude Code 설정의 permissions.allow 형식을 읽을 수 없습니다");
+  if (permissions["allow"] !== undefined && !Array.isArray(permissions["allow"])) throw new Error(claudeCodeText().allowListUnreadable);
   const current = (permissions["allow"] as unknown[] | undefined) ?? [];
   const without = current.filter((entry) => entry !== rule);
   const allow = allowed ? [...without, rule] : without;
@@ -51,7 +52,7 @@ async function readSettings(file: string): Promise<unknown> {
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new Error(`Claude Code 설정 파일이 올바른 JSON 이 아니라 고치지 않았습니다: ${file}`);
+    throw new Error(claudeCodeText().settingsNotJson(file));
   }
 }
 

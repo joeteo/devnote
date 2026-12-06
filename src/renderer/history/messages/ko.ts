@@ -1,0 +1,48 @@
+import { withObjectParticle } from "@shared/i18n/korean.js";
+import type { Translation } from "@shared/i18n/index.js";
+import type { en } from "./en.js";
+
+export const ko: Translation<typeof en> = {
+  today: "오늘",
+  yesterday: "어제",
+  versionName: (day, time) => `${day} ${time}`,
+  authorYou: "나",
+  authorAi: "AI",
+  authorExternal: "외부 프로그램",
+  authorRestore: "되돌림",
+  close: "닫기",
+  closeTitle: "닫기 (Esc)",
+
+  versionHistory: "버전 기록",
+  versionList: "버전",
+  currentVersion: "지금 상태",
+  noVersions: "아직 남은 버전이 없습니다.",
+  noVersionsHint: "편집하는 동안 5분 간격으로, 그리고 노트를 떠날 때 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.",
+  currentHint: "노트에 저장된 지금 내용입니다.",
+  restoreHint: "지금 내용은 버전으로 남겨 두고 바꿉니다. 제목은 그대로입니다.",
+  restoreButton: "이 버전으로 되돌리기",
+  versionsLoadFailed: "버전 기록을 읽지 못했습니다",
+  versionLoadFailed: "버전을 읽지 못했습니다",
+  restoreFailed: "되돌리지 못했습니다",
+  formatError: "형식 오류",
+  restored: (version) => `${version} 버전으로 되돌렸습니다`,
+
+  trash: "휴지통",
+  trashRetention: "30일이 지나면 지워집니다",
+  emptyTrash: "휴지통 비우기",
+  trashEmpty: "휴지통이 비어 있습니다.",
+  topLevel: "맨 위",
+  deletedByAi: "AI가 지움",
+  noteCount: (count) => `노트 ${count}개`,
+  restore: "복원",
+  deletePermanently: "완전히 삭제",
+  deleteQuestion: (title) => `${withObjectParticle(`'${title}'`)} 완전히 삭제할까요?`,
+  deleteFolderBody: (noteCount) => `안의 노트 ${noteCount}개도 함께 지워지고, 되살릴 수 없습니다.`,
+  cannotUndo: "되살릴 수 없습니다.",
+  deleted: (title) => `${withObjectParticle(`'${title}'`)} 완전히 삭제했습니다`,
+  deleteFailed: "삭제하지 못했습니다",
+  emptyQuestion: (count) => `휴지통의 항목 ${count}개를 모두 완전히 삭제할까요?`,
+  emptied: "휴지통을 비웠습니다",
+  emptyFailed: "휴지통을 다 비우지 못했습니다",
+  trashLoadFailed: "휴지통을 읽지 못했습니다",
+};

@@ -38,6 +38,8 @@ import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { CloseEditDialog, type CloseEditChoice } from "./CloseEditDialog.js";
+import { engineLanguageCode } from "./engine-language.js";
+import { imageEditorText } from "./messages/index.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
@@ -171,7 +173,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           replay: history.length === 0 ? [] : [...history.slice(1), initial],
         });
       } catch (cause) {
-        onError("이미지를 열지 못했습니다", cause);
+        onError(imageEditorText().openFailed, cause);
         onClose();
       }
     })();
@@ -557,7 +559,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       rememberEdit(imageId, initial, scene);
       onClose();
     } catch (cause) {
-      onError("편집한 이미지를 저장하지 못했습니다", cause);
+      onError(imageEditorText().saveFailed, cause);
       setSaving(false);
     }
   }, [saving, api, loaded, base, imageId, initial, onSave, onClose, onError]);
@@ -578,7 +580,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         await onSave(scene, await renderComposite(loaded.image, scene));
         return true;
       } catch (cause) {
-        onError("편집한 이미지를 저장하지 못했습니다", cause);
+        onError(imageEditorText().saveFailed, cause);
         return false;
       }
     });
@@ -652,33 +654,34 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
 
   const panelKind = selection.count > 0 ? selection.kind : (TOOL_KIND[tool] ?? null);
   const host = hostRef.current;
+  const text = imageEditorText();
 
   return (
     <div
       ref={rootRef}
       className="image-editor"
       role="dialog"
-      aria-label="이미지 편집"
+      aria-label={text.editorTitle}
       tabIndex={-1}
       // 노트 편집기·명령 팔레트의 단축키가 받지 않게 여기서 멈춘다
       onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="image-editor-bar">
         <div className="image-editor-history">
-          <button type="button" className="image-editor-icon" aria-label="되돌리기" title={`되돌리기 (${shortcutLabel("Ctrl+Z")})`} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ" })}>
+          <button type="button" className="image-editor-icon" aria-label={text.undo} title={text.undoTitle(shortcutLabel("Ctrl+Z"))} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ" })}>
             <Undo2 size={15} aria-hidden />
           </button>
-          <button type="button" className="image-editor-icon" aria-label="다시 실행" title={`다시 실행 (${shortcutLabel("Ctrl+Shift+Z")})`} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ", shiftKey: true })}>
+          <button type="button" className="image-editor-icon" aria-label={text.redo} title={text.redoTitle(shortcutLabel("Ctrl+Shift+Z"))} onClick={() => host !== null && sendModKey(host, { key: "z", code: "KeyZ", shiftKey: true })}>
             <Redo2 size={15} aria-hidden />
           </button>
           </div>
         <div className="image-editor-title">
-          <span>이미지 편집</span>
+          <span>{text.editorTitle}</span>
           {caption !== "" && <span className="image-editor-caption">{caption}</span>}
         </div>
-        <button type="button" className="image-editor-back" title={`완료 (Esc · ${shortcutLabel("Ctrl+Enter")})`} onClick={() => void leave()} disabled={saving}>
+        <button type="button" className="image-editor-back" title={text.doneTitle(shortcutLabel("Ctrl+Enter"))} onClick={() => void leave()} disabled={saving}>
           <Check size={14} aria-hidden />
-          완료
+          {text.done}
           <kbd>Esc</kbd>
         </button>
       </div>
@@ -701,7 +704,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             <Excalidraw
               initialData={loaded.initialData}
               theme="light"
-              langCode="ko-KR"
+              langCode={engineLanguageCode()}
               excalidrawAPI={setApi}
               onChange={onChange}
               // 엔진끼리 복사한 개체만 붙여 넣는다. 이미지·글은 받지 않는다(장면에 원본 말고 이미지를 두지 않는다)
@@ -730,23 +733,23 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               onWheel={forwardWheel}
             />
           )}
-          <div className="image-zoom" role="group" aria-label="배율">
-            <span className="image-zoom-size" title="저장될 그림 크기(픽셀)">
+          <div className="image-zoom" role="group" aria-label={text.zoom}>
+            <span className="image-zoom-size" title={text.resultSizeTitle}>
               {resultSize}
             </span>
             <button
               type="button"
-              title="화면에 맞춤"
-              aria-label="화면에 맞춤"
+              title={text.zoomToFit}
+              aria-label={text.zoomToFit}
               onClick={fitCanvas}
             >
               <Maximize size={13} aria-hidden />
             </button>
-            <button type="button" title={`축소 (${shortcutLabel("Ctrl+-")})`} aria-label="축소" onClick={() => host !== null && sendModKey(host, { key: "-", code: "Minus" })}>
+            <button type="button" title={text.zoomOutTitle(shortcutLabel("Ctrl+-"))} aria-label={text.zoomOut} onClick={() => host !== null && sendModKey(host, { key: "-", code: "Minus" })}>
               <Minus size={13} aria-hidden />
             </button>
             <span>{Math.round(zoom * 100)}%</span>
-            <button type="button" title={`확대 (${shortcutLabel("Ctrl++")})`} aria-label="확대" onClick={() => host !== null && sendModKey(host, { key: "=", code: "Equal" })}>
+            <button type="button" title={text.zoomInTitle(shortcutLabel("Ctrl++"))} aria-label={text.zoomIn} onClick={() => host !== null && sendModKey(host, { key: "=", code: "Equal" })}>
               <Plus size={13} aria-hidden />
             </button>
           </div>

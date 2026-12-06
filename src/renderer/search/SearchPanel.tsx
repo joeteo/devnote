@@ -1,11 +1,13 @@
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { SearchField, SearchFieldFilter, SearchHit, SearchLine, SearchSnippet } from "@shared/search.js";
+import type { SearchField, SearchFieldFilter, SearchHit, SearchLine, SearchSnippet } from "@shared/search/index.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById, folderOfIntro, noteKey } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { useSearchStore } from "./search-store.js";
+import { termsOf } from "./search-terms.js";
+import { searchText, type SearchLabel } from "./messages/index.js";
 import "./search.css";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 
@@ -13,16 +15,15 @@ import { shortcutLabel } from "../ui/shortcut-label.js";
 const DEBOUNCE_MS = 120;
 
 /** 미리보기가 본문이 아닌 곳에서 왔을 때 앞에 작게 밝힌다 */
-const SOURCE_NAMES: Readonly<Partial<Record<SearchField, string>>> = {
-  category: "폴더",
-  captions: "캡션",
-  code: "코드",
+const SOURCE_NAMES: Readonly<Partial<Record<SearchField, SearchLabel>>> = {
+  category: "sourceFolder",
+  captions: "sourceCaption",
+  code: "sourceCode",
 };
 
-/** 검색어의 낱말들(따옴표·찾을 곳 접두사를 걷는다). 제목에서 맞는 곳을 칠하는 데 쓴다 */
-function termsOf(query: string): readonly string[] {
-  const rest = query.replace(/^(제목|본문|코드|캡션)\s*:\s*/, "");
-  return [...rest.matchAll(/"([^"]*)"?|(\S+)/g)].map((match) => (match[1] ?? match[2] ?? "").trim().toLowerCase()).filter((term) => term !== "");
+function sourceName(field: SearchField): string | undefined {
+  const name = SOURCE_NAMES[field];
+  return name === undefined ? undefined : searchText()[name];
 }
 
 /** 글에서 낱말이 든 곳을 칠한다 */
@@ -46,11 +47,11 @@ function marked(text: string, terms: readonly string[]): ReactNode[] {
 }
 
 /** 찾을 곳 칩. null 은 모든 칸. 기본은 모두이고, 좁힐 때는 제목·코드·캡션 정도다 */
-const FIELD_CHOICES: readonly { readonly field: SearchFieldFilter | null; readonly name: string }[] = [
-  { field: null, name: "모두" },
-  { field: "title", name: "제목" },
-  { field: "code", name: "코드" },
-  { field: "captions", name: "캡션" },
+const FIELD_CHOICES: readonly { readonly field: SearchFieldFilter | null; readonly name: SearchLabel }[] = [
+  { field: null, name: "fieldAll" },
+  { field: "title", name: "fieldTitle" },
+  { field: "code", name: "fieldCode" },
+  { field: "captions", name: "fieldCaptions" },
 ];
 
 /**
@@ -213,11 +214,12 @@ export function SearchPanel() {
   const terms = termsOf(searchedQuery);
   const totalLines = results.reduce((sum, hit) => sum + hit.lines.length + hit.moreLines, 0);
   const allCollapsed = results.length > 0 && results.every((hit) => collapsed.has(keyOfHit(hit)));
+  const text = searchText();
 
   return (
     <div className="search-panel" role="search" onKeyDown={onKeyDown}>
       <div className="search-head">
-        <button type="button" className="search-back" aria-label="트리로 돌아가기" title="트리로 돌아가기 (Esc)" onClick={() => store().closePanel()}>
+        <button type="button" className="search-back" aria-label={text.backToSidebar} title={text.backToSidebarWithShortcut} onClick={() => store().closePanel()}>
           <ArrowLeft size={15} aria-hidden />
         </button>
         <label className="search-input">
@@ -225,8 +227,8 @@ export function SearchPanel() {
           <input
             ref={inputRef}
             type="text"
-            aria-label="모든 노트에서 찾기"
-            placeholder="모든 노트에서 찾기"
+            aria-label={text.searchAllNotes}
+            placeholder={text.searchAllNotes}
             spellCheck={false}
             value={query}
             onChange={(event) => store().setQuery(event.target.value)}
@@ -234,39 +236,37 @@ export function SearchPanel() {
         </label>
       </div>
 
-      <div className="search-filter" role="radiogroup" aria-label="찾을 범위">
+      <div className="search-filter" role="radiogroup" aria-label={text.scope}>
         <button type="button" role="radio" aria-checked={scope === "all"} onClick={() => store().setScope("all", "")}>
-          전체
+          {text.scopeAll}
         </button>
         <button
           type="button"
           role="radio"
           aria-checked={scope === "category"}
           disabled={category === null && scope !== "category"}
-          title={category === null ? "트리에서 폴더를 고르면 그 안에서만 찾습니다" : undefined}
+          title={category === null ? text.currentFolderHint : undefined}
           onClick={() => category !== null && store().setScope("category", category.path)}
         >
-          {category === null ? "현재 폴더" : `현재 폴더 (${category.title})`}
+          {category === null ? text.currentFolder : text.currentFolderNamed(category.title)}
         </button>
       </div>
-      <div className="search-filter" role="radiogroup" aria-label="찾을 곳">
+      <div className="search-filter" role="radiogroup" aria-label={text.field}>
         {FIELD_CHOICES.map((choice) => (
           <button key={choice.name} type="button" role="radio" aria-checked={field === choice.field} onClick={() => store().setField(choice.field)}>
-            {choice.name}
+            {text[choice.name]}
           </button>
         ))}
       </div>
 
       {results.length > 0 && (
         <div className="search-summary">
-          <span>
-            노트 {results.length}개 · {totalLines}곳
-          </span>
+          <span>{text.summary(results.length, totalLines)}</span>
           <button
             type="button"
             className="search-collapse-all"
-            aria-label={allCollapsed ? "모두 펼치기" : "모두 접기"}
-            title={allCollapsed ? "모두 펼치기" : "모두 접기"}
+            aria-label={allCollapsed ? text.expandAll : text.collapseAll}
+            title={allCollapsed ? text.expandAll : text.collapseAll}
             onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(results.map(keyOfHit)))}
           >
             {allCollapsed ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />}
@@ -274,14 +274,14 @@ export function SearchPanel() {
         </div>
       )}
 
-      <div className="search-results" ref={listRef} role="listbox" aria-label="검색 결과" tabIndex={-1}>
+      <div className="search-results" ref={listRef} role="listbox" aria-label={text.results} tabIndex={-1}>
         {query.trim() === "" ? (
           <div className="search-help">
-            <p>낱말 일부만 넣어도 찾습니다.</p>
-            <p>"완전 일치"처럼 따옴표로 묶으면 이어진 문구만 찾습니다.</p>
+            <p>{text.helpPartialWords}</p>
+            <p>{text.helpExactPhrase}</p>
           </div>
         ) : results.length === 0 && !typing ? (
-          <p className="search-empty">‘{searchedQuery.trim()}’에 맞는 노트가 없습니다.</p>
+          <p className="search-empty">{text.noResults(searchedQuery.trim())}</p>
         ) : (
           results.map((hit) => {
             const key = keyOfHit(hit);
@@ -319,7 +319,7 @@ export function SearchPanel() {
                     <button
                       type="button"
                       className="search-toggle"
-                      aria-label={open ? "접기" : "펼치기"}
+                      aria-label={open ? text.collapse : text.expand}
                       aria-expanded={open}
                       disabled={count === 0}
                       onClick={(event) => {
@@ -330,7 +330,7 @@ export function SearchPanel() {
                       {count === 0 ? null : open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
                     </button>
                     <span className="search-hit-title">{marked(hit.title, terms)}</span>
-                    {folderNote && <span className="search-folder-note">폴더 노트</span>}
+                    {folderNote && <span className="search-folder-note">{text.folderNote}</span>}
                     {path !== "" && <span className="search-hit-path">{path}</span>}
                     {count > 0 && <span className="search-count">{count}</span>}
                   </>,
@@ -338,9 +338,9 @@ export function SearchPanel() {
                 )}
                 {open && hit.lead !== null && <div className="search-lead"><Highlighted snippet={hit.lead} source={undefined} /></div>}
                 {ownRows.slice(1).map((row) =>
-                  row.line === null ? null : option(row, <Highlighted snippet={row.line.snippet} source={SOURCE_NAMES[row.line.field]} />, "search-line"),
+                  row.line === null ? null : option(row, <Highlighted snippet={row.line.snippet} source={sourceName(row.line.field)} />, "search-line"),
                 )}
-                {open && hit.moreLines > 0 && <p className="search-more">{hit.moreLines}곳 더 — 노트를 열어 {shortcutLabel("Ctrl+F")}로 모두 봅니다</p>}
+                {open && hit.moreLines > 0 && <p className="search-more">{text.moreMatches(hit.moreLines, shortcutLabel("Ctrl+F"))}</p>}
               </div>
             );
           })

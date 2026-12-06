@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { editorText } from "./messages/index.js";
 
 interface NoteTitleProps {
   readonly title: string;
@@ -51,12 +52,13 @@ export function NoteTitle({ title, untitled, onRename, onEnter, onTitled }: Note
     }
   };
 
+  const text = editorText();
   return (
     <input
       ref={inputRef}
       className="note-title"
-      aria-label="노트 제목"
-      placeholder="제목을 입력하세요"
+      aria-label={text.noteTitle}
+      placeholder={text.titlePlaceholder}
       value={value}
       onFocus={() => {
         editing.current = true;

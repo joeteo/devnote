@@ -4,6 +4,7 @@ import { app, dialog, ipcMain, type BrowserWindow } from "electron";
 import { APP_CHANNEL, type PickedFolder, type StartupState, type VaultProblem } from "@shared/ipc/contract.js";
 import { VAULT_CONFIG_FILE, vaultFormatOf } from "@main/vault/index.js";
 import { appSettings } from "@main/app-settings.js";
+import { appText } from "@main/messages/index.js";
 
 /**
  * 앱을 띄울 때 열 Vault(설계서 13절). 시험용 DEVNOTE_VAULT > 설정의 지난번 Vault.
@@ -44,7 +45,7 @@ export function registerStartupChannel(hasVault: () => boolean, windowOf: () => 
   ipcMain.handle(APP_CHANNEL.pickFolder, async (_event, defaultPath: unknown): Promise<PickedFolder | null> => {
     const window = windowOf();
     const options = {
-      title: "새 Vault 위치",
+      title: appText().newVaultLocationTitle,
       ...(typeof defaultPath === "string" ? { defaultPath } : {}),
       properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[],
     };

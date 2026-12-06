@@ -32,10 +32,11 @@ import type {
   TreeEntry,
   VaultSession,
 } from "@main/vault/index.js";
+import { ipcText } from "./messages/index.js";
 
 /** renderer 가 보낸 이미지 ID. 형식이 틀리면 경로로 쓰기 전에 거부한다. */
 function imageIdOf(value: string): ImageId {
-  if (!IMAGE_ID_PATTERN.test(value)) throw new Error(`이미지 ID 가 아니다: ${value}`);
+  if (!IMAGE_ID_PATTERN.test(value)) throw new Error(ipcText().notImageId(value));
   return value as ImageId;
 }
 
@@ -121,7 +122,7 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.reveal, (categoryPath: string, fileName: string | null) => {
     const path = fileName === null ? categoryDirectory(vault.layout, categoryPath) : noteFile(vault.layout, categoryPath, fileName);
     const inside = relative(vault.layout.notes, path);
-    if (inside === "" || inside.startsWith("..") || isAbsolute(inside) || !existsSync(path)) throw new Error("Vault 안의 노트나 폴더가 아닙니다");
+    if (inside === "" || inside.startsWith("..") || isAbsolute(inside) || !existsSync(path)) throw new Error(ipcText().notInVault);
     shell.showItemInFolder(path);
   });
 
@@ -223,7 +224,7 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.removeFolderNote, (categoryPath: string) => vault.removeFolderNote(categoryPath));
 
   handle(VAULT_CHANNEL.setChildOrder, (categoryPath: string, order: unknown) => {
-    if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error("순서가 이름 목록이 아니다");
+    if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error(ipcText().orderNotNames);
     return vault.setChildOrder(categoryPath, order as string[]);
   });
 

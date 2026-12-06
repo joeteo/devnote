@@ -3,6 +3,7 @@ import { app } from "electron";
 import type { ClaudeCodeInfo, ClaudeCodeStatus } from "@shared/ipc/contract.js";
 import { MCP_SERVER_NAME, findClaudeCli, runClaude } from "./claude-cli.js";
 import { isAutoApproved, setAutoApproved } from "./claude-code-permissions.js";
+import { claudeCodeText } from "./messages/index.js";
 
 /**
  * Claude Code 연결(설계서 11.7절). Claude Code 의 CLI(claude mcp add·get·remove)로 DevNote MCP 서버를 사용자 범위에 등록한다.
@@ -65,10 +66,10 @@ export async function claudeCodeInfo(): Promise<ClaudeCodeInfo> {
  */
 export async function connectClaudeCode(autoApprove: boolean): Promise<ClaudeCodeInfo> {
   const cli = findClaudeCli();
-  if (cli === null) throw new Error("Claude Code가 설치되어 있지 않습니다");
+  if (cli === null) throw new Error(claudeCodeText().notInstalled);
   await runClaude(cli, ["mcp", "remove", "--scope", "user", MCP_SERVER_NAME]);
   const added = await runClaude(cli, addArgs(mcpLaunch()));
-  if (added.code !== 0) throw new Error(added.output.trim() === "" ? "claude mcp add 가 실패했습니다" : added.output.trim());
+  if (added.code !== 0) throw new Error(added.output.trim() === "" ? claudeCodeText().addFailed : added.output.trim());
   await setAutoApproved(MCP_SERVER_NAME, autoApprove);
   return claudeCodeInfo();
 }
@@ -81,11 +82,11 @@ export async function setClaudeCodeAutoApprove(allowed: boolean): Promise<Claude
 
 export async function disconnectClaudeCode(): Promise<ClaudeCodeInfo> {
   const cli = findClaudeCli();
-  if (cli === null) throw new Error("Claude Code가 설치되어 있지 않습니다");
+  if (cli === null) throw new Error(claudeCodeText().notInstalled);
   const removed = await runClaude(cli, ["mcp", "remove", "--scope", "user", MCP_SERVER_NAME]);
   // 연결이 없으면 허용 규칙도 남기지 않는다. 다시 연결할 때 다시 묻는다
   await setAutoApproved(MCP_SERVER_NAME, false);
   const info = await claudeCodeInfo();
-  if (info.status === "connected") throw new Error(removed.output.trim() === "" ? "claude mcp remove 가 실패했습니다" : removed.output.trim());
+  if (info.status === "connected") throw new Error(removed.output.trim() === "" ? claudeCodeText().removeFailed : removed.output.trim());
   return info;
 }

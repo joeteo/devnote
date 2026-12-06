@@ -2,6 +2,7 @@ import { ipcMain, shell } from "electron";
 import { EXPORT_CHANNEL } from "@shared/ipc/contract.js";
 import type { ExportDocumentRequest, ExportFormat, MarkdownExportRequest } from "@shared/export.js";
 import type { ExportService } from "@main/export/export-service.js";
+import { ipcText } from "./messages/index.js";
 
 const FORMATS: readonly ExportFormat[] = ["html", "pdf", "markdown"];
 
@@ -10,7 +11,7 @@ export function registerExportBridge(service: ExportService): () => void {
   const exported = new Set<string>();
 
   ipcMain.handle(EXPORT_CHANNEL.pickTarget, (_event, format: unknown, title: unknown) => {
-    if (!FORMATS.includes(format as ExportFormat) || typeof title !== "string") throw new Error("내보내기 형식이 아니다");
+    if (!FORMATS.includes(format as ExportFormat) || typeof title !== "string") throw new Error(ipcText().notExportFormat);
     return service.pickTarget(format as ExportFormat, title);
   });
   ipcMain.handle(EXPORT_CHANNEL.document, async (_event, path: string, request: ExportDocumentRequest) => {

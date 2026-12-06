@@ -1,3 +1,4 @@
+import { schemaText } from "./messages/index.js";
 import { normalizeStyleAttribute } from "./style.js";
 import {
   DOCUMENT_HEADER,
@@ -36,13 +37,13 @@ function ruleFor(key: string, inFootnotes: boolean): ElementRule {
   const rule = inFootnotes
     ? FOOTNOTE_ELEMENT_RULES[key] ?? ELEMENT_RULES[key]
     : ELEMENT_RULES[key];
-  if (undefined === rule) throw new Error(`규칙이 없는 요소: ${key}`);
+  if (rule === undefined) throw new Error(schemaText().noRuleForElement(key));
   return rule;
 }
 
 function keyOf(element: ParsedElement): string {
   const key = resolveElementKey(element.tagName, attributeNamesOf(element));
-  if (null === key) throw new Error(`화이트리스트에 없는 요소: ${element.tagName}`);
+  if (key === null) throw new Error(schemaText().elementNotWhitelisted(element.tagName));
   return key;
 }
 
@@ -51,8 +52,8 @@ function serializeAttributes(element: ParsedElement, rule: ElementRule): string 
   return rule.attributes
     .map((name) => {
       const raw = attributeValueOf(element, name);
-      if (undefined === raw) return "";
-      const value = "style" === name ? normalizeStyleAttribute(raw) : raw;
+      if (raw === undefined) return "";
+      const value = name === "style" ? normalizeStyleAttribute(raw) : raw;
       return ` ${name}="${escapeAttributeValue(value)}"`;
     })
     .join("");
@@ -70,8 +71,8 @@ function serializeInlineContent(
   const trimmed = nodes.map((node, index) => {
     if (!isTextNode(node)) return node;
     let value = node.value;
-    if (0 === index) value = value.replace(/^\s+/, "");
-    if (nodes.length - 1 === index) value = value.replace(/\s+$/, "");
+    if (index === 0) value = value.replace(/^\s+/, "");
+    if (nodes.length - index === 1) value = value.replace(/\s+$/, "");
     return { ...node, value };
   });
 
@@ -83,7 +84,7 @@ function serializeInlineContent(
       const key = keyOf(node);
       const rule = ruleFor(key, inFootnotes);
       if (isVoidTag(node.tagName)) return openTag(node, rule);
-      if ("empty" === rule.children.kind) {
+      if (rule.children.kind === "empty") {
         return `${openTag(node, rule)}</${node.tagName}>`;
       }
       const nested = childrenFor(node, policyKeepsWhitespace(rule.children));
@@ -96,7 +97,7 @@ function serializeInlineContent(
 /** pre 는 내부 공백이 의미를 가지므로 들여쓰기하지 않고 그대로 둔다. */
 function serializePreformatted(element: ParsedElement, indent: string): string {
   const code = childElementsOf(element)[0];
-  if (undefined === code) throw new Error("pre 안에 code 가 없다");
+  if (code === undefined) throw new Error(schemaText().preWithoutCode);
 
   const rule = ruleFor("code", false);
   const text = childNodesOf(code)
@@ -116,11 +117,11 @@ function serializeBlock(
   const indent = INDENT.repeat(depth);
   const key = keyOf(element);
   const rule = ruleFor(key, inFootnotes);
-  const nextInFootnotes = inFootnotes || "section[data-footnotes]" === key;
+  const nextInFootnotes = inFootnotes || key === "section[data-footnotes]";
 
   if (isVoidTag(element.tagName)) return [`${indent}${openTag(element, rule)}`];
-  if ("pre" === key) return [serializePreformatted(element, indent)];
-  if ("empty" === rule.children.kind) {
+  if (key === "pre") return [serializePreformatted(element, indent)];
+  if (rule.children.kind === "empty") {
     return [`${indent}${openTag(element, rule)}</${element.tagName}>`];
   }
 
@@ -140,7 +141,7 @@ function serializeBlock(
 
   // 첫 조각이 인라인이면 여는 태그와 같은 줄에 둔다.
   const leading = parts[0];
-  const hasLeadingInline = undefined !== leading && leading.inline;
+  const hasLeadingInline = leading !== undefined && leading.inline;
   lines.push(
     hasLeadingInline
       ? `${indent}${openTag(element, rule)}${leading.text}`
@@ -170,9 +171,9 @@ function partitionChildren(
   let inlineRun: ParsedChildNode[] = [];
 
   const flushInlineRun = (): void => {
-    if (0 === inlineRun.length) return;
+    if (inlineRun.length === 0) return;
     const text = serializeInlineContent(inlineRun, inFootnotes);
-    if ("" !== text) parts.push({ inline: true, text });
+    if (text !== "") parts.push({ inline: true, text });
     inlineRun = [];
   };
 
@@ -191,6 +192,6 @@ function partitionChildren(
 
 export function serializeFragment(fragment: ParsedFragment): string {
   const article = findArticle(fragment);
-  if (null === article) throw new Error("article 요소가 없다");
+  if (article === null) throw new Error(schemaText().missingArticle);
   return `${DOCUMENT_HEADER}\n${serializeBlock(article, 0, false).join("\n")}\n`;
 }

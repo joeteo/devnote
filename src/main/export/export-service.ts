@@ -17,12 +17,15 @@ import { buildExportDocument, fillTocPageNumbers, type ExportSources } from "./e
 import { destinationPages } from "./pdf-destinations.js";
 import { encodeWithNativeImage } from "./native-image-encoder.js";
 import { printHtmlToPdf } from "./export-pdf.js";
+import { exportDocumentText } from "./messages/index.js";
 
-const EXTENSIONS: Readonly<Record<ExportFormat, { readonly extension: string; readonly name: string }>> = {
-  html: { extension: "html", name: "HTML 문서" },
-  pdf: { extension: "pdf", name: "PDF 문서" },
-  markdown: { extension: "md", name: "마크다운" },
-};
+const EXTENSIONS: Readonly<Record<ExportFormat, string>> = { html: "html", pdf: "pdf", markdown: "md" };
+
+/** 저장 창의 파일 형식 이름 */
+function fileTypeName(format: ExportFormat): string {
+  const text = exportDocumentText();
+  return format === "html" ? text.htmlFileType : format === "pdf" ? text.pdfFileType : text.markdownFileType;
+}
 
 function noteIdsOf(category: TreeCategory, into: Set<string>): Set<string> {
   for (const child of category.children) {
@@ -46,13 +49,14 @@ export class ExportService {
 
   /** 저장 창. 시험(DEVNOTE_EXPORT_DIR)에서는 창 없이 그 폴더에 쓴다. 그만두면 null */
   async pickTarget(format: ExportFormat, title: string): Promise<string | null> {
-    const { extension, name } = EXTENSIONS[format];
-    const fileName = `${exportFileName(title)}.${extension}`;
+    const text = exportDocumentText();
+    const extension = EXTENSIONS[format];
+    const fileName = `${exportFileName(title, text.defaultFileName)}.${extension}`;
     const testFolder = process.env["DEVNOTE_EXPORT_DIR"];
     let target: string | undefined;
     if (testFolder !== undefined) target = join(testFolder, fileName);
     else {
-      const options = { title: "내보내기", defaultPath: join(appSettings().exportFolder ?? app.getPath("desktop"), fileName), filters: [{ name, extensions: [extension] }] };
+      const options = { title: text.saveDialogTitle, defaultPath: join(appSettings().exportFolder ?? app.getPath("desktop"), fileName), filters: [{ name: fileTypeName(format), extensions: [extension] }] };
       const window = this.windowOf();
       const picked = window === null ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(window, options);
       target = picked.canceled ? undefined : picked.filePath;
@@ -70,7 +74,7 @@ export class ExportService {
   }
 
   private claim(path: string): void {
-    if (!this.approved.delete(path)) throw new Error("저장 창에서 고른 곳이 아니다");
+    if (!this.approved.delete(path)) throw new Error(exportDocumentText().notChosenInSaveDialog);
   }
 
   async exportDocument(path: string, request: ExportDocumentRequest): Promise<ExportReport> {

@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
 import katex from "katex";
 import { MATH_RENDER_OPTIONS } from "@shared/render/math.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 수식. 저장 형식은 span[data-math](문장 안) · div[data-math](블록)이고 LaTeX 원문이 진실이다.
@@ -30,7 +31,7 @@ export interface MathOptions {
 
 export function renderMath(target: HTMLElement, latex: string, displayMode: boolean): void {
   if (latex.trim() === "") {
-    target.textContent = "수식";
+    target.textContent = editorText().equation;
     target.classList.add("math-empty");
     return;
   }
@@ -49,7 +50,7 @@ class MathView implements NodeView {
     const block = node.type.name === "mathBlock";
     this.dom = document.createElement(block ? "div" : "span");
     this.dom.className = block ? "math-block" : "math-inline";
-    this.dom.setAttribute("aria-label", "수식");
+    this.dom.setAttribute("aria-label", editorText().equation);
     if (onEdit !== null) {
       this.dom.setAttribute("role", "button");
       this.dom.addEventListener("mousedown", (event) => {

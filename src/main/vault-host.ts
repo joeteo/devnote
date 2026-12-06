@@ -11,6 +11,7 @@ import { startSearchService, type SearchService } from "@main/search/search-serv
 import { openVault, VAULT_CONFIG_FILE, VaultTooNewError, vaultFormatOf, type TrashItem, type VaultSession } from "@main/vault/index.js";
 import { updateAppSettings } from "@main/app-settings.js";
 import { addSampleNotes } from "@main/sample-vault.js";
+import { appText } from "@main/messages/index.js";
 
 /**
  * 지금 연 Vault 하나를 맡는다. 열기·닫기와, 다른 폴더로 바꿔 열기.
@@ -64,20 +65,21 @@ export class VaultHost {
     });
     ipcMain.handle(APP_CHANNEL.pickVaultFolder, async (): Promise<string | null> => {
       const window = this.windowOf();
-      const options = { title: "Vault로 쓸 폴더", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+      const text = appText();
+      const options = { title: text.chooseVaultFolderTitle, properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
       const picked = window === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options);
       const folder = picked.canceled ? undefined : picked.filePaths[0];
       if (folder === undefined) return null;
       // DevNote Vault 가 아닌 폴더면 그 안에 새로 만든다는 것을 알린다
       if (!existsSync(join(folder, VAULT_CONFIG_FILE))) {
-        const message = { type: "question" as const, buttons: ["새 Vault 만들기", "취소"], defaultId: 0, cancelId: 1, message: "이 폴더에 새 Vault를 만듭니다", detail: folder };
+        const message = { type: "question" as const, buttons: [text.createVaultButton, text.cancelButton], defaultId: 0, cancelId: 1, message: text.createVaultConfirm, detail: folder };
         const answer = window === null ? await dialog.showMessageBox(message) : await dialog.showMessageBox(window, message);
         if (answer.response !== 0) return null;
       }
       return folder;
     });
     ipcMain.handle(APP_CHANNEL.switchVault, async (_event, folder: unknown) => {
-      if (typeof folder !== "string" || folder.trim() === "") throw new Error("폴더가 아니다");
+      if (typeof folder !== "string" || folder.trim() === "") throw new Error(appText().notAFolder);
       // 열 수 없는 Vault 면 지금 Vault 를 닫기 전에 멈춘다
       if (vaultFormatOf(folder) === "too-new") throw new VaultTooNewError(folder);
       const created = !existsSync(join(folder, VAULT_CONFIG_FILE));

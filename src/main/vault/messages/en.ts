@@ -1,0 +1,18 @@
+export const en = {
+  rootFolderTitle: "All notes",
+  copyTitle: (title: string) => `${title} (copy)`,
+  vaultTooNew: "This vault was saved by a newer version of DevNote. Update DevNote to open it.",
+  missingUpgradeStep: (version: number) => `No upgrade step for vault format ${version}.`,
+  unreadableMeta: "Can't read the note metadata",
+  moveFolderIntoItself: "Can't move a folder into itself or one of its subfolders.",
+  notTrashEntry: (id: string) => `Not a trash entry: ${id}`,
+  trashEntryMissing: "This item isn't in the trash.",
+  cannotTrashRoot: "The top level can't be deleted.",
+  invalidScene: (reason: string) => `Scene doesn't match the format: ${reason}`,
+  noteUnreadable: "Couldn't read the note.",
+  versionUnreadable: "Couldn't read the version.",
+  notNoteId: (value: string) => `Not a note ID: ${value}`,
+  notVersionName: (value: string) => `Not a version name: ${value}`,
+  notPngImage: "Not a PNG image",
+  unreadableScene: (reason: string) => `Can't read scene.json: ${reason}`,
+};

@@ -2,8 +2,9 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "./sqlite.js";
 import type { NoteText } from "./note-text.js";
-import { usesTrigram, type SearchQuery, type SearchTerm } from "./search-query.js";
-import type { LinkedNote, SearchField, SearchHit, SearchLine, SearchOptions, SearchSnippet as Snippet, UnreadableNote } from "@shared/search.js";
+import { usesTrigram, type SearchQuery, type SearchTerm } from "@shared/search/query.js";
+import type { LinkedNote, SearchField, SearchHit, SearchLine, SearchOptions, SearchSnippet as Snippet, UnreadableNote } from "@shared/search/index.js";
+import { searchText } from "./messages/index.js";
 
 export type { LinkedNote, SearchField, SearchHit, SearchOptions };
 
@@ -81,7 +82,7 @@ export class SearchIndex {
       db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       const version = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get() as { value: string } | undefined;
       if (version === undefined) SearchIndex.createSchema(db);
-      else if (version.value !== SCHEMA_VERSION) throw new Error("색인 형식이 다르다");
+      else if (version.value !== SCHEMA_VERSION) throw new Error(searchText().indexFormatMismatch);
       return new SearchIndex(db);
     } catch (cause) {
       db.close();

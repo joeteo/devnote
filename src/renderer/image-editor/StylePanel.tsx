@@ -4,6 +4,7 @@ import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { imageEditorText } from "./messages/index.js";
 import { toolInfo, type ToolId } from "./tools.js";
 import { MOD_KEY_LABEL, shortcutHint } from "../ui/shortcut-label.js";
 
@@ -22,9 +23,10 @@ function Segmented<T extends string>({ label, value, options, onPick }: { readon
 
 /** − [숫자] + . 숫자는 직접 넣어도 된다 */
 function Stepper({ label, value, min, max, onStep, onPick }: { readonly label: string; readonly value: number; readonly min: number; readonly max: number; readonly onStep: (direction: -1 | 1) => void; readonly onPick: (value: number) => void }) {
+  const text = imageEditorText();
   return (
     <div className="image-stepper">
-      <button type="button" aria-label={`${label} 줄이기`} disabled={value <= min} onClick={() => onStep(-1)}>
+      <button type="button" aria-label={text.decrease(label)} disabled={value <= min} onClick={() => onStep(-1)}>
         <Minus size={13} aria-hidden />
       </button>
       <input
@@ -38,7 +40,7 @@ function Stepper({ label, value, min, max, onStep, onPick }: { readonly label: s
           if (Number.isFinite(next) && next >= min && next <= max) onPick(Math.round(next));
         }}
       />
-      <button type="button" aria-label={`${label} 늘리기`} disabled={value >= max} onClick={() => onStep(1)}>
+      <button type="button" aria-label={text.increase(label)} disabled={value >= max} onClick={() => onStep(1)}>
         <Plus size={13} aria-hidden />
       </button>
     </div>
@@ -90,24 +92,14 @@ interface StylePanelProps {
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
 }
 
-const KIND_NAME: Readonly<Record<PanelKind, string>> = {
-  shape: "도형",
-  line: "선",
-  arrow: "화살표",
-  pen: "펜",
-  highlight: "형광펜",
-  text: "텍스트",
-  counter: "번호",
-  mosaic: "모자이크",
-  blur: "블러",
-};
-
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
 export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop }: StylePanelProps) {
+  const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
-  const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? `${KIND_NAME[kind]} 외 ${selectedCount - 1}개` : KIND_NAME[kind]) : info.name;
+  const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : text.toolName(info.id);
   const recent = style.recentColors;
+  const highlightColors = HIGHLIGHT_COLORS.map((color) => ({ name: text.highlightColorName(color.id), hex: color.hex }));
   // 굵기는 도구마다 따로 기억한다
   const widthKey = widthKeyOf(kind === "arrow" || kind === "line" || kind === "pen" ? kind : "shape");
   const widthLevel = style[widthKey];
@@ -118,21 +110,21 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   );
   const smoothing = (
     <div className="image-panel-switch">
-      <span id="pen-smoothing-label">손떨림 보정</span>
-      <button type="button" role="switch" aria-checked={style.smoothPen} aria-labelledby="pen-smoothing-label" title="다 그은 뒤 선을 살짝 다듬습니다" onClick={() => onChange({ smoothPen: !style.smoothPen })}>
+      <span id="pen-smoothing-label">{text.smoothPen}</span>
+      <button type="button" role="switch" aria-checked={style.smoothPen} aria-labelledby="pen-smoothing-label" title={text.smoothPenTitle} onClick={() => onChange({ smoothPen: !style.smoothPen })}>
         <span aria-hidden />
       </button>
     </div>
   );
   const lineStyle = (
-    <Section label="선 종류">
+    <Section label={text.lineStyle}>
       <Segmented<LineStyle>
-        label="선 종류"
+        label={text.lineStyle}
         value={style.lineStyle}
         options={[
-          ["solid", <LineIcon />, "실선"],
-          ["dashed", <LineIcon dash="5 3.5" />, "긴 점선"],
-          ["dotted", <LineIcon dotted />, "짧은 점선"],
+          ["solid", <LineIcon />, text.lineSolid],
+          ["dashed", <LineIcon dash="5 3.5" />, text.lineDashed],
+          ["dotted", <LineIcon dotted />, text.lineDotted],
         ]}
         onPick={(lineStyle) => onChange({ lineStyle })}
       />
@@ -142,7 +134,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   return (
     <aside
       className="image-tool-panel"
-      aria-label="설정"
+      aria-label={text.panel}
       // 패널 버튼은 포커스를 가져가지 않는다. 글을 쓰다 크기·색을 바꿔도 글쓰기가 이어진다(PowerPoint 처럼)
       onMouseDown={(event) => {
         if (event.target instanceof Element && event.target.closest("button") !== null) event.preventDefault();
@@ -157,56 +149,56 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         <section>
           <div className="image-panel-actions">
             <button type="button" className="primary" onClick={crop.onApply}>
-              적용 <kbd>Enter</kbd>
+              {text.apply} <kbd>Enter</kbd>
             </button>
             <button type="button" onClick={crop.onCancel}>
-              취소 <kbd>Esc</kbd>
+              {text.cancel} <kbd>Esc</kbd>
             </button>
           </div>
           <button type="button" className="image-panel-link" onClick={crop.onReset}>
-            원래 크기로
+            {text.resetCrop}
           </button>
         </section>
       )}
 
       {(kind === "shape" || kind === "line" || kind === "arrow" || kind === "pen") && (
         <>
-          <Section label="선 색">
-            <ColorPicker label="선 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
+          <Section label={text.strokeColor}>
+            <ColorPicker label={text.strokeColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
           {kind === "shape" && (
-            <Section label="채우기">
-              <Segmented<FillMode> label="채우기" value={style.fill} options={[["none", "없음"], ["translucent", "반투명"], ["solid", "채움"]]} onPick={(fill) => onChange({ fill })} />
+            <Section label={text.fill}>
+              <Segmented<FillMode> label={text.fill} value={style.fill} options={[["none", text.none], ["translucent", text.fillTranslucent], ["solid", text.fillSolid]]} onPick={(fill) => onChange({ fill })} />
               {style.fill !== "none" && (
                 <div className="image-panel-subsection">
-                  <ColorPicker label="채우기 색" value={style.fillColor} recent={recent} onPick={(fillColor) => fillColor !== null && onChange({ fillColor })} />
+                  <ColorPicker label={text.fillColor} value={style.fillColor} recent={recent} onPick={(fillColor) => fillColor !== null && onChange({ fillColor })} />
                 </div>
               )}
             </Section>
           )}
-          <Level label="굵기" value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
+          <Level label={text.thickness} value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
           {kind === "pen" && smoothing}
           {kind === "arrow" && (
             <>
-              <Section label="머리">
+              <Section label={text.arrowheads}>
                 <Segmented<ArrowEnds>
-                  label="화살표 머리"
+                  label={text.arrowheadsLabel}
                   value={style.arrowEnds}
                   options={[
-                    ["end", <LineIcon end={style.arrowHead} />, "한쪽"],
-                    ["both", <LineIcon start={style.arrowHead} end={style.arrowHead} />, "양쪽"],
+                    ["end", <LineIcon end={style.arrowHead} />, text.arrowOneEnd],
+                    ["both", <LineIcon start={style.arrowHead} end={style.arrowHead} />, text.arrowBothEnds],
                   ]}
                   onPick={(arrowEnds) => onChange({ arrowEnds })}
                 />
               </Section>
-              <Section label="머리 모양">
+              <Section label={text.arrowheadStyle}>
                 <Segmented<ArrowHead>
-                  label="화살표 머리 모양"
+                  label={text.arrowheadStyleLabel}
                   value={style.arrowHead}
                   options={[
-                    ["triangle", <LineIcon end="triangle" />, "채운 삼각형"],
-                    ["arrow", <LineIcon end="arrow" />, "열린 화살표"],
+                    ["triangle", <LineIcon end="triangle" />, text.arrowheadTriangle],
+                    ["arrow", <LineIcon end="arrow" />, text.arrowheadOpen],
                   ]}
                   onPick={(arrowHead) => onChange({ arrowHead })}
                 />
@@ -218,50 +210,50 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
 
       {kind === "highlight" && (
         <>
-          <Section label="형광 색">
-            <ColorPicker label="형광 색" value={style.highlightColor} recent={recent} colors={HIGHLIGHT_COLORS} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
+          <Section label={text.highlightColor}>
+            <ColorPicker label={text.highlightColor} value={style.highlightColor} recent={recent} colors={highlightColors} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
           </Section>
-          <Level label="굵기" value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
+          <Level label={text.thickness} value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
         </>
       )}
 
       {kind === "text" && (
         <>
-          <Section label="글자 색">
-            <ColorPicker label="글자 색" value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
+          <Section label={text.textColor}>
+            <ColorPicker label={text.textColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
-          <Section label="크기">
-            <Stepper label="글자 크기" value={style.textSize} min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} onStep={(direction) => onChange({ textSize: stepTextSize(style.textSize, direction) })} onPick={(textSize) => onChange({ textSize })} />
+          <Section label={text.size}>
+            <Stepper label={text.fontSize} value={style.textSize} min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} onStep={(direction) => onChange({ textSize: stepTextSize(style.textSize, direction) })} onPick={(textSize) => onChange({ textSize })} />
           </Section>
-          <Section label="정렬">
+          <Section label={text.alignment}>
             <Segmented<TextAlign>
-              label="글 정렬"
+              label={text.textAlignment}
               value={style.textAlign}
               options={[
-                ["left", <AlignLeft size={15} aria-hidden />, "왼쪽"],
-                ["center", <AlignCenter size={15} aria-hidden />, "가운데"],
-                ["right", <AlignRight size={15} aria-hidden />, "오른쪽"],
+                ["left", <AlignLeft size={15} aria-hidden />, text.alignLeft],
+                ["center", <AlignCenter size={15} aria-hidden />, text.alignCenter],
+                ["right", <AlignRight size={15} aria-hidden />, text.alignRight],
               ]}
               onPick={(textAlign) => onChange({ textAlign })}
             />
           </Section>
-          <Section label="맞춤">
+          <Section label={text.verticalAlignment}>
             <Segmented<TextVerticalAlign>
-              label="글 세로 맞춤"
+              label={text.textVerticalAlignment}
               value={style.textVerticalAlign}
               options={[
-                ["top", <VerticalAlignIcon at="top" />, "위쪽 맞춤"],
-                ["middle", <VerticalAlignIcon at="middle" />, "가운데 맞춤"],
-                ["bottom", <VerticalAlignIcon at="bottom" />, "아래쪽 맞춤"],
+                ["top", <VerticalAlignIcon at="top" />, text.alignTop],
+                ["middle", <VerticalAlignIcon at="middle" />, text.alignMiddle],
+                ["bottom", <VerticalAlignIcon at="bottom" />, text.alignBottom],
               ]}
               onPick={(textVerticalAlign) => onChange({ textVerticalAlign })}
             />
           </Section>
-          <Section label="배경">
-            <ColorPicker label="배경" value={style.textBackground} recent={recent} allowNone onPick={(textBackground) => onChange({ textBackground })} />
+          <Section label={text.background}>
+            <ColorPicker label={text.background} value={style.textBackground} recent={recent} allowNone onPick={(textBackground) => onChange({ textBackground })} />
           </Section>
-          <Section label="테두리">
-            <ColorPicker label="테두리" value={style.textBorder} recent={recent} allowNone onPick={(textBorder) => onChange({ textBorder })} />
+          <Section label={text.border}>
+            <ColorPicker label={text.border} value={style.textBorder} recent={recent} allowNone onPick={(textBorder) => onChange({ textBorder })} />
           </Section>
         </>
       )}
@@ -269,50 +261,50 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
       {kind === "counter" && (
         <>
           {selectedCount === 0 && (
-            <Section label="다음 번호">
-              <Stepper label="다음 번호" value={counter.next} min={1} max={999} onStep={(direction) => counter.onNext(counter.next + direction)} onPick={counter.onNext} />
+            <Section label={text.nextNumber}>
+              <Stepper label={text.nextNumber} value={counter.next} min={1} max={999} onStep={(direction) => counter.onNext(counter.next + direction)} onPick={counter.onNext} />
             </Section>
           )}
-          <Section label="숫자 색">
-            <ColorPicker label="숫자 색" value={style.counterText} recent={recent} onPick={(counterText) => counterText !== null && onChange({ counterText })} />
+          <Section label={text.numberColor}>
+            <ColorPicker label={text.numberColor} value={style.counterText} recent={recent} onPick={(counterText) => counterText !== null && onChange({ counterText })} />
           </Section>
-          <Section label="배경">
-            <ColorPicker label="번호 배경" value={style.counterFill} recent={recent} onPick={(counterFill) => counterFill !== null && onChange({ counterFill })} />
+          <Section label={text.background}>
+            <ColorPicker label={text.numberBackground} value={style.counterFill} recent={recent} onPick={(counterFill) => counterFill !== null && onChange({ counterFill })} />
           </Section>
-          <Section label="테두리">
-            <ColorPicker label="번호 테두리" value={style.counterBorder} recent={recent} allowNone onPick={(counterBorder) => onChange({ counterBorder })} />
+          <Section label={text.border}>
+            <ColorPicker label={text.numberBorder} value={style.counterBorder} recent={recent} allowNone onPick={(counterBorder) => onChange({ counterBorder })} />
           </Section>
-          <Level label="크기" value={style.counterSize} onPick={(counterSize) => onChange({ counterSize })} />
+          <Level label={text.size} value={style.counterSize} onPick={(counterSize) => onChange({ counterSize })} />
         </>
       )}
 
-      {(kind === "mosaic" || kind === "blur") && <Level label="세기" value={style.effect} onPick={(effect) => onChange({ effect })} />}
+      {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
 
-      {selectedCount === 0 && <p className="image-panel-hint">{info.hint}</p>}
+      {selectedCount === 0 && <p className="image-panel-hint">{text.toolHint(info.id)}</p>}
 
       {/* 단축키는 접어 둔다. 도구 단축키는 도구 막대의 글자와 설명에 있다 */}
       <section className="image-panel-keys">
         <button type="button" className="image-panel-keys-toggle" aria-expanded={showKeys} onClick={() => setShowKeys((shown) => !shown)}>
           <Keyboard size={13} aria-hidden />
-          단축키
+          {text.keyboardShortcuts}
           <ChevronDown size={13} aria-hidden className="chevron" />
         </button>
         {showKeys && (
         <dl>
           <dt>Esc</dt>
-          <dd>선택 도구로 · 고르기 풀기</dd>
+          <dd>{text.shortcutEscape}</dd>
           <dt>{shortcutHint("Ctrl+Enter")}</dt>
-          <dd>완료(노트로)</dd>
+          <dd>{text.shortcutDone}</dd>
           <dt>Del</dt>
-          <dd>고른 개체 지우기</dd>
+          <dd>{text.shortcutDelete}</dd>
           <dt>{shortcutHint("Ctrl+Z")}</dt>
-          <dd>되돌리기</dd>
+          <dd>{text.undo}</dd>
           <dt>{shortcutHint("Ctrl+D")}</dt>
-          <dd>복제</dd>
+          <dd>{text.shortcutDuplicate}</dd>
           <dt>Space</dt>
-          <dd>끌어서 화면 옮기기</dd>
-          <dt>{MOD_KEY_LABEL} 휠</dt>
-          <dd>확대 · 축소</dd>
+          <dd>{text.shortcutPan}</dd>
+          <dt>{text.zoomWheelKey(MOD_KEY_LABEL)}</dt>
+          <dd>{text.shortcutZoom}</dd>
         </dl>
         )}
       </section>

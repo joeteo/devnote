@@ -4,6 +4,7 @@ import { useWorkspaceStore } from "../shell/workspace-store.js";
 import { findNoteById, keyOf } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { useExportStore } from "./export-store.js";
+import { exportText } from "./messages/index.js";
 
 /** 내보내기를 명령 팔레트에 올린다. 범위는 지금 연 노트, 또는 트리에서 고른 항목 */
 export function useExportCommands(): void {
@@ -12,10 +13,11 @@ export function useExportCommands(): void {
       const noteId = useWorkspaceStore.getState().openNoteId;
       return noteId === null ? null : findNoteById(useTreeStore.getState().index, noteId);
     };
+    const text = exportText();
     const stops = [
       registerCommand({
         id: "export.note",
-        title: "이 노트 내보내기",
+        title: text.exportThisNote,
         available: () => openNote() !== null,
         run: () => {
           const note = openNote();
@@ -24,7 +26,7 @@ export function useExportCommands(): void {
       }),
       registerCommand({
         id: "export.selection",
-        title: "트리에서 고른 항목 내보내기",
+        title: text.exportSelection,
         available: () => useTreeStore.getState().selection.keys.size > 0,
         run: () => useExportStore.getState().open([...useTreeStore.getState().selection.keys]),
       }),

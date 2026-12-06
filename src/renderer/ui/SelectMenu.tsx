@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { uiText } from "./messages/index.js";
 import "./select-menu.css";
 
 export interface SelectOption<T> {
@@ -70,6 +71,7 @@ export function SelectMenu<T>({
    */
   readonly onDone?: () => void;
 }) {
+  const text = uiText();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   // Esc 처리(effect)도 최신 onDone 을 부르도록 ref 로 둔다
@@ -158,8 +160,8 @@ export function SelectMenu<T>({
               <input
                 className="select-menu-search"
                 type="search"
-                aria-label={`${label} 찾기`}
-                placeholder="찾기"
+                aria-label={text.searchList(label)}
+                placeholder={text.searchPlaceholder}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -205,7 +207,7 @@ export function SelectMenu<T>({
                   {option.label}
                 </button>
               ))}
-              {shown.length === 0 && <p className="select-menu-empty">맞는 항목이 없습니다.</p>}
+              {shown.length === 0 && <p className="select-menu-empty">{text.noMatchingItems}</p>}
             </div>
           </div>,
           document.body,

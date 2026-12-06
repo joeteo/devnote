@@ -5,17 +5,21 @@ import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import { appJobResultFile, type AppJob, type AppJobResult } from "@shared/app-job.js";
 import { runExportJob } from "./export-job.js";
+import { readSavedAppSettings } from "@main/app-settings.js";
+import { applyLocale } from "@main/locale.js";
+import { jobText } from "./messages/index.js";
 
 /**
  * 창 없이 일 하나만 하고 끝난다(설계서 11.6절). MCP 서버가 Electron 이 필요한 일을 맡길 때 쓴다.
  * 사용자의 앱 프로필(설정·창 상태)을 건드리지 않게 빈 임시 프로필로 띄운다.
+ * 결과물(내보낸 문서·오류)은 사용자의 화면 언어를 따르므로 언어만 원래 프로필의 설정에서 읽는다.
  */
 
 async function perform(job: AppJob): Promise<unknown> {
   switch (job.kind) {
     case "convertImage": {
       const image = nativeImage.createFromPath(job.source);
-      if (image.isEmpty()) throw new Error("이미지를 읽지 못했습니다. PNG·JPEG 파일인지 확인해 주세요.");
+      if (image.isEmpty()) throw new Error(jobText().imageUnreadable);
       await writeFile(job.target, image.toPNG());
       return null;
     }
@@ -25,6 +29,10 @@ async function perform(job: AppJob): Promise<unknown> {
 }
 
 export function runAppJob(jobFile: string): void {
+  // 시험은 DEVNOTE_USER_DATA 로 앱 프로필을 바꾼다(app.ts). 언어도 그 프로필에서 읽는다
+  const userDataOverride = process.env["DEVNOTE_USER_DATA"];
+  if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
+  const settings = readSavedAppSettings();
   const profile = mkdtempSync(join(tmpdir(), "devnote-job-profile-"));
   app.setPath("userData", profile);
   app.disableHardwareAcceleration();
@@ -32,6 +40,7 @@ export function runAppJob(jobFile: string): void {
   app.on("window-all-closed", () => undefined);
 
   void app.whenReady().then(async () => {
+    applyLocale(settings);
     let result: AppJobResult;
     try {
       const job = JSON.parse(await readFile(jobFile, "utf8")) as AppJob;

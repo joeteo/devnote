@@ -1,13 +1,16 @@
 // 내보낸 문서의 동작: 코드 복사 단추, 목차에서 지금 읽는 곳 표시. 외부 파일을 읽지 않는다.
+// 문구는 문서를 만들 때 넣은 것을 읽는다(단추 글자, <html data-copied-label>).
 (function () {
+  const copiedLabel = document.documentElement.dataset.copiedLabel || "";
   for (const button of document.querySelectorAll(".code-block-copy")) {
+    const label = button.querySelector("span");
+    const copyLabel = label.textContent;
     button.addEventListener("click", function () {
       const code = button.closest(".code-block").querySelector("pre").innerText;
-      const label = button.querySelector("span");
       const done = function () {
-        label.textContent = "복사됨";
+        label.textContent = copiedLabel;
         setTimeout(function () {
-          label.textContent = "복사";
+          label.textContent = copyLabel;
         }, 1500);
       };
       if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, function () {});

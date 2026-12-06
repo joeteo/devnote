@@ -1,6 +1,7 @@
 import type { TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import type { ExportEntry } from "@shared/export.js";
 import { introNoteOf, type TreeItems } from "../tree/tree-model.js";
+import { exportText } from "./messages/index.js";
 
 /**
  * 내보낼 범위(설계서 10절). 트리에서 고른 항목을 트리 순서의 노트 목록으로 펼친다.
@@ -8,7 +9,7 @@ import { introNoteOf, type TreeItems } from "../tree/tree-model.js";
  */
 
 export interface ExportScope {
-  /** 문서 이름. 노트 하나면 제목, 폴더 하나면 폴더 이름, 여럿이면 "첫 항목 외 N개" */
+  /** 문서 이름. 노트 하나면 제목, 폴더 하나면 폴더 이름, 여럿이면 "첫 항목 외 N개" 꼴 */
   readonly title: string;
   /** 대화상자 요약 이름. 여럿이면 "선택한 항목 N개" */
   readonly summary: string;
@@ -81,9 +82,10 @@ export function exportScope(root: TreeCategoryNode, items: TreeItems, includeSub
 
   const first = picked[0];
   const firstTitle = first === undefined ? "" : first.title;
+  const text = exportText();
   return {
-    title: single ? firstTitle : `${firstTitle} 외 ${picked.length - 1}개`,
-    summary: single ? firstTitle : `선택한 항목 ${picked.length}개`,
+    title: single ? firstTitle : text.titleWithMore(firstTitle, picked.length - 1),
+    summary: single ? firstTitle : text.selectedItems(picked.length),
     entries,
     notes,
     hasSubfolders: items.categories.some((category) => category.children.some((child) => child.kind === "category")),

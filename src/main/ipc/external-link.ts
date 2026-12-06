@@ -1,5 +1,6 @@
 import { ipcMain, shell } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
+import { ipcText } from "./messages/index.js";
 
 const OPENABLE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 
@@ -15,7 +16,7 @@ export function isOpenableExternalUrl(value: unknown): value is string {
 
 export function registerExternalLinkChannel(): () => void {
   ipcMain.handle(APP_CHANNEL.openExternal, async (_event, url: unknown) => {
-    if (!isOpenableExternalUrl(url)) throw new Error("열 수 없는 주소입니다");
+    if (!isOpenableExternalUrl(url)) throw new Error(ipcText().unopenableUrl);
     await shell.openExternal(url);
   });
   return () => ipcMain.removeHandler(APP_CHANNEL.openExternal);

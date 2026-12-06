@@ -2,26 +2,29 @@ import { ChevronDown, ChevronRight, Copy, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ClaudeCodeInfo } from "@shared/ipc/contract.js";
 import { askChoice } from "./confirm-store.js";
+import { shellText } from "./messages/index.js";
 import { reportError, reportNotice } from "./notice-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 
 /** Claude Code 설치 안내 */
 const SETUP_URL = "https://code.claude.com/docs/en/setup";
 
-const STATUS_TEXT = { connected: "연결됨", disconnected: "연결 안 됨", missing: "설치되지 않음" } as const;
+/** 연결 상태 → 메시지 항목 */
+const STATUS_MESSAGE = { connected: "statusConnected", disconnected: "statusDisconnected", missing: "statusMissing" } as const;
 
 function CommandLine({ label, command }: { readonly label: string; readonly command: string }) {
+  const text = shellText();
   const copy = (): void => {
     void navigator.clipboard.writeText(command).then(
-      () => reportNotice({ level: "info", text: "명령을 복사했습니다." }),
-      (cause: unknown) => reportError("복사하지 못했습니다", cause),
+      () => reportNotice({ level: "info", text: text.commandCopied }),
+      (cause: unknown) => reportError(text.couldNotCopy, cause),
     );
   };
   return (
     <div className="settings-command">
       <span className="settings-command-label">{label}</span>
       <code title={command}>{command}</code>
-      <button type="button" className="settings-icon-button" aria-label={`${label} 명령 복사`} title="복사" onClick={copy}>
+      <button type="button" className="settings-icon-button" aria-label={text.copyCommand(label)} title={text.copy} onClick={copy}>
         <Copy size={13} aria-hidden />
       </button>
     </div>
@@ -30,6 +33,7 @@ function CommandLine({ label, command }: { readonly label: string; readonly comm
 
 /** 설정 "MCP": 연결 대상마다 상태와 [연결]·[해제], 직접 할 사람을 위한 명령(설계서 11.7절). 지금은 Claude Code 하나 */
 export function McpSection() {
+  const text = shellText();
   const [info, setInfo] = useState<ClaudeCodeInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -38,7 +42,7 @@ export function McpSection() {
     let open = true;
     void window.devnote.claudeCode.info().then(
       (next) => open && setInfo(next),
-      (cause: unknown) => reportError("Claude Code 연결 상태를 확인하지 못했습니다", cause),
+      (cause: unknown) => reportError(shellText().couldNotCheckClaudeCode, cause),
     );
     return () => {
       open = false;
@@ -51,10 +55,10 @@ export function McpSection() {
     if (connect) {
       // 권하는 쪽은 묻지 않기(기본 단추). 매번 묻게 둘 사람은 옆 단추를 고른다
       const choice = await askChoice({
-        title: "Claude Code가 DevNote 도구를 쓸 때 허락을 묻지 않게 할까요?",
-        body: "나중에 설정 > MCP에서 바꿀 수 있습니다.",
-        confirmLabel: "묻지 않기",
-        alternativeLabel: "매번 묻기",
+        title: text.autoApproveQuestion,
+        body: text.autoApproveLater,
+        confirmLabel: text.dontAskAgain,
+        alternativeLabel: text.askEveryTime,
       });
       if (choice === "cancel") return;
       autoApprove = choice === "confirm";
@@ -64,10 +68,10 @@ export function McpSection() {
       setInfo(await (connect ? window.devnote.claudeCode.connect(autoApprove) : window.devnote.claudeCode.disconnect()));
       reportNotice({
         level: "info",
-        text: connect ? "Claude Code에 연결했습니다. 새로 여는 Claude Code 세션부터 DevNote를 씁니다." : "Claude Code 연결을 해제했습니다. 노트는 그대로입니다.",
+        text: connect ? text.connectedToClaudeCode : text.disconnectedFromClaudeCode,
       });
     } catch (cause) {
-      reportError(connect ? "Claude Code에 연결하지 못했습니다" : "연결을 해제하지 못했습니다", cause);
+      reportError(connect ? text.couldNotConnectClaudeCode : text.couldNotDisconnect, cause);
     } finally {
       setBusy(false);
     }
@@ -77,14 +81,14 @@ export function McpSection() {
     try {
       setInfo(await window.devnote.claudeCode.setAutoApprove(allowed));
     } catch (cause) {
-      reportError("Claude Code 설정을 바꾸지 못했습니다", cause);
+      reportError(text.couldNotChangeClaudeCodeSetting, cause);
     }
   };
 
   const status = info?.status ?? null;
   return (
     <>
-      <p className="settings-intro">MCP로 연결한 AI 도구에서 DevNote 노트를 찾고, 읽고, 고치고, 내보낼 수 있습니다.</p>
+      <p className="settings-intro">{text.mcpIntro}</p>
       <div className="settings-item">
         <div className="settings-connector">
           <span className="settings-connector-icon" aria-hidden>
@@ -93,35 +97,35 @@ export function McpSection() {
           <div className="settings-item-text">
             <div className="settings-item-name">Claude Code</div>
             <div className="settings-item-description">
-              <span className={status === "connected" ? "settings-status connected" : "settings-status"}>{status === null ? "확인하는 중…" : STATUS_TEXT[status]}</span>
+              <span className={status === "connected" ? "settings-status connected" : "settings-status"}>{status === null ? text.checking : text[STATUS_MESSAGE[status]]}</span>
             </div>
           </div>
         </div>
         <div className="settings-item-control">
           {status === "missing" && (
             <button type="button" className="settings-button" onClick={() => void window.devnote.app.openExternal(SETUP_URL)}>
-              설치 안내
+              {text.installationGuide}
             </button>
           )}
           {status === "connected" && (
             <button type="button" className="settings-button" disabled={busy} onClick={() => void change(false)}>
-              {busy ? "해제하는 중…" : "해제"}
+              {busy ? text.disconnecting : text.disconnect}
             </button>
           )}
           {status === "disconnected" && (
             <button type="button" className="settings-button primary" disabled={busy} onClick={() => void change(true)}>
-              {busy ? "연결하는 중…" : "연결"}
+              {busy ? text.connecting : text.connect}
             </button>
           )}
         </div>
       </div>
       {status === "connected" && info !== null && (
-        <SettingsRow name="DevNote 도구를 쓸 때 묻지 않기" description="켜면 Claude Code가 DevNote 노트를 찾고 고칠 때마다 허락을 묻지 않습니다. 끄면 도구를 쓸 때마다 묻습니다.">
+        <SettingsRow name={text.autoApprove} description={text.autoApproveDescription}>
           <button
             type="button"
             role="switch"
             aria-checked={info.autoApprove}
-            aria-label="DevNote 도구를 쓸 때 묻지 않기"
+            aria-label={text.autoApprove}
             className={info.autoApprove ? "settings-switch on" : "settings-switch"}
             onClick={() => void changeAutoApprove(!info.autoApprove)}
           >
@@ -129,18 +133,18 @@ export function McpSection() {
           </button>
         </SettingsRow>
       )}
-      <p className="settings-note">연결을 해제해도 노트는 그대로입니다. 연결하거나 해제하면 새로 여는 세션부터 적용됩니다.</p>
+      <p className="settings-note">{text.mcpNote}</p>
       {info !== null && (
         <>
           <button type="button" className="settings-disclosure" aria-expanded={manualOpen} onClick={() => setManualOpen((open) => !open)}>
             {manualOpen ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
-            터미널에서 직접 하기
+            {text.manualSetup}
           </button>
           {manualOpen && (
             <div className="settings-commands">
-              <CommandLine label="연결" command={info.commands.add} />
-              <CommandLine label="확인" command={info.commands.check} />
-              <CommandLine label="해제" command={info.commands.remove} />
+              <CommandLine label={text.connect} command={info.commands.add} />
+              <CommandLine label={text.check} command={info.commands.check} />
+              <CommandLine label={text.disconnect} command={info.commands.remove} />
             </div>
           )}
         </>

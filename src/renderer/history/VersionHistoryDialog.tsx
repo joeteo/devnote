@@ -10,7 +10,8 @@ import { storedToEditorHtml } from "../editor/schema-bridge.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
-import { AUTHOR_LABEL, dayLabel, timeLabel, versionName } from "./history-labels.js";
+import { authorLabel, dayLabel, timeLabel, versionName } from "./history-labels.js";
+import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
 import "./history.css";
 
@@ -40,6 +41,7 @@ function groupByDay(versions: readonly NoteVersionSummary[]): readonly DayGroup[
 const CURRENT = "current";
 
 function VersionHistory({ noteId }: { readonly noteId: string }) {
+  const text = historyText();
   const close = useHistoryDialogs((state) => state.close);
   const note = useTreeStore((state) => findNoteById(state.index, noteId));
   const [versions, setVersions] = useState<readonly NoteVersionSummary[] | null>(null);
@@ -58,12 +60,12 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
           setVersions(list);
           setSelectedId(CURRENT);
         },
-        (cause: unknown) => reportError("버전 기록을 읽지 못했습니다", cause),
+        (cause: unknown) => reportError(text.versionsLoadFailed, cause),
       );
     return () => {
       open = false;
     };
-  }, [noteId]);
+  }, [noteId, text]);
 
   useEffect(() => {
     if (selectedId === null || editor === null) return;
@@ -78,12 +80,12 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
         editor.commands.setContent(document === null ? "" : storedToEditorHtml(document.bodyHtml), { emitUpdate: false });
         editor.view.dom.parentElement?.closest(".history-preview")?.scrollTo({ top: 0 });
       },
-      (cause: unknown) => reportError("버전을 읽지 못했습니다", cause),
+      (cause: unknown) => reportError(text.versionLoadFailed, cause),
     );
     return () => {
       current = false;
     };
-  }, [editor, note, noteId, selectedId]);
+  }, [editor, note, noteId, selectedId, text]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -110,14 +112,14 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
       await flushAllPendingSaves();
       const reply = await window.devnote.vault.restoreVersion(note.categoryPath, note.fileName, selected.id);
       if (!reply.ok) {
-        reportNotice({ level: "error", text: `되돌리지 못했습니다: ${reply.violations[0]?.detail ?? "형식 오류"}` });
+        reportNotice({ level: "error", text: `${text.restoreFailed}: ${reply.violations[0]?.detail ?? text.formatError}` });
         return;
       }
       requestNoteReload(noteId, reply.html);
       close();
-      reportNotice({ level: "info", text: `${versionName(selected.at)} 버전으로 되돌렸습니다` });
+      reportNotice({ level: "info", text: text.restored(versionName(selected.at)) });
     } catch (cause) {
-      reportError("되돌리지 못했습니다", cause);
+      reportError(text.restoreFailed, cause);
     } finally {
       setBusy(false);
     }
@@ -125,32 +127,32 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
 
   return (
     <div className="history-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !busy && close()}>
-      <div className="history-dialog versions" role="dialog" aria-label="버전 기록">
+      <div className="history-dialog versions" role="dialog" aria-label={text.versionHistory}>
         <header className="history-header">
           <h2>
-            버전 기록
+            {text.versionHistory}
             {note !== null && <span className="history-header-note">{note.title}</span>}
           </h2>
-          <button type="button" className="history-close" aria-label="닫기" title="닫기 (Esc)" onClick={close}>
+          <button type="button" className="history-close" aria-label={text.close} title={text.closeTitle} onClick={close}>
             <X size={15} aria-hidden />
           </button>
         </header>
 
         <div className="history-body">
-            <nav className="history-list" aria-label="버전">
+            <nav className="history-list" aria-label={text.versionList}>
               <button
                 type="button"
                 className={selectedId === CURRENT ? "history-version current selected" : "history-version current"}
                 aria-current={selectedId === CURRENT}
                 onClick={() => setSelectedId(CURRENT)}
               >
-                <span className="history-version-time">지금 상태</span>
+                <span className="history-version-time">{text.currentVersion}</span>
               </button>
               {versions !== null && versions.length === 0 && (
                 <div className="history-list-empty">
                   <History size={18} aria-hidden />
-                  <p>아직 남은 버전이 없습니다.</p>
-                  <p className="history-empty-hint">편집하는 동안 5분 간격으로, 그리고 노트를 떠날 때 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.</p>
+                  <p>{text.noVersions}</p>
+                  <p className="history-empty-hint">{text.noVersionsHint}</p>
                 </div>
               )}
               {groups.map((group) => (
@@ -165,7 +167,7 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
                       onClick={() => setSelectedId(version.id)}
                     >
                       <span className="history-version-time">{timeLabel(version.at)}</span>
-                      <span className={`history-author ${version.author}`}>{AUTHOR_LABEL[version.author]}</span>
+                      <span className={`history-author ${version.author}`}>{authorLabel(version.author)}</span>
                     </button>
                   ))}
                 </section>
@@ -182,9 +184,9 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
           </div>
 
         <footer className="history-footer">
-          <span className="history-footer-hint">{selectedId === CURRENT ? "노트에 저장된 지금 내용입니다." : selected === undefined ? "" : "지금 내용은 버전으로 남겨 두고 바꿉니다. 제목은 그대로입니다."}</span>
+          <span className="history-footer-hint">{selectedId === CURRENT ? text.currentHint : selected === undefined ? "" : text.restoreHint}</span>
           <button type="button" className="dialog-button primary" disabled={selected === undefined || note === null || busy} onClick={() => void restore()}>
-            이 버전으로 되돌리기
+            {text.restoreButton}
           </button>
         </footer>
       </div>

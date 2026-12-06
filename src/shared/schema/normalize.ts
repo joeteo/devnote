@@ -9,6 +9,7 @@ import {
   type ParsedFragment,
   type ParsedNode,
 } from "./parse.js";
+import { schemaText } from "./messages/index.js";
 import { serializeFragment } from "./serialize.js";
 import type { NormalizeResult } from "./types.js";
 import { validateFragment } from "./validate.js";
@@ -64,28 +65,28 @@ export function normalizeFragment(
   options: NormalizeOptions = {},
 ): NormalizeResult {
   const article = findArticle(fragment);
-  if (null === article) {
+  if (article === null) {
     return {
       ok: false,
       violations: [
-        { kind: "invalidStructure", path: "", detail: "article 요소가 없다" },
+        { kind: "invalidStructure", path: "", detail: schemaText().missingArticle },
       ],
     };
   }
 
   // 검증 전에 찍어야 시각 형식까지 검증 대상이 된다.
-  if (undefined !== options.updatedAt) {
+  if (options.updatedAt !== undefined) {
     setAttributeValue(article, "data-updated", options.updatedAt);
   }
 
-  if (undefined !== options.imageSource) retargetImageSources(article, options.imageSource);
-  if (undefined !== options.diagramIds) assignDiagramIds(article, options.diagramIds, new Set());
+  if (options.imageSource !== undefined) retargetImageSources(article, options.imageSource);
+  if (options.diagramIds !== undefined) assignDiagramIds(article, options.diagramIds, new Set());
 
   const violations = validateFragment(fragment);
-  if (0 < violations.length) return { ok: false, violations };
+  if (violations.length > 0) return { ok: false, violations };
 
   const footnoteViolations = renumberFootnotes(article);
-  if (0 < footnoteViolations.length) {
+  if (footnoteViolations.length > 0) {
     return { ok: false, violations: footnoteViolations };
   }
 

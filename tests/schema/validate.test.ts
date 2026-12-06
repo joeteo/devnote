@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateDocument, type ViolationKind } from "@shared/schema/index.js";
 import { documentWith } from "./fixtures.js";
+import { setActiveLocale } from "@shared/i18n/index.js";
 
 function violationsOf(body: string): readonly { kind: ViolationKind; detail: string }[] {
   const result = validateDocument(documentWith(body));
@@ -331,5 +332,16 @@ describe("문단 정렬", () => {
 
   it("목록 항목에는 정렬을 둘 수 없다", () => {
     expectRejected('<ul><li data-align="center">항목</li></ul>', "disallowedAttribute");
+  });
+});
+
+describe("검사 메시지의 언어", () => {
+  it("화면 언어로 알린다(언어를 정하지 않는 MCP 는 영어)", () => {
+    setActiveLocale("en");
+    try {
+      expect(violationsOf("<p><font>x</font></p>").map((violation) => violation.detail).join("\n")).toContain("isn't allowed");
+    } finally {
+      setActiveLocale("ko");
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import type { UnreadableNote } from "@shared/search.js";
+import type { UnreadableNote } from "@shared/search/index.js";
 import { labeledId } from "./copy-reference.js";
+import { shellText } from "./messages/index.js";
 import { reportError, reportNotice } from "./notice-store.js";
 
 /**
@@ -38,9 +39,10 @@ export function watchUnreadable(): () => void {
 
 /** AI(MCP)에게 맡길 문장. 노트를 주면 그 노트만 가리킨다 */
 export function copyFixRequest(note?: { readonly title: string; readonly id: string | null }): void {
-  const target = note === undefined ? "DevNote가 읽지 못하는 노트들을 check_notes로 찾아" : `DevNote가 읽지 못하는 노트 ${note.id === null ? note.title : labeledId(note.title, note.id)}의 이유를 check_notes로 확인하고`;
-  void navigator.clipboard.writeText(`${target} 지금 DevNote 형식에 맞게 고쳐 줘. 내용은 잃지 않게 해 줘.`).then(
-    () => reportNotice({ level: "info", text: "AI에게 맡길 문장을 복사했습니다. Claude Code에 붙여 넣으세요." }),
-    (cause: unknown) => reportError("복사하지 못했습니다", cause),
+  const text = shellText();
+  const request = note === undefined ? text.fixRequestForAll : text.fixRequestForNote(note.id === null ? note.title : labeledId(note.title, note.id));
+  void navigator.clipboard.writeText(request).then(
+    () => reportNotice({ level: "info", text: text.fixRequestCopied }),
+    (cause: unknown) => reportError(text.couldNotCopy, cause),
   );
 }

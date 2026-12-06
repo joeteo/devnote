@@ -1,4 +1,5 @@
 import type { TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { treeText } from "./messages/index.js";
 
 /** 트리 항목을 가리키는 키. 카테고리와 노트가 겹치지 않는다. */
 export type TreeKey = string;
@@ -85,7 +86,7 @@ export function findNoteById(index: ReadonlyMap<TreeKey, TreeNode>, noteId: stri
 
 /** 폴더 옆 숫자의 설명. 숫자는 읽을거리(노트)만 하위 폴더까지 센다. 폴더·폴더 노트는 세지 않는다 */
 export function noteCountTitle(count: number): string {
-  return `노트 ${count}개 (하위 폴더 포함)`;
+  return treeText().noteCountTitle(count);
 }
 
 /** 이 노트가 폴더 노트이면 그 폴더 */

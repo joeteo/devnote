@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ExportFormat, PdfMargin } from "@shared/export.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
-import { withTopicParticle } from "@shared/i18n/korean.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { outermostItems } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -11,19 +10,35 @@ import { exportScope } from "./export-scope.js";
 import { useExportStore } from "./export-store.js";
 import { notesToMarkdown } from "./markdown-file.js";
 import { runExport } from "./export-run.js";
+import { exportText } from "./messages/index.js";
 import "./export.css";
 
-const FORMATS: readonly { readonly format: ExportFormat; readonly name: string; readonly description: string; readonly tocLabel: string }[] = [
-  { format: "html", name: "HTML", description: "파일 하나에 글꼴·이미지·수식을 모두 담습니다. 받는 사람이 더블클릭으로 봅니다.", tocLabel: "왼쪽에 목차 붙이기" },
-  { format: "pdf", name: "PDF", description: "A4 인쇄용입니다. 제목은 PDF 뷰어의 책갈피로 들어갑니다.", tocLabel: "첫 장에 목차 넣기(쪽 번호)" },
-  { format: "markdown", name: "마크다운", description: "깃허브·슬랙에 옮길 때 씁니다. 일부 서식은 빠집니다.", tocLabel: "맨 앞에 목차 넣기" },
-];
+const FORMATS: readonly ExportFormat[] = ["html", "pdf", "markdown"];
 
-const MARGINS: readonly SelectOption<PdfMargin>[] = [
-  { value: "normal", label: "보통" },
-  { value: "narrow", label: "좁게" },
-  { value: "wide", label: "넓게" },
-];
+interface FormatChoice {
+  readonly format: ExportFormat;
+  readonly name: string;
+  readonly description: string;
+  readonly tocLabel: string;
+}
+
+function formatChoices(): readonly FormatChoice[] {
+  const text = exportText();
+  return [
+    { format: "html", name: text.htmlName, description: text.htmlDescription, tocLabel: text.htmlToc },
+    { format: "pdf", name: text.pdfName, description: text.pdfDescription, tocLabel: text.pdfToc },
+    { format: "markdown", name: text.markdownName, description: text.markdownDescription, tocLabel: text.markdownToc },
+  ];
+}
+
+function marginChoices(): readonly SelectOption<PdfMargin>[] {
+  const text = exportText();
+  return [
+    { value: "normal", label: text.marginNormal },
+    { value: "narrow", label: text.marginNarrow },
+    { value: "wide", label: text.marginWide },
+  ];
+}
 
 /** 마지막으로 고른 형식·옵션은 이 PC 에 기억한다 */
 const CHOICE_KEY = "devnote.export";
@@ -42,7 +57,7 @@ function loadChoice(): ExportChoice {
   try {
     const saved = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "{}") as Partial<ExportChoice>;
     return {
-      format: FORMATS.some((item) => item.format === saved.format) ? (saved.format as ExportFormat) : DEFAULT_CHOICE.format,
+      format: FORMATS.some((format) => format === saved.format) ? (saved.format as ExportFormat) : DEFAULT_CHOICE.format,
       toc: { html: saved.toc?.html === true, pdf: saved.toc?.pdf === true, markdown: saved.toc?.markdown === true },
       pdfMargin: saved.pdfMargin === "narrow" || saved.pdfMargin === "wide" ? saved.pdfMargin : "normal",
       includeSubfolders: saved.includeSubfolders !== false,
@@ -113,6 +128,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
     };
   }, [choice.format, scope]);
 
+  const text = exportText();
   const run = async (): Promise<void> => {
     if (scope === null || noteCount === 0 || busy) return;
     setBusy(true);
@@ -124,18 +140,19 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
       close();
       reportNotice({
         level: warnings.length > 0 ? "warn" : "info",
-        text: [fileNameOf(path) + " 파일로 내보냈습니다.", ...warnings].join(" "),
-        action: { label: "폴더 열기", run: () => void window.devnote.export.reveal(path) },
+        text: [text.exported(fileNameOf(path)), ...warnings].join(" "),
+        action: { label: text.openFolder, run: () => void window.devnote.export.reveal(path) },
       });
     } catch (cause) {
-      reportError("내보내지 못했습니다", cause);
+      reportError(text.exportFailed, cause);
     } finally {
       setBusy(false);
     }
   };
 
   if (scope === null) return null;
-  const formatInfo = FORMATS.find((item) => item.format === choice.format) ?? FORMATS[0]!;
+  const formats = formatChoices();
+  const formatInfo = formats.find((item) => item.format === choice.format) ?? formats[0]!;
   const firstItem = items.categories[0] ?? items.notes[0];
   const ScopeIcon = single && firstItem?.kind === "note" ? FileText : Folder;
 
@@ -145,36 +162,36 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
         ref={dialogRef}
         className="export-dialog"
         role="dialog"
-        aria-label="내보내기"
+        aria-label={text.export}
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === "Enter" && event.target === dialogRef.current) void run();
         }}
       >
         <header className="export-header">
-          <h2>내보내기</h2>
-          <button type="button" className="export-close" aria-label="닫기" title="닫기 (Esc)" onClick={close} disabled={busy}>
+          <h2>{text.export}</h2>
+          <button type="button" className="export-close" aria-label={text.close} title={text.closeWithShortcut} onClick={close} disabled={busy}>
             <X size={15} aria-hidden />
           </button>
         </header>
 
-        <section className="export-scope" aria-label="내보낼 범위">
+        <section className="export-scope" aria-label={text.scope}>
           <div className="export-scope-line">
             <ScopeIcon size={15} aria-hidden className="export-scope-icon" />
             <span className="export-scope-name">{scope.summary}</span>
-            <span className="export-scope-count">노트 {readableCount}개</span>
+            <span className="export-scope-count">{text.noteCount(readableCount)}</span>
           </div>
           {scope.hasSubfolders && (
             <label className="export-check">
               <input type="checkbox" checked={choice.includeSubfolders} onChange={(event) => update({ includeSubfolders: event.target.checked })} />
-              하위 폴더 포함
+              {text.includeSubfolders}
             </label>
           )}
           {noteCount > 1 && (
             <>
               <button type="button" className="export-disclosure" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}>
                 {listOpen ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
-                포함된 노트 보기
+                {text.showIncludedNotes}
               </button>
               {listOpen && (
                 <ol className="export-note-list">
@@ -186,7 +203,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
                     ) : (
                       <li key={entry.note.id} style={{ paddingLeft: entry.depth * 14 }}>
                         {scope.notes.find((note) => note.id === entry.note.id)?.title ?? ""}
-                        {entry.folderNote && <span className="export-note-tag">폴더 노트</span>}
+                        {entry.folderNote && <span className="export-note-tag">{text.folderNote}</span>}
                       </li>
                     ),
                   )}
@@ -194,11 +211,11 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
               )}
             </>
           )}
-          {noteCount === 0 && <p className="export-empty">내보낼 노트가 없습니다.</p>}
+          {noteCount === 0 && <p className="export-empty">{text.noNotesToExport}</p>}
         </section>
 
-        <section className="export-formats" role="radiogroup" aria-label="형식">
-          {FORMATS.map((item) => (
+        <section className="export-formats" role="radiogroup" aria-label={text.format}>
+          {formats.map((item) => (
             <label key={item.format} className={choice.format === item.format ? "export-format selected" : "export-format"}>
               <input type="radio" name="export-format" checked={choice.format === item.format} onChange={() => update({ format: item.format })} />
               <span className="export-format-text">
@@ -209,30 +226,30 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
           ))}
         </section>
 
-        <section className="export-options" aria-label="옵션">
+        <section className="export-options" aria-label={text.options}>
           <label className="export-check">
             <input type="checkbox" checked={choice.toc[choice.format]} onChange={(event) => update({ toc: { ...choice.toc, [choice.format]: event.target.checked } })} />
             {formatInfo.tocLabel}
           </label>
           {choice.format === "pdf" && (
             <div className="export-option">
-              <span>여백</span>
-              <SelectMenu triggerClassName="settings-select" label="여백" value={choice.pdfMargin} options={MARGINS} onChange={(pdfMargin) => update({ pdfMargin })} width={160} />
+              <span>{text.margins}</span>
+              <SelectMenu triggerClassName="settings-select" label={text.margins} value={choice.pdfMargin} options={marginChoices()} onChange={(pdfMargin) => update({ pdfMargin })} width={160} />
             </div>
           )}
           {choice.format === "markdown" && (
             <p className="export-losses">
-              {losses === null || losses.length === 0 ? "" : "마크다운에 담기지 않는 것: " + losses.join(", ")}
+              {losses === null || losses.length === 0 ? "" : text.markdownLosses(losses)}
             </p>
           )}
         </section>
 
         <footer className="export-footer">
           <button type="button" className="dialog-button" onClick={close} disabled={busy}>
-            취소
+            {text.cancel}
           </button>
           <button type="button" className="dialog-button primary" onClick={() => void run()} disabled={busy || noteCount === 0}>
-            {busy ? "내보내는 중…" : "내보내기…"}
+            {busy ? text.exporting : text.exportButton}
           </button>
         </footer>
       </div>

@@ -1,5 +1,6 @@
 import type { Mermaid } from "mermaid";
 import { MERMAID_CONFIG } from "./diagram-theme.js";
+import { diagramEditorText } from "./messages/index.js";
 
 /**
  * Mermaid 코드 → SVG. Mermaid 는 처음 그릴 때 불러온다(크다).
@@ -36,7 +37,7 @@ function withDrawnSize(svg: string): string {
 /** Mermaid 가 알린 오류의 첫 줄 */
 function errorLine(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message.split("\n").find((line) => line.trim() !== "")?.trim() ?? "알 수 없는 오류";
+  return message.split("\n").find((line) => line.trim() !== "")?.trim() ?? diagramEditorText().unknownError;
 }
 
 async function draw(source: string): Promise<DiagramRender> {

@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import { footnoteText } from "./footnote.js";
+import { editorText } from "./messages/index.js";
 
 /** 문서 끝 각주 목록. 저장 형식의 section[data-footnotes] 를 화면에 그린 것이다. 누르면 그 각주를 고친다. */
 export function FootnoteList({ editor, onEdit }: { readonly editor: Editor; readonly onEdit: (pos: number) => void }) {
@@ -16,13 +17,14 @@ export function FootnoteList({ editor, onEdit }: { readonly editor: Editor; read
   });
 
   if (footnotes.length === 0) return null;
+  const text = editorText();
   return (
-    <section className="footnote-list" aria-label="각주">
+    <section className="footnote-list" aria-label={text.footnote}>
       <ol>
         {footnotes.map((footnote) => (
           <li key={footnote.pos}>
             <button type="button" onClick={() => onEdit(footnote.pos)}>
-              {footnote.text === "" ? <span className="footnote-empty">빈 각주</span> : footnote.text}
+              {footnote.text === "" ? <span className="footnote-empty">{text.emptyFootnote}</span> : footnote.text}
             </button>
           </li>
         ))}

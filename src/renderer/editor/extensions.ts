@@ -44,6 +44,7 @@ import { FindInNote } from "./find-in-note.js";
 import { ScriptShortcuts, Subscript, Superscript } from "./script-marks.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 편집기 스키마. 설계서 4절 화이트리스트에서 M1 범위만 켠다.
@@ -337,7 +338,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     TaskList,
     TaskItem.configure({
       nested: true,
-      a11y: { checkboxLabel: (node, checked) => `${checked ? "완료" : "할 일"}: ${node.textContent}` },
+      a11y: { checkboxLabel: (node, checked) => editorText().taskItemLabel(checked, node.textContent) },
     }),
     ListKeymap,
     TaskShortcut,

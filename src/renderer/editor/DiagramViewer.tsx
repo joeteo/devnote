@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { renderDiagram } from "../diagram/mermaid-render.js";
 import type { DiagramTarget } from "./DiagramHoverActions.js";
 import { ViewerOverlay } from "./ViewerOverlay.js";
+import { editorText } from "./messages/index.js";
 
 /** 맞춤 크기로 키우는 한도(그린 크기의 배수). 작은 그림을 창 가득 키우면 글자가 지나치게 커진다 */
 const FIT_SCALE_MAX = 2;
@@ -67,7 +68,7 @@ export function DiagramViewer({
           ref={cardRef}
           className={larger ? "viewer-diagram zoomable" : "viewer-diagram"}
           role="img"
-          aria-label={target.caption === "" ? "다이어그램" : target.caption}
+          aria-label={target.caption === "" ? editorText().diagram : target.caption}
           onClick={(event) => {
             event.stopPropagation();
             if (larger) setActualSize((actual) => !actual);

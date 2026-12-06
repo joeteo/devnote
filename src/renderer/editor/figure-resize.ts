@@ -1,4 +1,5 @@
 import { FIGURE_WIDTH_MAX, FIGURE_WIDTH_MIN } from "@shared/schema/index.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 이미지·다이어그램의 크기 손잡이. 고른 블록의 네 모서리를 끌면 비율을 지킨 채 폭이 바뀐다.
@@ -82,7 +83,7 @@ export function addResizeHandles(target: ResizeTarget): void {
   for (const corner of RESIZE_CORNERS) {
     const handle = document.createElement("span");
     handle.className = `figure-resize-handle ${corner}`;
-    handle.title = "끌어서 크기 조절 · 더블클릭하면 원래 크기";
+    handle.title = editorText().resizeHandle;
     handle.addEventListener("mousedown", (event) => startResize(event, corner.endsWith("right") ? 1 : -1));
     handle.addEventListener("dblclick", (event) => {
       event.preventDefault();

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import type { BlockCatalogItem } from "./block-catalog.js";
 import type { SuggestionMenuHandle, SuggestionMenuProps } from "./suggestion-menu.js";
+import { editorText } from "./messages/index.js";
 
 export type SlashMenuProps = SuggestionMenuProps<BlockCatalogItem>;
 export type SlashMenuHandle = SuggestionMenuHandle<BlockCatalogItem>;
@@ -37,21 +38,22 @@ export const SlashMenu = forwardRef<SlashMenuHandle, SlashMenuProps>(function Sl
     },
   }));
 
+  const text = editorText();
   return (
-    <div className="slash-menu" role="listbox" aria-label="삽입" ref={listRef} onMouseDown={(event) => event.preventDefault()}>
-      <div className="slash-menu-title">삽입</div>
-      {items.length === 0 && <div className="slash-menu-empty">맞는 항목이 없습니다</div>}
+    <div className="slash-menu" role="listbox" aria-label={text.insert} ref={listRef} onMouseDown={(event) => event.preventDefault()}>
+      <div className="slash-menu-title">{text.insert}</div>
+      {items.length === 0 && <div className="slash-menu-empty">{text.noMatchingBlocks}</div>}
       {items.map((item, index) => (
         <BlockMenuRow key={item.id} item={item} role="option" active={index === active} onHover={() => setActive(index)} onPick={() => command(item)} />
       ))}
       <div className="slash-menu-footer">
         <span>
-          <kbd>↑↓</kbd> 이동
+          <kbd>↑↓</kbd> {text.navigate}
         </span>
         <span>
-          <kbd>↵</kbd> 삽입
+          <kbd>↵</kbd> {text.insert}
         </span>
-        <span>글자를 이어 치면 걸러집니다</span>
+        <span>{text.typeToFilter}</span>
       </div>
     </div>
   );

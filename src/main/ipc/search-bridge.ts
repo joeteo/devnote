@@ -1,16 +1,17 @@
 import { ipcMain, type BrowserWindow } from "electron";
 import { SEARCH_CHANNEL, SEARCH_EVENT } from "@shared/ipc/contract.js";
-import type { SearchOptions } from "@shared/search.js";
+import type { SearchOptions } from "@shared/search/index.js";
 import type { SearchService } from "@main/search/search-service.js";
+import { ipcText } from "./messages/index.js";
 
 /** 검색 색인을 renderer 에 잇는다. 해제 함수를 돌려준다. */
 export function registerSearchBridge(search: SearchService, windowOf: () => BrowserWindow | null): () => void {
   ipcMain.handle(SEARCH_CHANNEL.query, (_event, input: unknown, options: SearchOptions | undefined) => {
-    if (typeof input !== "string") throw new Error("검색어가 글자가 아니다");
+    if (typeof input !== "string") throw new Error(ipcText().queryNotString);
     return search.search(input, options);
   });
   ipcMain.handle(SEARCH_CHANNEL.backlinks, (_event, noteId: unknown) => {
-    if (typeof noteId !== "string") throw new Error("노트 ID 가 글자가 아니다");
+    if (typeof noteId !== "string") throw new Error(ipcText().noteIdNotString);
     return search.backlinks(noteId);
   });
   ipcMain.handle(SEARCH_CHANNEL.rebuild, () => search.rebuild());

@@ -1,5 +1,6 @@
 import type { Fragment, Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { parseNoteLink } from "@shared/vault-model/index.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 편집기 내용 → 마크다운(GFM). 깃허브 이슈·PR·슬랙에 붙이는 출구라서 일부러 충실도를 낮춘다.
@@ -9,7 +10,7 @@ import { parseNoteLink } from "@shared/vault-model/index.js";
 
 export interface MarkdownResult {
   readonly markdown: string;
-  /** 사람이 읽을 손실 이름. 중복 없이 처음 나온 순서 */
+  /** 사람이 읽을 손실 이름(화면 언어). 중복 없이 처음 나온 순서 */
   readonly losses: readonly string[];
   /** 본문에 든 이미지 ID. 파일 내보내기가 이미지를 함께 복사한다 */
   readonly imageIds: readonly string[];
@@ -97,7 +98,7 @@ class Writer {
         case "link": {
           const href = mark.attrs["href"] as string;
           if (parseNoteLink(href) === null) out = `[${out}](${href})`;
-          else this.lose("노트 링크");
+          else this.lose(editorText().lostNoteLinks);
           break;
         }
         default:
@@ -141,7 +142,7 @@ class Writer {
       case "table":
         return this.table(node);
       case "figureGroup":
-        this.lose("이미지 나란히 배치");
+        this.lose(editorText().lostImageLayout);
         return this.blocks(node);
       case "diagram": {
         const source = node.attrs["source"] as string;
@@ -153,7 +154,7 @@ class Writer {
         const imageId = node.attrs["imageId"] as string;
         this.imageIds.push(imageId);
         const imagePath = this.options.imagePath;
-        if (imagePath === undefined) this.lose("이미지");
+        if (imagePath === undefined) this.lose(editorText().lostImages);
         const path = imagePath === undefined ? `assets/${imageId}/composite.png` : imagePath(imageId);
         return `![${escapeInline(node.textContent)}](${/[\s()]/.test(path) ? `<${path}>` : path})`;
       }
@@ -191,7 +192,7 @@ class Writer {
       row.forEach((cell) => {
         const colspan = Math.max(1, cell.attrs["colspan"] as number);
         const rowspan = Math.max(1, cell.attrs["rowspan"] as number);
-        if (colspan > 1 || rowspan > 1) this.lose("병합한 셀");
+        if (colspan > 1 || rowspan > 1) this.lose(editorText().lostMergedCells);
         skipTaken();
         cells[column] = this.blocks(cell, true).replace(/\n/g, "<br>").replace(/\|/g, "\\|");
         for (let extra = 1; extra < colspan; extra += 1) cells[column + extra] = "";

@@ -1,4 +1,5 @@
 import type { MermaidWysiwygEditor } from "@visimer/core";
+import { visimerTitleOf } from "./visimer-adapter.js";
 
 /**
  * Visimer 는 흐름도 선·시퀀스 메시지의 id 에 출발→도착이나 줄 번호를 넣는다. 방향을 뒤집으면 id 가 바뀌어 고른 것이 풀린다.
@@ -17,8 +18,6 @@ interface LinkLists {
   readonly sequence?: { readonly events: readonly Link[] } | null;
 }
 
-const REVERSE_TITLES = ["Reverse direction", "방향 뒤집기"];
-
 function linksOf(editor: MermaidWysiwygEditor): Link[] {
   const result = editor.result as unknown as LinkLists;
   return [...(result.flowchart?.edges ?? []), ...(result.sequence?.events ?? [])];
@@ -28,7 +27,7 @@ function linksOf(editor: MermaidWysiwygEditor): Link[] {
 export function keepSelectionOnReverse(canvas: HTMLElement, editor: MermaidWysiwygEditor): () => void {
   const onClick = (event: MouseEvent): void => {
     const button = event.target instanceof Element ? event.target.closest("[title]") : null;
-    if (button === null || !REVERSE_TITLES.includes(button.getAttribute("title") ?? "")) return;
+    if (button === null || visimerTitleOf(button) !== "Reverse direction") return;
     const picked = linksOf(editor).filter((link) => editor.selection.includes(link.entityId));
     if (picked.length === 0) return;
     // 캡처 단계에서 고른 것을 적어 두고, Visimer 가 뒤집은 다음에 다시 고른다

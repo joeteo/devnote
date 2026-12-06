@@ -2,6 +2,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
+import { editorText } from "./messages/index.js";
 
 /** 각주 참조 화면에 문서 순서 번호를 쓴다. */
 function numberFootnotes(view: EditorView): void {
@@ -54,7 +55,7 @@ class FootnoteView implements NodeView {
   ) {
     this.dom = document.createElement("sup");
     this.dom.className = "footnote-ref";
-    this.dom.setAttribute("aria-label", "각주");
+    this.dom.setAttribute("aria-label", editorText().footnote);
     if (onEdit !== null) {
       this.dom.setAttribute("role", "button");
       this.dom.addEventListener("mousedown", (event) => {
@@ -68,7 +69,7 @@ class FootnoteView implements NodeView {
 
   private render(): void {
     const text = footnoteText(this.node.attrs["content"] as string);
-    this.dom.dataset["preview"] = text === "" ? "빈 각주" : text;
+    this.dom.dataset["preview"] = text === "" ? editorText().emptyFootnote : text;
   }
 
   update(node: ProseMirrorNode): boolean {

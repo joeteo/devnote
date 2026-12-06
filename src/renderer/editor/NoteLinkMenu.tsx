@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { NoteLinkCandidate } from "./note-link-services.js";
 import type { SuggestionMenuHandle, SuggestionMenuProps } from "./suggestion-menu.js";
+import { editorText } from "./messages/index.js";
 
 export interface NoteLinkMenuProps extends SuggestionMenuProps<NoteLinkCandidate> {
   readonly query: string;
@@ -53,10 +54,11 @@ export const NoteLinkMenu = forwardRef<NoteLinkMenuHandle, NoteLinkMenuProps>(fu
     },
   }));
 
+  const text = editorText();
   return (
-    <div className="link-menu" role="listbox" aria-label="노트 링크" ref={listRef} onMouseDown={(event) => event.preventDefault()}>
-      <div className="link-menu-title">노트 링크</div>
-      {items.length === 0 && <div className="link-menu-empty">맞는 노트가 없습니다</div>}
+    <div className="link-menu" role="listbox" aria-label={text.noteLink} ref={listRef} onMouseDown={(event) => event.preventDefault()}>
+      <div className="link-menu-title">{text.noteLink}</div>
+      {items.length === 0 && <div className="link-menu-empty">{text.noMatchingNotes}</div>}
       {items.map((item, index) => (
         <div
           key={item.id}
@@ -74,13 +76,13 @@ export const NoteLinkMenu = forwardRef<NoteLinkMenuHandle, NoteLinkMenuProps>(fu
       ))}
       <div className="link-menu-footer">
         <span>
-          <kbd>↑↓</kbd> 이동
+          <kbd>↑↓</kbd> {text.navigate}
         </span>
         <span>
-          <kbd>↵</kbd> 연결
+          <kbd>↵</kbd> {text.linkTo}
         </span>
         <span>
-          <kbd>Esc</kbd> 닫기
+          <kbd>Esc</kbd> {text.close}
         </span>
       </div>
     </div>

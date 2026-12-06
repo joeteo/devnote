@@ -1,10 +1,11 @@
 import { FileWarning, X } from "lucide-react";
 import { useEffect } from "react";
-import type { UnreadableNote } from "@shared/search.js";
+import type { UnreadableNote } from "@shared/search/index.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryKey, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { copyFixRequest, useUnreadableStore } from "./unreadable-store.js";
+import { shellText } from "./messages/index.js";
 import "../history/history.css";
 
 /** 읽지 못하는 노트 목록. 상태바의 "읽지 못하는 노트 n개" 를 누르면 뜬다 */
@@ -14,6 +15,7 @@ export function UnreadableNotesDialog() {
 }
 
 function UnreadableList() {
+  const text = shellText();
   const notes = useUnreadableStore((state) => state.notes);
   const close = useUnreadableStore((state) => state.closeList);
   const index = useTreeStore((state) => state.index);
@@ -33,7 +35,7 @@ function UnreadableList() {
 
   /** "펌웨어 / 드라이버", 맨 위면 "맨 위" */
   const locationOf = (categoryPath: string): string => {
-    if (categoryPath === "") return "맨 위";
+    if (categoryPath === "") return text.topLevel;
     const segments = categoryPath.split("/");
     return segments
       .map((segment, at) => {
@@ -52,23 +54,23 @@ function UnreadableList() {
 
   return (
     <div className="history-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div className="history-dialog trash" role="dialog" aria-label="읽지 못하는 노트">
+      <div className="history-dialog trash" role="dialog" aria-label={text.unreadableNotes}>
         <header className="history-header">
           <h2>
-            읽지 못하는 노트
-            <span className="history-header-note">읽기 전용으로 열립니다</span>
+            {text.unreadableNotes}
+            <span className="history-header-note">{text.opensReadOnly}</span>
           </h2>
           <div className="history-header-actions">
             <button type="button" className="trash-empty" onClick={() => copyFixRequest()}>
-              AI에게 맡길 문장 복사
+              {text.copyFixRequest}
             </button>
-            <button type="button" className="history-close" aria-label="닫기" title="닫기 (Esc)" onClick={close}>
+            <button type="button" className="history-close" aria-label={text.close} title={text.closeWithEsc} onClick={close}>
               <X size={15} aria-hidden />
             </button>
           </div>
         </header>
         <p className="unreadable-intro">
-          DevNote 형식에 맞지 않는 부분이 있는 노트입니다. 업데이트한 뒤이거나 파일을 다른 프로그램으로 고쳤을 때 생깁니다. 위 문장을 Claude Code에 붙여 넣으면 지금 형식에 맞게 고칩니다.
+          {text.unreadableIntro}
         </p>
         <ul className="trash-list">
           {notes.map((entry) => (
@@ -80,7 +82,7 @@ function UnreadableList() {
               </div>
               <div className="trash-entry-actions">
                 <button type="button" className="dialog-button" disabled={entry.id === null} onClick={() => openNote(entry)}>
-                  열기
+                  {text.open}
                 </button>
               </div>
             </li>

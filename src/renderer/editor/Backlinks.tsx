@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import type { LinkedNote } from "@shared/search.js";
+import type { LinkedNote } from "@shared/search/index.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
+import { editorText } from "./messages/index.js";
 
 /**
  * 노트 끝, 각주 아래의 "이 노트를 참조하는 노트"(설계서 9.3절).
@@ -31,12 +32,13 @@ export function Backlinks({ noteId }: { readonly noteId: string }) {
   // 트리에 없는 노트(지워졌는데 색인이 아직 모르는 것)는 뺀다
   const shown = links.map((link) => findNoteById(index, link.id)).filter((note) => note !== null);
   if (shown.length === 0) return null;
+  const text = editorText();
 
   return (
-    <section className="backlinks" aria-label="이 노트를 참조하는 노트">
+    <section className="backlinks" aria-label={text.backlinks}>
       <div className="backlinks-inner">
         <h2 className="backlinks-title">
-          이 노트를 참조하는 노트 <span>{shown.length}</span>
+          {text.backlinks} <span>{shown.length}</span>
         </h2>
         {shown.map((note) => (
           <button key={note.id} type="button" className="backlink" onClick={() => revealAndOpenNote(note)}>

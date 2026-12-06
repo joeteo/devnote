@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  copyTitleOf,
   createNote,
   ensureCategory,
   layoutOf,
@@ -17,6 +18,7 @@ import {
   type VaultLayout,
 } from "@main/vault/index.js";
 import { validateDocument } from "@shared/schema/index.js";
+import { setActiveLocale } from "@shared/i18n/index.js";
 
 const NOW = "2026-11-28T10:00:00.000Z";
 const LATER = "2026-11-28T11:30:00.000Z";
@@ -206,5 +208,17 @@ describe("카테고리", () => {
     await createNote(layout, "개발환경-구축", "확인", NOW);
     const expected = noteFile(layout, "개발환경-구축", "확인.html");
     await expect(readFile(expected, "utf8")).resolves.toContain("확인");
+  });
+});
+
+describe("사본 제목", () => {
+  it("화면 언어의 사본 표시를 붙인다", () => {
+    expect(copyTitleOf("원본")).toBe("원본 (사본)");
+    setActiveLocale("en");
+    try {
+      expect(copyTitleOf("Draft")).toBe("Draft (copy)");
+    } finally {
+      setActiveLocale("ko");
+    }
   });
 });

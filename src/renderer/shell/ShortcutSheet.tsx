@@ -2,13 +2,16 @@ import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { allCommands, type AppCommand } from "./commands.js";
 import { shortcutKeys } from "../ui/shortcut-label.js";
+import { shellText } from "./messages/index.js";
 
 /** 명령 id 의 앞부분으로 묶는다. 묶음 순서가 곧 보이는 순서다 */
-const GROUPS: readonly { readonly name: string; readonly prefixes: readonly string[] }[] = [
-  { name: "탐색", prefixes: ["palette.", "search.", "note.find", "nav.", "app."] },
-  { name: "노트와 트리", prefixes: ["note.", "category.", "tree."] },
-  { name: "서식", prefixes: ["format.", "list."] },
-  { name: "넣기·편집", prefixes: ["insert.", "edit."] },
+type GroupName = "navigationGroup" | "notesAndSidebarGroup" | "formattingGroup" | "insertAndEditGroup";
+
+const GROUPS: readonly { readonly name: GroupName; readonly prefixes: readonly string[] }[] = [
+  { name: "navigationGroup", prefixes: ["palette.", "search.", "note.find", "nav.", "app."] },
+  { name: "notesAndSidebarGroup", prefixes: ["note.", "category.", "tree."] },
+  { name: "formattingGroup", prefixes: ["format.", "list."] },
+  { name: "insertAndEditGroup", prefixes: ["insert.", "edit."] },
 ];
 
 function groupOf(command: AppCommand): number {
@@ -18,6 +21,7 @@ function groupOf(command: AppCommand): number {
 
 /** Ctrl+/ 단축키 목록. 명령 목록에서 단축키가 있는 것만 보인다(새 기능은 저절로 들어온다). */
 export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
+  const text = shellText();
   const dialogRef = useRef<HTMLDivElement>(null);
   const commands = allCommands().filter((command) => command.shortcut !== undefined);
 
@@ -29,7 +33,7 @@ export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
         ref={dialogRef}
         className="shortcut-sheet"
         role="dialog"
-        aria-label="단축키"
+        aria-label={text.keyboardShortcuts}
         tabIndex={-1}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -39,8 +43,8 @@ export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
         }}
       >
         <header className="shortcut-sheet-head">
-          <h2>단축키</h2>
-          <button type="button" className="icon-button" aria-label="닫기" onClick={onClose}>
+          <h2>{text.keyboardShortcuts}</h2>
+          <button type="button" className="icon-button" aria-label={text.close} onClick={onClose}>
             <X size={15} aria-hidden />
           </button>
         </header>
@@ -50,7 +54,7 @@ export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
             if (members.length === 0) return null;
             return (
               <section key={group.name} className="shortcut-group">
-                <h3>{group.name}</h3>
+                <h3>{text[group.name]}</h3>
                 <dl>
                   {members.map((command) => (
                     <div key={command.id} className="shortcut-row">

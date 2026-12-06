@@ -7,6 +7,7 @@ const MATH_LINE_BREAK = " \\\\\n";
 const INPUT_MAX_LINES = 10;
 import { renderMath } from "./math.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
+import { editorText } from "./messages/index.js";
 
 interface MathPopoverProps {
   readonly editor: Editor;
@@ -98,8 +99,9 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
     change(input.value);
   };
 
+  const text = editorText();
   return (
-    <div ref={boxRef} className="math-popover" style={position} role="dialog" aria-label="수식">
+    <div ref={boxRef} className="math-popover" style={position} role="dialog" aria-label={text.equation}>
       <textarea
         ref={inputRef}
         autoFocus
@@ -116,11 +118,11 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
       <div className="math-popover-footer">
         <span className="math-popover-keys">
           <span>
-            <kbd>Enter</kbd> 완료
+            <kbd>Enter</kbd> {text.done}
           </span>
           {block && (
             <span>
-              <kbd>Shift+Enter</kbd> 줄바꿈
+              <kbd>Shift+Enter</kbd> {text.newLine}
             </span>
           )}
         </span>
@@ -131,7 +133,7 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
             finish();
           }}
         >
-          수식 삭제
+          {text.deleteEquation}
         </button>
       </div>
     </div>

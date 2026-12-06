@@ -2,6 +2,7 @@ import type { TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contr
 import type { ExportJobReport } from "@shared/app-job.js";
 import { exportScope } from "./export-scope.js";
 import { runExport } from "./export-run.js";
+import { exportText } from "./messages/index.js";
 
 /**
  * 창 없는 내보내기 화면(설계서 11.6절). 앱이 숨은 창에 ?job=export 로 띄운다.
@@ -28,14 +29,15 @@ export async function runExportJob(): Promise<void> {
     const request = await window.devnote.job.exportRequest();
     const root = await window.devnote.vault.tree();
     const { notes, folders } = collect(root);
-    const pick = <T>(keys: readonly string[], from: ReadonlyMap<string, T>, name: string): T[] =>
+    const text = exportText();
+    const pick = <T>(keys: readonly string[], from: ReadonlyMap<string, T>, notFound: (key: string) => string): T[] =>
       keys.map((key) => {
         const found = from.get(key);
-        if (found === undefined) throw new Error(`${name} 을 찾지 못했습니다: ${key}`);
+        if (found === undefined) throw new Error(notFound(key));
         return found;
       });
-    const scope = exportScope(root, { notes: pick(request.notes, notes, "노트"), categories: pick(request.folders, folders, "폴더") }, request.includeSubfolders);
-    if (scope.notes.length === 0) throw new Error("내보낼 노트가 없습니다.");
+    const scope = exportScope(root, { notes: pick(request.notes, notes, text.noteNotFound), categories: pick(request.folders, folders, text.folderNotFound) }, request.includeSubfolders);
+    if (scope.notes.length === 0) throw new Error(text.noNotesToExport);
     const outcome = await runExport({ scope, format: request.format, includeToc: request.includeToc, pdfMargin: request.pdfMargin, path: request.path });
     const report: ExportJobReport = { path: outcome.report.path, bytes: outcome.report.bytes, noteCount: scope.notes.length, warnings: outcome.warnings };
     await window.devnote.job.done({ ok: true, value: report });

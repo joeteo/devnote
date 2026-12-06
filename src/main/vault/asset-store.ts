@@ -5,6 +5,7 @@ import { createImageId, type ImageId } from "@shared/vault-model/index.js";
 import { assetDirectory, type VaultLayout } from "./layout.js";
 import { renameWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
+import { vaultText } from "./messages/index.js";
 
 export const ORIGINAL_FILE = "original.png";
 export const SCENE_FILE = "scene.json";
@@ -58,7 +59,7 @@ async function claimImageDirectory(layout: VaultLayout): Promise<ImageId> {
  */
 export async function importImage(layout: VaultLayout, png: Uint8Array): Promise<ImportedImage> {
   const size = pngSize(png);
-  if (size === null) throw new Error("PNG 이미지가 아니다");
+  if (size === null) throw new Error(vaultText().notPngImage);
 
   const imageId = await claimImageDirectory(layout);
   const files = [
@@ -75,7 +76,7 @@ export async function importImage(layout: VaultLayout, png: Uint8Array): Promise
 /** 장면을 읽는다. 파일이 깨졌으면 이유와 함께 거부한다. */
 export async function readScene(layout: VaultLayout, imageId: ImageId): Promise<Scene> {
   const parsed = parseScene(await readFile(toLongPath(assetFile(layout, imageId, SCENE_FILE)), "utf8"));
-  if (!parsed.ok) throw new Error(`scene.json 을 읽을 수 없다: ${parsed.reason}`);
+  if (!parsed.ok) throw new Error(vaultText().unreadableScene(parsed.reason));
   return parsed.scene;
 }
 

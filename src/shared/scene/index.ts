@@ -127,4 +127,5 @@ export function serializeScene(scene: Scene): string {
 
 
 export { parseScene } from "./parse.js";
-export { PALETTE, PALETTE_ROWS, isPaletteColor, type PaletteColor } from "./palette.js";
+export { PALETTE, PALETTE_ROWS, isPaletteColor, type PaletteColor, type PaletteColorId } from "./palette.js";
+export { sceneText } from "./messages/index.js";

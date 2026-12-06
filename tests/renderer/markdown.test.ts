@@ -5,6 +5,7 @@ import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { toMarkdown } from "../../src/renderer/editor/markdown-export.js";
 import { looksLikeMarkdown, markdownToEditorHtml } from "../../src/renderer/editor/markdown-import.js";
 import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
+import { setActiveLocale } from "../../src/shared/i18n/index.js";
 
 let editor: Editor | null = null;
 afterEach(() => {
@@ -86,6 +87,16 @@ describe("마크다운으로 복사", () => {
     expect(markdown).toContain("| 합침 |  |\n| --- | --- |\n| a | b |");
     // 겉모양(밑줄·글자색)은 말없이 버리고 구조가 바뀌는 것만 알린다
     expect(losses).toEqual(["병합한 셀"]);
+  });
+
+  it("손실 이름은 화면 언어를 따른다", () => {
+    setActiveLocale("en");
+    try {
+      const { losses } = exported('<table><tbody><tr><td colspan="2">a</td></tr></tbody></table><p><a href="note://n_0123456789ab">x</a></p>');
+      expect(losses).toEqual(["merged cells", "note links"]);
+    } finally {
+      setActiveLocale("ko");
+    }
   });
 
   it("위첨자·아래첨자는 HTML 태그로 둔다", () => {

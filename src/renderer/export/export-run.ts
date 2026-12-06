@@ -2,6 +2,7 @@ import type { ExportFormat, ExportReport, PdfMargin } from "@shared/export.js";
 import type { ExportScope } from "./export-scope.js";
 import { notesToMarkdown } from "./markdown-file.js";
 import { diagramSvgsOf } from "./export-diagrams.js";
+import { exportText } from "./messages/index.js";
 
 /**
  * 내보내기 한 번(설계서 10절). 내보내기 창과 창 없는 내보내기(MCP 가 맡긴 일)가 같이 쓴다.
@@ -28,11 +29,12 @@ function baseNameOf(path: string): string {
 }
 
 export async function runExport(run: ExportRun): Promise<ExportOutcome> {
+  const text = exportText();
   const warnings: string[] = [];
   if (run.format === "markdown") {
     const file = await notesToMarkdown(run.scope.notes, baseNameOf(run.path), run.includeToc);
     const report = await window.devnote.export.markdown(run.path, { markdown: file.markdown, imageIds: file.imageIds });
-    if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
+    if (report.missingImages > 0) warnings.push(text.missingImages(report.missingImages));
     return { report, warnings };
   }
   const report = await window.devnote.export.document(run.path, {
@@ -43,7 +45,7 @@ export async function runExport(run: ExportRun): Promise<ExportOutcome> {
     pdfMargin: run.pdfMargin,
     diagrams: await diagramSvgsOf(run.scope.notes),
   });
-  if (report.brokenLinks > 0) warnings.push("가리키는 노트가 없는 링크 " + report.brokenLinks + "개는 글자로만 남겼습니다.");
-  if (report.missingImages > 0) warnings.push("이미지 " + report.missingImages + "개를 찾지 못했습니다.");
+  if (report.brokenLinks > 0) warnings.push(text.brokenLinks(report.brokenLinks));
+  if (report.missingImages > 0) warnings.push(text.missingImages(report.missingImages));
   return { report, warnings };
 }

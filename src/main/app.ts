@@ -4,7 +4,8 @@ import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-gua
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
 import { registerAboutChannel } from "@main/ipc/about-bridge.js";
-import { loadAppSettings, registerSettingsChannel } from "@main/app-settings.js";
+import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
+import { activeLocale } from "@shared/i18n/index.js";
 import { registerStartupChannel, vaultToOpen } from "@main/vault-choice.js";
 import { trashItem } from "@main/system-trash.js";
 import { VaultHost } from "@main/vault-host.js";
@@ -67,6 +68,8 @@ export function startApp(): void {
 
   void app.whenReady().then(async () => {
     await loadAppSettings();
+    // 처음 실행: 정한 언어(설치 창에서 고른 언어·OS 언어)를 설정에 적어 둔다. 뒤에 업데이트가 설치 폴더의 표시를 바꿔도 언어가 그대로다
+    if (appSettings().language === null) await updateAppSettings({ language: activeLocale() });
     // 열 Vault 가 없으면 Vault 없이 창을 띄우고 첫 화면에서 고른다(설계서 13절)
     const root = vaultToOpen();
     if (root !== null) await host.open(root);

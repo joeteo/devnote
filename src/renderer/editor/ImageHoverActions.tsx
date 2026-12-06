@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Maximize2, PenLine } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
+import { editorText } from "./messages/index.js";
 
 export interface FigureTarget {
   /** 이미지 블록의 위치 */
@@ -66,12 +67,13 @@ export function ImageHoverActions({
   }, [editor, sheetRef]);
 
   if (spot === null) return null;
+  const text = editorText();
   return (
     <div className="image-actions" style={{ top: spot.top + 8, left: spot.right - 8 }}>
       <button
         type="button"
-        aria-label="크게 보기"
-        title="크게 보기"
+        aria-label={text.viewLarger}
+        title={text.viewLarger}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           onZoom(spot);
@@ -82,8 +84,8 @@ export function ImageHoverActions({
       </button>
       <button
         type="button"
-        aria-label="편집"
-        title="편집 (더블클릭)"
+        aria-label={text.edit}
+        title={text.editByDoubleClick}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           onEdit(spot.pos);

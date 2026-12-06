@@ -6,6 +6,7 @@ import { compositeUrl, onImageVersion } from "./asset-versions.js";
 import { restoreComposite } from "./composite-restore.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 import { isImageFile } from "./image-file.js";
+import { editorText } from "./messages/index.js";
 
 /** 새 이미지 폴더에 넣은 결과. 실패하면 null(알림은 넘긴 쪽이 띄운다). */
 export interface ImportedImage {
@@ -171,6 +172,7 @@ export const Figure = Node.create<FigureOptions>({
       image.alt = "";
       image.contentEditable = "false";
       const caption = document.createElement("figcaption");
+      caption.dataset["placeholder"] = editorText().captionPlaceholder;
       frame.append(image);
       dom.append(frame, caption);
 

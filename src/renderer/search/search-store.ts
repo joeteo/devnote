@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import type { SearchFieldFilter, SearchHit } from "@shared/search.js";
+import type { SearchFieldFilter, SearchHit } from "@shared/search/index.js";
 import { reportError } from "../shell/notice-store.js";
+import { searchText } from "./messages/index.js";
 
 export type SearchScope = "all" | "category";
 
@@ -73,7 +74,7 @@ export const useSearchStore = create<SearchState>()((set, get) => ({
       // 같은 검색어를 다시 물었으면(저장·색인 갱신) 고른 줄을 지킨다. 줄 수에 맞춰 자르는 것은 화면이 한다
       set({ results, searchedQuery: query, active: sameQuery ? get().active : 0 });
     } catch (cause) {
-      if (request === latestRequest) reportError("검색하지 못했습니다", cause);
+      if (request === latestRequest) reportError(searchText().searchFailed, cause);
     }
   },
 }));

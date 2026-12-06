@@ -56,12 +56,14 @@ export const DIAGRAM_EDITOR_CONFIG = {
   sequence: { ...MERMAID_CONFIG.sequence, mirrorActors: true },
 } as const;
 
-/** 강조 색. 옅은 채우기와 진한 테두리의 짝으로만 칠한다 */
+/** 강조 색. 옅은 채우기와 진한 테두리의 짝으로만 칠한다. 이름은 AccentPicker 가 메시지로 붙인다 */
 export const DIAGRAM_ACCENTS = [
-  { name: "노랑", fill: "#FEF9C3", stroke: "#EAB308" },
-  { name: "초록", fill: "#DCFCE7", stroke: "#22C55E" },
-  { name: "빨강", fill: "#FEE2E2", stroke: "#EF4444" },
-  { name: "주황", fill: "#FFEDD5", stroke: "#F97316" },
-  { name: "보라", fill: "#F3E8FF", stroke: "#A855F7" },
-  { name: "회색", fill: "#F1F5F9", stroke: "#94A3B8" },
+  { id: "yellow", fill: "#FEF9C3", stroke: "#EAB308" },
+  { id: "green", fill: "#DCFCE7", stroke: "#22C55E" },
+  { id: "red", fill: "#FEE2E2", stroke: "#EF4444" },
+  { id: "orange", fill: "#FFEDD5", stroke: "#F97316" },
+  { id: "purple", fill: "#F3E8FF", stroke: "#A855F7" },
+  { id: "gray", fill: "#F1F5F9", stroke: "#94A3B8" },
 ] as const;
+
+export type AccentId = (typeof DIAGRAM_ACCENTS)[number]["id"];

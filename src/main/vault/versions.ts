@@ -5,6 +5,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { VaultLayout } from "./layout.js";
 import { removeTreeWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
+import { vaultText } from "./messages/index.js";
 
 /**
  * 노트 버전 기록(설계서 7.1절). 노트 ID 폴더마다 버전 하나가 gzip 파일 하나다.
@@ -91,7 +92,7 @@ export interface VersionStore {
 export function createVersionStore(layout: VaultLayout): VersionStore {
   const root = versionsFolder(layout);
   const folderOf = (noteId: string): string => {
-    if (!NOTE_ID_FOLDER.test(noteId)) throw new Error(`노트 ID 가 아니다: ${noteId}`);
+    if (!NOTE_ID_FOLDER.test(noteId)) throw new Error(vaultText().notNoteId(noteId));
     return join(root, noteId);
   };
 
@@ -158,7 +159,7 @@ export function createVersionStore(layout: VaultLayout): VersionStore {
     },
 
     async read(noteId, versionId) {
-      if (parseName(versionId) === null) throw new Error(`버전 이름이 아니다: ${versionId}`);
+      if (parseName(versionId) === null) throw new Error(vaultText().notVersionName(versionId));
       return gunzipSync(await readFile(toLongPath(join(folderOf(noteId), versionId)))).toString("utf8");
     },
 

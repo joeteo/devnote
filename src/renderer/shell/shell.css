@@ -860,6 +860,15 @@
   color: var(--muted);
 }
 
+/* 머리 줄 오른쪽 위의 작은 언어 고르기 */
+.settings-select.welcome-language {
+  align-self: flex-start;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 6px 0 8px;
+  font-size: 12px;
+}
+
 .welcome-missing {
   display: flex;
   align-items: center;

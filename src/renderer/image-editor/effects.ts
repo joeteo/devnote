@@ -1,4 +1,5 @@
 import type { SceneElement } from "@shared/scene/index.js";
+import { imageEditorText } from "./messages/index.js";
 
 /**
  * 가리기(설계서 5.4). 모자이크·블러는 캡처 픽셀을 실제로 바꾼다. 그 위의 표시는 뭉개지 않는다.
@@ -124,7 +125,7 @@ export async function canvasDataUrl(canvas: OffscreenCanvas): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error ?? new Error("이미지를 읽지 못했습니다"));
+    reader.onerror = () => reject(reader.error ?? new Error(imageEditorText().imageReadFailed));
     reader.readAsDataURL(blob);
   });
 }

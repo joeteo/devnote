@@ -13,6 +13,7 @@ import {
   type ParsedElement,
   type ParsedFragment,
 } from "./parse.js";
+import { schemaText } from "./messages/index.js";
 import type { ElementRule, ValidationResult, Violation } from "./types.js";
 import {
   ELEMENT_RULES,
@@ -62,7 +63,7 @@ function checkAttributes(
       violations.push({
         kind: "disallowedAttribute",
         path,
-        detail: `${key} 에 허용되지 않은 속성 "${attribute.name}"`,
+        detail: schemaText().attributeNotAllowed(key, attribute.name),
       });
       continue;
     }
@@ -82,7 +83,7 @@ function checkAttributes(
     violations.push({
       kind: "missingAttribute",
       path,
-      detail: `${key} 에 필수 속성 "${required}" 가 없다`,
+      detail: schemaText().requiredAttributeMissing(key, required),
     });
   }
 }
@@ -109,19 +110,20 @@ function childElementAllowed(rule: ElementRule, childKey: string): boolean {
 }
 
 function describeChildPolicy(rule: ElementRule): string {
+  const text = schemaText();
   switch (rule.children.kind) {
     case "empty":
-      return "자식을 가질 수 없다";
+      return text.policyEmpty;
     case "text":
-      return "텍스트만 가질 수 있다";
+      return text.policyText;
     case "inline":
-      return "인라인 요소만 가질 수 있다";
+      return text.policyInline;
     case "blocks":
-      return "블록 요소만 가질 수 있다";
+      return text.policyBlocks;
     case "elements":
-      return `${rule.children.allowed.join(", ")} 만 가질 수 있다`;
+      return text.policyElements(rule.children.allowed.join(", "));
     case "mixed":
-      return `인라인 요소와 ${rule.children.blocks.join(", ")} 만 가질 수 있다`;
+      return text.policyMixed(rule.children.blocks.join(", "));
   }
 }
 
@@ -143,7 +145,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "figure 는 img 하나와 선택적 figcaption 으로만 구성된다",
+        detail: schemaText().figureStructure,
       });
     }
     return;
@@ -158,7 +160,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "다이어그램은 pre 하나와 선택적 figcaption 으로만 구성된다",
+        detail: schemaText().diagramStructure,
       });
     }
     return;
@@ -171,7 +173,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: `data-figgroup 은 ${declared} 인데 figure 가 ${actual} 개다`,
+        detail: schemaText().figureGroupCount(declared, actual),
       });
     }
     return;
@@ -185,7 +187,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "table 은 tbody 하나, 또는 thead 다음 tbody 로만 구성된다",
+        detail: schemaText().tableStructure,
       });
     }
     return;
@@ -196,7 +198,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "pre 는 code 하나만 가진다",
+        detail: schemaText().preStructure,
       });
     }
     return;
@@ -207,7 +209,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "각주 영역은 ol 하나만 가진다",
+        detail: schemaText().footnoteSectionStructure,
       });
     }
     return;
@@ -219,7 +221,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: `article 은 h1 을 정확히 하나 가져야 한다 (현재 ${headingCount}개)`,
+        detail: schemaText().titleHeadingCount(headingCount),
       });
       return;
     }
@@ -227,7 +229,7 @@ function checkStructure(
       violations.push({
         kind: "invalidStructure",
         path,
-        detail: "h1 은 article 의 첫 자식이어야 한다",
+        detail: schemaText().titleHeadingFirst,
       });
     }
   }
@@ -245,7 +247,7 @@ function checkElement(
     violations.push({
       kind: "disallowedElement",
       path,
-      detail: `<${element.tagName}> 은 허용되지 않는다 (구분 속성이 없거나 화이트리스트에 없다)`,
+      detail: schemaText().elementNotAllowed(element.tagName),
     });
     return;
   }
@@ -255,7 +257,7 @@ function checkElement(
     violations.push({
       kind: "disallowedElement",
       path,
-      detail: `${key} 에 대한 규칙이 없다`,
+      detail: schemaText().noRuleFor(key),
     });
     return;
   }
@@ -266,7 +268,7 @@ function checkElement(
     violations.push({
       kind: "invalidStructure",
       path,
-      detail: "h1 은 article 직계에만 올 수 있다. 본문 제목은 h2 부터 쓴다",
+      detail: schemaText().nestedTitleHeading,
     });
   }
 
@@ -275,7 +277,7 @@ function checkElement(
       violations.push({
         kind: "missingAttribute",
         path,
-        detail: "코드블록의 code 는 data-lang 이 필요하다",
+        detail: schemaText().codeLanguageMissing,
       });
     }
   }
@@ -294,7 +296,7 @@ function checkElement(
         violations.push({
           kind: "invalidStructure",
           path: childPath,
-          detail: `${key} 는 ${describeChildPolicy(rule)}. 텍스트를 직접 가질 수 없다`,
+          detail: schemaText().textNotAllowed(key, describeChildPolicy(rule)),
         });
       }
       return;
@@ -311,7 +313,7 @@ function checkElement(
       violations.push({
         kind: "invalidStructure",
         path: childPath,
-        detail: `${key} 는 ${describeChildPolicy(rule)}. <${child.tagName}> 은 올 수 없다`,
+        detail: schemaText().childNotAllowed(key, describeChildPolicy(rule), child.tagName),
       });
       return;
     }
@@ -322,7 +324,7 @@ function checkElement(
     violations.push({
       kind: "invalidStructure",
       path,
-      detail: `${key} 는 자식을 가질 수 없다`,
+      detail: schemaText().childrenNotAllowed(key),
     });
   }
 
@@ -337,7 +339,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
     violations.push({
       kind: "invalidStructure",
       path: "",
-      detail: "문서에 article 요소가 없다",
+      detail: schemaText().documentWithoutArticle,
     });
     return violations;
   }
@@ -345,7 +347,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
     violations.push({
       kind: "invalidStructure",
       path: "",
-      detail: `최상위 요소는 article 하나여야 한다 (현재 ${elements.length}개)`,
+      detail: schemaText().topLevelCount(elements.length),
     });
   }
 
@@ -354,7 +356,7 @@ export function validateFragment(fragment: ParsedFragment): readonly Violation[]
     violations.push({
       kind: "invalidStructure",
       path: "",
-      detail: "최상위 요소가 article 이 아니다",
+      detail: schemaText().topLevelNotArticle,
     });
     return violations;
   }

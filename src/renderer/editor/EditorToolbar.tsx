@@ -1,6 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import { AlignCenter, AlignLeft, AlignRight, Asterisk, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Subscript, Superscript } from "lucide-react";
-import { BLOCK_CATALOG } from "./block-catalog.js";
+import { blockCatalog } from "./block-catalog.js";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
@@ -12,6 +12,7 @@ import {
 } from "./text-format.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
+import { editorText } from "./messages/index.js";
 
 interface EditorToolbarProps {
   readonly editor: Editor;
@@ -43,10 +44,10 @@ function ToolbarButton({ label, shortcut, active, onRun, children }: ToolbarButt
   );
 }
 
-const ALIGN_CHOICES: readonly { readonly name: string; readonly align: BlockAlignment | null; readonly shortcut: string; readonly icon: ReactNode }[] = [
-  { name: "왼쪽 정렬", align: null, shortcut: "Ctrl+Shift+L", icon: <AlignLeft size={15} aria-hidden /> },
-  { name: "가운데 정렬", align: "center", shortcut: "Ctrl+Shift+E", icon: <AlignCenter size={15} aria-hidden /> },
-  { name: "오른쪽 정렬", align: "right", shortcut: "Ctrl+Shift+R", icon: <AlignRight size={15} aria-hidden /> },
+const ALIGN_CHOICES: readonly { readonly label: "alignLeft" | "alignCenter" | "alignRight"; readonly align: BlockAlignment | null; readonly shortcut: string; readonly icon: ReactNode }[] = [
+  { label: "alignLeft", align: null, shortcut: "Ctrl+Shift+L", icon: <AlignLeft size={15} aria-hidden /> },
+  { label: "alignCenter", align: "center", shortcut: "Ctrl+Shift+E", icon: <AlignCenter size={15} aria-hidden /> },
+  { label: "alignRight", align: "right", shortcut: "Ctrl+Shift+R", icon: <AlignRight size={15} aria-hidden /> },
 ];
 
 const Divider = () => <span className="toolbar-divider" aria-hidden />;
@@ -80,58 +81,59 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
     },
   });
 
+  const text = editorText();
   const chain = () => editor.chain().focus();
   const blockStyle = BLOCK_STYLES.find((style) => style.level === state.headingLevel) ?? BLOCK_STYLES[BLOCK_STYLES.length - 1];
 
   return (
-    <div className="editor-toolbar" role="toolbar" aria-label="서식">
-      <div className="block-style-group" role="radiogroup" aria-label="문단 스타일">
+    <div className="editor-toolbar" role="toolbar" aria-label={text.formattingToolbar}>
+      <div className="block-style-group" role="radiogroup" aria-label={text.textStyle}>
         {BLOCK_STYLES.map((style) => (
           <button
-            key={style.name}
+            key={style.label}
             type="button"
             role="radio"
             aria-checked={style === blockStyle}
             className={style === blockStyle ? "block-style-button active" : "block-style-button"}
-            title={`${style.name} (${shortcutLabel(style.shortcut)})`}
+            title={`${text[style.label]} (${shortcutLabel(style.shortcut)})`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               if (style.level === null) chain().setParagraph().run();
               else chain().setHeading({ level: style.level }).run();
             }}
           >
-            {style.name}
+            {text[style.label]}
           </button>
         ))}
       </div>
       <Divider />
 
-      <ToolbarButton label="굵게" shortcut="Ctrl+B" active={state.bold} onRun={() => chain().toggleBold().run()}>
+      <ToolbarButton label={text.bold} shortcut="Ctrl+B" active={state.bold} onRun={() => chain().toggleBold().run()}>
         <strong>B</strong>
       </ToolbarButton>
-      <ToolbarButton label="기울임" shortcut="Ctrl+I" active={state.italic} onRun={() => chain().toggleItalic().run()}>
+      <ToolbarButton label={text.italic} shortcut="Ctrl+I" active={state.italic} onRun={() => chain().toggleItalic().run()}>
         <em>I</em>
       </ToolbarButton>
-      <ToolbarButton label="밑줄" shortcut="Ctrl+U" active={state.underline} onRun={() => chain().toggleUnderline().run()}>
+      <ToolbarButton label={text.underline} shortcut="Ctrl+U" active={state.underline} onRun={() => chain().toggleUnderline().run()}>
         <u>U</u>
       </ToolbarButton>
-      <ToolbarButton label="취소선" shortcut="Ctrl+Shift+S" active={state.strike} onRun={() => chain().toggleStrike().run()}>
+      <ToolbarButton label={text.strikethrough} shortcut="Ctrl+Shift+S" active={state.strike} onRun={() => chain().toggleStrike().run()}>
         <s>S</s>
       </ToolbarButton>
-      <ToolbarButton label="인라인 코드" shortcut="Ctrl+E" active={state.code} onRun={() => chain().toggleCode().run()}>
+      <ToolbarButton label={text.inlineCode} shortcut="Ctrl+E" active={state.code} onRun={() => chain().toggleCode().run()}>
         <Code size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="위첨자" shortcut="Ctrl+Shift+=" active={state.superscript} onRun={() => chain().toggleSuperscript().run()}>
+      <ToolbarButton label={text.superscript} shortcut="Ctrl+Shift+=" active={state.superscript} onRun={() => chain().toggleSuperscript().run()}>
         <Superscript size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="아래첨자" shortcut="Ctrl+=" active={state.subscript} onRun={() => chain().toggleSubscript().run()}>
+      <ToolbarButton label={text.subscript} shortcut="Ctrl+=" active={state.subscript} onRun={() => chain().toggleSubscript().run()}>
         <Subscript size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 
       <ToolbarPopover
-        label="형광"
-        title={`형광 (${shortcutLabel("Ctrl+Shift+H")})`}
+        label={text.highlight}
+        title={`${text.highlight} (${shortcutLabel("Ctrl+Shift+H")})`}
         compact
         face={
           <span className="toolbar-select">
@@ -145,8 +147,8 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             <button
               type="button"
               className={state.highlight === null ? "swatch-button active" : "swatch-button"}
-              aria-label="형광 없음"
-              title="없음"
+              aria-label={text.noHighlight}
+              title={text.none}
               onClick={() => {
                 chain().unsetHighlight().run();
                 close();
@@ -154,27 +156,27 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             >
               <span className="color-chip none" />
             </button>
-            {HIGHLIGHT_CHOICES.map((choice) => (
+            {HIGHLIGHT_CHOICES.map((color) => (
               <button
-                key={choice.color}
+                key={color}
                 type="button"
-                className={choice.color === state.highlight ? "swatch-button active" : "swatch-button"}
-                aria-label={`형광 ${choice.name}`}
-                title={choice.name}
+                className={color === state.highlight ? "swatch-button active" : "swatch-button"}
+                aria-label={text.highlightNamed(text.colorName(color))}
+                title={text.colorName(color)}
                 onClick={() => {
-                  chain().setHighlight({ color: choice.color }).run();
+                  chain().setHighlight({ color }).run();
                   close();
                 }}
               >
-                <span className="color-chip" style={{ background: `var(--mark-${choice.color})` }}>A</span>
+                <span className="color-chip" style={{ background: `var(--mark-${color})` }}>A</span>
               </button>
             ))}
           </div>
         )}
       </ToolbarPopover>
       <ToolbarPopover
-        label="글자색"
-        title="글자색"
+        label={text.textColor}
+        title={text.textColor}
         face={
           <span className="toolbar-select">
             <span className="text-color-face" style={state.color === null ? undefined : { color: state.color }}>A</span>
@@ -187,8 +189,8 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
             <button
               type="button"
               className={state.color === null ? "swatch-button active" : "swatch-button"}
-              aria-label="기본색"
-              title="기본색"
+              aria-label={text.defaultColor}
+              title={text.defaultColor}
               onClick={() => {
                 chain().setTextColor(null).run();
                 close();
@@ -201,8 +203,8 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
                 key={choice.value}
                 type="button"
                 className={choice.value === state.color ? "swatch-button active" : "swatch-button"}
-                aria-label={choice.name}
-                title={choice.name}
+                aria-label={text.colorName(choice.color)}
+                title={text.colorName(choice.color)}
                 onClick={() => {
                   chain().setTextColor(choice.value).run();
                   close();
@@ -217,8 +219,8 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       <Divider />
 
       <ToolbarPopover
-        label="정렬"
-        title="정렬"
+        label={text.alignment}
+        title={text.alignment}
         compact
         face={
           <span className="toolbar-select">
@@ -231,11 +233,11 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
           <div className="swatch-row">
             {ALIGN_CHOICES.map((choice) => (
               <button
-                key={choice.name}
+                key={choice.label}
                 type="button"
                 className={choice.align === state.align ? "toolbar-button active" : "toolbar-button"}
-                aria-label={choice.name}
-                title={state.inList ? "목록 안에서는 정렬할 수 없습니다" : `${choice.name} (${shortcutLabel(choice.shortcut)})`}
+                aria-label={text[choice.label]}
+                title={state.inList ? text.alignmentInListDisabled : `${text[choice.label]} (${shortcutLabel(choice.shortcut)})`}
                 disabled={state.inList}
                 onClick={() => {
                   chain().setBlockAlign(choice.align).run();
@@ -250,40 +252,40 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       </ToolbarPopover>
       <Divider />
 
-      <ToolbarButton label="불릿 목록" shortcut="Ctrl+Shift+8" active={state.bulletList} onRun={() => chain().toggleBulletList().run()}>
+      <ToolbarButton label={text.bulletedList} shortcut="Ctrl+Shift+8" active={state.bulletList} onRun={() => chain().toggleBulletList().run()}>
         <List size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="번호 목록" shortcut="Ctrl+Shift+7" active={state.orderedList} onRun={() => chain().toggleOrderedList().run()}>
+      <ToolbarButton label={text.numberedList} shortcut="Ctrl+Shift+7" active={state.orderedList} onRun={() => chain().toggleOrderedList().run()}>
         <ListOrdered size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="체크박스 목록" shortcut="Ctrl+Shift+9" active={state.taskList} onRun={() => chain().toggleTaskList().run()}>
+      <ToolbarButton label={text.todoList} shortcut="Ctrl+Shift+9" active={state.taskList} onRun={() => chain().toggleTaskList().run()}>
         <ListChecks size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 
-      <ToolbarButton label="링크" shortcut="Ctrl+K" active={state.link} onRun={onEditLink}>
+      <ToolbarButton label={text.link} shortcut="Ctrl+K" active={state.link} onRun={onEditLink}>
         <Link2 size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label="각주" shortcut="Ctrl+Alt+F" active={false} onRun={() => chain().insertFootnote().run()}>
+      <ToolbarButton label={text.footnote} shortcut="Ctrl+Alt+F" active={false} onRun={() => chain().insertFootnote().run()}>
         <Asterisk size={15} aria-hidden />
       </ToolbarButton>
       <Divider />
 
       <ToolbarPopover
-        label="삽입"
-        title="삽입 (/)"
+        label={text.insert}
+        title={`${text.insert} (/)`}
         buttonClassName="toolbar-insert"
         alignEnd
         face={
           <>
             <Plus size={14} aria-hidden />
-            삽입
+            {text.insert}
           </>
         }
       >
         {(close) => (
-          <div className="insert-menu" role="menu" aria-label="삽입">
-            {BLOCK_CATALOG.map((item) => (
+          <div className="insert-menu" role="menu" aria-label={text.insert}>
+            {blockCatalog().map((item) => (
               <BlockMenuRow
                 key={item.id}
                 item={item}

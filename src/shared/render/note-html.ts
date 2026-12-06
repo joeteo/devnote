@@ -11,7 +11,8 @@ import {
 } from "../schema/index.js";
 import { parseNoteLink } from "../vault-model/index.js";
 import { codeLanguageName } from "./code-languages.js";
-import { CALLOUT_NAMES, COPY_ICON, calloutIconSvg, iconSvg, type CalloutKind } from "./icons.js";
+import { COPY_ICON, calloutIconSvg, calloutName, iconSvg, type CalloutKind } from "./icons.js";
+import { renderText } from "./messages/index.js";
 import { mathToHtml } from "./math.js";
 import { columnPercents, parseColumnWidths } from "./table-columns.js";
 import { visibleText } from "./visible-text.js";
@@ -158,7 +159,7 @@ class NoteRenderer {
     const callout = attributeValueOf(element, "data-callout");
     if (callout !== undefined) {
       const kind = isCalloutKind(callout) ? callout : "info";
-      return `<div class="callout" data-callout="${kind}"><span class="callout-icon" title="${CALLOUT_NAMES[kind]}">${calloutIconSvg(kind)}</span><div class="callout-content">${this.blocks(element)}</div></div>`;
+      return `<div class="callout" data-callout="${kind}"><span class="callout-icon" title="${escapeAttribute(calloutName(kind))}">${calloutIconSvg(kind)}</span><div class="callout-content">${this.blocks(element)}</div></div>`;
     }
     const math = attributeValueOf(element, "data-math");
     if (math !== undefined) {
@@ -193,10 +194,11 @@ class NoteRenderer {
     const text = code === undefined ? "" : textOf(code);
     this.codeText += text;
     const body = this.services.highlight(text, language) ?? escapeHtml(text);
+    const label = renderText();
     return [
       `<div class="code-block" data-lang="${escapeAttribute(language)}">`,
       `<div class="code-block-header"><span class="code-block-language">${escapeHtml(codeLanguageName(language))}</span>`,
-      `<button type="button" class="code-block-copy" aria-label="코드 복사">${iconSvg(COPY_ICON, 13)}<span>복사</span></button></div>`,
+      `<button type="button" class="code-block-copy" aria-label="${escapeAttribute(label.copyCode)}">${iconSvg(COPY_ICON, 13)}<span>${escapeHtml(label.copy)}</span></button></div>`,
       `<pre><code>${body}</code></pre></div>`,
     ].join("");
   }
@@ -315,7 +317,7 @@ class NoteRenderer {
     if (noteId === null) return `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
     if (!this.services.noteExists(noteId)) {
       this.brokenLinks += 1;
-      return `<span class="note-link broken" title="가리키는 노트가 없습니다">${content}</span>`;
+      return `<span class="note-link broken" title="${escapeAttribute(renderText().linkedNoteMissing)}">${content}</span>`;
     }
     const target = this.services.noteHref(noteId);
     return target === null ? `<span class="note-link">${content}</span>` : `<a class="note-link" href="${escapeAttribute(target)}">${content}</a>`;
@@ -330,10 +332,12 @@ class NoteRenderer {
 
   footnoteList(): string {
     if (this.footnotes.size === 0) return "";
+    const text = renderText();
     const items = [...this.footnotes].map(
-      ([number, content]) => `<li id="${this.id(`fn-${number}`)}">${content} <a class="footnote-back" href="#${this.id(`fnref-${number}`)}" aria-label="본문으로">↩</a></li>`,
+      ([number, content]) =>
+        `<li id="${this.id(`fn-${number}`)}">${content} <a class="footnote-back" href="#${this.id(`fnref-${number}`)}" aria-label="${escapeAttribute(text.backToText)}">↩</a></li>`,
     );
-    return `<section class="footnote-list" aria-label="각주"><ol>${items.join("")}</ol></section>`;
+    return `<section class="footnote-list" aria-label="${escapeAttribute(text.footnotes)}"><ol>${items.join("")}</ol></section>`;
   }
 }
 

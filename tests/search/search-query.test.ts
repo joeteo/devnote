@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSearchQuery, usesTrigram } from "@main/search/search-query.js";
+import { parseSearchQuery, usesTrigram } from "@shared/search/query.js";
 
 describe("검색어 해석", () => {
   it("띄어 쓴 낱말은 따로, 따옴표는 한 문구", () => {
@@ -18,6 +18,12 @@ describe("검색어 해석", () => {
     expect(parseSearchQuery("코드:i2c_write").terms).toEqual([{ text: "i2c_write", phrase: false }]);
     expect(parseSearchQuery("캡션 : 파형").field).toBe("captions");
     expect(parseSearchQuery("본문: 클럭").field).toBe("body");
+  });
+
+  it("화면 언어와 관계없이 영어 접두사(title:·body:·code:·caption:)도 받고, 모르는 접두사는 낱말로 둔다", () => {
+    expect(parseSearchQuery("Title: clock").field).toBe("title");
+    expect(parseSearchQuery("caption: 파형").field).toBe("captions");
+    expect(parseSearchQuery("http://x").terms).toEqual([{ text: "http://x", phrase: false }]);
     expect(parseSearchQuery("설명: 클럭").field).toBeNull();
   });
 

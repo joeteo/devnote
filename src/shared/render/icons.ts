@@ -1,5 +1,6 @@
 import { Check, Copy, Flag, Info, Lightbulb, OctagonAlert, ScrollText, TriangleAlert, type IconNode } from "lucide";
 import type { CALLOUT_KINDS } from "../schema/index.js";
+import { renderText } from "./messages/index.js";
 
 /**
  * 내보낸 HTML 에 넣는 아이콘. 편집기(lucide-react)와 같은 lucide 아이콘을 SVG 글자로 만든다.
@@ -7,15 +8,24 @@ import type { CALLOUT_KINDS } from "../schema/index.js";
 
 export type CalloutKind = (typeof CALLOUT_KINDS)[number];
 
-/** 콜아웃 종류의 화면 이름. 저장 값은 영어 */
-export const CALLOUT_NAMES: Readonly<Record<CalloutKind, string>> = {
-  info: "정보",
-  summary: "요약",
-  tip: "팁",
-  important: "중요",
-  warn: "주의",
-  danger: "경고",
-};
+/** 콜아웃 종류의 화면 이름(편집기와 내보낸 문서가 같이 쓴다). 저장 값은 영어 */
+export function calloutName(kind: CalloutKind): string {
+  const text = renderText();
+  switch (kind) {
+    case "info":
+      return text.calloutInfo;
+    case "summary":
+      return text.calloutSummary;
+    case "tip":
+      return text.calloutTip;
+    case "important":
+      return text.calloutImportant;
+    case "warn":
+      return text.calloutWarn;
+    case "danger":
+      return text.calloutDanger;
+  }
+}
 
 const CALLOUT_ICONS: Readonly<Record<CalloutKind, IconNode>> = {
   info: Info,

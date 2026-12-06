@@ -1,7 +1,8 @@
 import { writeFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { buildExportDocument, type ExportSources } from "../../src/main/export/export-document.js";
 import type { ExportEntry } from "../../src/shared/export.js";
+import { setActiveLocale } from "../../src/shared/i18n/index.js";
 import { REFERENCE_LINKED_ID, REFERENCE_NOTE_ID, referenceNoteHtml } from "../fixtures/reference-note.js";
 
 const IMAGE = "img_0123456789ab";
@@ -75,5 +76,24 @@ describe("buildExportDocument", () => {
     expect(built.tocTargets[0]).toBe(REFERENCE_NOTE_ID);
     // PDF 는 가변 축을 담지 못한다. 굵기마다 고정한 글꼴을 넣는다
     expect(built.html).toContain('font-family:"Pretendard Variable";font-style:normal;font-weight:650;');
+  }, 20_000);
+
+  afterEach(() => setActiveLocale("ko"));
+
+  it("문서 언어와 문서 안 문구(목차·복사 단추)는 내보낼 때의 화면 언어를 따른다", async () => {
+    const build = () =>
+      buildExportDocument(
+        { title: "기준", entries: [noteEntry(REFERENCE_NOTE_ID, 0)], includeToc: true, forPrint: false, diagrams: {} },
+        sources({ [REFERENCE_NOTE_ID]: referenceNoteHtml(IMAGE) }),
+      );
+    const korean = (await build()).html;
+    expect(korean).toContain('<html lang="ko" data-copied-label="복사됨">');
+    expect(korean).toContain('<div class="export-toc-title">목차</div>');
+    setActiveLocale("en");
+    const english = (await build()).html;
+    expect(english).toContain('<html lang="en" data-copied-label="Copied">');
+    expect(english).toContain('<div class="export-toc-title">Contents</div>');
+    expect(english).toContain('aria-label="Copy code"');
+    expect(english).toContain("<span>Copy</span>");
   }, 20_000);
 });

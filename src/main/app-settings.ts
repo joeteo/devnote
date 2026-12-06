@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, ipcMain, nativeTheme } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
@@ -18,12 +19,17 @@ export function onAppSettingsChanged(listener: (settings: AppSettings) => void):
   return () => listeners.delete(listener);
 }
 
-export async function loadAppSettings(): Promise<AppSettings> {
+/** 저장된 설정을 읽기만 한다. 없거나 깨졌으면 기본값. 창 없는 일은 임시 프로필로 바꾸기 전에 이것으로 원래 언어를 얻는다 */
+export function readSavedAppSettings(): AppSettings {
   try {
-    current = normalizeAppSettings(JSON.parse(await readFile(settingsFile(), "utf8")));
+    return normalizeAppSettings(JSON.parse(readFileSync(settingsFile(), "utf8")));
   } catch {
-    current = DEFAULT_APP_SETTINGS;
+    return DEFAULT_APP_SETTINGS;
   }
+}
+
+export async function loadAppSettings(): Promise<AppSettings> {
+  current = readSavedAppSettings();
   nativeTheme.themeSource = current.theme;
   applyLocale(current);
   return current;

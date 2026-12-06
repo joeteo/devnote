@@ -12,6 +12,7 @@ import {
   setAttributeValue,
   type ParsedElement,
 } from "./parse.js";
+import { schemaText } from "./messages/index.js";
 import type { NormalizeResult } from "./types.js";
 
 export interface DocumentMeta {
@@ -31,7 +32,7 @@ function textContentOf(element: ParsedElement): string {
 }
 
 function headingOf(article: ParsedElement): ParsedElement | null {
-  return childElementsOf(article).find((element) => "h1" === element.tagName) ?? null;
+  return childElementsOf(article).find((element) => element.tagName === "h1") ?? null;
 }
 
 /**
@@ -40,15 +41,15 @@ function headingOf(article: ParsedElement): ParsedElement | null {
  */
 export function readDocumentMeta(html: string): DocumentMeta | null {
   const article = findArticle(parseDocumentFragment(html));
-  if (null === article) return null;
+  if (article === null) return null;
 
   const id = attributeValueOf(article, "data-id");
-  if (undefined === id) return null;
+  if (id === undefined) return null;
 
   const heading = headingOf(article);
   return {
     id,
-    title: null === heading ? "" : textContentOf(heading).trim(),
+    title: heading === null ? "" : textContentOf(heading).trim(),
     created: attributeValueOf(article, "data-created") ?? null,
     updated: attributeValueOf(article, "data-updated") ?? null,
   };
@@ -84,23 +85,23 @@ export function withTitle(
 ): NormalizeResult {
   const fragment = parseDocumentFragment(html);
   const article = findArticle(fragment);
-  if (null === article) {
+  if (article === null) {
     return {
       ok: false,
-      violations: [{ kind: "invalidStructure", path: "", detail: "article 요소가 없다" }],
+      violations: [{ kind: "invalidStructure", path: "", detail: schemaText().missingArticle }],
     };
   }
 
   const heading = headingOf(article);
-  if (null === heading) {
+  if (heading === null) {
     return {
       ok: false,
-      violations: [{ kind: "invalidStructure", path: "article", detail: "h1 이 없다" }],
+      violations: [{ kind: "invalidStructure", path: "article", detail: schemaText().missingTitleHeading }],
     };
   }
 
   replaceChildren(heading, [createTextNode(title, heading)]);
-  return normalizeFragment(fragment, undefined === updatedAt ? {} : { updatedAt });
+  return normalizeFragment(fragment, updatedAt === undefined ? {} : { updatedAt });
 }
 
 /** 같은 내용의 새 노트로 바꾼다(복제). ID·만든 시각·제목을 새로 준다. */
@@ -108,12 +109,12 @@ export function withTitle(
 export function asNewDocument(html: string, id: string, title: string, createdAt: string, createDiagramId: () => string): NormalizeResult {
   const fragment = parseDocumentFragment(html);
   const article = findArticle(fragment);
-  if (null === article) {
-    return { ok: false, violations: [{ kind: "invalidStructure", path: "", detail: "article 요소가 없다" }] };
+  if (article === null) {
+    return { ok: false, violations: [{ kind: "invalidStructure", path: "", detail: schemaText().missingArticle }] };
   }
   const heading = headingOf(article);
-  if (null === heading) {
-    return { ok: false, violations: [{ kind: "invalidStructure", path: "article", detail: "h1 이 없다" }] };
+  if (heading === null) {
+    return { ok: false, violations: [{ kind: "invalidStructure", path: "article", detail: schemaText().missingTitleHeading }] };
   }
   setAttributeValue(article, "data-id", id);
   setAttributeValue(article, "data-created", createdAt);

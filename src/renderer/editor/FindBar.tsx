@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { findInNoteKey } from "./find-in-note.js";
 import { focusEditorNow } from "./focus-now.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
+import { editorText } from "./messages/index.js";
 
 interface FindBarProps {
   readonly editor: Editor;
@@ -91,16 +92,17 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
     }
   };
 
-  const status = query === "" ? "" : count.total === 0 ? "결과 없음" : `${count.current + 1}/${count.total}`;
+  const text = editorText();
+  const status = query === "" ? "" : count.total === 0 ? text.noResults : text.matchPosition(count.current + 1, count.total);
 
   return (
-    <div className={replaceOpen ? "find-bar replacing" : "find-bar"} role="search" aria-label="이 노트에서 찾기">
+    <div className={replaceOpen ? "find-bar replacing" : "find-bar"} role="search" aria-label={text.findInNote}>
       <button
         type="button"
         className="find-toggle"
-        aria-label="바꾸기 펼치기"
+        aria-label={text.toggleReplace}
         aria-expanded={replaceOpen}
-        title={`바꾸기 (${shortcutLabel("Ctrl+H")})`}
+        title={`${text.replace} (${shortcutLabel("Ctrl+H")})`}
         onClick={() => {
           setReplaceOpen((open) => !open);
           requestAnimationFrame(() => replaceRef.current?.focus());
@@ -113,8 +115,8 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
       <input
         ref={inputRef}
         type="text"
-        aria-label="이 노트에서 찾을 말"
-        placeholder="이 노트에서 찾기"
+        aria-label={text.findQuery}
+        placeholder={text.findInNote}
         spellCheck={false}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -123,13 +125,13 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
       <span className={count.total === 0 && query !== "" ? "find-count none" : "find-count"} aria-live="polite">
         {status}
       </span>
-      <button type="button" aria-label="이전 결과" title="이전 결과 (Shift+Enter)" disabled={count.total === 0} onClick={() => editor.commands.moveFindResult(-1)}>
+      <button type="button" aria-label={text.previousMatch} title={`${text.previousMatch} (Shift+Enter)`} disabled={count.total === 0} onClick={() => editor.commands.moveFindResult(-1)}>
         <ChevronUp size={15} aria-hidden />
       </button>
-      <button type="button" aria-label="다음 결과" title="다음 결과 (Enter)" disabled={count.total === 0} onClick={() => editor.commands.moveFindResult(1)}>
+      <button type="button" aria-label={text.nextMatch} title={`${text.nextMatch} (Enter)`} disabled={count.total === 0} onClick={() => editor.commands.moveFindResult(1)}>
         <ChevronDown size={15} aria-hidden />
       </button>
-      <button type="button" aria-label="찾기 닫기" title="닫기 (Esc)" onClick={close}>
+      <button type="button" aria-label={text.closeFind} title={`${text.close} (Esc)`} onClick={close}>
         <X size={14} aria-hidden />
       </button>
       </div>
@@ -138,17 +140,17 @@ export function FindBar({ editor, initial, focusRequest, replacing, onClose }: F
           <input
             ref={replaceRef}
             type="text"
-            aria-label="바꿀 말"
-            placeholder="바꿀 말"
+            aria-label={text.replaceWith}
+            placeholder={text.replaceWith}
             spellCheck={false}
             value={replacement}
             onChange={(event) => setReplacement(event.target.value)}
             onKeyDown={onReplaceKeyDown}
           />
-          <button type="button" aria-label="바꾸기" title="바꾸기 (Enter)" disabled={count.total === 0} onClick={() => editor.commands.replaceFindResult(replacement)}>
+          <button type="button" aria-label={text.replace} title={`${text.replace} (Enter)`} disabled={count.total === 0} onClick={() => editor.commands.replaceFindResult(replacement)}>
             <Replace size={14} aria-hidden />
           </button>
-          <button type="button" aria-label="모두 바꾸기" title={`모두 바꾸기 (${shortcutLabel("Ctrl+Alt+Enter")})`} disabled={count.total === 0} onClick={() => editor.commands.replaceAllFindResults(replacement)}>
+          <button type="button" aria-label={text.replaceAll} title={`${text.replaceAll} (${shortcutLabel("Ctrl+Alt+Enter")})`} disabled={count.total === 0} onClick={() => editor.commands.replaceAllFindResults(replacement)}>
             <ReplaceAll size={14} aria-hidden />
           </button>
         </div>

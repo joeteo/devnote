@@ -6,6 +6,9 @@ import { ExportService } from "@main/export/export-service.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { registerExportBridge } from "@main/ipc/export-bridge.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
+import { activeLocale } from "@shared/i18n/index.js";
+import { registerLocaleChannel } from "@main/locale.js";
+import { jobText } from "./messages/index.js";
 
 /**
  * 창 없는 내보내기. 앱의 내보내기 창과 같은 화면 코드(범위 펼치기·다이어그램 그리기·마크다운 변환)를
@@ -22,10 +25,11 @@ export async function runExportJob(vaultRoot: string, request: ExportJobRequest)
   });
   const service = new ExportService(session, () => window);
   service.approve(request.path);
-  const dispose = [registerVaultBridge(session, () => window), registerExportBridge(service)];
+  // 숨은 창도 사용자의 화면 언어로 그린다(preload 가 언어를 묻는다)
+  const dispose = [registerVaultBridge(session, () => window), registerExportBridge(service), registerLocaleChannel(activeLocale)];
   try {
     const result = await new Promise<AppJobResult>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("내보내기가 제시간에 끝나지 않았습니다")), TIMEOUT_MS);
+      const timer = setTimeout(() => reject(new Error(jobText().exportTimedOut)), TIMEOUT_MS);
       ipcMain.handle(JOB_CHANNEL.exportRequest, () => request);
       ipcMain.handle(JOB_CHANNEL.done, (_event, answer: AppJobResult) => {
         clearTimeout(timer);
@@ -33,7 +37,7 @@ export async function runExportJob(vaultRoot: string, request: ExportJobRequest)
       });
       window.webContents.on("render-process-gone", (_event, details) => {
         clearTimeout(timer);
-        reject(new Error(`내보내기 화면이 멈췄습니다(${details.reason})`));
+        reject(new Error(jobText().exportViewCrashed(details.reason)));
       });
       loadRenderer(window, { job: "export" }).catch((cause: unknown) => {
         clearTimeout(timer);

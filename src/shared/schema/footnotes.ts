@@ -6,14 +6,15 @@ import {
   setAttributeValue,
   type ParsedElement,
 } from "./parse.js";
+import { schemaText } from "./messages/index.js";
 import type { Violation } from "./types.js";
 
 const FOOTNOTES_PATH = "article > section[data-footnotes]";
 
 function isFootnotesSection(element: ParsedElement): boolean {
   return (
-    "section" === element.tagName &&
-    element.attrs.some((attribute) => "data-footnotes" === attribute.name)
+    element.tagName === "section" &&
+    element.attrs.some((attribute) => attribute.name === "data-footnotes")
   );
 }
 
@@ -29,7 +30,7 @@ export function collectFootnoteReferences(
 
   const walk = (element: ParsedElement): void => {
     if (isFootnotesSection(element)) return;
-    if ("sup" === element.tagName && undefined !== attributeValueOf(element, "data-fn")) {
+    if (element.tagName === "sup" && attributeValueOf(element, "data-fn") !== undefined) {
       references.push(element);
       return;
     }
@@ -41,7 +42,7 @@ export function collectFootnoteReferences(
 }
 
 function footnoteListOf(section: ParsedElement): ParsedElement | null {
-  return childElementsOf(section).find((element) => "ol" === element.tagName) ?? null;
+  return childElementsOf(section).find((element) => element.tagName === "ol") ?? null;
 }
 
 function violation(path: string, detail: string): Violation {
@@ -65,7 +66,7 @@ function pairReferencesWithItems(
   const itemsById = new Map<string, ParsedElement>();
   for (const item of childElementsOf(list)) {
     const id = attributeValueOf(item, "id");
-    if (undefined !== id) itemsById.set(id, item);
+    if (id !== undefined) itemsById.set(id, item);
   }
 
   const violations: Violation[] = [];
@@ -78,13 +79,13 @@ function pairReferencesWithItems(
     const path = `article … sup[data-fn="${number}"]`;
     const item = itemsById.get(id);
 
-    if (undefined === item) {
-      violations.push(violation(path, `참조한 각주 항목 #${id} 가 없다`));
+    if (item === undefined) {
+      violations.push(violation(path, schemaText().footnoteTargetMissing(id)));
       continue;
     }
     if (consumed.has(id)) {
       violations.push(
-        violation(path, `각주 #${id} 를 두 번 참조했다. 각주는 한 번만 참조할 수 있다`),
+        violation(path, schemaText().footnoteReferencedTwice(id)),
       );
       continue;
     }
@@ -95,45 +96,45 @@ function pairReferencesWithItems(
   for (const id of itemsById.keys()) {
     if (consumed.has(id)) continue;
     violations.push(
-      violation(`${FOOTNOTES_PATH} > ol > li#${id}`, "본문에서 참조하지 않는 각주 항목이다"),
+      violation(`${FOOTNOTES_PATH} > ol > li#${id}`, schemaText().footnoteUnreferenced),
     );
   }
 
-  return 0 < violations.length ? { ok: false, violations } : { ok: true, references, list, ordered };
+  return violations.length > 0 ? { ok: false, violations } : { ok: true, references, list, ordered };
 }
 
 function planFootnotes(article: ParsedElement): FootnotePlan {
   const references = collectFootnoteReferences(article);
   const section = findFootnotesSection(article);
 
-  if (0 === references.length) {
-    if (null === section) return { ok: true, references, list: null, ordered: [] };
+  if (references.length === 0) {
+    if (section === null) return { ok: true, references, list: null, ordered: [] };
     const list = footnoteListOf(section);
-    const orphanCount = null === list ? 0 : childElementsOf(list).length;
-    if (0 === orphanCount) return { ok: true, references, list, ordered: [] };
+    const orphanCount = list === null ? 0 : childElementsOf(list).length;
+    if (orphanCount === 0) return { ok: true, references, list, ordered: [] };
     return {
       ok: false,
       violations: [
-        violation(FOOTNOTES_PATH, `본문에서 참조하지 않는 각주 항목이 ${orphanCount}개 있다`),
+        violation(FOOTNOTES_PATH, schemaText().unreferencedFootnoteCount(orphanCount)),
       ],
     };
   }
 
-  if (null === section) {
+  if (section === null) {
     return {
       ok: false,
       violations: [
         violation(
           "article",
-          `각주 참조가 ${references.length}개 있으나 section[data-footnotes] 가 없다`,
+          schemaText().footnoteSectionMissing(references.length),
         ),
       ],
     };
   }
 
   const list = footnoteListOf(section);
-  if (null === list) {
-    return { ok: false, violations: [violation(FOOTNOTES_PATH, "각주 영역에 ol 이 없다")] };
+  if (list === null) {
+    return { ok: false, violations: [violation(FOOTNOTES_PATH, schemaText().footnoteListMissing)] };
   }
 
   return pairReferencesWithItems(references, list);
@@ -152,7 +153,7 @@ export function validateFootnotes(article: ParsedElement): readonly Violation[] 
 export function renumberFootnotes(article: ParsedElement): readonly Violation[] {
   const plan = planFootnotes(article);
   if (!plan.ok) return plan.violations;
-  if (null === plan.list || 0 === plan.references.length) return [];
+  if (plan.list === null || plan.references.length === 0) return [];
 
   plan.references.forEach((reference, index) => {
     const number = String(index + 1);

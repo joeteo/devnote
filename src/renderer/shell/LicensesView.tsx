@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { LicenseBundle } from "@shared/third-party-notices.js";
+import { shellText } from "./messages/index.js";
 import { reportError } from "./notice-store.js";
 
 interface Row {
@@ -27,13 +28,14 @@ function LicenseRow({ row, expanded, onToggle }: { readonly row: Row; readonly e
 
 /** 설정 "정보" 의 하위 화면: DevNote 와 함께 쓴 오픈소스의 라이선스. 줄을 누르면 전문이 펼쳐진다 */
 export function LicensesView({ onBack }: { readonly onBack: () => void }) {
+  const text = shellText();
   const [bundle, setBundle] = useState<LicenseBundle | null | undefined>(undefined);
   const [query, setQuery] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   useEffect(() => {
     void window.devnote.app.licenses().then(setBundle, (cause: unknown) => {
-      reportError("라이선스를 읽지 못했습니다", cause);
+      reportError(shellText().couldNotReadLicenses, cause);
       setBundle(null);
     });
     // Esc 는 설정 창을 닫기 전에 정보로 돌아간다
@@ -66,10 +68,10 @@ export function LicensesView({ onBack }: { readonly onBack: () => void }) {
     <>
       <button type="button" className="settings-back" onClick={onBack}>
         <ArrowLeft size={14} aria-hidden />
-        정보
+        {text.aboutSection}
       </button>
-      <h3>라이선스</h3>
-      {bundle === null && <p className="licenses-empty">라이선스 고지는 빌드한 앱에서 볼 수 있습니다.</p>}
+      <h3>{text.licenses}</h3>
+      {bundle === null && <p className="licenses-empty">{text.licensesOnlyInBuild}</p>}
       {bundle !== null && bundle !== undefined && (
         <>
           <ul className="licenses-list">
@@ -81,18 +83,18 @@ export function LicensesView({ onBack }: { readonly onBack: () => void }) {
           </ul>
           <div className="licenses-list-head">
             <h4>
-              함께 쓴 오픈소스 <span className="licenses-count">{bundle.thirdParty.entries.length}</span>
+              {text.openSourceSoftware} <span className="licenses-count">{bundle.thirdParty.entries.length}</span>
             </h4>
             <label className="licenses-search">
               <Search size={13} aria-hidden />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="이름이나 라이선스로 찾기" aria-label="오픈소스 찾기" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={text.searchLicensesPlaceholder} aria-label={text.searchOpenSource} />
             </label>
           </div>
           <ul className="licenses-list">
             {rows.map((row) => (
               <LicenseRow key={row.key} row={row} expanded={openKey === row.key} onToggle={() => toggle(row.key)} />
             ))}
-            {rows.length === 0 && <li className="licenses-empty">찾는 오픈소스가 없습니다.</li>}
+            {rows.length === 0 && <li className="licenses-empty">{text.noMatchingOpenSource}</li>}
           </ul>
         </>
       )}

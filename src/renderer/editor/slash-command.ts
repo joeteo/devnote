@@ -1,7 +1,7 @@
 import { Extension, type Editor } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion from "@tiptap/suggestion";
-import { BLOCK_CATALOG, filterCatalog, type BlockCatalogItem } from "./block-catalog.js";
+import { blockCatalog, filterCatalog, type BlockCatalogItem } from "./block-catalog.js";
 import { SlashMenu } from "./SlashMenu.js";
 import { renderSuggestionMenu } from "./suggestion-menu.js";
 
@@ -21,7 +21,7 @@ export const SlashCommand = Extension.create({
           const $from = state.doc.resolve(range.from);
           return $from.parent.type.name === "paragraph" && !$from.marks().some((mark) => mark.type.name === "code");
         },
-        items: ({ query }) => [...filterCatalog(BLOCK_CATALOG, query)],
+        items: ({ query }) => [...filterCatalog(blockCatalog(), query)],
         command: ({ editor, range, props }) => props.insert(editor.chain().focus().deleteRange(range)),
         render: renderSuggestionMenu(SlashMenu, ["Enter"]),
       }),

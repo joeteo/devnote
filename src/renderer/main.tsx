@@ -13,7 +13,7 @@ registerBundledFonts();
 document.documentElement.dataset["platform"] = IS_MAC ? "mac" : "pc";
 
 const container = document.getElementById("root");
-if (container === null) throw new Error("#root 가 없다");
+if (container === null) throw new Error("Missing #root element");
 
 // 창 없는 내보내기(MCP 가 맡긴 일)면 앱 화면 없이 그 일만 한다
 if (new URLSearchParams(window.location.search).get("job") === "export") {

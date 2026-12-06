@@ -5,6 +5,7 @@ import { reportNotice } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { parseNoteDocument, type NoteDocument } from "./note-document.js";
+import { editorText } from "./messages/index.js";
 
 /** 외부 변경 묶음에 이 노트 파일이 바뀐 것이 들어 있는가. 지워진 것은 트리가 다룬다. */
 export function touchesNote(changes: readonly ExternalChange[], note: TreeNoteNode): boolean {
@@ -35,7 +36,7 @@ export function useExternalNoteChange(
             if (html === knownHtml.current) return;
             const parsed = parseNoteDocument(html);
             if (parsed === null) {
-              reportNotice({ level: "warn", text: "다른 곳에서 수정된 노트를 읽을 수 없습니다. 지금 내용을 저장하면 그 수정 사항을 덮어씁니다." });
+              reportNotice({ level: "warn", text: editorText().externalChangeUnreadable });
               return;
             }
             knownHtml.current = html;

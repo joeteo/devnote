@@ -3,6 +3,7 @@ import electronUpdater, { type ProgressInfo, type UpdateInfo } from "electron-up
 import { RELEASES_URL } from "@shared/app-links.js";
 import type { UpdateState } from "@shared/app-update.js";
 import { downloadMacInstaller } from "./mac-installer.js";
+import { updateText } from "./messages/index.js";
 
 const { autoUpdater } = electronUpdater;
 
@@ -98,7 +99,7 @@ export class UpdateService {
 
   private async openMacInstaller(version: string, path: string): Promise<void> {
     const failed = await shell.openPath(path);
-    this.set(failed === "" ? { kind: "handoff", version, path } : { kind: "error", message: `설치 파일을 열지 못했습니다: ${failed}` });
+    this.set(failed === "" ? { kind: "handoff", version, path } : { kind: "error", message: updateText().installerOpenFailed(failed) });
   }
 
   dispose(): void {

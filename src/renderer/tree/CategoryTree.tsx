@@ -14,6 +14,7 @@ import {
   type Modifier,
 } from "@dnd-kit/core";
 import { shortcutHint } from "../ui/shortcut-label.js";
+import { revealLabel } from "../ui/platform.js";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { FolderPlus, Plus, Trash2 } from "lucide-react";
 import { useHistoryDialogs } from "../history/history-store.js";
@@ -49,6 +50,7 @@ import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
 import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
+import { treeText } from "./messages/index.js";
 
 const ROOT_DROP_ID = "tree-root";
 /** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
@@ -89,6 +91,7 @@ function rowIdOf(position: number | undefined): string | undefined {
 
 export function CategoryTree() {
   useTreeSync();
+  const text = treeText();
   const { root, index, loadError, expanded, selection, editing } = useTreeStore(
     useShallow((state) => ({
       root: state.root,
@@ -164,11 +167,11 @@ export function CategoryTree() {
   latest.current = { startCreateCategory, startRename, focusNode, selection, index, selectedNotes, pasteTarget };
   useEffect(() => {
     const unregister = [
-      registerCommand({ id: "note.new", title: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote() }),
-      registerCommand({ id: "category.new", title: "새 폴더", run: () => latest.current.startCreateCategory() }),
+      registerCommand({ id: "note.new", title: text.newNote, shortcut: "Ctrl+N", run: () => startCreateNote() }),
+      registerCommand({ id: "category.new", title: text.newFolder, run: () => latest.current.startCreateCategory() }),
       registerCommand({
         id: "folder.addNote",
-        title: "트리에서 고른 폴더에 폴더 노트 추가하기",
+        title: text.addFolderNoteCommand,
         available: () => latest.current.focusNode?.kind === "category" && latest.current.focusNode.path !== "" && latest.current.focusNode.introNoteId === null,
         run: () => {
           const node = latest.current.focusNode;
@@ -177,7 +180,7 @@ export function CategoryTree() {
       }),
       registerCommand({
         id: "folder.removeNote",
-        title: "트리에서 고른 폴더의 폴더 노트 지우기",
+        title: text.removeFolderNoteCommand,
         available: () => latest.current.focusNode?.kind === "category" && latest.current.focusNode.introNoteId !== null,
         run: () => {
           const node = latest.current.focusNode;
@@ -186,7 +189,7 @@ export function CategoryTree() {
       }),
       registerCommand({
         id: "note.copy",
-        title: "트리에서 고른 노트 복사",
+        title: text.copyNotesCommand,
         shortcut: "Ctrl+C",
         handledElsewhere: true,
         available: () => latest.current.selectedNotes(latest.current.focusNode).length > 0,
@@ -194,7 +197,7 @@ export function CategoryTree() {
       }),
       registerCommand({
         id: "note.paste",
-        title: "복사한 노트 붙여넣기",
+        title: text.pasteNotesCommand,
         shortcut: "Ctrl+V",
         handledElsewhere: true,
         available: () => useNoteClipboard.getState().notes.length > 0,
@@ -202,7 +205,7 @@ export function CategoryTree() {
       }),
       registerCommand({
         id: "tree.rename",
-        title: "트리에서 고른 항목 이름 바꾸기",
+        title: text.renameCommand,
         shortcut: "F2",
         handledElsewhere: true,
         available: () => latest.current.focusNode !== null,
@@ -213,7 +216,7 @@ export function CategoryTree() {
       }),
       registerCommand({
         id: "tree.trash",
-        title: "트리에서 고른 항목 휴지통으로",
+        title: text.trashCommand,
         shortcut: "Delete",
         handledElsewhere: true,
         available: () => latest.current.selection.keys.size > 0,
@@ -226,7 +229,7 @@ export function CategoryTree() {
     return () => {
       for (const stop of unregister) stop();
     };
-  }, [startCreateNote]);
+  }, [startCreateNote, text]);
 
   // 초점이 화면 밖이면 스크롤한다. 키보드 이동과 브레드크럼에서 온 이동 모두 여기로 온다.
   useEffect(() => {
@@ -291,25 +294,25 @@ export function CategoryTree() {
     if (target === null || target.kind === "category") {
       const parentPath = target === null ? "" : target.path;
       items.push(
-        { label: "새 노트", shortcut: "Ctrl+N", run: () => startCreateNote(parentPath) },
-        { label: "새 폴더", run: () => startCreateCategory(parentPath) },
+        { label: text.newNote, shortcut: "Ctrl+N", run: () => startCreateNote(parentPath) },
+        { label: text.newFolder, run: () => startCreateCategory(parentPath) },
       );
     }
     if (target !== null && target.kind === "category") {
       items.push(
         target.introNoteId === null
-          ? { label: "폴더 노트 추가하기", run: () => void actions.addFolderNote(target) }
-          : { label: "폴더 노트 지우기", run: () => void actions.removeFolderNote(target) },
+          ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }
+          : { label: text.removeFolderNote, run: () => void actions.removeFolderNote(target) },
       );
     }
     items.push(MENU_SEPARATOR);
     const copiedCount = useNoteClipboard.getState().notes.length;
     if (target !== null && target.kind === "note") {
       const notes = selectedNotes(target);
-      items.push({ label: notes.length > 1 ? `노트 ${notes.length}개 복사` : "복사", shortcut: "Ctrl+C", run: () => actions.copyNotes(notes) });
+      items.push({ label: text.copyNotesMenu(notes.length), shortcut: "Ctrl+C", run: () => actions.copyNotes(notes) });
     }
     if (copiedCount > 0) {
-      items.push({ label: copiedCount > 1 ? `노트 ${copiedCount}개 붙여넣기` : "붙여넣기", shortcut: "Ctrl+V", run: () => void actions.pasteNotes(pasteTarget(target)) });
+      items.push({ label: text.pasteNotesMenu(copiedCount), shortcut: "Ctrl+V", run: () => void actions.pasteNotes(pasteTarget(target)) });
     }
     if (target === null) return items;
 
@@ -321,22 +324,22 @@ export function CategoryTree() {
     if (single) {
       items.push(
         target.kind === "note"
-          ? { label: "ID 복사", run: () => copyReference(labeledId(target.title, target.id)) }
-          : { label: "경로 복사", run: () => copyReference(target.path) },
+          ? { label: text.copyId, run: () => copyReference(labeledId(target.title, target.id)) }
+          : { label: text.copyPath, run: () => copyReference(target.path) },
         {
-          label: actions.REVEAL_LABEL,
+          label: revealLabel(),
           run: () => (target.kind === "note" ? actions.revealInFileManager(target.categoryPath, target.fileName) : actions.revealInFileManager(target.path, null)),
         },
       );
     }
-    items.push({ label: "내보내기…", run: () => useExportStore.getState().open(targetKeys) });
+    items.push({ label: text.exportMenu, run: () => useExportStore.getState().open(targetKeys) });
     // 가끔 찾아 쓰는 기능이라 묶음 맨 끝에 둔다
-    if (single && target.kind === "note") items.push({ label: "버전 기록", run: () => useHistoryDialogs.getState().showVersions(target.id) });
+    if (single && target.kind === "note") items.push({ label: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(target.id) });
     items.push(
       MENU_SEPARATOR,
-      { label: "이름 바꾸기", shortcut: "F2", run: () => startRename(target) },
+      { label: text.rename, shortcut: "F2", run: () => startRename(target) },
       {
-        label: count > 1 ? `${count}개 휴지통으로` : "휴지통으로",
+        label: text.trashMenu(count),
         shortcut: "Delete",
         run: () => void actions.trashItems(trashed),
       },
@@ -527,7 +530,7 @@ export function CategoryTree() {
 
   const draggedCount = itemCount(dragged);
   const draggedTitle = draggedKey === null ? "" : (index.get(draggedKey)?.title ?? "");
-  const draggedLabel = dragged.categories.length === 0 ? `노트 ${draggedCount}개` : `항목 ${draggedCount}개`;
+  const draggedLabel = dragged.categories.length === 0 ? text.noteCount(draggedCount) : text.itemCount(draggedCount);
   const contentWidth = `max(100%, ${BASE_INDENT + deepestLevel(rows) * INDENT_PER_LEVEL + CHEVRON_SPACE + MIN_LABEL_WIDTH}px)`;
 
   const setScrollRef = (element: HTMLDivElement | null): void => {
@@ -536,7 +539,7 @@ export function CategoryTree() {
   };
 
   return (
-    <nav className="tree-panel" aria-label="폴더">
+    <nav className="tree-panel" aria-label={text.panelLabel}>
       <DndContext
         sensors={sensors}
         collisionDetection={innermostDroppable}
@@ -551,14 +554,14 @@ export function CategoryTree() {
           className={dropPath === "" ? "tree-scroll drop-target" : "tree-scroll"}
           onContextMenu={(event) => openMenu(event, null)}
         >
-          {loadError !== null && <p className="tree-message error">트리를 불러오지 못했습니다: {loadError}</p>}
+          {loadError !== null && <p className="tree-message error">{text.loadFailed(loadError)}</p>}
           {root !== null && rows.length === 0 && (
-            <p className="tree-message">노트가 없습니다. 아래 버튼으로 새 노트나 폴더를 만드세요.</p>
+            <p className="tree-message">{text.empty}</p>
           )}
           <div
             ref={treeRef}
             role="tree"
-            aria-label="폴더 트리"
+            aria-label={text.treeLabel}
             aria-multiselectable
             aria-activedescendant={selection.focus === null ? undefined : rowIdOf(rowIndexByKey.get(selection.focus))}
             tabIndex={0}
@@ -603,19 +606,19 @@ export function CategoryTree() {
       <div className="tree-footer">
         <button type="button" className="tree-new-note" onClick={() => startCreateNote()}>
           <Plus size={13} aria-hidden />
-          <span>새 노트</span>
+          <span>{text.newNote}</span>
           <kbd>{shortcutHint("Ctrl+N")}</kbd>
         </button>
         <button
           type="button"
           className="tree-new-category"
-          aria-label="새 폴더"
-          title="새 폴더"
+          aria-label={text.newFolder}
+          title={text.newFolder}
           onClick={() => startCreateCategory()}
         >
           <FolderPlus size={15} aria-hidden />
         </button>
-        <button type="button" className="tree-new-category" aria-label="휴지통" title="휴지통" onClick={() => useHistoryDialogs.getState().showTrash()}>
+        <button type="button" className="tree-new-category" aria-label={text.trash} title={text.trash} onClick={() => useHistoryDialogs.getState().showTrash()}>
           <Trash2 size={15} aria-hidden />
         </button>
       </div>

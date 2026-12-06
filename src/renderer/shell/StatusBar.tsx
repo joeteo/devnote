@@ -1,5 +1,7 @@
 import { useSaveStatusStore, type SaveStatus } from "../editor/save-status-store.js";
 import { TriangleAlert, X } from "lucide-react";
+import { formatTime } from "@shared/i18n/index.js";
+import { shellText } from "./messages/index.js";
 import { useNoticeStore } from "./notice-store.js";
 import { useUnreadableStore } from "./unreadable-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
@@ -15,15 +17,15 @@ function showUnreadable(): void {
   else revealAndOpenNote(note);
 }
 
-const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
-
 function SaveStatusText({ status }: { readonly status: SaveStatus }) {
   if (status.kind === "idle") return null;
-  if (status.kind === "failed") return <span className="status-notice error">저장하지 못했습니다: {status.detail}</span>;
-  return <span className="status-save">저장됨 {timeFormat.format(status.at)}</span>;
+  const text = shellText();
+  if (status.kind === "failed") return <span className="status-notice error">{text.saveFailed(status.detail)}</span>;
+  return <span className="status-save">{text.savedAt(formatTime(status.at))}</span>;
 }
 
 export function StatusBar() {
+  const text = shellText();
   const notice = useNoticeStore((state) => state.notice);
   const clear = useNoticeStore((state) => state.clear);
   const hold = useNoticeStore((state) => state.hold);
@@ -37,7 +39,7 @@ export function StatusBar() {
       {unreadable > 0 && (
         <button type="button" className="status-problem" onClick={showUnreadable}>
           <TriangleAlert size={12} aria-hidden />
-          읽지 못하는 노트 {unreadable}개
+          {text.unreadableNoteCount(unreadable)}
         </button>
       )}
       <SaveStatusText status={saveStatus} />
@@ -49,7 +51,7 @@ export function StatusBar() {
               {notice.action.label}
             </button>
           )}
-          <button type="button" className="status-close" aria-label="알림 닫기" title="닫기" onClick={() => clear(notice)}>
+          <button type="button" className="status-close" aria-label={text.dismissNotification} title={text.close} onClick={() => clear(notice)}>
             <X size={12} aria-hidden />
           </button>
         </span>

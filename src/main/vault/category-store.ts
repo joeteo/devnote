@@ -5,6 +5,7 @@ import { CATEGORY_META_FILE, categoryDirectory, categoryMetaFile, isNoteFileName
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
 import type { TrashItem } from "./trash.js";
+import { vaultText } from "./messages/index.js";
 
 /**
  * 카테고리 폴더에 함께 두는 메타.
@@ -209,7 +210,7 @@ export async function moveCategory(
   toParentPath: string,
 ): Promise<MoveCategoryOutcome> {
   if (toParentPath === categoryPath || toParentPath.startsWith(`${categoryPath}/`)) {
-    throw new Error("폴더를 자기 자신이나 하위 폴더로 옮길 수 없습니다");
+    throw new Error(vaultText().moveFolderIntoItself);
   }
 
   const source = categoryDirectory(layout, categoryPath);

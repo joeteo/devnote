@@ -6,6 +6,7 @@ import type { CellBackground, CellVerticalAlign } from "./table.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { HIGHLIGHT_CHOICES } from "./text-format.js";
 import { focusEditorNow } from "./focus-now.js";
+import { editorText } from "./messages/index.js";
 
 interface TableContextMenuProps {
   readonly editor: Editor;
@@ -14,20 +15,25 @@ interface TableContextMenuProps {
   readonly onClose: () => void;
 }
 
-const ALIGNS: readonly { readonly align: BlockAlignment | null; readonly name: string; readonly icon: ReactNode }[] = [
-  { align: null, name: "왼쪽 정렬", icon: <AlignLeft size={14} aria-hidden /> },
-  { align: "center", name: "가운데 정렬", icon: <AlignCenter size={14} aria-hidden /> },
-  { align: "right", name: "오른쪽 정렬", icon: <AlignRight size={14} aria-hidden /> },
+const ALIGNS: readonly { readonly align: BlockAlignment | null; readonly label: "alignLeft" | "alignCenter" | "alignRight"; readonly icon: ReactNode }[] = [
+  { align: null, label: "alignLeft", icon: <AlignLeft size={14} aria-hidden /> },
+  { align: "center", label: "alignCenter", icon: <AlignCenter size={14} aria-hidden /> },
+  { align: "right", label: "alignRight", icon: <AlignRight size={14} aria-hidden /> },
 ];
 
-const VERTICAL_ALIGNS: readonly { readonly valign: CellVerticalAlign | null; readonly name: string; readonly at: "top" | "middle" | "bottom" }[] = [
-  { valign: null, name: "위쪽 맞춤", at: "top" },
-  { valign: "middle", name: "가운데 맞춤", at: "middle" },
-  { valign: "bottom", name: "아래쪽 맞춤", at: "bottom" },
+const VERTICAL_ALIGNS: readonly {
+  readonly valign: CellVerticalAlign | null;
+  readonly label: "alignTop" | "alignMiddle" | "alignBottom";
+  readonly at: "top" | "middle" | "bottom";
+}[] = [
+  { valign: null, label: "alignTop", at: "top" },
+  { valign: "middle", label: "alignMiddle", at: "middle" },
+  { valign: "bottom", label: "alignBottom", at: "bottom" },
 ];
 
 /** 표 칸 우클릭 메뉴. 고른 칸(여럿이면 모두)에 적용한다. */
 export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProps) {
+  const text = editorText();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
 
@@ -99,29 +105,29 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       ref={menuRef}
       className="table-menu"
       role="menu"
-      aria-label="표"
+      aria-label={text.table}
       style={position}
       onKeyDown={onKeyDown}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {item("위에 행 추가", (e) => e.chain().addRowBefore().run())}
-      {item("아래에 행 추가", (e) => e.chain().addRowAfter().run())}
-      {item("왼쪽에 열 추가", (e) => e.chain().addColumnBefore().run())}
-      {item("오른쪽에 열 추가", (e) => e.chain().addColumnAfter().run())}
+      {item(text.insertRowAbove, (e) => e.chain().addRowBefore().run())}
+      {item(text.insertRowBelow, (e) => e.chain().addRowAfter().run())}
+      {item(text.insertColumnLeft, (e) => e.chain().addColumnBefore().run())}
+      {item(text.insertColumnRight, (e) => e.chain().addColumnAfter().run())}
       <div className="table-menu-divider" />
-      {item("셀 합치기", (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
-      {item("셀 나누기", (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
+      {item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
+      {item(text.splitCell, (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
       <div className="table-menu-divider" />
-      <div className="table-menu-row" role="group" aria-label="정렬">
-        <span className="table-menu-label">정렬</span>
+      <div className="table-menu-row" role="group" aria-label={text.alignment}>
+        <span className="table-menu-label">{text.alignment}</span>
         {ALIGNS.map((choice) => (
           <button
-            key={choice.name}
+            key={choice.label}
             type="button"
             role="menuitemradio"
             aria-checked={choice.align === currentAlign}
-            aria-label={choice.name}
-            title={choice.name}
+            aria-label={text[choice.label]}
+            title={text[choice.label]}
             className={choice.align === currentAlign ? "table-menu-icon active" : "table-menu-icon"}
             onClick={run((e) => e.chain().setCellAttribute("align", choice.align).run())}
           >
@@ -129,16 +135,16 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
           </button>
         ))}
       </div>
-      <div className="table-menu-row" role="group" aria-label="맞춤">
-        <span className="table-menu-label">맞춤</span>
+      <div className="table-menu-row" role="group" aria-label={text.verticalAlignment}>
+        <span className="table-menu-label">{text.verticalAlignment}</span>
         {VERTICAL_ALIGNS.map((choice) => (
           <button
-            key={choice.name}
+            key={choice.label}
             type="button"
             role="menuitemradio"
             aria-checked={choice.valign === currentVerticalAlign}
-            aria-label={choice.name}
-            title={choice.name}
+            aria-label={text[choice.label]}
+            title={text[choice.label]}
             className={choice.valign === currentVerticalAlign ? "table-menu-icon active" : "table-menu-icon"}
             onClick={run((e) => e.chain().setCellAttribute("valign", choice.valign).run())}
           >
@@ -146,42 +152,42 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
           </button>
         ))}
       </div>
-      <div className="table-menu-row colors" role="group" aria-label="배경색">
-        <span className="table-menu-label">배경</span>
+      <div className="table-menu-row colors" role="group" aria-label={text.cellBackgroundColor}>
+        <span className="table-menu-label">{text.cellBackground}</span>
         <div className="table-menu-swatches">
         <button
           type="button"
           role="menuitemradio"
           aria-checked={currentBackground === null}
-          aria-label="배경 없음"
-          title="없음"
+          aria-label={text.noCellBackground}
+          title={text.none}
           className={currentBackground === null ? "table-menu-swatch none active" : "table-menu-swatch none"}
           onClick={run((e) => e.chain().setCellBackground(null).run())}
         />
-        {HIGHLIGHT_CHOICES.map((choice) => (
+        {HIGHLIGHT_CHOICES.map((color) => (
           <button
-            key={choice.color}
+            key={color}
             type="button"
             role="menuitemradio"
-            aria-checked={choice.color === currentBackground}
-            aria-label={`배경 ${choice.name}`}
-            title={choice.name}
-            style={{ background: `var(--cell-${choice.color})` }}
-            className={choice.color === currentBackground ? "table-menu-swatch active" : "table-menu-swatch"}
-            onClick={run((e) => e.chain().setCellBackground(choice.color).run())}
+            aria-checked={color === currentBackground}
+            aria-label={text.cellBackgroundNamed(text.colorName(color))}
+            title={text.colorName(color)}
+            style={{ background: `var(--cell-${color})` }}
+            className={color === currentBackground ? "table-menu-swatch active" : "table-menu-swatch"}
+            onClick={run((e) => e.chain().setCellBackground(color).run())}
           />
         ))}
         </div>
       </div>
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>
-        머리글 행
+        {text.headerRow}
         {headerRow && <Check size={14} aria-hidden />}
       </button>
       <div className="table-menu-divider" />
-      {item("행 삭제", (e) => e.chain().deleteRow().run())}
-      {item("열 삭제", (e) => e.chain().deleteColumn().run())}
-      {item("표 삭제", (e) => e.chain().deleteTable().run(), { danger: true })}
+      {item(text.deleteRow, (e) => e.chain().deleteRow().run())}
+      {item(text.deleteColumn, (e) => e.chain().deleteColumn().run())}
+      {item(text.deleteTable, (e) => e.chain().deleteTable().run(), { danger: true })}
     </div>
   );
 }

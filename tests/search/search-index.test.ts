@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SearchIndex, snippetAround } from "@main/search/search-index.js";
-import { parseSearchQuery } from "@main/search/search-query.js";
+import { parseSearchQuery } from "@shared/search/query.js";
 import type { NoteText } from "@main/search/note-text.js";
 
 let index: SearchIndex;

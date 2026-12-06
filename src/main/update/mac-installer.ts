@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { RELEASES_URL } from "@shared/app-links.js";
+import { updateText } from "./messages/index.js";
 
 /**
  * macOS 새 판 받기(설계서 13절). 서명이 없어 앱이 스스로 바꿔 끼울 수 없으므로, 이 Mac 에 맞는 dmg 를 받아 열어 준다.
@@ -25,7 +26,7 @@ export async function downloadMacInstaller(version: string, arch: string, folder
   const target = join(folder, macInstallerName(version, arch));
   const partial = `${target}.download`;
   const response = await fetch(macInstallerUrl(version, arch));
-  if (!response.ok || response.body === null) throw new Error(`설치 파일을 받지 못했습니다(${response.status})`);
+  if (!response.ok || response.body === null) throw new Error(updateText().installerDownloadFailed(response.status));
   const total = Number(response.headers.get("content-length") ?? 0);
   let received = 0;
   let reported = -1;

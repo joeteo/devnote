@@ -1,4 +1,7 @@
 import { BrowserWindow, Menu, app, nativeTheme, type BrowserWindowConstructorOptions } from "electron";
+import { activeLocale } from "@shared/i18n/index.js";
+import { onAppSettingsChanged } from "@main/app-settings.js";
+import { appText } from "@main/messages/index.js";
 
 /** 상단 바 높이. renderer 의 .top-bar 높이와 같다. */
 export const TITLE_BAR_HEIGHT = 38;
@@ -47,31 +50,48 @@ export function followSystemTheme(window: BrowserWindow): void {
  * 서식 없이 붙여넣기는 다른 OS 의 Ctrl+Shift+V 와 같은 Cmd+Shift+V 로 단다(macOS 기본은 Cmd+Option+Shift+V)
  */
 function macMenu(): Menu {
+  const text = appText();
   return Menu.buildFromTemplate([
     { role: "appMenu" },
     {
-      label: "편집",
+      label: text.editMenu,
       submenu: [
-        { role: "undo", label: "실행 취소" },
-        { role: "redo", label: "다시 실행" },
+        { role: "undo", label: text.undo },
+        { role: "redo", label: text.redo },
         { type: "separator" },
-        { role: "cut", label: "잘라내기" },
-        { role: "copy", label: "복사" },
-        { role: "paste", label: "붙여넣기" },
-        { role: "pasteAndMatchStyle", label: "서식 없이 붙여넣기", accelerator: "Cmd+Shift+V" },
-        { role: "selectAll", label: "모두 선택" },
+        { role: "cut", label: text.cut },
+        { role: "copy", label: text.copy },
+        { role: "paste", label: text.paste },
+        { role: "pasteAndMatchStyle", label: text.pasteAsPlainText, accelerator: "Cmd+Shift+V" },
+        { role: "selectAll", label: text.selectAll },
       ],
     },
     { role: "windowMenu" },
   ]);
 }
 
-/**
- * 메뉴 막대를 두지 않는다. 명령은 앱 안(명령 팔레트, 메뉴)에서 찾는다. macOS 는 편집 메뉴만 둔다(macMenu).
- * 개발 빌드에서만 F12(개발자 도구)와 Ctrl+R(새로 고침)을 둔다.
- */
-export function installAppMenu(window: BrowserWindow): void {
+/** 메뉴 막대를 두지 않는다. 명령은 앱 안(명령 팔레트, 메뉴)에서 찾는다. macOS 는 편집 메뉴만 둔다(macMenu) */
+function setAppMenu(): void {
   Menu.setApplicationMenu(process.platform === "darwin" ? macMenu() : null);
+}
+
+let stopFollowingLocale: (() => void) | null = null;
+
+/** macOS 메뉴는 main 이 글자를 그리므로 화면 언어가 바뀌면 다시 만든다. 창을 다시 만들어도 한 번만 듣는다 */
+function followLocaleInMenu(): void {
+  stopFollowingLocale?.();
+  let builtFor = activeLocale();
+  stopFollowingLocale = onAppSettingsChanged(() => {
+    if (activeLocale() === builtFor) return;
+    builtFor = activeLocale();
+    setAppMenu();
+  });
+}
+
+/** 앱 메뉴를 단다. 개발 빌드에서만 F12(개발자 도구)와 Ctrl+R(새로 고침)을 둔다 */
+export function installAppMenu(window: BrowserWindow): void {
+  setAppMenu();
+  followLocaleInMenu();
   if (app.isPackaged) return;
 
   window.webContents.on("before-input-event", (event, input) => {

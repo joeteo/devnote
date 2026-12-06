@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { imageEditorText } from "./messages/index.js";
 
 interface ColorSpectrumProps {
   readonly label: string;
@@ -43,6 +44,7 @@ const clamp = (value: number): number => Math.max(0, Math.min(1, value));
 
 /** 다른 색: 채도·밝기 사각형과 색상 막대. 코드는 보이지 않는다 */
 export function ColorSpectrum({ label, value, onPick }: ColorSpectrumProps) {
+  const text = imageEditorText();
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value !== null && HEX.test(value) ? value : "#f03e3e"));
   const hsvRef = useRef(hsv);
   hsvRef.current = hsv;
@@ -73,14 +75,14 @@ export function ColorSpectrum({ label, value, onPick }: ColorSpectrumProps) {
       <div
         className="image-spectrum-sv"
         role="slider"
-        aria-label={`${label} 채도·밝기`}
+        aria-label={text.saturationBrightness(label)}
         aria-valuenow={Math.round(hsv.s * 100)}
         style={{ backgroundColor: `hsl(${hsv.h} 100% 50%)` }}
         onPointerDown={drag((x, y) => ({ ...hsvRef.current, s: x, v: 1 - y }))}
       >
         <span className="image-spectrum-thumb" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: hsvToHex(hsv) }} />
       </div>
-      <div className="image-spectrum-hue" role="slider" aria-label={`${label} 색상`} aria-valuenow={Math.round(hsv.h)} onPointerDown={drag((x) => ({ ...hsvRef.current, h: Math.min(359.9, x * 360) }))}>
+      <div className="image-spectrum-hue" role="slider" aria-label={text.hue(label)} aria-valuenow={Math.round(hsv.h)} onPointerDown={drag((x) => ({ ...hsvRef.current, h: Math.min(359.9, x * 360) }))}>
         <span className="image-spectrum-thumb" style={{ left: `${(hsv.h / 360) * 100}%`, background: `hsl(${hsv.h} 100% 50%)` }} />
       </div>
     </div>

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_CATALOG, filterCatalog } from "../../src/renderer/editor/block-catalog.js";
+import { setActiveLocale } from "../../src/shared/i18n/index.js";
+import { blockCatalog, filterCatalog } from "../../src/renderer/editor/block-catalog.js";
 
-const ids = (query: string) => filterCatalog(BLOCK_CATALOG, query).map((item) => item.id);
+const ids = (query: string) => filterCatalog(blockCatalog(), query).map((item) => item.id);
 
 describe("블록 목록 거르기", () => {
   it("검색어가 없으면 전부", () => {
-    expect(ids("")).toEqual(BLOCK_CATALOG.map((item) => item.id));
+    expect(ids("")).toEqual(blockCatalog().map((item) => item.id));
   });
 
   it("한국어 이름과 영어 낱말로 찾는다", () => {
@@ -13,9 +14,22 @@ describe("블록 목록 거르기", () => {
     expect(ids("HR")).toEqual(["divider"]);
     expect(ids("경고")).toEqual(["callout"]);
     expect(ids("table")).toEqual(["table"]);
+    expect(ids("메모리 맵")).toEqual(["diagram"]);
   });
 
   it("맞는 것이 없으면 빈 목록", () => {
     expect(ids("없는블록")).toEqual([]);
+  });
+
+  it("영어 화면에서는 영어 이름과 별칭으로 찾는다", () => {
+    setActiveLocale("en");
+    try {
+      expect(blockCatalog().find((item) => item.id === "code")?.name).toBe("Code block");
+      expect(ids("warning")).toEqual(["callout"]);
+      expect(ids("screenshot")).toEqual(["image"]);
+      expect(ids("경고")).toEqual([]);
+    } finally {
+      setActiveLocale("ko");
+    }
   });
 });

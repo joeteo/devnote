@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { DEFAULT_APP_SETTINGS, DEFAULT_APPEARANCE, type AppSettings, type VaultAppearance } from "@shared/app-settings.js";
+import { shellText } from "./messages/index.js";
 import { reportError } from "./notice-store.js";
 
 interface SettingsState {
@@ -44,7 +45,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       set({ app: await window.devnote.app.updateSettings(patch) });
     } catch (cause) {
       set({ app: previous });
-      reportError("설정을 저장하지 못했습니다", cause);
+      reportError(shellText().couldNotSaveSettings, cause);
     }
   },
   async updateAppearance(patch) {
@@ -59,7 +60,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     } catch (cause) {
       applyAppearance(previous);
       set({ appearance: previous });
-      reportError("설정을 저장하지 못했습니다", cause);
+      reportError(shellText().couldNotSaveSettings, cause);
     }
   },
 }));

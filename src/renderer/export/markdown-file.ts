@@ -6,6 +6,7 @@ import { editorExtensions } from "../editor/extensions.js";
 import { toMarkdown } from "../editor/markdown-export.js";
 import { parseNoteDocument } from "../editor/note-document.js";
 import { storedToEditorHtml } from "../editor/schema-bridge.js";
+import { exportText } from "./messages/index.js";
 
 /**
  * 마크다운 파일 내보내기(설계서 10.3절). Ctrl+Shift+C 와 같은 변환기를 쓴다.
@@ -37,7 +38,7 @@ export function noteToMarkdown(fileHtml: string, assetsFolder: string, footnoteP
     headingOffset: 1,
     footnotePrefix,
   });
-  const title = document.title === "" ? "제목 없음" : document.title;
+  const title = document.title === "" ? exportText().untitled : document.title;
   return { markdown: `# ${title}${result.markdown === "" ? "" : `\n\n${result.markdown}`}`, losses: result.losses, imageIds: result.imageIds };
 }
 
@@ -78,7 +79,7 @@ export function withMarkdownToc(markdown: string, bundle: boolean): string {
     entries.push(`${"  ".repeat(level - top)}- [${text}](#${slug})`);
   }
   if (entries.length === 0) return markdown;
-  const toc = `**목차**\n\n${entries.join("\n")}`;
+  const toc = `**${exportText().tableOfContents}**\n\n${entries.join("\n")}`;
   if (bundle) return `${toc}\n\n${markdown}`;
   const [title, ...rest] = lines;
   return [title, "", toc, ...rest].join("\n");

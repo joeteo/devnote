@@ -2,14 +2,16 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
-import { CODE_LANGUAGES, PLAIN_TEXT } from "@shared/render/code-languages.js";
+import { CODE_LANGUAGES, PLAIN_TEXT, codeLanguageName } from "@shared/render/code-languages.js";
 import { focusEditorNow } from "./focus-now.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
+import { editorText } from "./messages/index.js";
 
-const LANGUAGE_OPTIONS: readonly SelectOption<string>[] = CODE_LANGUAGES.map((language) => ({ value: language.id, label: language.name }));
+const LANGUAGE_OPTIONS: readonly SelectOption<string>[] = CODE_LANGUAGES.map((language) => ({ value: language.id, label: codeLanguageName(language.id) }));
 
 /** 코드블록: 위 머리줄에 언어 선택(Ctrl+Alt+L)과 복사. 본문은 ProseMirror 가 그대로 편집한다. */
 export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps) {
+  const text = editorText();
   const language = (node.attrs["language"] as string | null) ?? PLAIN_TEXT;
   const [copied, setCopied] = useState(false);
 
@@ -30,8 +32,8 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
     <NodeViewWrapper className="code-block" data-lang={language}>
       <div className="code-block-header" contentEditable={false}>
         <SelectMenu
-          label="코드 언어"
-          title={`언어 바꾸기 (${shortcutLabel("Ctrl+Alt+L")})`}
+          label={text.codeLanguage}
+          title={`${text.changeLanguage} (${shortcutLabel("Ctrl+Alt+L")})`}
           value={language}
           options={options}
           searchable
@@ -40,9 +42,9 @@ export function CodeBlockView({ node, updateAttributes, editor }: NodeViewProps)
           onChange={(next) => updateAttributes({ language: next })}
           onDone={() => focusEditorNow(editor)}
         />
-        <button type="button" className="code-block-copy" aria-label="코드 복사" onClick={copy}>
+        <button type="button" className="code-block-copy" aria-label={text.copyCode} onClick={copy}>
           {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-          {copied ? "복사됨" : "복사"}
+          {copied ? text.copied : text.copy}
         </button>
       </div>
       <pre>

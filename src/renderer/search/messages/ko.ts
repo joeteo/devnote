@@ -1,0 +1,33 @@
+import type { Translation } from "@shared/i18n/index.js";
+import type { en } from "./en.js";
+
+export const ko: Translation<typeof en> = {
+  backToSidebar: "트리로 돌아가기",
+  backToSidebarWithShortcut: "트리로 돌아가기 (Esc)",
+  searchAllNotes: "모든 노트에서 찾기",
+  scope: "찾을 범위",
+  scopeAll: "전체",
+  currentFolder: "현재 폴더",
+  currentFolderNamed: (name) => `현재 폴더 (${name})`,
+  currentFolderHint: "트리에서 폴더를 고르면 그 안에서만 찾습니다",
+  field: "찾을 곳",
+  fieldAll: "모두",
+  fieldTitle: "제목",
+  fieldCode: "코드",
+  fieldCaptions: "캡션",
+  sourceFolder: "폴더",
+  sourceCaption: "캡션",
+  sourceCode: "코드",
+  summary: (noteCount, matchCount) => `노트 ${noteCount}개 · ${matchCount}곳`,
+  expandAll: "모두 펼치기",
+  collapseAll: "모두 접기",
+  results: "검색 결과",
+  helpPartialWords: "낱말 일부만 넣어도 찾습니다.",
+  helpExactPhrase: '"완전 일치"처럼 따옴표로 묶으면 이어진 문구만 찾습니다.',
+  noResults: (query) => `‘${query}’에 맞는 노트가 없습니다.`,
+  expand: "펼치기",
+  collapse: "접기",
+  folderNote: "폴더 노트",
+  moreMatches: (count, shortcut) => `${count}곳 더 — 노트를 열어 ${shortcut}로 모두 봅니다`,
+  searchFailed: "검색하지 못했습니다",
+};

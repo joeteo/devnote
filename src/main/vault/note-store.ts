@@ -19,6 +19,7 @@ import {
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
 import type { TrashItem } from "./trash.js";
+import { vaultText } from "./messages/index.js";
 
 export interface NoteRecord {
   readonly id: NoteId;
@@ -91,7 +92,7 @@ export async function saveNoteHtml(
   if (meta === null) {
     return {
       ok: false,
-      violations: [{ kind: "invalidStructure", path: "", detail: "메타를 읽을 수 없다" }],
+      violations: [{ kind: "invalidStructure", path: "", detail: vaultText().unreadableMeta }],
     };
   }
 
@@ -164,7 +165,7 @@ export async function createNote(
 
 /** 복제본의 제목. "원래 제목 (사본)" */
 export function copyTitleOf(title: string): string {
-  return `${title} (사본)`;
+  return vaultText().copyTitle(title);
 }
 
 /**

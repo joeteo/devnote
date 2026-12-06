@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useConfirmStore } from "./confirm-store.js";
+import { shellText } from "./messages/index.js";
 
 /** askConfirm·askChoice 가 띄우는 확인 창. Enter 는 확인, Esc 는 취소 */
 export function ConfirmDialog() {
   const request = useConfirmStore((state) => state.request);
   const answer = useConfirmStore((state) => state.answer);
+  const text = shellText();
   const primary = useRef<HTMLButtonElement>(null);
   useEffect(() => primary.current?.focus(), [request]);
   if (request === null || answer === null) return null;
@@ -26,7 +28,7 @@ export function ConfirmDialog() {
         {request.body !== undefined && <p className="dialog-body">{request.body}</p>}
         <div className="dialog-actions">
           <button type="button" className="dialog-button" onClick={() => answer("cancel")}>
-            취소
+            {text.cancel}
           </button>
           {request.alternativeLabel !== undefined && (
             <button type="button" className="dialog-button" onClick={() => answer("alternative")}>

@@ -2,6 +2,7 @@ import type { TreeCategoryNode } from "@shared/ipc/contract.js";
 import { selectOnly } from "../tree/selection.js";
 import { categoryKey } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
+import { editorText } from "./messages/index.js";
 
 interface BreadcrumbProps {
   readonly trail: readonly TreeCategoryNode[];
@@ -47,7 +48,7 @@ export function Breadcrumb({ trail }: BreadcrumbProps) {
   }
 
   return (
-    <nav className="breadcrumb" aria-label="폴더 경로">
+    <nav className="breadcrumb" aria-label={editorText().folderPath}>
       {parts}
     </nav>
   );

@@ -3,41 +3,47 @@
  * 윗줄에 숫자키 1~8 을 배정한다.
  */
 
+export type PaletteColorId =
+  | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "black" | "white"
+  | "neonYellow" | "neonGreen" | "neonPink" | "skyBlue" | "teal" | "crimson" | "indigo" | "gray"
+  | "lightRed" | "lightOrange" | "lightYellow" | "lightLime" | "lightGreen" | "lightBlue" | "lightPurple" | "lightPink";
+
+/** 색 이름은 화면 언어를 따른다(sceneText().paletteColorName) */
 export interface PaletteColor {
-  readonly name: string;
+  readonly id: PaletteColorId;
   readonly hex: string;
 }
 
 export const PALETTE_ROWS: readonly (readonly PaletteColor[])[] = [
   [
-    { name: "빨강", hex: "#f03e3e" },
-    { name: "주황", hex: "#f76707" },
-    { name: "노랑", hex: "#fcc419" },
-    { name: "초록", hex: "#37b24d" },
-    { name: "파랑", hex: "#1c7ed6" },
-    { name: "보라", hex: "#7048e8" },
-    { name: "검정", hex: "#212529" },
-    { name: "흰색", hex: "#ffffff" },
+    { id: "red", hex: "#f03e3e" },
+    { id: "orange", hex: "#f76707" },
+    { id: "yellow", hex: "#fcc419" },
+    { id: "green", hex: "#37b24d" },
+    { id: "blue", hex: "#1c7ed6" },
+    { id: "purple", hex: "#7048e8" },
+    { id: "black", hex: "#212529" },
+    { id: "white", hex: "#ffffff" },
   ],
   [
-    { name: "형광노랑", hex: "#ffe600" },
-    { name: "형광연두", hex: "#94d82d" },
-    { name: "형광분홍", hex: "#f06595" },
-    { name: "하늘", hex: "#22b8cf" },
-    { name: "청록", hex: "#0ca678" },
-    { name: "진홍", hex: "#c2255c" },
-    { name: "남색", hex: "#364fc7" },
-    { name: "회색", hex: "#868e96" },
+    { id: "neonYellow", hex: "#ffe600" },
+    { id: "neonGreen", hex: "#94d82d" },
+    { id: "neonPink", hex: "#f06595" },
+    { id: "skyBlue", hex: "#22b8cf" },
+    { id: "teal", hex: "#0ca678" },
+    { id: "crimson", hex: "#c2255c" },
+    { id: "indigo", hex: "#364fc7" },
+    { id: "gray", hex: "#868e96" },
   ],
   [
-    { name: "연한빨강", hex: "#ffc9c9" },
-    { name: "연한주황", hex: "#ffd8a8" },
-    { name: "연한노랑", hex: "#ffec99" },
-    { name: "연한연두", hex: "#d8f5a2" },
-    { name: "연한초록", hex: "#96f2d7" },
-    { name: "연한하늘", hex: "#a5d8ff" },
-    { name: "연한보라", hex: "#d0bfff" },
-    { name: "연한분홍", hex: "#fcc2d7" },
+    { id: "lightRed", hex: "#ffc9c9" },
+    { id: "lightOrange", hex: "#ffd8a8" },
+    { id: "lightYellow", hex: "#ffec99" },
+    { id: "lightLime", hex: "#d8f5a2" },
+    { id: "lightGreen", hex: "#96f2d7" },
+    { id: "lightBlue", hex: "#a5d8ff" },
+    { id: "lightPurple", hex: "#d0bfff" },
+    { id: "lightPink", hex: "#fcc2d7" },
   ],
 ];
 

@@ -53,6 +53,7 @@ import {
 import type { TrashItem } from "./trash.js";
 import { buildTree, indexNotesById, type TreeCategory } from "./tree.js";
 import { watchVault, type VaultChange, type VaultWatcher } from "./watcher.js";
+import { vaultText } from "./messages/index.js";
 export type { ChangeAuthor } from "./change-author.js";
 
 export interface VaultOptions {
@@ -509,7 +510,7 @@ export async function openVault(
 
     async trashCategory(categoryPath, author = "user") {
       const segments = splitCategoryPath(categoryPath);
-      if (segments.length === 0) throw new Error("최상위는 지울 수 없습니다");
+      if (segments.length === 0) throw new Error(vaultText().cannotTrashRoot);
       const directory = categoryDirectory(layout, categoryPath);
       const noteIds = await noteIdsUnder(directory);
       const before = await claimTree(directory);
@@ -608,7 +609,7 @@ export async function openVault(
 
     async saveImageEdit(imageId, scene, compositePng, author = "user") {
       const checked = parseScene(serializeScene(scene));
-      if (!checked.ok) throw new Error(`장면이 형식에 맞지 않는다: ${checked.reason}`);
+      if (!checked.ok) throw new Error(vaultText().invalidScene(checked.reason));
       const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng);
       if (sceneFile !== undefined) announce([vaultPathOf(layout, sceneFile)]);
     },
@@ -619,10 +620,10 @@ export async function openVault(
     async restoreVersion(categoryPath, fileName, versionId) {
       const current = await readNoteHtml(layout, categoryPath, fileName);
       const meta = readDocumentMeta(current);
-      if (meta === null) throw new Error("노트를 읽지 못했습니다");
+      if (meta === null) throw new Error(vaultText().noteUnreadable);
       if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
       const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
-      if (!titled.ok) throw new Error("버전을 읽지 못했습니다");
+      if (!titled.ok) throw new Error(vaultText().versionUnreadable);
       const outcome = await saveNoteHtml(layout, categoryPath, fileName, titled.html, now(), ownFileChanges);
       if (outcome.ok) {
         announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);

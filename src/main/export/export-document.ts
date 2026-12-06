@@ -5,10 +5,12 @@ import { codeHighlighter, highlightedHtml, isHighlightable, loadCodeLanguage } f
 import { escapeAttribute, escapeHtml, renderNote, type RenderedHeading, type RenderedNote } from "@shared/render/note-html.js";
 import { visibleText } from "@shared/render/visible-text.js";
 import { RESAMPLE_MAX_WIDTH, type ExportEntry, type ExportNoteRef } from "@shared/export.js";
+import { activeLocale } from "@shared/i18n/index.js";
 import { embeddedFontCss, embeddedKatexCss } from "./export-fonts.js";
 import { imageDataUrls, type EncodeImage, type ReadImage } from "./export-images.js";
 import pageCss from "./export-page.css?raw";
 import pageScript from "./export-page.js?raw";
+import { exportDocumentText } from "./messages/index.js";
 
 /**
  * 단일 HTML(설계서 10.1절). 외부 의존 없이 더블클릭으로 열리는 파일 하나를 만든다.
@@ -80,7 +82,8 @@ function tocHtml(lines: readonly TocLine[]): string {
     const kind = line.kind === "note" ? " toc-note" : "";
     return `<a class="toc-item${kind}"${style} href="#${escapeAttribute(line.target)}" title="${escapeAttribute(line.text)}">${escapeHtml(line.text)}</a>`;
   });
-  return `<nav class="export-toc" aria-label="목차"><div class="export-toc-title">목차</div>${items.join("")}</nav>`;
+  const title = escapeHtml(exportDocumentText().tableOfContents);
+  return `<nav class="export-toc" aria-label="${title}"><div class="export-toc-title">${title}</div>${items.join("")}</nav>`;
 }
 
 /** 인쇄용 목차 장. 쪽 번호 자리는 비워 두고 PDF 를 한 번 찍은 뒤 채운다(fillTocPageNumbers) */
@@ -137,7 +140,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
     const note = rendered[noteIndex];
     noteIndex += 1;
     if (note === null || note === undefined) continue;
-    const title = note.title === "" ? "제목 없음" : note.title;
+    const title = note.title === "" ? exportDocumentText().untitled : note.title;
     if (bundle) toc.push({ kind: "note", text: title, level: entry.depth, target: entry.note.id });
     toc.push(...headingLines(note.headings, bundle ? entry.depth + 1 : 0, bundle));
     const trail = entry.trail.length === 0 ? "" : `<div class="export-trail">${entry.trail.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}</div>`;
@@ -168,9 +171,10 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
   ]);
   const appearanceCss = `:root{--body-size:${bodyFontSize}px;${bodyFont === null ? "" : `--font-reading:${quoteFamily(bodyFont)}, var(--font-body);`}}`;
 
+  // 문서 안 스크립트(export-page.js)는 메시지를 읽지 못한다. 그때 쓸 문구는 <html> 의 data- 속성으로 넣는다
   const html = [
     "<!doctype html>",
-    '<html lang="ko">',
+    `<html lang="${activeLocale()}" data-copied-label="${escapeAttribute(exportDocumentText().copied)}">`,
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',

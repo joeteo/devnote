@@ -8,6 +8,7 @@ import type { NoteLinkServices } from "./note-link-services.js";
 import { HighlightedTitle } from "./NoteLinkMenu.js";
 import { focusEditorNow } from "./focus-now.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
+import { editorText } from "./messages/index.js";
 
 interface LinkPopoverProps {
   readonly editor: Editor;
@@ -83,23 +84,24 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
     }
   };
 
+  const text = editorText();
   return (
-    <div ref={boxRef} className="link-popover" style={position} role="dialog" aria-label="링크">
+    <div ref={boxRef} className="link-popover" style={position} role="dialog" aria-label={text.link}>
       <input
         autoFocus
         className="link-popover-input"
-        aria-label="링크 주소 또는 노트 제목"
-        placeholder="주소를 붙여 넣거나 노트 제목으로 찾습니다"
+        aria-label={text.linkInput}
+        placeholder={text.linkPlaceholder}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      <div role="listbox" aria-label="링크 대상" className="link-popover-list">
+      <div role="listbox" aria-label={text.linkTargets} className="link-popover-list">
         {url !== null && (
           <div role="option" aria-selected className="link-menu-item active" onMouseDown={(event) => event.preventDefault()} onClick={() => choose(choices[0] as Choice)}>
             <Globe size={14} aria-hidden className="link-popover-globe" />
             <span className="link-menu-name">{url}</span>
-            <span className="link-menu-trail">링크 걸기</span>
+            <span className="link-menu-trail">{text.addLink}</span>
           </div>
         )}
         {url === null &&
@@ -119,7 +121,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
               {note.trail !== "" && <span className="link-menu-trail">{note.trail}</span>}
             </div>
           ))}
-        {url === null && notes.length === 0 && <div className="link-menu-empty">맞는 노트가 없습니다</div>}
+        {url === null && notes.length === 0 && <div className="link-menu-empty">{text.noMatchingNotes}</div>}
       </div>
       {existing !== null && (
         <div className="link-popover-footer">
@@ -130,7 +132,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
               removeLink(editor);
             }}
           >
-            링크 해제
+            {text.removeLink}
           </button>
         </div>
       )}

@@ -6,6 +6,7 @@ import { categoryTrail, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { notePreviewText } from "./note-preview.js";
 import { MOD_KEY_LABEL } from "../ui/shortcut-label.js";
+import { editorText } from "./messages/index.js";
 
 const SHOW_DELAY_MS = 350;
 
@@ -59,7 +60,8 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
     <div className="link-preview" role="tooltip" style={{ left, top: hovered.top }}>
       {noteId === null ? <ExternalPreview href={hovered.href} /> : <NotePreview noteId={noteId} />}
       <div className="link-preview-hint">
-        <kbd>{MOD_KEY_LABEL}</kbd>+클릭으로 {noteId === null ? "브라우저에서 엽니다" : "엽니다"}
+        <kbd>{MOD_KEY_LABEL}</kbd>
+        {noteId === null ? editorText().modifierClickToOpenInBrowser : editorText().modifierClickToOpen}
       </div>
     </div>
   );
@@ -72,7 +74,7 @@ function ExternalPreview({ href }: { readonly href: string }) {
 function NotePreview({ noteId }: { readonly noteId: string }) {
   const index = useTreeStore((state) => state.index);
   const note = findNoteById(index, noteId);
-  if (note === null) return <div className="link-preview-missing">가리키는 노트가 없습니다. 지워졌거나 휴지통에 있습니다.</div>;
+  if (note === null) return <div className="link-preview-missing">{editorText().linkedNoteMissing}</div>;
   const trail = categoryTrail(index, note.categoryPath).map((category) => category.title).join(" / ");
   return (
     <>
@@ -94,7 +96,7 @@ function NoteExcerpt({ note }: { readonly note: TreeNoteNode }) {
       cancelled = true;
     };
   }, [note]);
-  if (text === null) return <div className="link-preview-text muted">불러오는 중…</div>;
-  if (text === "") return <div className="link-preview-text muted">내용이 없습니다</div>;
+  if (text === null) return <div className="link-preview-text muted">{editorText().loading}</div>;
+  if (text === "") return <div className="link-preview-text muted">{editorText().noContent}</div>;
   return <div className="link-preview-text">{text}</div>;
 }

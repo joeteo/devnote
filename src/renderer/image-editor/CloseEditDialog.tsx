@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { imageEditorText } from "./messages/index.js";
 
 export type CloseEditChoice = "quit" | "cancel";
 
@@ -7,6 +8,7 @@ export type CloseEditChoice = "quit" | "cancel";
  * 편집기는 나갈 때 저장하는 방식이라, 바꾼 것이 있으면 저장하고 종료한다
  */
 export function CloseEditDialog({ changed, onChoose }: { readonly changed: boolean; readonly onChoose: (choice: CloseEditChoice) => void }) {
+  const text = imageEditorText();
   const primary = useRef<HTMLButtonElement>(null);
   useEffect(() => primary.current?.focus(), []);
 
@@ -21,14 +23,14 @@ export function CloseEditDialog({ changed, onChoose }: { readonly changed: boole
           if (event.key === "Escape") onChoose("cancel");
         }}
       >
-        <h2 id="close-edit-title">DevNote 를 종료할까요?</h2>
-        <p>{changed ? "편집 중인 이미지는 저장하고 종료합니다." : "이미지 편집기가 열려 있습니다."}</p>
+        <h2 id="close-edit-title">{text.quitTitle}</h2>
+        <p>{changed ? text.quitSavesEdits : text.quitEditorOpen}</p>
         <div className="image-dialog-actions">
           <button type="button" onClick={() => onChoose("cancel")}>
-            취소
+            {text.cancel}
           </button>
           <button ref={primary} type="button" className="primary" onClick={() => onChoose("quit")}>
-            종료
+            {text.quit}
           </button>
         </div>
       </div>

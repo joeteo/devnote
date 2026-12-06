@@ -1,0 +1,48 @@
+export const en = {
+  // 날짜·주체
+  today: "Today",
+  yesterday: "Yesterday",
+  versionName: (day: string, time: string) => `${day} at ${time}`,
+  authorYou: "You",
+  authorAi: "AI",
+  authorExternal: "Another app",
+  authorRestore: "Restore",
+  close: "Close",
+  closeTitle: "Close (Esc)",
+
+  // 버전 기록
+  versionHistory: "Version history",
+  versionList: "Versions",
+  currentVersion: "Current version",
+  noVersions: "No versions yet.",
+  noVersionsHint: "Versions are saved every 5 minutes while you edit and when you leave a note. When AI or another app changes a note, versions are saved before and after.",
+  currentHint: "This is the current content saved in the note.",
+  restoreHint: "The current content is kept as a version. The title stays the same.",
+  restoreButton: "Restore this version",
+  versionsLoadFailed: "Couldn't read the version history",
+  versionLoadFailed: "Couldn't read the version",
+  restoreFailed: "Couldn't restore",
+  formatError: "format error",
+  restored: (version: string) => `Version restored (${version}).`,
+
+  // 휴지통
+  trash: "Trash",
+  trashRetention: "Items are deleted after 30 days",
+  emptyTrash: "Empty Trash",
+  trashEmpty: "Trash is empty.",
+  topLevel: "Top level",
+  deletedByAi: "Deleted by AI",
+  noteCount: (count: number) => (count === 1 ? "1 note" : `${count} notes`),
+  restore: "Restore",
+  deletePermanently: "Delete permanently",
+  deleteQuestion: (title: string) => `Delete "${title}" permanently?`,
+  deleteFolderBody: (noteCount: number) =>
+    noteCount === 1 ? "The note in it will also be deleted. This can't be undone." : `The ${noteCount} notes in it will also be deleted. This can't be undone.`,
+  cannotUndo: "This can't be undone.",
+  deleted: (title: string) => `Deleted "${title}" permanently.`,
+  deleteFailed: "Couldn't delete",
+  emptyQuestion: (count: number) => (count === 1 ? "Permanently delete the item in Trash?" : `Permanently delete all ${count} items in Trash?`),
+  emptied: "Emptied Trash.",
+  emptyFailed: "Couldn't empty Trash completely",
+  trashLoadFailed: "Couldn't read Trash",
+};

@@ -6,6 +6,7 @@ import { useSearchStore } from "../search/search-store.js";
 import { CategoryTree } from "../tree/CategoryTree.js";
 import { registerCommand } from "./commands.js";
 import { shortcutHint, shortcutLabel } from "../ui/shortcut-label.js";
+import { shellText } from "./messages/index.js";
 
 /** 왼쪽 패널: 트리, 또는 모든 노트 검색. 맨 위 "모든 노트에서 찾기" 줄이 검색 입구다. */
 interface LeftPanelProps {
@@ -15,6 +16,7 @@ interface LeftPanelProps {
 
 /** 오른쪽 경계를 끌어 폭을 바꾼다. 두 번 누르면 기본 폭 */
 function Resizer({ width, onResize }: LeftPanelProps) {
+  const text = shellText();
   const start = useRef<{ readonly x: number; readonly width: number } | null>(null);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -36,9 +38,9 @@ function Resizer({ width, onResize }: LeftPanelProps) {
       className="left-resizer"
       role="separator"
       aria-orientation="vertical"
-      aria-label="왼쪽 패널 폭"
+      aria-label={text.sidebarWidth}
       aria-valuenow={width}
-      title="끌어서 폭 바꾸기 (두 번 누르면 기본 폭)"
+      title={text.resizeHint}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -51,13 +53,14 @@ function Resizer({ width, onResize }: LeftPanelProps) {
 }
 
 export function LeftPanel({ width, onResize }: LeftPanelProps) {
+  const text = shellText();
   const searching = useSearchStore((state) => state.open);
 
   useEffect(
     () =>
       registerCommand({
         id: "search.all",
-        title: "모든 노트에서 찾기",
+        title: shellText().searchAllNotes,
         shortcut: "Ctrl+Shift+F",
         run: () => useSearchStore.getState().openPanel(),
       }),
@@ -70,9 +73,9 @@ export function LeftPanel({ width, onResize }: LeftPanelProps) {
       {searching ? (
         <SearchPanel />
       ) : (
-        <button type="button" className="left-search-entry" title={`모든 노트에서 찾기 (${shortcutLabel("Ctrl+Shift+F")})`} onClick={() => useSearchStore.getState().openPanel()}>
+        <button type="button" className="left-search-entry" title={text.searchAllNotesWithShortcut(shortcutLabel("Ctrl+Shift+F"))} onClick={() => useSearchStore.getState().openPanel()}>
           <Search size={13} aria-hidden />
-          <span>모든 노트에서 찾기</span>
+          <span>{text.searchAllNotes}</span>
           <kbd>{shortcutHint("Ctrl+Shift+F")}</kbd>
         </button>
       )}

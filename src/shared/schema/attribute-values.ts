@@ -1,3 +1,4 @@
+import { schemaText } from "./messages/index.js";
 import { parseStyleAttribute } from "./style.js";
 import type { ViolationKind } from "./types.js";
 import {
@@ -37,7 +38,7 @@ function invalid(detail: string): AttributeProblem {
 function oneOf(value: string, allowed: readonly string[]): AttributeProblem | null {
   return allowed.includes(value)
     ? null
-    : invalid(`허용되지 않은 값 "${value}". 가능한 값: ${allowed.join(", ")}`);
+    : invalid(schemaText().valueNotAllowed(value, allowed.join(", ")));
 }
 
 function matching(
@@ -47,34 +48,32 @@ function matching(
 ): AttributeProblem | null {
   return pattern.test(value)
     ? null
-    : invalid(`${description} 형식이 아니다: "${value}"`);
+    : invalid(schemaText().formatMismatch(description, value));
 }
 
 function validateLinkHref(value: string): AttributeProblem | null {
   if (value.startsWith("note://")) {
-    return matching(value.slice("note://".length), NOTE_ID_PATTERN, "note 링크의 노트 ID");
+    return matching(value.slice("note://".length), NOTE_ID_PATTERN, schemaText().noteLinkIdFormat);
   }
   if (value.startsWith("https://") || value.startsWith("http://")) return null;
   if (value.startsWith("mailto:")) return null;
-  return invalid(
-    `허용되지 않은 링크 형식 "${value}". note:// · https:// · http:// · mailto: 만 가능`,
-  );
+  return invalid(schemaText().linkNotAllowed(value));
 }
 
 /** 저장 시점의 이미지 경로는 Vault 내부 상대 경로여야 한다. */
 function validateImageSource(value: string): AttributeProblem | null {
-  if (value === "") return invalid("src 가 비어 있다");
+  if (value === "") return invalid(schemaText().imageSourceEmpty);
   if (URL_SCHEME_PATTERN.test(value)) {
-    return invalid(`저장된 문서의 src 는 상대 경로여야 한다: "${value}"`);
+    return invalid(schemaText().imageSourceNotRelative(value));
   }
-  if (value.startsWith("/")) return invalid(`절대 경로를 쓸 수 없다: "${value}"`);
+  if (value.startsWith("/")) return invalid(schemaText().imageSourceAbsolute(value));
   return null;
 }
 
 function validateMathSource(value: string): AttributeProblem | null {
-  if (value.trim() === "") return invalid("수식이 비어 있다");
-  if (MAX_MATH_LENGTH < value.length) {
-    return invalid(`수식이 너무 길다 (${value.length} > ${MAX_MATH_LENGTH})`);
+  if (value.trim() === "") return invalid(schemaText().mathEmpty);
+  if (value.length > MAX_MATH_LENGTH) {
+    return invalid(schemaText().mathTooLong(value.length, MAX_MATH_LENGTH));
   }
   return null;
 }
@@ -84,13 +83,13 @@ function validateStyle(value: string): AttributeProblem | null {
   if (parsed.disallowedProperties.length > 0) {
     return {
       kind: "disallowedStyleProperty",
-      detail: `허용되지 않은 스타일 속성: ${parsed.disallowedProperties.join(", ")}`,
+      detail: schemaText().styleNotAllowed(parsed.disallowedProperties.join(", ")),
     };
   }
   if (parsed.invalidValues.length > 0) {
-    return invalid(`잘못된 스타일 값: ${parsed.invalidValues.join(", ")}`);
+    return invalid(schemaText().styleInvalid(parsed.invalidValues.join(", ")));
   }
-  if (parsed.declarations.size === 0) return invalid("스타일 선언이 비어 있다");
+  if (parsed.declarations.size === 0) return invalid(schemaText().styleEmpty);
   return null;
 }
 
@@ -101,36 +100,36 @@ function validateFigureWidth(value: string): AttributeProblem | null {
   const width = Number(value);
   return /^\d+$/.test(value) && width >= FIGURE_WIDTH_MIN && width <= FIGURE_WIDTH_MAX
     ? null
-    : invalid(`${FIGURE_WIDTH_MIN}~${FIGURE_WIDTH_MAX} 사이 정수(본문 폭 대비 %)가 아니다: "${value}"`);
+    : invalid(schemaText().figureWidthInvalid(FIGURE_WIDTH_MIN, FIGURE_WIDTH_MAX, value));
 }
 
 function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
   return {
-    [`${tag}.colspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
-    [`${tag}.rowspan`]: (value) => matching(value, CELL_SPAN_PATTERN, "1~99 정수"),
+    [`${tag}.colspan`]: (value) => matching(value, CELL_SPAN_PATTERN, schemaText().cellSpanFormat),
+    [`${tag}.rowspan`]: (value) => matching(value, CELL_SPAN_PATTERN, schemaText().cellSpanFormat),
     [`${tag}.data-align`]: (value) => oneOf(value, BLOCK_ALIGNMENTS),
     [`${tag}.data-valign`]: (value) => oneOf(value, CELL_VERTICAL_ALIGNMENTS),
     [`${tag}.data-bg`]: (value) => oneOf(value, HIGHLIGHT_COLORS),
-    [`${tag}.data-width`]: (value) => matching(value, COLUMN_PERCENTS_PATTERN, "쉼표로 나눈 1~100 정수(%)"),
+    [`${tag}.data-width`]: (value) => matching(value, COLUMN_PERCENTS_PATTERN, schemaText().columnWidthsFormat),
   };
 }
 
 /** "<키>.<속성>" → 검증기 */
 const VALIDATORS: Readonly<Record<string, Validator>> = {
-  "article.data-id": (value) => matching(value, NOTE_ID_PATTERN, "노트 ID"),
-  "article.data-created": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
-  "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, "ISO 8601 시각"),
+  "article.data-id": (value) => matching(value, NOTE_ID_PATTERN, schemaText().noteIdFormat),
+  "article.data-created": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
+  "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
-  "figure[data-diagram].data-id": (value) => matching(value, DIAGRAM_ID_PATTERN, "다이어그램 ID"),
+  "figure[data-diagram].data-id": (value) => matching(value, DIAGRAM_ID_PATTERN, schemaText().diagramIdFormat),
   "figure[data-diagram].data-width": validateFigureWidth,
-  "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, "이미지 ID"),
+  "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, schemaText().imageIdFormat),
   "figure.data-width": validateFigureWidth,
   "img.src": validateImageSource,
-  "img.width": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),
-  "img.height": (value) => matching(value, POSITIVE_INTEGER_PATTERN, "양의 정수"),
+  "img.width": (value) => matching(value, POSITIVE_INTEGER_PATTERN, schemaText().positiveIntegerFormat),
+  "img.height": (value) => matching(value, POSITIVE_INTEGER_PATTERN, schemaText().positiveIntegerFormat),
 
-  "code.data-lang": (value) => matching(value, CODE_LANGUAGE_PATTERN, "언어 식별자"),
+  "code.data-lang": (value) => matching(value, CODE_LANGUAGE_PATTERN, schemaText().languageFormat),
   "li.data-checked": (value) => oneOf(value, ["true", "false"]),
 
   "h2.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
@@ -151,11 +150,11 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "span[style].style": validateStyle,
   "sup[data-fn].data-fn": (value) =>
-    matching(value, FOOTNOTE_NUMBER_PATTERN, "각주 번호"),
+    matching(value, FOOTNOTE_NUMBER_PATTERN, schemaText().footnoteNumberFormat),
 };
 
 const FOOTNOTE_VALIDATORS: Readonly<Record<string, Validator>> = {
-  "li.id": (value) => matching(value, FOOTNOTE_ID_PATTERN, "각주 항목 ID (fn-N)"),
+  "li.id": (value) => matching(value, FOOTNOTE_ID_PATTERN, schemaText().footnoteItemIdFormat),
 };
 
 export function validateAttributeValue(

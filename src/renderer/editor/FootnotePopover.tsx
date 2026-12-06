@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { footnoteText } from "./footnote.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
+import { editorText } from "./messages/index.js";
 
 interface FootnotePopoverProps {
   readonly editor: Editor;
@@ -69,21 +70,22 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
     }
   };
 
+  const messages = editorText();
   return (
-    <div ref={boxRef} className="footnote-popover" style={position} role="dialog" aria-label="각주">
+    <div ref={boxRef} className="footnote-popover" style={position} role="dialog" aria-label={messages.footnote}>
       <textarea
         autoFocus
         rows={2}
         className="footnote-popover-input"
-        aria-label="각주 내용"
-        placeholder="출처나 덧붙일 말을 적습니다"
+        aria-label={messages.footnoteText}
+        placeholder={messages.footnotePlaceholder}
         value={text}
         onChange={(event) => change(event.target.value.replace(/\n/g, " "))}
         onKeyDown={onKeyDown}
       />
       <div className="footnote-popover-footer">
         <span>
-          <kbd>↵</kbd> 완료
+          <kbd>↵</kbd> {messages.done}
         </span>
         <button
           type="button"
@@ -92,7 +94,7 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
             finish();
           }}
         >
-          각주 삭제
+          {messages.deleteFootnote}
         </button>
       </div>
     </div>
