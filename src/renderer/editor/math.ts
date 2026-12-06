@@ -177,7 +177,13 @@ export const MathBlock = Node.create<MathOptions>({
       new InputRule({
         find: /^\$\$([^$]+)\$\$$/,
         handler: ({ state, range, match }) => {
-          replaceParagraph(state, range.from, (match[1] ?? "").trim());
+          const start = replaceParagraph(state, range.from, (match[1] ?? "").trim());
+          // 다 친 수식은 고르지 않고 다음 줄로 넘어가 이어 쓴다. 고칠 때는 수식을 누른다
+          const { tr } = state;
+          const after = start + (tr.doc.nodeAt(start)?.nodeSize ?? 0);
+          const next = tr.doc.nodeAt(after);
+          if (next === null || !next.isTextblock || next.content.size > 0) tr.insert(after, state.schema.nodes["paragraph"]!.create());
+          tr.setSelection(TextSelection.create(tr.doc, after + 1));
         },
       }),
       new InputRule({

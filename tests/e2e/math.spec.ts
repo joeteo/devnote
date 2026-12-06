@@ -29,6 +29,10 @@ test.describe("수식", () => {
     await page.keyboard.type("$$E = mc^2$$");
     const block = editorBody(page).locator(".math-block");
     await expect(block.locator(".katex-display")).toHaveCount(1);
+    // 다 친 수식은 골라 두지 않고 다음 줄에서 이어 쓴다
+    await expect(block).not.toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.type("다음 줄");
+    await expect(editorBody(page).locator(".math-block + p")).toHaveText("다음 줄");
 
     await block.click();
     const input = page.getByRole("textbox", { name: "LaTeX" });
