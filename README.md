@@ -26,13 +26,21 @@
 
 처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생긴다.
 
-| `/` 메뉴로 블록 넣기 | 이미지에 그리기 |
-|---|---|
-| <img src="docs/images/slash-menu.gif" alt="/ 메뉴로 표 넣기"> | <img src="docs/images/image-editor.gif" alt="이미지에 화살표와 글 그리기"> |
+| `/` 메뉴로 블록 넣기 |
+|---|
+| <img src="docs/images/slash-menu.gif" alt="/ 메뉴로 표 넣기"> |
 
-| 다이어그램 편집 | 모든 노트에서 찾기 |
-|---|---|
-| <img src="docs/images/diagram.gif" alt="코드를 고치면 흐름도가 따라 바뀐다"> | <img src="docs/images/search.gif" alt="모든 노트에서 찾아 그 자리로 가기"> |
+| 이미지에 그리기 |
+|---|
+| <img src="docs/images/image-editor.gif" alt="이미지에 화살표와 글 그리기"> |
+
+| 다이어그램 편집 |
+|---|
+| <img src="docs/images/diagram.gif" alt="코드를 고치면 흐름도가 따라 바뀐다"> |
+
+| 모든 노트에서 찾기 |
+|---|
+| <img src="docs/images/search.gif" alt="모든 노트에서 찾아 그 자리로 가기"> |
 
 ## 설치
 
@@ -69,9 +77,13 @@ Vault 는 보통 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 
 
 [Claude Code](https://claude.com/claude-code) 가 설치되어 있으면 **설정 → MCP → 연결** 을 누른다. 새로 여는 Claude Code 세션부터 DevNote 도구를 쓴다.
 
-<p align="center"><img src="docs/images/mcp-connect.gif" alt="설정의 MCP 에서 Claude Code 에 연결" width="720"></p>
+| Claude Code 에 연결 |
+|---|
+| <img src="docs/images/mcp-connect.gif" alt="설정의 MCP 에서 Claude Code 에 연결"> |
 
-<p align="center"><img src="docs/images/ai.gif" alt="Claude Code 에 노트를 부탁하면 DevNote 에 노트가 생기고 버전 기록에 AI 로 남는다" width="900"></p>
+| AI 에게 노트 부탁하기 |
+|---|
+| <img src="docs/images/ai.gif" alt="Claude Code 에 노트를 부탁하면 DevNote 에 노트가 생기고 버전 기록에 AI 로 남는다"> |
 
 - "펌웨어 폴더 아래에 UART 설정 노트 만들어 줘", "DevNote 에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말한다
 - 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)` 을 붙여 넣으면 그것을 가리킨다
