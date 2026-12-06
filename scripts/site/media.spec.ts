@@ -30,8 +30,10 @@ const SCENES = [
   ["math", scenes.mathScene, scenes.mathPrepare],
   ["callout", scenes.calloutScene, scenes.calloutPrepare],
   ["text-format", scenes.textFormatScene, scenes.textFormatPrepare],
+  ["quick-open", scenes.quickOpenScene, scenes.quickOpenPrepare],
   ["links", scenes.linksScene, scenes.linksPrepare],
   ["history", scenes.historyScene, scenes.historyPrepare],
+  ["trash", scenes.trashScene],
   ["export", scenes.exportScene],
 ] as const;
 

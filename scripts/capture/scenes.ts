@@ -4,7 +4,7 @@ import { layoutOf } from "../../src/main/vault/layout.js";
 import { createVersionStore, type VersionAuthor } from "../../src/main/vault/versions.js";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, treeRow } from "../../tests/e2e/app.js";
 import { chooseTool, click, drag, imageBox, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
-import { LINKED_TITLE, SAMPLE_FOLDER } from "../sample-vault/content.js";
+import { LINKED_TITLE, MAIN_TITLE, SAMPLE_FOLDER } from "../sample-vault/content.js";
 import type { Session } from "./recorder.js";
 
 /** 녹화할 장면. 샘플 노트가 열린 앱에서 시작한다. 새 노트가 필요한 장면은 prepare 로 녹화 전에 연다 */
@@ -344,6 +344,63 @@ export async function textFormatScene({ page }: Session): Promise<void> {
   await page.waitForTimeout(800);
 }
 
+/** 빠른 열기로 찾을 노트. 폴더마다 몇 개씩 */
+const QUICK_OPEN_NOTES: readonly { folder: string; title: string; body: string }[] = [
+  { folder: "펌웨어", title: "I2C 버스 복구 루틴", body: "<p>SDA 가 LOW 로 묶이면 SCL 을 9번 토글해 슬레이브를 풀어 준다.</p>" },
+  { folder: "펌웨어", title: "UART 설정", body: "<p>115200, 8N1, 흐름 제어 없음.</p>" },
+  { folder: "펌웨어", title: "부트로더 업데이트", body: "<p>부트로더 영역은 지우지 않는다.</p>" },
+  { folder: "개발환경", title: "WSL 설치", body: "<p><code>wsl --install -d Ubuntu</code></p>" },
+  { folder: "개발환경", title: "Docker 설치", body: "<p>WSL 2 엔진을 켠다.</p>" },
+];
+
+/** 폴더 둘에 노트를 채우고 둘러보기 노트를 연다 */
+export async function quickOpenPrepare({ page }: Session): Promise<void> {
+  const folders = [...new Set(QUICK_OPEN_NOTES.map((note) => note.folder))];
+  const createFolders = folders.map((folder) => `await v.createCategory('', ${JSON.stringify(folder)});`);
+  const createNotes = QUICK_OPEN_NOTES.map(({ folder, title, body }) => {
+    const [f, t, b] = [folder, title, body].map((value) => JSON.stringify(value));
+    return `{ const n = (await v.createNote(${f}, ${t})).result.note; const h = await v.readNote(${f}, n.fileName); await v.saveNote(${f}, n.fileName, h.replace('</h1>', '</h1>' + ${b})); }`;
+  });
+  await seed(page, [...createFolders, ...createNotes].join(" "));
+  await treeRow(page, SAMPLE_FOLDER).waitFor();
+  await page.waitForTimeout(500);
+  if (!(await treeRow(page, MAIN_TITLE).isVisible())) await treeRow(page, SAMPLE_FOLDER).click();
+  await openNote(page, MAIN_TITLE);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(600);
+}
+
+/** Ctrl+P 로 노트를 찾아 열고, Ctrl+Shift+P 로 명령을 찾아 콜아웃을 넣는다 */
+export async function quickOpenScene({ page }: Session): Promise<void> {
+  await page.keyboard.press("ControlOrMeta+P");
+  const quickOpen = page.getByRole("dialog", { name: "빠른 열기" });
+  await quickOpen.waitFor();
+  await page.waitForTimeout(900);
+  await page.keyboard.type("I2C", { delay: 250 });
+  await expect(quickOpen.getByRole("option").first()).toContainText("I2C 버스 복구 루틴");
+  await page.waitForTimeout(900);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".note-title")).toHaveValue("I2C 버스 복구 루틴");
+  await page.waitForTimeout(1000);
+
+  await editorBody(page).click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  const commands = page.getByRole("dialog", { name: "명령 팔레트" });
+  await commands.waitFor();
+  await page.waitForTimeout(900);
+  for (const syllable of ["콜", "아", "웃"]) {
+    await page.keyboard.insertText(syllable);
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(900);
+  await page.keyboard.press("Enter");
+  await expect(commands).toHaveCount(0);
+  await typeSlowly(page, "전원을 다시 넣기 전에 먼저 시도한다");
+  await page.waitForTimeout(800);
+}
+
 export const linksPrepare = blankNote("오늘 할 일");
 /** [[ 로 링크를 걸고, 미리 보고, 따라가서 그 노트의 백링크에 방금 쓴 노트가 보이는 데까지 */
 export async function linksScene({ page, vault }: Session): Promise<void> {
@@ -408,7 +465,7 @@ export async function historyPrepare({ page, vault }: Session): Promise<void> {
   await page.waitForTimeout(600);
 }
 
-/** AI 가 정리한 판으로 되돌리고, 노트를 지웠다가 휴지통에서 살린다 */
+/** 지난 판을 미리 보고 AI 가 정리한 판으로 되돌린다 */
 export async function historyScene({ page }: Session): Promise<void> {
   await treeRow(page, HISTORY_TITLE).click({ button: "right" });
   await page.waitForTimeout(500);
@@ -424,17 +481,26 @@ export async function historyScene({ page }: Session): Promise<void> {
   await expect(dialog).toHaveCount(0);
   await expect(editorBody(page)).toContainText("SystemClock_Config");
   await page.waitForTimeout(1500);
+}
 
-  // 우클릭으로 지워 연 노트를 그대로 둔다
-  await treeRow(page, LINKED_TITLE).click({ button: "right" });
-  await page.waitForTimeout(500);
-  await page.getByRole("menuitem", { name: /휴지통/ }).click();
-  await expect(treeRow(page, LINKED_TITLE)).toHaveCount(0);
-  await page.waitForTimeout(1000);
+/** 노트를 지우고 알림에서 되돌린 뒤, 다시 지워 휴지통 창에서 살린다. 우클릭으로 지워 연 노트는 그대로 둔다 */
+export async function trashScene({ page }: Session): Promise<void> {
+  const moveToTrash = async () => {
+    await treeRow(page, LINKED_TITLE).click({ button: "right" });
+    await page.waitForTimeout(500);
+    await page.getByRole("menuitem", { name: /휴지통/ }).click();
+    await expect(treeRow(page, LINKED_TITLE)).toHaveCount(0);
+    await page.waitForTimeout(1200);
+  };
+  await moveToTrash();
+  await statusBar(page).getByRole("button", { name: "되돌리기" }).click();
+  await expect(treeRow(page, LINKED_TITLE)).toBeVisible();
+  await page.waitForTimeout(1200);
+  await moveToTrash();
   await page.getByRole("button", { name: "휴지통" }).click();
   const trash = page.getByRole("dialog", { name: "휴지통" });
   await trash.waitFor();
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(1200);
   await trash.locator(".trash-entry", { hasText: LINKED_TITLE }).getByRole("button", { name: "복원" }).click();
   await expect(treeRow(page, LINKED_TITLE)).toBeVisible();
   await page.waitForTimeout(800);
