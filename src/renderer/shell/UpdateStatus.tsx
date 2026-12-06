@@ -16,11 +16,14 @@ export function updateText(state: UpdateState, automatic: boolean): string {
     case "downloading":
       return `${state.version} 받는 중… ${state.percent}%`;
     case "ready":
+      if (state.installer !== null) return `${withObjectParticle(state.version)} 받았습니다. [설치]를 누르면 설치 창을 엽니다.`;
       return state.needsPassword
         ? `${withObjectParticle(state.version)} 받았습니다. [설치]를 누르면 시스템 관리자 비밀번호를 묻고 설치합니다.`
         : `${withObjectParticle(state.version)} 받았습니다. 다시 시작하면 적용됩니다.`;
     case "available":
-      return `새 버전 ${state.version}이 나왔습니다. 내려받아 설치해 주세요.`;
+      return `새 버전 ${state.version}이 나왔지만 받지 못했습니다. [받기]로 다시 받거나 릴리스 페이지에서 받아 주세요.`;
+    case "handoff":
+      return "열린 창에서 DevNote를 응용 프로그램 폴더로 끌어다 놓고 '대치'를 누르세요. 그 전에 DevNote를 끝냅니다.";
     case "error":
       return `확인하지 못했습니다: ${state.message}`;
   }
@@ -31,14 +34,21 @@ export function UpdateControl({ state }: { readonly state: UpdateState }) {
   if (state.kind === "ready") {
     return (
       <button type="button" className="settings-button primary" onClick={() => void install()}>
-        {state.needsPassword ? "설치" : "다시 시작"}
+        {state.needsPassword || state.installer !== null ? "설치" : "다시 시작"}
       </button>
     );
   }
   if (state.kind === "available") {
     return (
-      <button type="button" className="settings-button primary" onClick={() => void window.devnote.app.openExternal(state.url)}>
-        내려받기
+      <button type="button" className="settings-button primary" onClick={() => void install()}>
+        받기
+      </button>
+    );
+  }
+  if (state.kind === "handoff") {
+    return (
+      <button type="button" className="settings-button primary" onClick={() => void install()}>
+        DevNote 끝내기
       </button>
     );
   }
