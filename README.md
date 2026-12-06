@@ -4,6 +4,8 @@
 
 <p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다.</p>
 
+<p align="center"><b>Claude Code 를 MCP 로 연결하면 AI 가 노트를 직접 만들고, 찾고, 고친다</b> — <a href="#ai-와-함께-쓰기-mcp">연결하는 법</a></p>
+
 <p align="center"><a href="https://devnote-app.pages.dev"><b>웹사이트</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>내려받기</b></a></p>
 
 <p align="center"><img src="docs/images/overview.png" alt="DevNote 화면" width="900"></p>
@@ -63,6 +65,8 @@ DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고한
   2. **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 "보안" 의 **그래도 열기** 를 누른다(막힌 뒤 한 시간쯤만 보인다)
   3. 다시 실행해 **열기** 를 누르고 Mac 암호를 넣는다. 다음부터는 바로 열린다
   4. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app` 을 실행한 뒤 다시 연다
+
+  브라우저로 받은 dmg 는 판마다 이 과정을 다시 거친다. 설치한 뒤에는 **설정 → 정보** 에서 새 판을 받아 **설치** 로 연다
 - **Linux** — AppImage 는 `chmod +x DevNote-*.AppImage` 뒤 실행한다. deb 는 `sudo apt install ./DevNote-*.deb`
 
 새 버전이 나오면 앱이 알아서 받아 둔다(설정 → 정보에서 끌 수 있다).
