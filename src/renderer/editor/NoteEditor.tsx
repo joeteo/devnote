@@ -518,11 +518,13 @@ function createNoteLinkServices(editLink: () => void): NoteLinkServices {
         void window.devnote.app.openExternal(href).catch((cause: unknown) => reportError("링크를 열지 못했습니다", cause));
         return;
       }
-      if (findNoteById(useTreeStore.getState().index, noteId) === null) {
+      const note = findNoteById(useTreeStore.getState().index, noteId);
+      if (note === null) {
         reportNotice({ level: "info", text: "가리키는 노트가 없습니다" });
         return;
       }
-      useWorkspaceStore.getState().open(noteId);
+      // 트리 밖에서 여는 길이다. 트리에서도 펼쳐 골라 둔다
+      treeActions.revealAndOpenNote(note);
     },
     editLink,
   };

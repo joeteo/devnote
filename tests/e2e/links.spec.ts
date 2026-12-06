@@ -47,6 +47,9 @@ test.describe("노트 링크", () => {
 
     await link.click({ modifiers: ["ControlOrMeta"] });
     await expect(page.locator(".note-title")).toHaveValue("Docker 설치");
+    // 트리도 연 노트를 골라 둔다
+    await expect(treeRow(page, "Docker 설치")).toHaveClass(/selected/);
+    await expect(treeRow(page, "본문")).not.toHaveClass(/selected/);
   });
 
   test("가리키는 노트를 지우면 취소선이 된다", async ({ page }) => {
