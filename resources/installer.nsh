@@ -8,6 +8,11 @@
 ;   화면 언어를 정한다(src/main/locale.ts). 업데이트로 설치할 때는 적지 않는다
 ; - 이 파일에서 더한 화면 문구는 $LANGUAGE 로 언어를 골라 쓴다
 
+; 언어 선택 창은 OS 언어가 아니라 영어를 미리 골라 둔다(기본 언어는 영어). 창을 띄우기 직전에 불린다
+!macro preInit
+  StrCpy $LANGUAGE 1033
+!macroend
+
 !macro customInstall
   ${ifNot} ${isUpdated}
     ${if} $LANGUAGE == 1042
