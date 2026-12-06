@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { VaultLayout } from "./layout.js";
+import { removeTreeWithRetry } from "./fs-retry.js";
 import { toLongPath } from "./path-guard.js";
 
 /**
@@ -179,7 +180,7 @@ export function createVersionStore(layout: VaultLayout): VersionStore {
           await rm(toLongPath(join(root, noteId, version.id)), { force: true });
           left -= 1;
         }
-        if (left === 0 && !keep.has(noteId)) await rm(toLongPath(join(root, noteId)), { recursive: true, force: true });
+        if (left === 0 && !keep.has(noteId)) await removeTreeWithRetry(join(root, noteId));
       }
     },
   };

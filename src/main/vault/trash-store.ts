@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renameWithRetry } from "./fs-retry.js";
+import { removeTreeWithRetry, renameWithRetry } from "./fs-retry.js";
 import type { ChangeAuthor } from "./change-author.js";
 import type { VaultLayout } from "./layout.js";
 import { toLongPath } from "./path-guard.js";
@@ -81,7 +81,7 @@ export async function moveToTrash(layout: VaultLayout, source: string, fields: N
   try {
     await renameWithRetry(source, trashedContentOf(layout, entry));
   } catch (cause) {
-    await rm(toLongPath(folder), { recursive: true, force: true });
+    await removeTreeWithRetry(folder);
     throw cause;
   }
   return entry;
@@ -117,12 +117,12 @@ export async function trashEntry(layout: VaultLayout, id: string): Promise<Trash
 /** 휴지통에서 target 으로 꺼내고 항목을 지운다 */
 export async function takeFromTrash(layout: VaultLayout, entry: TrashEntry, target: string): Promise<void> {
   await renameWithRetry(trashedContentOf(layout, entry), target);
-  await rm(toLongPath(entryFolder(layout, entry.id)), { recursive: true, force: true });
+  await removeTreeWithRetry(entryFolder(layout, entry.id));
 }
 
 /** 항목을 영구히 지운다 */
 export async function removeFromTrash(layout: VaultLayout, id: string): Promise<void> {
-  await rm(toLongPath(entryFolder(layout, id)), { recursive: true, force: true });
+  await removeTreeWithRetry(entryFolder(layout, id));
 }
 
 /** 보관 기간이 지난 항목 */
