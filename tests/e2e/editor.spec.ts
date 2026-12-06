@@ -171,3 +171,20 @@ test.describe("위첨자·아래첨자", () => {
     await expect.poll(() => readText(noteFile(vault, "첨자.html")), { timeout: 6000 }).toContain("<p>H<sub>2</sub>O 2<sup>10</sup> 끝</p>");
   });
 });
+
+test.describe("툴바", () => {
+  test("좁은 창에서 툴바가 두 줄이 되면 본문이 길어도 둘째 줄이 본문을 덮지 않는다", async ({ page }) => {
+    await seed(
+      page,
+      "const r = await v.createNote('', '긴 노트'); if (!r.result.ok) throw new Error('만들지 못함'); const n = r.result.note; const html = await v.readNote(n.categoryPath, n.fileName); await v.saveNote(n.categoryPath, n.fileName, html.replace('</article>', '<p>줄</p>'.repeat(80) + '</article>'));",
+    );
+    await openNote(page, "긴 노트");
+    const toolbar = page.locator(".editor-toolbar");
+    const insert = toolbar.getByRole("button", { name: /삽입/ });
+    const [bar, button, scroll] = await Promise.all([toolbar.boundingBox(), insert.boundingBox(), page.locator(".editor-scroll").boundingBox()]);
+    if (bar === null || button === null || scroll === null) throw new Error("툴바나 본문이 없다");
+    // 시험 창(1024)에서 툴바는 두 줄이다
+    expect(bar.height).toBeGreaterThan(60);
+    expect(button.y + button.height).toBeLessThanOrEqual(scroll.y);
+  });
+});

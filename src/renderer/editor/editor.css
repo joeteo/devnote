@@ -154,8 +154,9 @@
   background: var(--hover);
 }
 
-/* 좁으면 줄을 바꾼다. 스크롤을 두면 펼친 선택판이 잘린다. */
+/* 좁으면 줄을 바꾼다. 스크롤을 두면 펼친 선택판이 잘린다. 본문이 길어도 줄어들지 않고 바꾼 줄만큼 높아진다 */
 .editor-toolbar {
+  flex-shrink: 0;
   min-height: 40px;
   display: flex;
   flex-wrap: wrap;
