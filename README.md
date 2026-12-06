@@ -4,6 +4,8 @@
 
 <p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다.</p>
 
+<p align="center"><a href="https://devnote-app.pages.dev"><b>웹사이트</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>내려받기</b></a></p>
+
 <p align="center"><img src="docs/images/overview.png" alt="DevNote 화면" width="900"></p>
 
 ## 무엇을 할 수 있나
