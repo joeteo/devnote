@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -75,6 +76,20 @@ async function describeStuckApp(app: ElectronApplication): Promise<string> {
   return `main 이 아는 창 ${String(windows)}개, ${String(screen)}`;
 }
 
+/** 앱 프로세스와 그 아래(GPU·화면 프로세스)를 모두 끝낸다. Windows 는 main 만 끝내면 아래 프로세스가 남는다 */
+function killTree(pid: number | undefined): void {
+  if (pid === undefined) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // 이미 끝났다
+  }
+}
+
 /**
  * 앱을 끝낸다. 끝나지 않으면 프로세스를 끝내고(다음 시험을 막지 않게), reportStuck 이면 그때 상태를 담아 실패한다.
  * 통과한 시험 뒤에 앱이 끝나지 않는 것은 앱 문제다(예: 자기 변경을 바깥 변경으로 보고 종료 확인을 띄움)
@@ -92,7 +107,7 @@ export async function closeApp(app: ElectronApplication, { reportStuck = true }:
   if (closed !== "timeout") return;
   const state = reportStuck ? await describeStuckApp(app) : "";
   const exited = new Promise((done) => child.once("exit", done));
-  child.kill();
+  killTree(child.pid);
   // 프로세스가 끝나야 Vault·프로필 폴더를 지울 수 있다(Windows 는 열린 파일을 지우지 못한다)
   await within(exited, 5000);
   if (reportStuck) throw new Error(`앱이 ${APP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다: ${state}\n끝내는 동안의 표준 오류:\n${stderr}`);
