@@ -3,8 +3,8 @@
  * - icon.png 1024px: Linux 는 electron-builder 가 이것에서 만든다
  * - icon-mac.png 1024px: macOS(.icns). macOS 앱 아이콘은 캔버스 안에 여백을 두고 그린다(1024 중 824 격자)
  * - icon.ico: Windows 설치 파일·실행 파일. 크기별 그림을 PNG 로 담는다
- * OS 아이콘(작업 표시줄·독)은 육각형을 OS_ICON_SCALE 만큼 키워 그린다. 육각형은 모서리가 비어 같은 칸의 사각 아이콘보다
- * 작아 보인다. 앱 안 로고는 icon.svg 그대로다
+ * Windows·Linux 아이콘(작업 표시줄)은 육각형을 OS_ICON_SCALE 만큼 키워 그린다. 육각형은 모서리가 비어 같은 칸의 사각
+ * 아이콘보다 작아 보인다. macOS 는 824 격자를 넘으면 macOS 26 이 회색 틀에 넣어 더 작아지므로 키우지 않는다. 앱 안 로고는 icon.svg 그대로다
  * SVG 를 그리려고 Electron 의 화면(canvas)을 빌린다. 픽셀 크기가 화면 배율과 상관없이 정확하다.
  */
 const { app, BrowserWindow } = require("electron");
@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
     return Buffer.from(dataUrl.split(",")[1], "base64");
   };
   writeFileSync(join(RESOURCES, "icon.png"), await render(1024, 1024 * OS_ICON_SCALE));
-  writeFileSync(join(RESOURCES, "icon-mac.png"), await render(1024, MAC_ARTWORK * OS_ICON_SCALE));
+  writeFileSync(join(RESOURCES, "icon-mac.png"), await render(1024, MAC_ARTWORK));
   const images = [];
   for (const size of ICO_SIZES) images.push({ size, png: await render(size, size * OS_ICON_SCALE) });
   writeFileSync(join(RESOURCES, "icon.ico"), toIco(images));
