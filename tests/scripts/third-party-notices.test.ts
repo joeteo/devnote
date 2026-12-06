@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
-import { collectThirdPartyNotices, packageDirOf } from "../../build/third-party-notices";
+import { collectThirdPartyNotices, packageDirOf } from "../../scripts/third-party-notices";
 
 describe("서드파티 라이선스 고지", () => {
   // 화면 빌드가 묶은 패키지 대신 몇 개를 준다

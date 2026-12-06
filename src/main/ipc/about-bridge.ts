@@ -10,7 +10,7 @@ import { UpdateService } from "@main/update/update-service.js";
 
 const PLATFORM_NAMES: Readonly<Record<string, string>> = { win32: "Windows", darwin: "macOS", linux: "Linux" };
 
-/** 화면 빌드가 낸 라이선스 묶음(build/third-party-notices.ts). 개발 서버로 띄우면 없다 */
+/** 화면 빌드가 낸 라이선스 묶음(scripts/third-party-notices.ts). 개발 서버로 띄우면 없다 */
 const licenseFile = join(dirname(fileURLToPath(import.meta.url)), "../renderer", LICENSE_BUNDLE_FILE);
 
 async function readLicenses(): Promise<LicenseBundle | null> {

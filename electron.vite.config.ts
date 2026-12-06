@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
-import { excalidrawAssets } from "./build/excalidraw-assets";
-import { thirdPartyNotices } from "./build/third-party-notices";
+import { excalidrawAssets } from "./scripts/excalidraw-assets";
+import { thirdPartyNotices } from "./scripts/third-party-notices";
 
 const sharedAlias = {
   "@shared": resolve(__dirname, "src/shared"),

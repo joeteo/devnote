@@ -1,4 +1,4 @@
-/** 라이선스 고지. 빌드가 만들고(build/third-party-notices.ts) 설정 "정보" 의 라이선스 창이 보인다. */
+/** 라이선스 고지. 빌드가 만들고(scripts/third-party-notices.ts) 설정 "정보" 의 라이선스 창이 보인다. */
 export interface LicenseBundle {
   /** DevNote 자신의 라이선스 전문(저장소의 LICENSE) */
   readonly app: string;
