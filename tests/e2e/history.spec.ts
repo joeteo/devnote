@@ -135,3 +135,23 @@ test.describe("버전 기록", () => {
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain("내가 쓴 첫 글");
   });
 });
+
+test.describe("버전 기록 미리보기", () => {
+  test("다이어그램·수식·각주 번호를 노트처럼 그리고, 고칠 수는 없다", async ({ page }) => {
+    await seed(
+      page,
+      "const r = await v.createNote('', '그림 노트'); const n = r.result.note; const h = await v.readNote(n.categoryPath, n.fileName); await v.saveNote(n.categoryPath, n.fileName, h.replace('</article>', '<p>옴의 법칙 <span data-math=\"V = IR\"></span> 이다<sup data-fn=\"1\">1</sup></p><figure data-diagram=\"mermaid\"><pre><code data-lang=\"mermaid\">flowchart TD\\n  A[리셋] --&gt; B[초기화]</code></pre><figcaption>부팅</figcaption></figure><section data-footnotes><ol><li id=\"fn-1\">교과서</li></ol></section></article>'));",
+    );
+    await openNote(page, "그림 노트");
+    await treeRow(page, "그림 노트").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "버전 기록" }).click();
+    const preview = page.getByRole("dialog", { name: "버전 기록" }).locator(".history-preview");
+    await expect(preview.locator("figure[data-diagram] svg")).toHaveCount(1);
+    await expect(preview.locator(".math-inline .katex")).toHaveCount(1);
+    await expect(preview.locator(".footnote-ref")).toHaveText("1");
+    // 보기만 한다: 크기 손잡이가 없고, 수식을 눌러도 입력창이 뜨지 않는다
+    await expect(preview.locator("figure[data-diagram] .figure-resize-handle")).toHaveCount(0);
+    await preview.locator(".math-inline").click();
+    await expect(page.getByRole("textbox", { name: "LaTeX" })).toHaveCount(0);
+  });
+});

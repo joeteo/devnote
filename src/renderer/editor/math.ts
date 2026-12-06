@@ -22,8 +22,10 @@ declare module "@tiptap/core" {
 }
 
 export interface MathOptions {
-  /** 수식 입력창을 연다. 화면이 없는 편집기에서는 null. */
+  /** 수식 입력창을 연다. 고칠 수 없는 편집기에서는 null. */
   readonly onEdit: ((pos: number) => void) | null;
+  /** 화면에 그리는 편집기인가(읽기 전용 미리보기 포함). 아니면 저장 형식 그대로 둔다 */
+  readonly drawn: boolean;
 }
 
 export function renderMath(target: HTMLElement, latex: string, displayMode: boolean): void {
@@ -42,18 +44,20 @@ class MathView implements NodeView {
   constructor(
     private node: ProseMirrorNode,
     getPos: () => number | undefined,
-    onEdit: (pos: number) => void,
+    onEdit: ((pos: number) => void) | null,
   ) {
     const block = node.type.name === "mathBlock";
     this.dom = document.createElement(block ? "div" : "span");
     this.dom.className = block ? "math-block" : "math-inline";
-    this.dom.setAttribute("role", "button");
     this.dom.setAttribute("aria-label", "수식");
-    this.dom.addEventListener("mousedown", (event) => {
-      event.preventDefault();
-      const pos = getPos();
-      if (pos !== undefined) onEdit(pos);
-    });
+    if (onEdit !== null) {
+      this.dom.setAttribute("role", "button");
+      this.dom.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        const pos = getPos();
+        if (pos !== undefined) onEdit(pos);
+      });
+    }
     this.render();
   }
 
@@ -94,7 +98,7 @@ export const MathInline = Node.create<MathOptions>({
   selectable: true,
 
   addOptions() {
-    return { onEdit: null };
+    return { onEdit: null, drawn: false };
   },
   addAttributes: latexAttribute,
   parseHTML() {
@@ -105,7 +109,7 @@ export const MathInline = Node.create<MathOptions>({
   },
   addNodeView() {
     const onEdit = this.options.onEdit;
-    return onEdit === null ? null : ({ node, getPos }) => new MathView(node, getPos, onEdit);
+    return this.options.drawn || onEdit !== null ? ({ node, getPos }) => new MathView(node, getPos, onEdit) : null;
   },
 
   /** $…$ 를 닫으면 문장 안 수식이 된다. 앞뒤에 공백이 붙은 $ 는 금액일 수 있어 두지 않는다. */
@@ -130,7 +134,7 @@ export const MathBlock = Node.create<MathOptions>({
   selectable: true,
 
   addOptions() {
-    return { onEdit: null };
+    return { onEdit: null, drawn: false };
   },
   addAttributes: latexAttribute,
   parseHTML() {
@@ -141,7 +145,7 @@ export const MathBlock = Node.create<MathOptions>({
   },
   addNodeView() {
     const onEdit = this.options.onEdit;
-    return onEdit === null ? null : ({ node, getPos }) => new MathView(node, getPos, onEdit);
+    return this.options.drawn || onEdit !== null ? ({ node, getPos }) => new MathView(node, getPos, onEdit) : null;
   },
 
   addCommands() {

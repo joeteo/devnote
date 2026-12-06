@@ -12,8 +12,10 @@ import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth 
  */
 
 export interface DiagramOptions {
-  /** 편집 화면을 연다. 화면이 없는 편집기에서는 null. */
+  /** 편집 화면을 연다. 고칠 수 없는 편집기에서는 null. */
   readonly onEdit: ((pos: number) => void) | null;
+  /** 화면에 그리는 편집기인가(읽기 전용 미리보기 포함). 아니면 코드 그대로 둔다 */
+  readonly drawn: boolean;
   /** 종류 고르기 창을 연다. 화면이 없는 편집기에서는 null. */
   readonly onPickKind: (() => void) | null;
 }
@@ -67,8 +69,8 @@ class DiagramView implements NodeView {
   constructor(
     private node: ProseMirrorNode,
     private readonly getPos: () => number | undefined,
-    onEdit: (pos: number) => void,
-    commitWidth: (pos: number, width: number | null) => void,
+    onEdit: ((pos: number) => void) | null,
+    private readonly commitWidth: (pos: number, width: number | null) => void,
   ) {
     this.dom = document.createElement("figure");
     this.dom.setAttribute("data-diagram", ENGINE);
@@ -81,6 +83,12 @@ class DiagramView implements NodeView {
     sizer.append(this.frame);
     this.contentDOM = document.createElement("figcaption");
     this.dom.append(sizer, this.contentDOM);
+    // 고칠 수 있을 때만 크기 손잡이와 편집 화면을 둔다(버전 기록 미리보기는 보기만 한다)
+    if (onEdit !== null) this.addEditing(sizer, onEdit);
+    this.refresh();
+  }
+
+  private addEditing(sizer: HTMLElement, onEdit: (pos: number) => void): void {
     addResizeHandles({
       figure: this.dom,
       frame: sizer,
@@ -88,7 +96,7 @@ class DiagramView implements NodeView {
       displayWidth: () => displayWidthOf(this.node.attrs["displayWidth"]),
       commit: (width) => {
         const pos = this.getPos();
-        if (pos !== undefined && this.node.attrs["displayWidth"] !== width) commitWidth(pos, width);
+        if (pos !== undefined && this.node.attrs["displayWidth"] !== width) this.commitWidth(pos, width);
       },
     });
     this.frame.addEventListener("dblclick", (event) => {
@@ -96,7 +104,6 @@ class DiagramView implements NodeView {
       const pos = this.getPos();
       if (pos !== undefined) onEdit(pos);
     });
-    this.refresh();
   }
 
   /** 크기를 정하지 않았을 때 카드 폭: Mermaid 가 그린 크기 + 카드 여백 */
@@ -167,7 +174,7 @@ export const Diagram = Node.create<DiagramOptions>({
   defining: true,
 
   addOptions() {
-    return { onEdit: null, onPickKind: null };
+    return { onEdit: null, onPickKind: null, drawn: false };
   },
 
   addAttributes() {
@@ -213,7 +220,7 @@ export const Diagram = Node.create<DiagramOptions>({
 
   addNodeView() {
     const onEdit = this.options.onEdit;
-    if (onEdit === null) return null;
+    if (!this.options.drawn && onEdit === null) return null;
     return ({ node, getPos, editor }) =>
       new DiagramView(node, getPos, onEdit, (pos, width) => {
         if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "displayWidth", width));

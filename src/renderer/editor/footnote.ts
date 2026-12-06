@@ -31,8 +31,10 @@ declare module "@tiptap/core" {
 }
 
 export interface FootnoteOptions {
-  /** 각주 입력창을 연다. pos 는 참조의 위치. 화면이 없는 편집기에서는 null. */
+  /** 각주 입력창을 연다. pos 는 참조의 위치. 고칠 수 없는 편집기에서는 null. */
   readonly onEdit: ((pos: number) => void) | null;
+  /** 화면에 그리는 편집기인가(읽기 전용 미리보기 포함). 아니면 번호를 매기지 않는다 */
+  readonly drawn: boolean;
 }
 
 /** 인라인 HTML 에서 글자만 */
@@ -48,17 +50,19 @@ class FootnoteView implements NodeView {
   constructor(
     private node: ProseMirrorNode,
     getPos: () => number | undefined,
-    onEdit: (pos: number) => void,
+    onEdit: ((pos: number) => void) | null,
   ) {
     this.dom = document.createElement("sup");
     this.dom.className = "footnote-ref";
-    this.dom.setAttribute("role", "button");
     this.dom.setAttribute("aria-label", "각주");
-    this.dom.addEventListener("mousedown", (event) => {
-      event.preventDefault();
-      const pos = getPos();
-      if (pos !== undefined) onEdit(pos);
-    });
+    if (onEdit !== null) {
+      this.dom.setAttribute("role", "button");
+      this.dom.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        const pos = getPos();
+        if (pos !== undefined) onEdit(pos);
+      });
+    }
     this.render();
   }
 
@@ -87,7 +91,7 @@ export const Footnote = Node.create<FootnoteOptions>({
   selectable: true,
 
   addOptions() {
-    return { onEdit: null };
+    return { onEdit: null, drawn: false };
   },
 
   addAttributes() {
@@ -110,12 +114,12 @@ export const Footnote = Node.create<FootnoteOptions>({
 
   addNodeView() {
     const onEdit = this.options.onEdit;
-    if (onEdit === null) return null;
+    if (!this.options.drawn && onEdit === null) return null;
     return ({ node, getPos }) => new FootnoteView(node, getPos, onEdit);
   },
 
   addProseMirrorPlugins() {
-    if (this.options.onEdit === null) return [];
+    if (!this.options.drawn && this.options.onEdit === null) return [];
     return [
       new Plugin({
         view: (view) => {
