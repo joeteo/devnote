@@ -30,6 +30,9 @@ const SCENES = [
   ["math", scenes.mathScene, scenes.mathPrepare],
   ["callout", scenes.calloutScene, scenes.calloutPrepare],
   ["text-format", scenes.textFormatScene, scenes.textFormatPrepare],
+  ["links", scenes.linksScene, scenes.linksPrepare],
+  ["history", scenes.historyScene, scenes.historyPrepare],
+  ["export", scenes.exportScene],
 ] as const;
 
 for (const [name, act, prepare] of SCENES) {

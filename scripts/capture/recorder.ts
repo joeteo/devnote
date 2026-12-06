@@ -30,7 +30,7 @@ export async function launch(): Promise<Session & { home: string }> {
   const app = await electron.launch({
     cwd: ROOT,
     args: [".", ...TEST_APP_SWITCHES],
-    env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(home, "profile"), DEVNOTE_TRASH: join(home, "trash") },
+    env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(home, "profile"), DEVNOTE_TRASH: join(home, "trash"), DEVNOTE_EXPORT_DIR: join(home, "exports") },
   });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }, size) => {

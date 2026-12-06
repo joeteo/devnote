@@ -1,7 +1,10 @@
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { editorBody, expect, openNote, seed, treeRow } from "../../tests/e2e/app.js";
+import { layoutOf } from "../../src/main/vault/layout.js";
+import { createVersionStore, type VersionAuthor } from "../../src/main/vault/versions.js";
+import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, treeRow } from "../../tests/e2e/app.js";
 import { chooseTool, click, drag, imageBox, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
-import { SAMPLE_FOLDER } from "../sample-vault/content.js";
+import { LINKED_TITLE, SAMPLE_FOLDER } from "../sample-vault/content.js";
 import type { Session } from "./recorder.js";
 
 /** 녹화할 장면. 샘플 노트가 열린 앱에서 시작한다. 새 노트가 필요한 장면은 prepare 로 녹화 전에 연다 */
@@ -339,6 +342,123 @@ export async function textFormatScene({ page }: Session): Promise<void> {
   await footnote.press("Enter");
   await page.keyboard.type(".");
   await page.waitForTimeout(800);
+}
+
+export const linksPrepare = blankNote("오늘 할 일");
+/** [[ 로 링크를 걸고, 미리 보고, 따라가서 그 노트의 백링크에 방금 쓴 노트가 보이는 데까지 */
+export async function linksScene({ page, vault }: Session): Promise<void> {
+  await typeSlowly(page, "링크 거는 법은 ");
+  await typeSlowly(page, "[[링크");
+  await expect(page.getByRole("listbox", { name: "노트 링크" }).getByRole("option").first()).toContainText(LINKED_TITLE);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await typeSlowly(page, " 에 정리했다");
+  await expect.poll(() => readText(noteFile(vault, SAMPLE_FOLDER, "오늘-할-일.html")), { timeout: 6000 }).toContain("note://");
+  const link = editorBody(page).locator("a[href^='note://']");
+  await link.hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.waitForTimeout(1800);
+  await link.click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator(".note-title")).toHaveValue(LINKED_TITLE);
+  // 커서가 열린 노트의 링크 위에 남아 미리보기를 띄우지 않게 비킨다
+  await page.mouse.move(700, 700, { steps: 8 });
+  const backlinks = page.getByRole("region", { name: "이 노트를 참조하는 노트" });
+  await expect(backlinks).toContainText("오늘 할 일");
+  await page.waitForTimeout(1000);
+  await backlinks.getByRole("button", { name: /오늘 할 일/ }).hover();
+  await page.waitForTimeout(800);
+  await backlinks.getByRole("button", { name: /오늘 할 일/ }).click();
+  await page.waitForTimeout(1000);
+}
+
+const HISTORY_TITLE = "UART 로그 깨짐";
+/** 쓴 판, AI 가 원인을 정리한 판, 그 정리를 지워 버린 지금 상태 */
+const HISTORY_VERSIONS: readonly { body: string; author: VersionAuthor; hoursAgo: number }[] = [
+  { body: "<h2>증상</h2><p>부팅 직후 로그가 깨진다.</p>", author: "user", hoursAgo: 26 },
+  {
+    body: "<h2>증상</h2><p>부팅 직후 로그가 깨진다.</p><h2>원인</h2><p>클럭을 설정하기 전에 UART 를 초기화해 보드레이트가 어긋났다.</p><h2>해결</h2><p><code>SystemClock_Config()</code> 뒤로 <code>MX_USART1_UART_Init()</code> 를 옮긴다.</p>",
+    author: "ai",
+    hoursAgo: 23,
+  },
+];
+const HISTORY_CURRENT = "<h2>증상</h2><p>부팅 직후 로그가 깨진다.</p><p>케이블 바꿔 볼 것</p>";
+
+/** 버전이 쌓인 노트를 만든다. 버전은 시간을 정해 남겨야 해서 앱의 버전 저장소에 직접 쓴다 */
+export async function historyPrepare({ page, vault }: Session): Promise<void> {
+  const note = await page.evaluate(async ([folder, title]) => {
+    const { result } = await window.devnote.vault.createNote(folder, title);
+    if (!result.ok) throw new Error("노트를 만들지 못했다");
+    return result.note;
+  }, [SAMPLE_FOLDER, HISTORY_TITLE] as const);
+  const path = noteFile(vault, SAMPLE_FOLDER, note.fileName);
+  const html = await readText(path);
+  const withBody = (body: string) => html.replace("</h1>", `</h1>${body}`);
+  const versions = createVersionStore(layoutOf(vault));
+  for (const version of HISTORY_VERSIONS) {
+    await versions.snapshot(note.id, withBody(version.body), version.author, new Date(Date.now() - version.hoursAgo * 3_600_000).toISOString());
+  }
+  await page.evaluate(
+    async ([folder, fileName, next]) => window.devnote.vault.saveNote(folder, fileName, next),
+    [SAMPLE_FOLDER, note.fileName, withBody(HISTORY_CURRENT)] as const,
+  );
+  await page.evaluate("location.reload()");
+  await page.locator(".tree-panel").waitFor();
+  await openNote(page, HISTORY_TITLE);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(600);
+}
+
+/** AI 가 정리한 판으로 되돌리고, 노트를 지웠다가 휴지통에서 살린다 */
+export async function historyScene({ page }: Session): Promise<void> {
+  await treeRow(page, HISTORY_TITLE).click({ button: "right" });
+  await page.waitForTimeout(500);
+  await page.getByRole("menuitem", { name: "버전 기록" }).click();
+  const dialog = page.getByRole("dialog", { name: "버전 기록" });
+  await dialog.waitFor();
+  await page.waitForTimeout(1200);
+  for (const index of [2, 1]) {
+    await dialog.locator(".history-version").nth(index).click();
+    await page.waitForTimeout(1400);
+  }
+  await dialog.getByRole("button", { name: "이 버전으로 되돌리기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editorBody(page)).toContainText("SystemClock_Config");
+  await page.waitForTimeout(1500);
+
+  // 우클릭으로 지워 연 노트를 그대로 둔다
+  await treeRow(page, LINKED_TITLE).click({ button: "right" });
+  await page.waitForTimeout(500);
+  await page.getByRole("menuitem", { name: /휴지통/ }).click();
+  await expect(treeRow(page, LINKED_TITLE)).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "휴지통" }).click();
+  const trash = page.getByRole("dialog", { name: "휴지통" });
+  await trash.waitFor();
+  await page.waitForTimeout(1000);
+  await trash.locator(".trash-entry", { hasText: LINKED_TITLE }).getByRole("button", { name: "복원" }).click();
+  await expect(treeRow(page, LINKED_TITLE)).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+}
+
+/** 폴더째 PDF 로. 저장 창 대신 DEVNOTE_EXPORT_DIR 에 쓴다 */
+export async function exportScene({ page }: Session): Promise<void> {
+  await treeRow(page, SAMPLE_FOLDER).click({ button: "right" });
+  await page.waitForTimeout(500);
+  await page.getByRole("menuitem", { name: "내보내기…" }).click();
+  const dialog = page.getByRole("dialog", { name: "내보내기" });
+  await dialog.waitFor();
+  await page.waitForTimeout(900);
+  await dialog.getByRole("button", { name: "포함된 노트 보기" }).click();
+  await page.waitForTimeout(1200);
+  await dialog.getByRole("radio", { name: /PDF/ }).check();
+  await page.waitForTimeout(900);
+  await dialog.getByLabel("첫 장에 목차 넣기(쪽 번호)").check();
+  await page.waitForTimeout(900);
+  await dialog.getByRole("button", { name: "내보내기…" }).click();
+  await expect(statusBar(page)).toContainText("파일로 내보냈습니다", { timeout: 20000 });
+  await page.waitForTimeout(1200);
 }
 
 /** 그림 장면. 붙여 넣을 캡처(PNG)를 받아 새 노트에서 시작한다 */
