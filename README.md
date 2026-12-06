@@ -1,116 +1,116 @@
-<p align="center"><img src="resources/icon.png" width="96" alt="DevNote 아이콘"></p>
+<p align="center"><img src="resources/icon.png" width="96" alt="DevNote icon"></p>
 
 <h1 align="center">DevNote</h1>
 
-<p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다.</p>
+<p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and every feature works offline.</p>
 
-<p align="center"><b>Claude Code 를 MCP 로 연결하면 AI 가 노트를 직접 만들고, 찾고, 고친다</b> — <a href="#ai-와-함께-쓰기-mcp">연결하는 법</a></p>
+<p align="center"><b>Connect Claude Code over MCP, and AI creates, finds and edits your notes directly</b> — <a href="#working-with-ai-mcp">how to connect</a></p>
 
-<p align="center"><a href="https://devnote-app.pages.dev"><b>웹사이트</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>내려받기</b></a></p>
+<p align="center"><a href="https://devnote-app.pages.dev"><b>Website</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>Download</b></a></p>
 
-<p align="center"><img src="docs/images/overview.png" alt="DevNote 화면" width="900"></p>
+<p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
-## 무엇을 할 수 있나
+<p align="center"><img src="docs/images/en/overview.png" alt="DevNote window" width="900"></p>
 
-- **노트는 내 PC 에만 있다** — 서버도 계정도 없다. 노트는 내가 고른 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다. 회사 코드·설정값을 적어도 밖으로 나가지 않는다
-- **문서처럼 쓰고, 문서로 내보낸다** — 무한 캔버스가 아니라 폭이 정해진 본문에 위에서 아래로 쓴다. 화면에 보이는 그대로 한 파일짜리 HTML·PDF(목차·쪽 번호)·마크다운으로 내보내 공유하고 출력한다
-- **마크다운 입력과 더 넓은 서식** — `#`·`-`·`- [ ]`·`` ``` ``·`**굵게**`·`==형광==`·`$수식$` 처럼 치면 바로 서식이 된다. AI 답변처럼 마크다운으로 된 글을 붙여 넣어도 서식으로 바뀐다. 여기에 마크다운에는 없는 서식도 함께 쓸 수 있다
-  - 표: 칸 병합, 칸 배경색, 칸마다 가로·세로 정렬, 열 너비
-  - 글: 글자색·형광 색, 위첨자·아래첨자, 문단 정렬
-  - 블록: 콜아웃, 캡션 달린 그림, 그림 크기 조절과 나란히 놓기, 각주, 수식, 다이어그램
-- **캡처를 노트 안에서 바로 고친다** — `Ctrl+V` 로 붙인 캡처에 상자·화살표·번호·글·모자이크·블러를 그린다. 다른 프로그램을 오갈 필요가 없고, 원본이 남아 언제든 다시 고친다
-- **AI 가 노트를 직접 다룬다** — MCP 로 Claude Code 를 연결하면 "펌웨어 폴더 아래에 UART 설정 노트 만들어 줘", "이 문서를 DevNote 노트로 옮겨 줘", "부팅 흐름 다이어그램 고쳐 줘" 처럼 말로 노트를 만들고, 찾고, 고친다. AI 가 고친 것은 버전 기록에 남아 되돌릴 수 있다
+## What it does
 
-## 그 밖에
+- **Your notes stay on your computer** — no server, no account. Notes are HTML files in a folder you choose, and everything works offline. Work code and configuration values you write down never leave your machine
+- **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML, a PDF (with a table of contents and page numbers) or Markdown, to share and print
+- **Markdown input, richer formatting** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
+  - Tables: merged cells, cell background colors, horizontal and vertical alignment per cell, column widths
+  - Text: text and highlight colors, superscript and subscript, paragraph alignment
+  - Blocks: callouts, images with captions, image resizing and side-by-side layout, footnotes, equations, diagrams
+- **Annotate screenshots right in the note** — paste a screenshot with `Ctrl+V` and draw rectangles, arrows, numbers, text, pixelation and blur. No switching to another program, and the original is kept so you can edit again anytime
+- **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a UART setup note under the firmware folder", "Move this document into a DevNote note", "Fix the boot flow diagram". AI changes are kept in version history so you can undo them
 
-- **다이어그램** — 흐름도·시퀀스를 그림 위에서 편집한다. Mermaid 코드로 저장되어 AI 도 읽고 고친다
-- **찾기와 연결** — 모든 노트의 제목·본문·코드·캡션 검색, `[[` 노트 링크와 백링크, 빠른 열기(`Ctrl+P`)와 명령 팔레트(`Ctrl+Shift+P`)
-- **기록과 안전** — 자동 저장, 노트별 버전 기록, 30일 휴지통
-- **코드블록** — 문법 하이라이팅, 언어 고르기, 복사
+## Also
 
-처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생긴다.
+- **Diagrams** — edit flowcharts and sequence diagrams on the picture. They're saved as Mermaid code, so AI can read and edit them too
+- **Find and link** — search the titles, text, code and captions of all notes, `[[` note links and backlinks, quick open (`Ctrl+P`) and the command palette (`Ctrl+Shift+P`)
+- **History and safety** — autosave, per-note version history, 30-day trash
+- **Code blocks** — syntax highlighting, language picker, copy
 
-| `/` 메뉴로 블록 넣기 |
+A new vault comes with a sample note, **"Welcome to DevNote"**, that shows the features in action.
+
+| Insert blocks with the `/` menu |
 |---|
-| <img src="docs/images/slash-menu.gif" alt="/ 메뉴로 표 넣기"> |
+| <img src="docs/images/en/slash-menu.gif" alt="Inserting a table from the / menu"> |
 
-| 이미지에 그리기 |
+| Draw on images |
 |---|
-| <img src="docs/images/image-editor.gif" alt="이미지에 화살표와 글 그리기"> |
+| <img src="docs/images/en/image-editor.gif" alt="Drawing an arrow and text on an image"> |
 
-| 다이어그램 편집 |
+| Edit diagrams |
 |---|
-| <img src="docs/images/diagram.gif" alt="코드를 고치면 흐름도가 따라 바뀐다"> |
+| <img src="docs/images/en/diagram.gif" alt="Editing the code updates the flowchart"> |
 
-| 모든 노트에서 찾기 |
+| Search all notes |
 |---|
-| <img src="docs/images/search.gif" alt="모든 노트에서 찾아 그 자리로 가기"> |
+| <img src="docs/images/en/search.gif" alt="Searching all notes and jumping to the match"> |
 
-## 설치
+## Install
 
-[Releases](https://github.com/joeteo/devnote/releases/latest) 에서 OS 에 맞는 파일을 받아 실행한다.
+Download the file for your OS from [Releases](https://github.com/joeteo/devnote/releases/latest) and run it.
 
-| OS | 파일 |
+| OS | File |
 |---|---|
-| Windows 10·11 | `DevNote-<버전>-windows-x64-setup.exe` |
-| macOS (Apple 실리콘) | `DevNote-<버전>-macos-arm64.dmg` |
-| macOS (Intel) | `DevNote-<버전>-macos-x64.dmg` |
-| Linux | `DevNote-<버전>-linux-x86_64.AppImage` 또는 `DevNote-<버전>-linux-amd64.deb` |
+| Windows 10·11 | `DevNote-<version>-windows-x64-setup.exe` |
+| macOS (Apple silicon) | `DevNote-<version>-macos-arm64.dmg` |
+| macOS (Intel) | `DevNote-<version>-macos-x64.dmg` |
+| Linux | `DevNote-<version>-linux-x86_64.AppImage` or `DevNote-<version>-linux-amd64.deb` |
 
-DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고한다.
+The Windows installer asks for a language (English or 한국어) when it starts; DevNote uses the same language. You can change it later in Settings → General.
 
-- **Windows** — "Windows의 PC 보호" 창에서 **추가 정보** → **실행**. 관리자 권한 없이 사용자 폴더에 설치된다
-- **macOS** — Apple 개발자 서명이 없는 무료 배포 앱이라 처음 한 번은 직접 허용해야 한다
-  1. DevNote 를 응용 프로그램 폴더로 옮기고 실행한다. 막는 창이 뜨면 **완료** 를 누른다
-  2. **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 "보안" 의 **그래도 열기** 를 누른다(막힌 뒤 한 시간쯤만 보인다)
-  3. 다시 실행해 **열기** 를 누르고 Mac 암호를 넣는다. 다음부터는 바로 열린다
-  4. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app` 을 실행한 뒤 다시 연다
+DevNote isn't code-signed, so your OS warns you the first time you run it.
 
-  브라우저로 받은 dmg 는 판마다 이 과정을 다시 거친다. 설치한 뒤에는 **설정 → 정보** 에서 새 판을 받아 **설치** 로 연다
-- **Linux** — AppImage 는 `chmod +x DevNote-*.AppImage` 뒤 실행한다. deb 는 `sudo apt install ./DevNote-*.deb`
+- **Windows** — in the "Windows protected your PC" dialog, click **More info** → **Run anyway**. DevNote installs into your user folder without administrator rights
+- **macOS** — DevNote is a free app without an Apple developer signature, so you need to allow it once
+  1. Move DevNote to the Applications folder and open it. When a dialog blocks it, click **Done**
+  2. In **System Settings → Privacy & Security**, click **Open Anyway** under "Security" at the bottom (it shows for about an hour after the block)
+  3. Open DevNote again, click **Open**, and enter your Mac password. From then on it opens normally
+  4. If you see "DevNote is damaged and can't be opened", run `xattr -cr /Applications/DevNote.app` in Terminal and open it again
 
-새 버전이 나오면 앱이 알아서 받아 둔다(설정 → 정보에서 끌 수 있다).
+  A dmg downloaded in the browser goes through these steps for every version. Once installed, get new versions from **Settings → About** and open them with **Install**
+- **Linux** — for the AppImage, run `chmod +x DevNote-*.AppImage` and then run it. For the deb, `sudo apt install ./DevNote-*.deb`
 
-## 처음 쓸 때
+DevNote downloads new versions automatically (you can turn this off in Settings → About).
 
-1. 첫 화면에서 노트를 둘 폴더(Vault)를 정한다. 기본 위치는 홈 폴더의 `DevNote` 다
-2. 샘플 노트 「DevNote 둘러보기」 를 읽어 본다
-3. 단축키는 `Ctrl+/`(macOS 는 `⌘/`), 모든 명령은 `Ctrl+Shift+P` 에서 찾는다
+## Getting started
 
-Vault 는 보통 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 구조의 HTML 파일로, 그림은 `assets` 에 저장된다. 폴더째 복사하면 백업이고, 동기화 폴더에 두면 다른 PC 에서도 쓴다.
+1. On the welcome screen, choose the folder (vault) for your notes. The default is `DevNote` in your home folder
+2. Read the sample note "Welcome to DevNote"
+3. See the keyboard shortcuts with `Ctrl+/` (`⌘/` on macOS), and find every command with `Ctrl+Shift+P`
 
-## AI 와 함께 쓰기 (MCP)
+A vault is a regular folder. Notes are HTML files under `notes`, in the same folder structure as the sidebar, and images are in `assets`. Copy the folder to back it up, or put it in a synced folder to use it on another computer.
 
-[Claude Code](https://claude.com/claude-code) 가 설치되어 있으면 **설정 → MCP → 연결** 을 누른다. 새로 여는 Claude Code 세션부터 DevNote 도구를 쓴다.
+## Working with AI (MCP)
 
-| Claude Code 에 연결 |
+If [Claude Code](https://claude.com/claude-code) is installed, click **Settings → MCP → Connect**. New Claude Code sessions can use the DevNote tools from then on.
+
+| Connect to Claude Code |
 |---|
-| <img src="docs/images/mcp-connect.gif" alt="설정의 MCP 에서 Claude Code 에 연결"> |
+| <img src="docs/images/en/mcp-connect.gif" alt="Connecting to Claude Code from the MCP settings"> |
 
-| AI 에게 노트 부탁하기 |
-|---|
-| <img src="docs/images/ai.gif" alt="Claude Code 에 노트를 부탁하면 DevNote 에 노트가 생기고 버전 기록에 AI 로 남는다"> |
+- Ask things like "Create a UART setup note under the firmware folder", "Find the UART note in DevNote and summarize it", or "Move this document into a DevNote note"
+- Right-click a note in the sidebar or an image in a note to copy its `Title (n_…)`, and paste it to point the AI at it
+- Notes changed by AI show **AI** in version history, so you can undo the changes
 
-- "펌웨어 폴더 아래에 UART 설정 노트 만들어 줘", "DevNote 에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말한다
-- 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)` 을 붙여 넣으면 그것을 가리킨다
-- AI 가 고친 노트는 버전 기록에 **AI** 로 남아 되돌릴 수 있다
+To register it yourself, copy the commands under **Set up in a terminal** on the same screen and run them.
 
-직접 등록하려면 같은 화면의 **터미널에서 직접 하기** 에 나오는 명령을 복사해 실행한다.
+## Feedback and bugs
 
-## 의견·버그
+Open an issue in [Issues](https://github.com/joeteo/devnote/issues). There's a shortcut in Settings → About.
 
-[Issues](https://github.com/joeteo/devnote/issues) 에 남긴다. 설정 → 정보에 바로 가는 단추가 있다.
-
-## 개발
+## Development
 
 ```bash
 npm ci
-npm run dev          # 개발 실행
-npm test             # 단위 시험
-npm run test:e2e     # 실제 앱을 띄우는 E2E 시험
-npm run dist         # 이 OS 의 설치 파일(dist/)
+npm run dev          # run in development
+npm test             # unit tests
+npm run test:e2e     # E2E tests that launch the real app
+npm run dist         # installer for this OS (dist/)
 ```
 
-## 라이선스
+## License
 
-[MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/) 와 앱의 설정 → 정보 → 라이선스에 있다.
+[MIT](LICENSE). Notices for the bundled open-source software and fonts are in [licenses](licenses/) and in the app under Settings → About → Licenses.

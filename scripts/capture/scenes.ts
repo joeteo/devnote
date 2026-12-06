@@ -191,7 +191,7 @@ export const mcpConnectScene: Scene = {
   environment: fakeClaudeEnvironment,
   async act({ page, language }) {
     const text = shellText.in(language);
-    await page.getByRole("button", { name: text.settings }).click();
+    await page.getByRole("button", { name: text.settings, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: text.settings });
     await dialog.waitFor();
     await page.waitForTimeout(900);
