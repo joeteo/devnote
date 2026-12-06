@@ -91,10 +91,11 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
     if (!block) return;
     const input = event.currentTarget;
     const { selectionStart, selectionEnd, value } = input;
-    const before = value.slice(0, selectionStart).trimEnd();
-    const caret = before.length + MATH_LINE_BREAK.length;
-    change(before + MATH_LINE_BREAK + value.slice(selectionEnd).trimStart());
-    requestAnimationFrame(() => input.setSelectionRange(caret, caret));
+    // 줄바꿈 앞뒤의 빈칸은 걷어 낸다. 글과 커서를 한 번에 바꿔, 바로 이어 친 글자도 새 줄에 들어간다
+    const from = value.slice(0, selectionStart).trimEnd().length;
+    const to = value.length - value.slice(selectionEnd).trimStart().length;
+    input.setRangeText(MATH_LINE_BREAK, from, to, "end");
+    change(input.value);
   };
 
   return (
