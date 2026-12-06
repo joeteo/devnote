@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { editorBody, expect, openNote, seed, treeRow } from "../../tests/e2e/app.js";
-import { chooseTool, drag, imageBox, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
+import { chooseTool, click, drag, imageBox, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
 import { SAMPLE_FOLDER } from "../sample-vault/content.js";
 import type { Session } from "./recorder.js";
 
@@ -341,46 +341,115 @@ export async function textFormatScene({ page }: Session): Promise<void> {
   await page.waitForTimeout(800);
 }
 
-/** 붙여 넣을 그림: 샘플 노트의 다이어그램과 코드블록 캡처 */
-const figureImages: Buffer[] = [];
-export async function figuresPrepare(session: Session): Promise<void> {
-  const body = editorBody(session.page);
-  figureImages.length = 0;
-  for (const selector of ["figure[data-diagram]", ".code-block"]) {
-    const target = body.locator(selector).first();
-    await target.scrollIntoViewIfNeeded();
-    await session.page.waitForTimeout(400);
-    figureImages.push(await target.screenshot());
-  }
-  await blankNote("부팅 정리")(session);
+/** 그림 장면. 붙여 넣을 캡처(PNG)를 받아 새 노트에서 시작한다 */
+export function figuresPrepare(): (session: Session) => Promise<void> {
+  return blankNote("전원 시퀀스 정리");
 }
-export async function figuresScene({ page }: Session): Promise<void> {
-  const figures = editorBody(page).locator("figure[data-img]");
-  for (const [index, caption] of ["부팅 흐름", "링 버퍼 코드"].entries()) {
-    const png = figureImages[index];
-    if (png === undefined) throw new Error("붙여 넣을 그림이 없다");
-    await pastePng(page, png);
-    await expect(figures).toHaveCount(index + 1);
-    await page.waitForTimeout(500);
-    await figures.nth(index).locator("img").click();
-    await page.waitForTimeout(300);
-    await page.keyboard.press("Enter");
-    await typeSlowly(page, caption);
-    await page.keyboard.press("Enter");
+export function figuresScene(images: readonly Buffer[], captions: readonly string[]): (session: Session) => Promise<void> {
+  return async ({ page }) => {
+    const figures = editorBody(page).locator("figure[data-img]");
+    for (const [index, png] of images.entries()) {
+      await pastePng(page, png);
+      await expect(figures).toHaveCount(index + 1);
+      await page.waitForTimeout(500);
+      await figures.nth(index).locator("img").click();
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Enter");
+      await typeSlowly(page, captions[index] ?? "");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(400);
+    }
+    const first = figures.first();
+    await first.locator("img").click();
+    const handle = first.locator(".figure-resize-handle.bottom-right");
+    const grip = await handle.boundingBox();
+    if (grip === null) throw new Error("크기 손잡이가 보이지 않는다");
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2 - 140, grip.y + grip.height / 2, { steps: 20 });
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    await dropImageBeside(page, 1, 0, 0.9);
     await page.waitForTimeout(400);
-  }
-  const first = figures.first();
-  await first.locator("img").click();
-  const handle = first.locator(".figure-resize-handle.bottom-right");
-  const grip = await handle.boundingBox();
-  if (grip === null) throw new Error("크기 손잡이가 보이지 않는다");
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + grip.width / 2 - 140, grip.y + grip.height / 2, { steps: 20 });
-  await page.mouse.up();
-  await page.waitForTimeout(700);
-  await dropImageBeside(page, 1, 0, 0.9);
-  await page.waitForTimeout(400);
-  await page.mouse.click(5, 400);
-  await page.waitForTimeout(800);
+    await page.mouse.click(5, 400);
+    await page.waitForTimeout(800);
+  };
+}
+
+/** 이미지 편집기의 도구를 두루 쓰는 장면. 붙여 넣은 그림 하나를 편집한다. 좌표는 그림 위의 비율이다 */
+export interface AnnotationPlan {
+  readonly size: readonly [number, number];
+  /** 반투명 채움 사각형으로 둘러쌀 곳 */
+  readonly box: readonly [[number, number], [number, number]];
+  /** 글상자 자리와 글, 거기서 사각형으로 가는 화살표 */
+  readonly note: { readonly at: [number, number]; readonly text: string; readonly arrow: readonly [[number, number], [number, number]] };
+  /** 번호를 찍을 곳 */
+  readonly numbers: readonly [number, number][];
+  /** 형광펜으로 그을 곳 */
+  readonly highlight: readonly [[number, number], [number, number]];
+  /** 모자이크로 가릴 곳 */
+  readonly mosaic: readonly [[number, number], [number, number]];
+}
+
+export function annotatePrepare(png: Buffer): (session: Session) => Promise<void> {
+  return async (session) => {
+    await blankNote("리셋 타이밍")(session);
+    await pastePng(session.page, png);
+    await expect(editorBody(session.page).locator("figure[data-img]")).toHaveCount(1);
+    await session.page.mouse.move(0, 0);
+    await session.page.waitForTimeout(600);
+  };
+}
+
+export function annotateScene(plan: AnnotationPlan): (session: Session) => Promise<void> {
+  return async ({ page }) => {
+    await openImageEditor(page);
+    const box = await imageBox(page, [plan.size[0], plan.size[1]]);
+    const panel = page.locator(".image-tool-panel");
+    const pick = async (group: string, name: string) => {
+      await panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }).click();
+      await page.waitForTimeout(250);
+    };
+    await page.waitForTimeout(500);
+
+    await chooseTool(page, "r");
+    await pick("선 색", "빨강");
+    await pick("채우기", "반투명");
+    await drag(page, box, plan.box[0], plan.box[1]);
+    await page.waitForTimeout(500);
+
+    await chooseTool(page, "t");
+    await click(page, box, plan.note.at);
+    await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
+    await page.keyboard.type(plan.note.text, { delay: 90 });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await pick("배경", "연한노랑");
+    await pick("테두리", "주황");
+
+    await chooseTool(page, "a");
+    await pick("선 색", "주황");
+    await drag(page, box, plan.note.arrow[0], plan.note.arrow[1]);
+    await page.waitForTimeout(500);
+
+    await chooseTool(page, "n");
+    await pick("번호 배경", "파랑");
+    for (const at of plan.numbers) {
+      await click(page, box, at);
+      await page.waitForTimeout(350);
+    }
+
+    await chooseTool(page, "h");
+    await drag(page, box, plan.highlight[0], plan.highlight[1]);
+    await page.waitForTimeout(400);
+
+    await chooseTool(page, "m");
+    await drag(page, box, plan.mosaic[0], plan.mosaic[1]);
+    await page.waitForTimeout(900);
+
+    await chooseTool(page, "v");
+    await page.waitForTimeout(600);
+    await leave(page);
+    await page.waitForTimeout(1200);
+  };
 }
