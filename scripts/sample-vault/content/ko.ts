@@ -1,21 +1,5 @@
-/**
- * 첫 실행 샘플 노트의 내용(설계서 "첫 실행 샘플 노트"). 읽으면서 기능을 발견하도록 기능을 실제로 써 둔다.
- * author.spec.ts 가 이 내용으로 앱에서 노트를 만들어 resources/sample-vault 에 담는다
- */
-
-export const SAMPLE_FOLDER = "시작하기";
-export const MAIN_TITLE = "DevNote 둘러보기";
-export const LINKED_TITLE = "노트 링크와 백링크";
-export const FIGURE_CAPTION = "DevNote 화면 — 이미지 편집기로 상자와 번호를 그려 넣었다";
-
-/** 둘러보기 노트 본문. figure 는 앱 화면 캡처, linkedId 는 링크할 노트 */
-export function mainBody(figure: string, linkedId: string): string {
-  return MAIN.replace("__FIGURE__", figure).replace("__LINKED_ID__", linkedId);
-}
-
-export function linkedBody(mainId: string): string {
-  return LINKED.replace("__MAIN_ID__", mainId);
-}
+/** 한국어 샘플 노트 */
+import type { SampleContent } from "./types.js";
 
 const MAIN = String.raw`<div data-callout="summary"><p>DevNote 는 개발자를 위한 로컬 노트 앱입니다. 노트는 이 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작합니다. 이 노트는 기능을 실제로 써 둔 예시입니다. 마음껏 고쳐 보고, 다 보면 지워도 됩니다.</p></div>
 <h2>먼저 해 볼 것</h2>
@@ -81,3 +65,12 @@ __FIGURE__
 const LINKED = String.raw`<p>이 노트는 <a href="note://__MAIN_ID__">DevNote 둘러보기</a> 에서 링크한 노트입니다.</p>
 <p>맨 아래 <strong>이 노트를 참조하는 노트</strong> 에 링크를 건 노트가 저절로 보입니다(백링크).</p>
 <ul><li>링크에 마우스를 올리면 그 노트 앞부분을 미리 봅니다.</li><li>노트 이름을 바꾸거나 다른 폴더로 옮겨도 링크는 끊기지 않습니다.</li><li>가리키는 노트를 지우면 링크에 취소선이 그어집니다.</li></ul>`;
+
+export const ko: SampleContent = {
+  folder: "시작하기",
+  mainTitle: "DevNote 둘러보기",
+  linkedTitle: "노트 링크와 백링크",
+  figureCaption: "DevNote 화면 — 이미지 편집기로 상자와 번호를 그려 넣었다",
+  main: MAIN,
+  linked: LINKED,
+};

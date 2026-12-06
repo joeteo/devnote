@@ -3,9 +3,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { documentProblem, readDocumentMeta, validateDocument } from "@shared/schema/index.js";
+import { LOCALES } from "@shared/i18n/index.js";
 
-/** 새 Vault 에 복사하는 샘플(resources/sample-vault). 앱이 그대로 읽을 수 있어야 한다 */
-const ROOT = resolve(__dirname, "../../resources/sample-vault");
+/** 새 Vault 에 복사하는 샘플(resources/sample-vault/<언어>). 앱이 그대로 읽을 수 있어야 한다 */
+const SAMPLES = resolve(__dirname, "../../resources/sample-vault");
 
 async function noteFiles(directory: string): Promise<string[]> {
   const found: string[] = [];
@@ -17,7 +18,9 @@ async function noteFiles(directory: string): Promise<string[]> {
   return found;
 }
 
-describe("샘플 노트", () => {
+describe.each(LOCALES)("샘플 노트 (%s)", (language) => {
+  const ROOT = join(SAMPLES, language);
+
   it("모든 노트가 저장 형식에 맞고, 링크·그림·다이어그램이 샘플 안에서 이어진다", async () => {
     const files = await noteFiles(join(ROOT, "notes"));
     expect(files.length).toBeGreaterThanOrEqual(2);

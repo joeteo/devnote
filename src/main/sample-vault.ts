@@ -1,15 +1,16 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app } from "electron";
+import { activeLocale } from "@shared/i18n/index.js";
 
 /**
- * 첫 실행 샘플 노트(설계서 "첫 실행 샘플 노트"). 새 Vault 를 만들 때 노트·그림을 복사해 둔다.
+ * 첫 실행 샘플 노트(설계서 "첫 실행 샘플 노트"). 새 Vault 를 만들 때 그때 화면 언어의 노트·그림을 복사해 둔다.
  * 내용은 scripts/sample-vault 가 실제 앱으로 만든 것이다(npm run sample-vault).
  * 설치판에서는 app.asar 안에 있다. 한글 파일 이름을 앱 묶음에 낱개로 두면 macOS dmg 가 이름의 유니코드 형태를 바꿔
  * 서명이 깨진다("손상되었기 때문에 열 수 없습니다")
  */
 function sampleVaultSource(): string {
-  return join(app.getAppPath(), "resources", "sample-vault");
+  return join(app.getAppPath(), "resources", "sample-vault", activeLocale());
 }
 
 /** 새로 만들 Vault 폴더에 샘플을 넣는다. 같은 이름의 파일이 이미 있으면 그대로 둔다 */
