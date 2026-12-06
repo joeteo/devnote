@@ -2,21 +2,29 @@
 
 <h1 align="center">DevNote</h1>
 
-<p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작합니다.</p>
+<p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다.</p>
 
 <p align="center"><img src="docs/images/overview.png" alt="DevNote 화면" width="900"></p>
 
 ## 무엇을 할 수 있나
 
-- **블로그처럼 쓰는 편집기** — 제목·목록·할 일·표·콜아웃·코드블록(언어별 색)·수식(KaTeX)·각주. `/` 메뉴로 블록을 넣고, 마크다운처럼 쳐도 서식이 됩니다. AI 답변 같은 마크다운을 붙여 넣어도 서식으로 바뀝니다
-- **캡처에 바로 그리기** — `Ctrl+V` 로 붙인 캡처에 상자·화살표·번호·글·모자이크·블러를 그립니다. 원본은 남아 언제든 다시 고칩니다
-- **다이어그램** — 흐름도·시퀀스를 그림 위에서 편집합니다. Mermaid 코드로 저장되어 AI 도 읽고 고칩니다
+- **노트는 내 PC 에만 있다** — 서버도 계정도 없다. 노트는 내가 고른 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작한다. 회사 코드·설정값을 적어도 밖으로 나가지 않는다
+- **문서처럼 쓰고, 문서로 내보낸다** — 무한 캔버스가 아니라 폭이 정해진 본문에 위에서 아래로 쓴다. 화면에 보이는 그대로 한 파일짜리 HTML·PDF(목차·쪽 번호)·마크다운으로 내보내 공유하고 출력한다
+- **마크다운 입력과 더 넓은 서식** — `#`·`-`·`- [ ]`·`` ``` ``·`**굵게**`·`==형광==`·`$수식$` 처럼 치면 바로 서식이 된다. AI 답변처럼 마크다운으로 된 글을 붙여 넣어도 서식으로 바뀐다. 여기에 마크다운에는 없는 서식도 함께 쓸 수 있다
+  - 표: 칸 병합, 칸 배경색, 칸마다 가로·세로 정렬, 열 너비
+  - 글: 글자색·형광 색, 위첨자·아래첨자, 문단 정렬
+  - 블록: 콜아웃, 캡션 달린 그림, 그림 크기 조절과 나란히 놓기, 각주, 수식, 다이어그램
+- **캡처를 노트 안에서 바로 고친다** — `Ctrl+V` 로 붙인 캡처에 상자·화살표·번호·글·모자이크·블러를 그린다. 다른 프로그램을 오갈 필요가 없고, 원본이 남아 언제든 다시 고친다
+- **AI 가 노트를 직접 다룬다** — MCP 로 Claude Code 를 연결하면 "펌웨어 폴더 아래에 UART 설정 노트 만들어 줘", "이 문서를 DevNote 노트로 옮겨 줘", "부팅 흐름 다이어그램 고쳐 줘" 처럼 말로 노트를 만들고, 찾고, 고친다. AI 가 고친 것은 버전 기록에 남아 되돌릴 수 있다
+
+## 그 밖에
+
+- **다이어그램** — 흐름도·시퀀스를 그림 위에서 편집한다. Mermaid 코드로 저장되어 AI 도 읽고 고친다
 - **찾기와 연결** — 모든 노트의 제목·본문·코드·캡션 검색, `[[` 노트 링크와 백링크, 빠른 열기(`Ctrl+P`)와 명령 팔레트(`Ctrl+Shift+P`)
 - **기록과 안전** — 자동 저장, 노트별 버전 기록, 30일 휴지통
-- **내보내기** — 한 파일짜리 HTML, PDF(목차·쪽 번호), 마크다운
-- **AI 와 함께 쓰기** — MCP 로 Claude Code 를 연결하면 AI 가 노트를 찾고, 읽고, 쓰고, 다이어그램을 고칩니다. AI 가 고친 것은 버전 기록에 남아 되돌릴 수 있습니다
+- **코드블록** — 문법 하이라이팅, 언어 고르기, 복사
 
-처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생깁니다.
+처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생긴다.
 
 | `/` 메뉴로 블록 넣기 | 이미지에 그리기 |
 |---|---|
@@ -24,11 +32,11 @@
 
 | 다이어그램 편집 | 모든 노트에서 찾기 |
 |---|---|
-| <img src="docs/images/diagram.png" alt="흐름도 편집 화면"> | <img src="docs/images/search.png" alt="검색 결과"> |
+| <img src="docs/images/diagram.gif" alt="코드를 고치면 흐름도가 따라 바뀐다"> | <img src="docs/images/search.gif" alt="모든 노트에서 찾아 그 자리로 가기"> |
 
 ## 설치
 
-[Releases](https://github.com/joeteo/devnote/releases/latest) 에서 OS 에 맞는 파일을 받아 실행합니다.
+[Releases](https://github.com/joeteo/devnote/releases/latest) 에서 OS 에 맞는 파일을 받아 실행한다.
 
 | OS | 파일 |
 |---|---|
@@ -37,46 +45,40 @@
 | macOS (Intel) | `DevNote-<버전>-x64.dmg` |
 | Linux | `DevNote-<버전>-x86_64.AppImage` 또는 `.deb` |
 
-DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고합니다.
+DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고한다.
 
-- **Windows** — "Windows의 PC 보호" 창에서 **추가 정보** → **실행**. 관리자 권한 없이 사용자 폴더에 설치됩니다
-- **macOS** — DevNote 를 응용 프로그램 폴더로 옮긴 뒤, 열리지 않으면 **시스템 설정 → 개인정보 보호 및 보안** 아래의 **그래도 열기** 를 누릅니다. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app` 을 실행한 뒤 다시 엽니다
-- **Linux** — AppImage 는 `chmod +x DevNote-*.AppImage` 뒤 실행합니다. deb 는 `sudo apt install ./DevNote-*.deb`
+- **Windows** — "Windows의 PC 보호" 창에서 **추가 정보** → **실행**. 관리자 권한 없이 사용자 폴더에 설치된다
+- **macOS** — DevNote 를 응용 프로그램 폴더로 옮긴 뒤, 열리지 않으면 **시스템 설정 → 개인정보 보호 및 보안** 아래의 **그래도 열기** 를 누른다. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app` 을 실행한 뒤 다시 연다
+- **Linux** — AppImage 는 `chmod +x DevNote-*.AppImage` 뒤 실행한다. deb 는 `sudo apt install ./DevNote-*.deb`
 
-새 버전이 나오면 앱이 알아서 받아 둡니다(설정 → 정보에서 끌 수 있습니다).
+새 버전이 나오면 앱이 알아서 받아 둔다(설정 → 정보에서 끌 수 있다).
 
 ## 처음 쓸 때
 
-1. 첫 화면에서 노트를 둘 폴더(Vault)를 정합니다. 기본 위치는 홈 폴더의 `DevNote` 입니다
-2. 샘플 노트 「DevNote 둘러보기」 를 읽어 봅니다
-3. 단축키는 `Ctrl+/`(macOS 는 `⌘/`), 모든 명령은 `Ctrl+Shift+P` 에서 찾습니다
+1. 첫 화면에서 노트를 둘 폴더(Vault)를 정한다. 기본 위치는 홈 폴더의 `DevNote` 다
+2. 샘플 노트 「DevNote 둘러보기」 를 읽어 본다
+3. 단축키는 `Ctrl+/`(macOS 는 `⌘/`), 모든 명령은 `Ctrl+Shift+P` 에서 찾는다
 
-Vault 는 보통 폴더입니다. 노트는 `notes` 아래에 트리와 같은 폴더 구조의 HTML 파일로, 그림은 `assets` 에 저장됩니다. 폴더째 복사하면 백업이고, 동기화 폴더에 두면 다른 PC 에서도 씁니다.
+Vault 는 보통 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 구조의 HTML 파일로, 그림은 `assets` 에 저장된다. 폴더째 복사하면 백업이고, 동기화 폴더에 두면 다른 PC 에서도 쓴다.
 
 ## AI 와 함께 쓰기 (MCP)
 
-[Claude Code](https://claude.com/claude-code) 가 설치되어 있으면 **설정 → MCP → 연결** 을 누릅니다. 새로 여는 Claude Code 세션부터 DevNote 도구를 씁니다.
+[Claude Code](https://claude.com/claude-code) 가 설치되어 있으면 **설정 → MCP → 연결** 을 누른다. 새로 여는 Claude Code 세션부터 DevNote 도구를 쓴다.
 
-- "DevNote 에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말합니다
-- 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)` 을 붙여 넣으면 그것을 가리킵니다
-- AI 가 고친 노트는 버전 기록에 **AI** 로 남아 되돌릴 수 있습니다
+<p align="center"><img src="docs/images/mcp-connect.gif" alt="설정의 MCP 에서 Claude Code 에 연결" width="720"></p>
 
-직접 등록하려면 같은 화면의 **터미널에서 직접 하기** 에 나오는 명령을 복사해 실행합니다.
+<p align="center"><img src="docs/images/ai.gif" alt="Claude Code 에 노트를 부탁하면 DevNote 에 노트가 생기고 버전 기록에 AI 로 남는다" width="900"></p>
+
+- "펌웨어 폴더 아래에 UART 설정 노트 만들어 줘", "DevNote 에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말한다
+- 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)` 을 붙여 넣으면 그것을 가리킨다
+- AI 가 고친 노트는 버전 기록에 **AI** 로 남아 되돌릴 수 있다
+
+직접 등록하려면 같은 화면의 **터미널에서 직접 하기** 에 나오는 명령을 복사해 실행한다.
 
 ## 의견·버그
 
-[Issues](https://github.com/joeteo/devnote/issues) 에 남겨 주세요. 설정 → 정보에 바로 가는 단추가 있습니다.
-
-## 개발
-
-```bash
-npm ci
-npm run dev          # 개발 실행
-npm test             # 단위 시험
-npm run test:e2e     # 실제 앱을 띄우는 E2E 시험
-npm run dist         # 이 OS 의 설치 파일(dist/)
-```
+[Issues](https://github.com/joeteo/devnote/issues) 에 남긴다. 설정 → 정보에 바로 가는 단추가 있다.
 
 ## 라이선스
 
-[MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/) 와 앱의 설정 → 정보 → 라이선스에 있습니다.
+[MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/) 와 앱의 설정 → 정보 → 라이선스에 있다.

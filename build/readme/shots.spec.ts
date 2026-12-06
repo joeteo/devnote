@@ -18,7 +18,7 @@ const OUTPUT = join(ROOT, "docs", "images");
 /** 편집기 툴바가 한 줄에 들어가는 크기 */
 const WINDOW = { width: 1366, height: 820 } as const;
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page; home: string }> {
+async function launch(): Promise<{ app: ElectronApplication; page: Page; home: string; vault: string }> {
   const home = await mkdtemp(join(tmpdir(), "devnote-readme-"));
   const vault = join(home, "DevNote");
   await cp(join(ROOT, "resources", "sample-vault"), vault, { recursive: true });
@@ -38,7 +38,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page; home: s
   await editorBody(page).waitFor();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(800);
-  return { app, page, home };
+  return { app, page, home, vault };
 }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -50,9 +50,9 @@ async function shot(page: Page, name: string): Promise<void> {
  * 하는 동안의 화면을 GIF 로 남긴다. 화면 송출은 바뀐 화면만 보내므로 프레임마다 다음 프레임까지의 시간을 적어 ffmpeg 에 넘긴다.
  * 팔레트를 먼저 뽑아 글자가 뭉개지지 않게 한다
  */
-async function record(name: string, act: (page: Page) => Promise<void>): Promise<void> {
+async function record(name: string, act: (page: Page, vault: string) => Promise<void>): Promise<void> {
   const frames = await mkdtemp(join(tmpdir(), "devnote-frames-"));
-  const { app, page, home } = await launch();
+  const { app, page, home, vault } = await launch();
   const shots: { file: string; at: number }[] = [];
   try {
     const session = await page.context().newCDPSession(page);
@@ -64,7 +64,7 @@ async function record(name: string, act: (page: Page) => Promise<void>): Promise
     });
     await session.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
     await page.waitForTimeout(800);
-    await act(page);
+    await act(page, vault);
     await page.waitForTimeout(1500);
     await session.send("Page.stopScreencast");
     await page.waitForTimeout(300);
@@ -90,36 +90,52 @@ test("화면 캡처", async () => {
   const { app, page, home } = await launch();
   try {
     await shot(page, "overview");
-
-    // 모든 노트에서 찾기
-    await page.keyboard.press("ControlOrMeta+Shift+F");
-    await page.keyboard.insertText("링크");
-    await page.waitForTimeout(1200);
-    await shot(page, "search");
-    // 트리로 돌아와 둘러보기 노트를 다시 연다
-    await page.evaluate("location.reload()");
-    await page.locator(".tree-row").filter({ hasText: MAIN_TITLE }).click();
-    await editorBody(page).waitFor();
-    await page.waitForTimeout(400);
-
-    // 이미지 편집기
-    await editorBody(page).locator("figure img").first().scrollIntoViewIfNeeded();
-    await openImageEditor(page);
-    await shot(page, "image-editor");
-    await leave(page);
-
-    // 다이어그램 편집 화면
-    const diagram = editorBody(page).locator("figure[data-diagram]").first();
-    await diagram.scrollIntoViewIfNeeded();
-    await diagram.locator("svg").dblclick();
-    await page.getByRole("dialog").first().waitFor();
-    await page.waitForTimeout(800);
-    await shot(page, "diagram");
-    await page.keyboard.press("Escape");
   } finally {
     await closeApp(app);
     await rm(home, { recursive: true, force: true });
   }
+});
+
+test("움직이는 그림: 다이어그램을 코드로 고치면 그림이 따라온다", async () => {
+  await record("diagram", async (page) => {
+    const diagram = editorBody(page).locator("figure[data-diagram]").first();
+    await diagram.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await diagram.locator("svg").dblclick();
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await dialog.waitFor();
+    await page.waitForTimeout(900);
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+    await code.click();
+    await code.press("ControlOrMeta+End");
+    await page.waitForTimeout(500);
+    for (const part of ["\n  loop --> sleep", "[저전력 대기]", "\n  sleep --> ", "loop"]) {
+      await code.pressSequentially(part, { delay: 70 });
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(900);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    if ((await dialog.count()) > 0) await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+  });
+});
+
+test("움직이는 그림: 모든 노트에서 찾아 그 자리로 가기", async () => {
+  await record("search", async (page) => {
+    await page.keyboard.press("ControlOrMeta+Shift+F");
+    await page.waitForTimeout(500);
+    for (const syllable of ["링", "크"]) {
+      await page.keyboard.insertText(syllable);
+      await page.waitForTimeout(350);
+    }
+    await page.waitForTimeout(900);
+    await page.getByText("가리키는 노트를 지우면", { exact: false }).first().click();
+    await page.waitForTimeout(1200);
+    await page.getByText("[[ 를 치고 이름을 찾습니다", { exact: false }).first().click();
+    await page.waitForTimeout(900);
+  });
 });
 
 test("움직이는 그림: / 메뉴로 블록 넣기", async () => {
