@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -316,6 +316,28 @@ test.describe("Claude Code 연결", () => {
     } finally {
       await app.close().catch(() => undefined);
       await rm(vault, { recursive: true, force: true });
+    }
+  });
+
+  test("지울 때 부르는 정리(uninstall.js)는 Claude Code 등록과 묻지 않기 허용 규칙을 지우고, 다른 설정은 둔다", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
+    try {
+      const calls = join(folder, "claude-calls.txt");
+      const fake = process.platform === "win32" ? join(folder, "claude.cmd") : join(folder, "claude");
+      if (process.platform === "win32") await writeFile(fake, ['@echo off', 'echo %* >> "%~dp0claude-calls.txt"', "exit /b 0", ""].join("\r\n"));
+      else await writeFile(fake, ["#!/bin/sh", 'echo "$*" >> "$(dirname "$0")/claude-calls.txt"', "exit 0", ""].join("\n"), { mode: 0o755 });
+      const config = join(folder, ".claude");
+      await mkdir(config, { recursive: true });
+      await writeFile(join(config, "settings.json"), JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch", "mcp__devnote"] } }));
+      const child = spawn(ELECTRON, [join(PROJECT_ROOT, "out", "main", "uninstall.js")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_CLAUDE_CLI: fake, CLAUDE_CONFIG_DIR: config },
+      });
+      const code = await new Promise<number | null>((done) => child.once("exit", done));
+      expect(code).toBe(0);
+      expect((await readFile(calls, "utf8")).replace(/"/g, "")).toContain("mcp remove --scope user devnote");
+      expect(JSON.parse(await readFile(join(config, "settings.json"), "utf8"))).toEqual({ theme: "dark", permissions: { allow: ["WebSearch"] } });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
     }
   });
 });

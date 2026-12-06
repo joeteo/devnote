@@ -15,7 +15,16 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin({ include: ["dompurify"] })],
     resolve: { alias: sharedAlias },
     // mcp: Claude Code 가 띄우는 MCP 서버(같은 실행 파일을 Node 모드로). 앱과 같은 main 코드(Vault·검색)를 쓴다
-    build: { lib: { entry: { index: resolve(__dirname, "src/main/index.ts"), mcp: resolve(__dirname, "src/mcp/index.ts") } } },
+    // uninstall: Windows 제거 프로그램이 Node 모드로 부르는 Claude Code 정리
+    build: {
+      lib: {
+        entry: {
+          index: resolve(__dirname, "src/main/index.ts"),
+          mcp: resolve(__dirname, "src/mcp/index.ts"),
+          uninstall: resolve(__dirname, "src/main/claude-code/uninstall-cleanup.ts"),
+        },
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
