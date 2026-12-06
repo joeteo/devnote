@@ -3,11 +3,14 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Locale } from "../../src/shared/i18n/index.js";
 import { _electron as electron, expect, test as base, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 interface AppFixtures {
+  /** 화면 언어. 기본은 한국어(기존 시험의 문구). 영어 화면 시험은 test.use({ language: "en" }) */
+  readonly language: Locale;
   /** 시험마다 새로 만드는 빈 Vault. */
   readonly vault: string;
   readonly app: ElectronApplication;
@@ -26,25 +29,26 @@ const APP_FIXTURE_TIMEOUT_MS = 45_000;
  * 시험 앱의 프로필 폴더를 만들고 화면 언어를 정해 둔다. 시험은 화면 문구로 요소를 찾으므로 OS 언어와 관계없이 같은 언어로 띄운다.
  * 기존 시험은 한국어 문구로 쓰여 있다
  */
-export async function prepareProfile(profile: string, language: "en" | "ko" = "ko"): Promise<void> {
+export async function prepareProfile(profile: string, language: Locale = "ko"): Promise<void> {
   await mkdir(profile, { recursive: true });
   await writeFile(join(profile, "settings.json"), JSON.stringify({ language }), "utf8");
 }
 
 export const test = base.extend<AppFixtures>({
+  language: ["ko", { option: true }],
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: [async ({ vault }, use, testInfo) => {
+  app: [async ({ vault, language }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined,
       ),
     );
-    await prepareProfile(join(vault, ".profile"));
+    await prepareProfile(join(vault, ".profile"), language);
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.
