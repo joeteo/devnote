@@ -1,5 +1,10 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+
+/** 수식 블록에서 Shift+Enter 가 넣는 것. LaTeX 는 입력의 줄바꿈을 띄어쓰기로 보므로 \\ 로 수식 줄도 바꾼다 */
+const MATH_LINE_BREAK = " \\\\\n";
+/** 입력칸이 이만큼 길어진 뒤에는 스크롤한다 */
+const INPUT_MAX_LINES = 10;
 import { renderMath } from "./math.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
 
@@ -18,6 +23,7 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
   const latexRef = useRef(latex);
   latexRef.current = latex;
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const anchorElement = (): HTMLElement | null => {
     const anchor = editor.view.nodeDOM(pos);
@@ -34,6 +40,17 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
   useEffect(() => {
     if (previewRef.current !== null) renderMath(previewRef.current, latex, block);
   }, [latex, block]);
+
+  // 입력칸은 쓴 줄만큼 길어진다(INPUT_MAX_LINES 까지)
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (input === null) return;
+    const style = getComputedStyle(input);
+    const lineHeight = Number.parseFloat(style.lineHeight);
+    const chrome = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) + Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight + Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth), lineHeight * INPUT_MAX_LINES + chrome)}px`;
+  }, [latex]);
 
   const finish = (): void => {
     onClose();
@@ -62,17 +79,30 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key === "Escape" || (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing)) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape" || (event.key === "Enter" && !event.shiftKey)) {
       event.preventDefault();
       finish();
+      return;
     }
+    if (event.key !== "Enter") return;
+    // Shift+Enter: 수식 블록은 수식 줄을 바꾸고, 문장 안 수식은 한 줄이라 줄을 바꾸지 않는다
+    event.preventDefault();
+    if (!block) return;
+    const input = event.currentTarget;
+    const { selectionStart, selectionEnd, value } = input;
+    const before = value.slice(0, selectionStart).trimEnd();
+    const caret = before.length + MATH_LINE_BREAK.length;
+    change(before + MATH_LINE_BREAK + value.slice(selectionEnd).trimStart());
+    requestAnimationFrame(() => input.setSelectionRange(caret, caret));
   };
 
   return (
     <div ref={boxRef} className="math-popover" style={position} role="dialog" aria-label="수식">
       <textarea
+        ref={inputRef}
         autoFocus
-        rows={block ? 3 : 1}
+        rows={1}
         spellCheck={false}
         className="math-popover-input"
         aria-label="LaTeX"
@@ -83,8 +113,15 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
       />
       <div ref={previewRef} className="math-popover-preview" aria-hidden />
       <div className="math-popover-footer">
-        <span>
-          <kbd>↵</kbd> 완료 · <kbd>Shift+↵</kbd> 줄바꿈
+        <span className="math-popover-keys">
+          <span>
+            <kbd>Enter</kbd> 완료
+          </span>
+          {block && (
+            <span>
+              <kbd>Shift+Enter</kbd> 줄바꿈
+            </span>
+          )}
         </span>
         <button
           type="button"

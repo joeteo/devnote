@@ -76,4 +76,36 @@ test.describe("수식", () => {
     await input.press("Enter");
     await expect(editorBody(page).locator(".math-block")).toHaveCount(0);
   });
+
+  test("수식 블록에서 Shift+Enter 는 수식 줄도 바꾸고, 입력칸은 줄만큼 길어진다. 문장 안 수식은 한 줄이다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '여러 줄');");
+    await openNote(page, "여러 줄");
+    await editorBody(page).click();
+    await page.keyboard.type("$$a = 1$$");
+    await editorBody(page).locator(".math-block").click();
+    const input = page.getByRole("textbox", { name: "LaTeX" });
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("dialog", { name: "수식" })).toContainText("Shift+Enter 줄바꿈");
+    await input.press("ControlOrMeta+End");
+    const oneLine = (await input.boundingBox())?.height ?? 0;
+    for (const line of ["b = 2", "c = 3", "d = 4"]) {
+      await input.press("Shift+Enter");
+      await input.pressSequentially(line);
+    }
+    await expect(input).toHaveValue("a = 1 \\\\\nb = 2 \\\\\nc = 3 \\\\\nd = 4");
+    expect((await input.boundingBox())?.height ?? 0).toBeGreaterThan(oneLine);
+    await input.press("Enter");
+    const block = editorBody(page).locator(".math-block");
+    await expect(block).toHaveAttribute("data-latex", "a = 1 \\\\\nb = 2 \\\\\nc = 3 \\\\\nd = 4");
+    // 수식도 네 줄로 그려진다(줄 사이 세 곳)
+    await expect(block.locator(".katex-display .katex-newline")).toHaveCount(3);
+
+    await page.keyboard.type("문장 안 $x$");
+    await editorBody(page).locator(".math-inline").click();
+    const inline = page.getByRole("textbox", { name: "LaTeX" });
+    await expect(page.getByRole("dialog", { name: "수식" })).not.toContainText("Shift+Enter");
+    await inline.press("End");
+    await inline.press("Shift+Enter");
+    await expect(inline).toHaveValue("x");
+  });
 });
