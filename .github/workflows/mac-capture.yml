@@ -1,0 +1,32 @@
+name: mac-capture
+on:
+  push:
+    branches: [capture/mac]
+jobs:
+  capture:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx electron-vite build
+      - run: npx electron-builder --mac dir --arm64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: 화면 캡처
+        run: |
+          sw_vers
+          system_profiler SPDisplaysDataType | grep -i -E "resolution|retina" || true
+          mkdir -p shots v u
+          DEVNOTE_VAULT=$PWD/v DEVNOTE_USER_DATA=$PWD/u dist/mac-arm64/DevNote.app/Contents/MacOS/DevNote > shots/app.log 2>&1 &
+          sleep 25
+          screencapture -x shots/screen.png
+          osascript -e 'tell application "System Events" to get {position, size} of window 1 of (first process whose name is "DevNote")' > shots/window.txt 2>&1 || true
+          kill %1 || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: shots
