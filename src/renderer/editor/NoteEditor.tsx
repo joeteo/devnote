@@ -35,7 +35,7 @@ import { useEditorCommands } from "./editor-commands.js";
 import { FindBar } from "./FindBar.js";
 import { registerCommand } from "../shell/commands.js";
 import type { MarkdownResult } from "./markdown-export.js";
-import { withTopicParticle } from "../shell/korean.js";
+import { withTopicParticle } from "@shared/i18n/korean.js";
 import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";

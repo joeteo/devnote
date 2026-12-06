@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { TEST_APP_SWITCHES, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe", darwin: join("Electron.app", "Contents", "MacOS", "Electron") };
@@ -252,6 +252,7 @@ test.describe("Claude Code 연결", () => {
       );
     }
     const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
+    await prepareProfile(join(vault, ".profile"));
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       args: [".", ...TEST_APP_SWITCHES],

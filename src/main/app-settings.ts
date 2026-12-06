@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { app, ipcMain, nativeTheme } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings, type AppSettings } from "@shared/app-settings.js";
+import { activeLocale } from "@shared/i18n/index.js";
+import { applyLocale, registerLocaleChannel } from "./locale.js";
 
 /** 이 PC 의 앱 설정. 노트(Vault)와 따로, 사용자 프로필 폴더의 settings.json 에 둔다. */
 const settingsFile = (): string => join(app.getPath("userData"), "settings.json");
@@ -23,6 +25,7 @@ export async function loadAppSettings(): Promise<AppSettings> {
     current = DEFAULT_APP_SETTINGS;
   }
   nativeTheme.themeSource = current.theme;
+  applyLocale(current);
   return current;
 }
 
@@ -34,6 +37,7 @@ export function appSettings(): AppSettings {
 export async function updateAppSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
   current = normalizeAppSettings({ ...current, ...patch });
   nativeTheme.themeSource = current.theme;
+  applyLocale(current);
   await writeFile(settingsFile(), `${JSON.stringify(current, null, 2)}\n`, "utf8");
   for (const listener of listeners) listener(current);
   return current;
@@ -42,7 +46,9 @@ export async function updateAppSettings(patch: Partial<AppSettings>): Promise<Ap
 export function registerSettingsChannel(): () => void {
   ipcMain.handle(APP_CHANNEL.settings, () => current);
   ipcMain.handle(APP_CHANNEL.updateSettings, (_event, patch: Partial<AppSettings>) => updateAppSettings(patch));
+  const removeLocaleChannel = registerLocaleChannel(activeLocale);
   return () => {
+    removeLocaleChannel();
     ipcMain.removeHandler(APP_CHANNEL.settings);
     ipcMain.removeHandler(APP_CHANNEL.updateSettings);
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withObjectParticle } from "../../src/renderer/shell/korean.js";
+import { withObjectParticle } from "../../src/shared/i18n/korean.js";
 
 describe("withObjectParticle", () => {
   it("받침에 따라 을/를을 고른다", () => {

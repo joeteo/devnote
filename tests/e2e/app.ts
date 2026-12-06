@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,15 @@ const APP_CLOSE_TIMEOUT_MS = 20_000;
 /** app 고정 장치의 정리 시간. 종료를 기다리고, 끝나지 않으면 상태를 모으고 프로세스를 끝낼 만큼 */
 const APP_FIXTURE_TIMEOUT_MS = 45_000;
 
+/**
+ * 시험 앱의 프로필 폴더를 만들고 화면 언어를 정해 둔다. 시험은 화면 문구로 요소를 찾으므로 OS 언어와 관계없이 같은 언어로 띄운다.
+ * 기존 시험은 한국어 문구로 쓰여 있다
+ */
+export async function prepareProfile(profile: string, language: "en" | "ko" = "ko"): Promise<void> {
+  await mkdir(profile, { recursive: true });
+  await writeFile(join(profile, "settings.json"), JSON.stringify({ language }), "utf8");
+}
+
 export const test = base.extend<AppFixtures>({
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
@@ -35,6 +44,7 @@ export const test = base.extend<AppFixtures>({
         (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined,
       ),
     );
+    await prepareProfile(join(vault, ".profile"));
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.

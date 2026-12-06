@@ -1,5 +1,5 @@
 import type { UpdateState } from "@shared/app-update.js";
-import { withObjectParticle } from "./korean.js";
+import { withObjectParticle } from "@shared/i18n/korean.js";
 import { useUpdateStore } from "./update-store.js";
 
 /** 업데이트 상태 한 줄과 단추. 설정 "정보" 와 첫 화면("더 새 Vault")이 함께 쓴다 */

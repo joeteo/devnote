@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { TEST_APP_SWITCHES, closeApp, fitTestWindow } from "./app.js";
+import { TEST_APP_SWITCHES, closeApp, fitTestWindow, prepareProfile } from "./app.js";
 
 /**
  * 설치판(electron-builder 가 만든 앱)이 도는지 본다. 개발 실행과 달리 설치판은 골라 넣은 패키지 파일만 가진다.
@@ -35,6 +35,7 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
   const app = executable ?? "";
   const home = await mkdtemp(join(tmpdir(), "devnote-packaged-"));
   try {
+    await prepareProfile(join(home, "profile"));
     const launched = await electron.launch({ executablePath: app, args: [...TEST_APP_SWITCHES], env: { ...cleanEnv(), DEVNOTE_USER_DATA: join(home, "profile") } });
     const page = await launched.firstWindow();
     await fitTestWindow(launched);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ExportFormat, PdfMargin } from "@shared/export.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
-import { withTopicParticle } from "../shell/korean.js";
+import { withTopicParticle } from "@shared/i18n/korean.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { outermostItems } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";

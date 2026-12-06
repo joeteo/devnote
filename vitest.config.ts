@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    setupFiles: ["tests/setup-locale.ts"],
     // 내보내기가 CSS 를 글자(?raw)로 읽는다. 기본값은 CSS 를 빈 것으로 바꾼다
     css: { include: [/\.css\?raw$/] },
   },

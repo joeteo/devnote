@@ -1,6 +1,7 @@
 import type { Violation } from "../schema/index.js";
 import type { Scene } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
+import type { Locale } from "../i18n/locales.js";
 import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
 import type { AppJobResult, ExportJobRequest } from "../app-job.js";
@@ -116,6 +117,8 @@ export const APP_CHANNEL = {
   startup: "app:startup",
   /** 첫 화면의 새 Vault 위치 고르기. 확인 창 없이 폴더만 고른다 */
   pickFolder: "app:pick-folder",
+  /** 화면 언어. preload 가 화면을 그리기 전에 동기로 묻는다 */
+  locale: "app:locale",
 } as const;
 
 /**
@@ -299,6 +302,8 @@ export interface DevNoteApi {
     licenses(): Promise<LicenseBundle | null>;
     startup(): Promise<StartupState>;
     pickFolder(defaultPath: string): Promise<PickedFolder | null>;
+    /** 이 화면의 언어. 화면이 떠 있는 동안 바뀌지 않는다(바꾸면 창을 다시 읽는다) */
+    readonly locale: Locale;
   };
   readonly update: {
     state(): Promise<UpdateState>;

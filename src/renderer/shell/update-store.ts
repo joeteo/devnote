@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { UpdateState } from "@shared/app-update.js";
-import { withObjectParticle } from "./korean.js";
+import { withObjectParticle } from "@shared/i18n/korean.js";
 import { reportError, reportNotice } from "./notice-store.js";
 
 interface UpdateStore {

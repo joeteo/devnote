@@ -24,7 +24,7 @@ const test = base.extend<Fixtures>({
     await use(async (settings) => {
       const profile = join(home, "profile");
       await mkdir(profile, { recursive: true });
-      if (settings !== undefined) await writeFile(join(profile, "settings.json"), JSON.stringify(settings));
+      await writeFile(join(profile, "settings.json"), JSON.stringify({ language: "ko", ...settings }));
       const env = Object.fromEntries(
         Object.entries(process.env).filter(
           (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[0] !== "DEVNOTE_VAULT" && entry[1] !== undefined,

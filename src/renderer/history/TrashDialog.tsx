@@ -2,7 +2,7 @@ import { FileText, Folder, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { TrashEntrySummary } from "@shared/ipc/contract.js";
 import { askConfirm } from "../shell/confirm-store.js";
-import { withObjectParticle } from "../shell/korean.js";
+import { withObjectParticle } from "@shared/i18n/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { restoreTrashed } from "../tree/tree-actions.js";
 import { categoryKey } from "../tree/tree-model.js";

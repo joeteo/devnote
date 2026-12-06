@@ -48,6 +48,7 @@ const api: DevNoteApi = {
     licenses: () => ipcRenderer.invoke(APP_CHANNEL.licenses),
     startup: () => ipcRenderer.invoke(APP_CHANNEL.startup),
     pickFolder: (defaultPath) => ipcRenderer.invoke(APP_CHANNEL.pickFolder, defaultPath),
+    locale: ipcRenderer.sendSync(APP_CHANNEL.locale) as DevNoteApi["app"]["locale"],
   },
   update: {
     state: () => ipcRenderer.invoke(UPDATE_CHANNEL.state),

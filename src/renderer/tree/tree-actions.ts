@@ -4,7 +4,7 @@ import { useSettingsStore } from "../shell/settings-store.js";
 import { placeInOrder } from "@shared/vault-model/child-order.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
-import { withObjectParticle } from "../shell/korean.js";
+import { withObjectParticle } from "@shared/i18n/korean.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";

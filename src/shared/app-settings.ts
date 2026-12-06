@@ -3,6 +3,8 @@
  * 노트의 모습에 해당하는 것(본문 글꼴·크기)은 Vault 의 vault.json 에 둔다 — Vault 를 옮기면 따라간다.
  */
 
+import { isLocale, type Locale } from "./i18n/locales.js";
+
 export type ThemeChoice = "system" | "light" | "dark";
 
 /** 이 PC 의 설정. 사용자 프로필 폴더의 settings.json. */
@@ -18,6 +20,8 @@ export interface AppSettings {
   readonly confirmSingleDelete: boolean;
   /** 새 판을 스스로 확인해 받아 둔다. 끄면 정보 화면의 [업데이트 확인] 으로만 확인한다(설계서 13절) */
   readonly autoUpdate: boolean;
+  /** 화면 언어. null 이면 아직 고르지 않았다 — 설치 창에서 고른 언어나 OS 언어를 쓴다(main/locale.ts) */
+  readonly language: Locale | null;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -30,7 +34,7 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null };
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -54,6 +58,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     exportFolder: typeof exportFolder === "string" && exportFolder.trim() !== "" ? exportFolder : null,
     confirmSingleDelete: record["confirmSingleDelete"] === true,
     autoUpdate: record["autoUpdate"] !== false,
+    language: isLocale(record["language"]) ? record["language"] : null,
   };
 }
 
