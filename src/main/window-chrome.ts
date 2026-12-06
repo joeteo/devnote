@@ -19,8 +19,9 @@ function chromeColors(): { readonly panel: string; readonly symbol: string; read
 export function windowChromeOptions(): BrowserWindowConstructorOptions {
   const colors = chromeColors();
   if (process.platform === "darwin") {
-    // 신호등을 상단 바 세로 가운데에 둔다. 상단 바는 그 자리만큼 왼쪽을 비운다(shell.css 의 [data-platform="mac"])
-    return { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 13 }, backgroundColor: colors.surface };
+    // 신호등을 상단 바 세로 가운데에 둔다(macOS 26 에서 원 가운데가 상단 바 가운데 18.5px 에 오는 값을 캡처로 쟀다).
+    // 상단 바는 그 자리만큼 왼쪽을 비운다(shell.css 의 [data-platform="mac"])
+    return { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 12 }, backgroundColor: colors.surface };
   }
   return {
     titleBarStyle: "hidden",
