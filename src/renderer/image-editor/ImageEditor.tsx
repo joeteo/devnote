@@ -14,6 +14,8 @@ import {
   applyStyle,
   createTextBox,
   finishNewElements,
+  hitsSelection,
+  selectElements,
   kindOf,
   liveElements,
   removeElements,
@@ -45,7 +47,7 @@ import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
-import { toolByKey, type ToolId } from "./tools.js";
+import { SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
 
 export interface ImageEditorProps {
@@ -125,6 +127,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 지금 도구로 방금 그린 개체. 패널에서 바꾼 설정이 여기에도 들어간다. 도구를 바꾸면 비운다 */
   const lastDrawn = useRef<{ readonly tool: ToolId; readonly ids: readonly string[] } | null>(null);
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
+  /** 그리는 도구로 고른 개체를 끄는 중(그동안만 선택 도구다) */
+  const adjusting = useRef(false);
   const selectionKey = useRef("");
   const wasEditingText = useRef(false);
   /** 지금 쓰고 있는 글상자. 글쓰기를 Esc 로 마치면 이 상자를 골라 둔다 */
@@ -419,9 +423,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (api === null) return;
     const host = hostRef.current;
     // 엔진보다 먼저(캡처 단계) 지금 요소를 적어 둔다. 엔진은 누르는 순간 새 요소를 만든다
-    const snapshot = (): void => {
+    const snapshot = (event: PointerEvent): void => {
       knownIds.current = new Set(api.getSceneElementsIncludingDeleted().map((element) => element.id));
       toolAtDown.current = toolRef.current;
+      // 그리는 도구로 고른 개체(손잡이 포함)를 누르면 이번 끌기만 선택 도구로 옮기거나 크기를 바꾼다. 다른 곳은 새로 그린다
+      if (event.button !== 0 || !SELECTS_DRAWN.has(toolRef.current)) return;
+      if (hitsSelection(api, event.clientX, event.clientY)) {
+        adjusting.current = true;
+        api.setActiveTool({ type: "selection" });
+      } else {
+        // 고른 것 풀기를 엔진에 맡기면 되돌리기 한 단계가 된다(Ctrl+Z 가 그린 것 대신 고르기를 되돌린다)
+        selectElements(api, []);
+      }
     };
     host?.addEventListener("pointerdown", snapshot, true);
     // 화살표·선을 두 번 누르면 점 편집(엔진은 글자 넣기를 연다). 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다
@@ -463,7 +476,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const current = toolAtDown.current;
       const origin = pointerOrigin.current;
       const known = knownIds.current;
+      const adjusted = adjusting.current;
+      adjusting.current = false;
       window.setTimeout(() => {
+        // 고른 개체를 다 끌었으면 그리던 도구로 돌아가고 그 개체는 고른 채 둔다
+        if (adjusted) {
+          const ids = selectedElements(api).map((element) => element.id);
+          activateTool(api, current, styleRef.current, scale);
+          selectElements(api, ids);
+          return;
+        }
         // 화살표·선은 끌어서만 그린다. 누르기만 하면 엔진이 점을 이어 찍는 모드로 들어가 끝없이 그려지므로 바로 마치고, 점처럼 짧은 선은 지운다
         if ((current === "arrow" || current === "line") && host !== null && api.getAppState().multiElement !== null) {
           sendKey(host, { key: "Escape", code: "Escape" });
@@ -482,6 +504,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           const counterIds = addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
           for (const id of counterIds) appAddedIds.current.add(id);
           lastDrawn.current = { tool: current, ids: counterIds };
+          selectElements(api, counterIds);
           if (chosen !== null && counterPlan.current !== null) {
             counterPlan.current = withStamp(counterPlan.current, counterIds, chosen);
             counterNextRef.current = chosen + 1;
@@ -503,6 +526,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         if (created.length > 0) {
           finishNewElements(api, current, created, currentStyle, scale, straight);
           lastDrawn.current = { tool: current, ids: created.map((element) => element.id) };
+          if (SELECTS_DRAWN.has(current)) selectElements(api, created.map((element) => element.id));
         }
       }, 0);
     });

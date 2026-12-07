@@ -1,4 +1,4 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, restoreElements, sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, newElementWith, restoreElements, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
@@ -417,6 +417,33 @@ export function selectedElements(api: Api): Element[] {
   const picked = elements.filter((element) => ids[element.id] === true);
   const containers = new Set(picked.map((element) => (element.type === "text" && element.containerId !== null ? element.containerId : element.id)));
   return elements.filter((element) => containers.has(element.id));
+}
+
+/** 이 개체들을 고른다. 묶음(번호)은 묶음째 고른다 */
+export function selectElements(api: Api, ids: readonly string[]): void {
+  const elements = liveElements(api).filter((element) => ids.includes(element.id));
+  const groups = elements.map((element) => element.groupIds.at(-1)).filter((group): group is string => group !== undefined);
+  api.updateScene({
+    appState: {
+      selectedElementIds: Object.fromEntries(elements.map((element) => [element.id, true])),
+      selectedGroupIds: Object.fromEntries(groups.map((group) => [group, true])),
+    } as AppState,
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
+
+/** 크기 손잡이가 테두리 밖으로 나온 만큼(화면 px) */
+const HANDLE_REACH = 16;
+
+/** 화면의 이 자리가 고른 개체의 테두리 안(손잡이 포함)인가 */
+export function hitsSelection(api: Api, clientX: number, clientY: number): boolean {
+  const picked = selectedElements(api);
+  if (picked.length === 0) return false;
+  const appState = api.getAppState();
+  const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, appState);
+  const reach = HANDLE_REACH / appState.zoom.value;
+  const [minX, minY, maxX, maxY] = getCommonBounds(picked);
+  return x >= minX - reach && x <= maxX + reach && y >= minY - reach && y <= maxY + reach;
 }
 
 /** 고른 개체의 지금 모양을 스타일 값으로 읽는다(설정 패널이 보일 값) */

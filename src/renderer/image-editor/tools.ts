@@ -25,6 +25,9 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   { id: "crop", key: "C" },
 ];
 
+/** 그린 뒤 그린 것을 고른 채 두는 도구(그림판처럼). 펜은 이어 긋고, 텍스트는 바로 글쓰기로 들어간다 */
+export const SELECTS_DRAWN: ReadonlySet<ToolId> = new Set<ToolId>(["rect", "ellipse", "arrow", "line", "highlight", "counter", "mosaic", "blur"]);
+
 export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null);
 
 export function toolByKey(key: string): ToolInfo | undefined {

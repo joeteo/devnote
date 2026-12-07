@@ -260,7 +260,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
 
       {kind === "counter" && (
         <>
-          {selectedCount === 0 && (
+          {(selectedCount === 0 || tool === "counter") && (
             <Section label={text.nextNumber}>
               <Stepper label={text.nextNumber} value={counter.next} min={1} max={999} onStep={(direction) => counter.onNext(counter.next + direction)} onPick={counter.onNext} />
             </Section>

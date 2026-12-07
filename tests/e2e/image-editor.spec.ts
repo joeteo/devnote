@@ -193,7 +193,7 @@ test.describe("이미지 편집", () => {
     await expect(editorBody(page).locator("figure img")).toHaveAttribute("src", /\?v=1$/);
   });
 
-  test("그린 뒤에도 같은 도구가 남고 저절로 고르지 않는다. 바꾸지 않고 나가면 저장하지 않는다", async ({ page, vault }) => {
+  test("그린 뒤에도 같은 도구가 남고 그린 것이 골라진다. 화살표 키·끌기로 옮기고, 다른 곳을 끌면 새로 그리고, Delete 로 지운다", async ({ page, vault }) => {
     await pastedNote(page, "도구");
     const [folder = ""] = await imageFolders(vault);
     const before = await readFile(join(vault, "assets", folder, "scene.json"), "utf8");
@@ -202,14 +202,55 @@ test.describe("이미지 편집", () => {
     expect(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")).toBe(before);
 
     await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
     const box = await imageBox(page, [400, 200]);
     await chooseTool(page, "o");
     await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
-    await drag(page, box, [0.5, 0.1], [0.7, 0.4]);
-    const panel = page.getByRole("complementary", { name: "설정" });
-    await expect(panel.getByRole("heading")).toHaveText("동그라미");
+    await expect(editor.getByRole("button", { name: "동그라미 (O)" })).toHaveAttribute("aria-pressed", "true");
+    for (let step = 0; step < 5; step += 1) await page.keyboard.press("ArrowRight");
+    // 고른 것 안에서 끌면 옮긴다(새로 그리지 않는다)
+    await drag(page, box, [0.2, 0.25], [0.2, 0.55]);
+    // 다른 곳에서 끌면 새로 그리고, 새것이 골라진다
+    await drag(page, box, [0.6, 0.1], [0.8, 0.4]);
+    await drag(page, box, [0.6, 0.6], [0.8, 0.9]);
+    await page.keyboard.press("Delete");
+    await expect(editor.getByRole("button", { name: "동그라미 (O)" })).toHaveAttribute("aria-pressed", "true");
     await leave(page);
-    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.type)).toEqual(["ellipse", "ellipse"]);
+    const ellipses = async () => ((await savedScene(vault, folder)).elements as unknown as { type: string; x: number; y: number }[]).filter((element) => element.type === "ellipse");
+    await expect.poll(async () => (await ellipses()).length, { timeout: 6000 }).toBe(2);
+    const [moved, kept] = await ellipses();
+    // 40·20 에서 그려 오른쪽 5, 아래 60 옮겼다
+    expect(moved?.x).toBeCloseTo(45, -1);
+    expect(moved?.y).toBeCloseTo(80, -1);
+    expect(kept?.x).toBeCloseTo(240, -1);
+    expect(kept?.y).toBeCloseTo(20, -1);
+  });
+
+  test("그린 것의 모서리 손잡이를 끌면 그리던 도구 그대로 크기가 바뀐다. 번호도 찍은 뒤 골라져 옮길 수 있다", async ({ page, vault }) => {
+    await pastedNote(page, "손잡이");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
+    const box = await imageBox(page, [400, 200]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
+    const corner = { x: box.x + box.width * 0.3 + 6, y: box.y + box.height * 0.5 + 6 };
+    await page.mouse.move(corner.x, corner.y);
+    await page.mouse.down();
+    await page.mouse.move(corner.x + box.width * 0.2, corner.y + box.height * 0.2, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
+
+    await chooseTool(page, "n");
+    await click(page, box, [0.7, 0.3]);
+    await page.keyboard.press("ArrowDown");
+    await click(page, box, [0.9, 0.7]);
+    await leave(page);
+    const scene = async () => (await savedScene(vault, folder)).elements as unknown as { type: string; x: number; y: number; width: number; text?: string }[];
+    await expect.poll(async () => (await scene()).filter((element) => element.type === "text").map((element) => element.text), { timeout: 6000 }).toEqual(["1", "2"]);
+    const rect = (await scene()).find((element) => element.type === "rectangle");
+    expect(rect?.width).toBeGreaterThan(140);
   });
 
   test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
