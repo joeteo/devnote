@@ -1,20 +1,21 @@
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { LOCALES } from "../../src/shared/i18n/index.js";
-import { closeApp, test } from "../../tests/e2e/app.js";
-import { ROOT, launch, record, shot, type Scene } from "../capture/recorder.js";
-import { diagramScene, imageEditorScene, mcpConnectScene, searchScene, slashMenuScene } from "../capture/scenes.js";
+import { test } from "../../tests/e2e/app.js";
+import { ROOT, record, type Scene } from "../capture/recorder.js";
+import { aiScene, annotateScene, diagramScene, mcpConnectScene, searchScene, slashMenuScene } from "../capture/scenes.js";
+import { DATASHEET_ANNOTATION, siteCapture } from "../capture/site-sources.js";
 
-/** README 의 화면 캡처와 움직이는 그림을 언어마다 실제 앱으로 만든다. docs/images/<언어>/. npm run readme-images */
+/** README 의 움직이는 그림을 언어마다 실제 앱으로 만든다. docs/images/<언어>/. npm run readme-images */
 const OUTPUT = join(ROOT, "docs", "images");
 
 /** 움직이는 그림. 파일 이름, 시험 이름, 장면 */
 const ANIMATIONS: readonly (readonly [string, string, Scene])[] = [
-  ["diagram", "다이어그램을 코드로 고치면 그림이 따라온다", diagramScene],
+  ["diagram", "다이어그램을 그림 위에서 고치고 코드로도 고친다", diagramScene],
   ["search", "모든 노트에서 찾아 그 자리로 가기", searchScene],
   ["slash-menu", "/ 메뉴로 블록 넣기", slashMenuScene],
-  ["image-editor", "이미지에 화살표와 글 그리기", imageEditorScene],
   ["mcp-connect", "설정에서 Claude Code 에 연결하기", mcpConnectScene],
+  ["ai", "Claude Code 가 노트를 만들고 버전 기록에 AI 로 남는다", aiScene({ showHistory: true })],
 ];
 
 for (const language of LOCALES) {
@@ -25,14 +26,9 @@ for (const language of LOCALES) {
       await mkdir(folder, { recursive: true });
     });
 
-    test("화면 캡처", async () => {
-      const { app, page, home } = await launch(language);
-      try {
-        await shot(page, join(folder, "overview.png"));
-      } finally {
-        await closeApp(app);
-        await rm(home, { recursive: true, force: true });
-      }
+    // README 맨 위. 붙여 넣는 캡처는 사이트 저장소에 있다(site-sources)
+    test("움직이는 그림: 캡처에 표시하기", async () => {
+      await record({ gif: join(folder, "image-editor.gif") }, language, annotateScene(await siteCapture("datasheet-figure.png"), DATASHEET_ANNOTATION));
     });
 
     for (const [name, title, scene] of ANIMATIONS) {

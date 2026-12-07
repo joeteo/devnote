@@ -1,4 +1,6 @@
-import type { Page } from "@playwright/test";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import type { Locator, Page } from "@playwright/test";
 import { layoutOf, noteFileNameOf } from "../../src/main/vault/layout.js";
 import { createVersionStore, type VersionAuthor } from "../../src/main/vault/versions.js";
 import { diagramEditorText } from "../../src/renderer/diagram/messages/index.js";
@@ -14,9 +16,13 @@ import { toSafeSegment } from "../../src/shared/vault-model/index.js";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, treeRow } from "../../tests/e2e/app.js";
 import { chooseTool, click, drag, imageBox, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
 import { SAMPLE_CONTENT } from "../sample-vault/content/index.js";
+import type { Camera, Region } from "./camera.js";
 import { fakeClaudeEnvironment } from "./fake-claude.js";
+import { McpDriver } from "./mcp-driver.js";
 import type { Scene, Session } from "./recorder.js";
 import { SCENE_TEXT, type SceneText } from "./scene-text/index.js";
+import { PdfViewer } from "./pdf-viewer.js";
+import { Terminal } from "./terminal.js";
 
 /**
  * 녹화할 장면. 샘플 노트가 열린 앱에서 시작한다. 새 노트가 필요한 장면은 prepare 로 녹화 전에 연다.
@@ -32,18 +38,60 @@ function folderPath(folder: string): string {
 
 /** 샘플 폴더에 그 언어의 제목으로 빈 노트를 만들어 연다 */
 function blankNote(titleOf: (text: SceneText) => string): (session: Session) => Promise<void> {
-  return async ({ page, language }) => {
+  return async ({ page, language, pointer }) => {
     const { folder } = SAMPLE_CONTENT[language];
     const title = titleOf(SCENE_TEXT[language]);
     await seed(page, `await v.createNote(${JSON.stringify(folderPath(folder))}, ${JSON.stringify(title)});`);
     // 새로 고친 뒤 트리가 다 그려지면 폴더가 펼쳐져 있는지 본다
     await treeRow(page, folder).waitFor();
     await page.waitForTimeout(500);
-    if (!(await treeRow(page, title).isVisible())) await treeRow(page, folder).click();
+    if (!(await treeRow(page, title).isVisible())) await pointer.click(treeRow(page, folder));
     await openNote(page, title);
-    await editorBody(page).click();
-    await page.mouse.move(0, 0);
+    await pointer.click(editorBody(page));
+    await pointer.moveTo(0, 0);
     await page.waitForTimeout(600);
+  };
+}
+
+/** 그 요소가 보이는 곳으로 카메라를 옮긴다. grow 만큼 사방으로 넓힌다 */
+async function focusOn(camera: Camera, target: Locator, grow = 0, duration?: number): Promise<void> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("카메라를 옮길 요소가 보이지 않는다");
+  camera.focus({ x: box.x - grow, y: box.y - grow, width: box.width + grow * 2, height: box.height + grow * 2 }, duration);
+}
+
+/** 맞는 요소를 모두 감싸는 곳으로 카메라를 옮긴다(그림 속 도형들처럼 흩어진 것) */
+async function focusOnAll(camera: Camera, targets: Locator, grow = 0, duration?: number): Promise<void> {
+  const boxes = await targets.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0).map((rect) => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom })),
+  );
+  if (boxes.length === 0) throw new Error("카메라를 옮길 요소가 보이지 않는다");
+  const left = Math.min(...boxes.map((box) => box.left)) - grow;
+  const top = Math.min(...boxes.map((box) => box.top)) - grow;
+  const right = Math.max(...boxes.map((box) => box.right)) + grow;
+  const bottom = Math.max(...boxes.map((box) => box.bottom)) + grow;
+  camera.focus({ x: left, y: top, width: right - left, height: bottom - top }, duration);
+}
+
+/**
+ * 새 노트에 글을 치는 장면의 카메라 자리. 서식 막대부터 본문 위쪽까지다.
+ * 본문 칸 너비를 기준으로 잡아 창 크기가 달라도 같은 곳을 본다
+ */
+async function writingArea(page: Page, height = 400): Promise<Region> {
+  const body = await editorBody(page).boundingBox();
+  const toolbar = await page.locator(".editor-toolbar").first().boundingBox();
+  if (body === null || toolbar === null) throw new Error("본문이 보이지 않는다");
+  return { x: body.x - 24, y: toolbar.y, width: body.width + 48, height };
+}
+
+/** 새 노트에 글을 치는 장면. 녹화가 시작되면 서식 막대와 본문 위쪽으로 다가가 글자가 크게 보이게 한다 */
+function closeUp(scene: Scene, height?: number): Scene {
+  return {
+    ...scene,
+    async act(session) {
+      session.camera.focus(await writingArea(session.page, height), 1.0);
+      await scene.act(session);
+    },
   };
 }
 
@@ -100,52 +148,86 @@ async function dropImageBeside(page: Page, from: number, to: number, xRatio: num
 
 // README 와 사이트가 함께 쓰는 장면
 
+/** 샘플 흐름도를 그림 위에서 고치고(도형 글자, 강조 색), 이어서 코드로 단계를 더하면 그림이 따라온다 */
 export const diagramScene: Scene = {
-  async act({ page, language }) {
+  async act({ page, language, camera, pointer }) {
     const text = diagramEditorText.in(language);
+    const edit = SCENE_TEXT[language].diagramEdit;
     const diagram = editorBody(page).locator("figure[data-diagram]").first();
     await diagram.scrollIntoViewIfNeeded();
     await page.waitForTimeout(600);
-    await diagram.locator("svg").dblclick();
+    await pointer.dblclick(diagram.locator("svg"));
     const dialog = page.getByRole("dialog", { name: text.editDiagram });
     await dialog.waitFor();
-    await page.waitForTimeout(900);
-    await dialog.getByRole("button", { name: text.code }).click();
-    const code = dialog.getByRole("textbox", { name: text.mermaidCode });
-    await code.click();
-    await code.press("ControlOrMeta+End");
+    const shape = (label: string) => dialog.getByText(label, { exact: true }).first();
+    await expect(shape(edit.rename.from)).toBeVisible();
     await page.waitForTimeout(500);
+    await focusOnAll(camera, dialog.locator("g.node"), 40);
+    await page.waitForTimeout(1000);
+
+    await pointer.dblclick(shape(edit.rename.from));
+    await page.waitForTimeout(300);
+    await page.keyboard.press("ControlOrMeta+A");
+    for (const character of Array.from(edit.rename.to)) {
+      await page.keyboard.insertText(character);
+      await page.waitForTimeout(90);
+    }
+    await page.keyboard.press("Enter");
+    await expect(shape(edit.rename.to)).toBeVisible();
+    await page.waitForTimeout(700);
+
+    // 이름을 바꾸면 그림을 다시 그려 고른 것과 메뉴가 사라질 수 있다. 다 그린 뒤 다시 골라 칠한다
+    await expect(async () => {
+      await pointer.click(shape(edit.accent), { timeout: 2000 });
+      await page.waitForTimeout(400);
+      await pointer.click(dialog.getByRole("button", { name: text.color, exact: true }), { timeout: 2000 });
+      await page.waitForTimeout(500);
+      await pointer.click(dialog.getByRole("button", { name: text.accentNamed(text.accentRed) }), { timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+
+    camera.reset();
+    await pointer.click(dialog.getByRole("button", { name: text.code }));
+    const code = dialog.getByRole("textbox", { name: text.mermaidCode });
+    await pointer.click(code);
+    await code.press("ControlOrMeta+End");
+    await page.waitForTimeout(700);
     for (const part of SCENE_TEXT[language].diagram.codeParts) {
       await code.pressSequentially(part, { delay: 70 });
       await page.waitForTimeout(500);
     }
-    await page.waitForTimeout(900);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(300);
-    if ((await dialog.count()) > 0) await page.keyboard.press("Escape");
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(1200);
+    await pointer.click(dialog.getByRole("button", { name: new RegExp(text.done) }).first());
+    await expect(dialog).toHaveCount(0);
+    await page.waitForTimeout(1200);
   },
 };
 
 export const searchScene: Scene = {
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const { query, hits } = SCENE_TEXT[language].search;
     await page.keyboard.press("ControlOrMeta+Shift+F");
     await page.waitForTimeout(500);
     await typeQuery(page, query, 350);
     await page.waitForTimeout(900);
-    await page.getByText(hits[0], { exact: false }).first().click();
+    await pointer.click(page.getByText(hits[0], { exact: false }).first());
     await page.waitForTimeout(1200);
-    await page.getByText(hits[1], { exact: false }).first().click();
+    await pointer.click(page.getByText(hits[1], { exact: false }).first());
     await page.waitForTimeout(900);
   },
 };
 
 export const slashMenuScene: Scene = {
-  async act({ page, language }) {
+  async act({ page, language, camera, pointer }) {
     const text = SCENE_TEXT[language];
     const body = editorBody(page);
-    await body.locator("h2").first().click();
+    const heading = await body.locator("h2").first().boundingBox();
+    const column = await body.boundingBox();
+    if (heading === null || column === null) throw new Error("본문이 보이지 않는다");
+    camera.focus({ x: column.x - 24, y: heading.y - 30, width: column.width + 48, height: 420 }, 0.9);
+    await pointer.click(body.locator("h2").first());
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(400);
@@ -163,46 +245,27 @@ export const slashMenuScene: Scene = {
   },
 };
 
-export const imageEditorScene: Scene = {
-  async act({ page, language }) {
-    await editorBody(page).locator("figure img").first().scrollIntoViewIfNeeded();
-    await page.waitForTimeout(500);
-    await openImageEditor(page);
-    const size = await editorBody(page).locator("figure img").first().evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight] as [number, number]);
-    const box = await imageBox(page, size);
-    await page.waitForTimeout(500);
-    await chooseTool(page, "a");
-    await drag(page, box, [0.55, 0.62], [0.42, 0.34]);
-    await page.waitForTimeout(400);
-    await chooseTool(page, "t");
-    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.66);
-    await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
-    await page.keyboard.type(SCENE_TEXT[language].imageEditor.note, { delay: 120 });
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(800);
-    await leave(page);
-  },
-};
-
 // README 장면
 
 /** 설정 → MCP 에서 Claude Code 에 연결한다. 진짜 claude 대신 가짜 CLI 를 부른다 */
 export const mcpConnectScene: Scene = {
   environment: fakeClaudeEnvironment,
-  async act({ page, language }) {
+  async act({ page, language, camera, pointer }) {
     const text = shellText.in(language);
-    await page.getByRole("button", { name: text.settings, exact: true }).click();
+    await pointer.click(page.getByRole("button", { name: text.settings, exact: true }));
     const dialog = page.getByRole("dialog", { name: text.settings });
     await dialog.waitFor();
-    await page.waitForTimeout(900);
-    await dialog.getByRole("button", { name: text.mcpSection, exact: true }).click();
+    await page.waitForTimeout(400);
+    await focusOn(camera, dialog, 20);
+    await page.waitForTimeout(500);
+    await pointer.click(dialog.getByRole("button", { name: text.mcpSection, exact: true }));
     await expect(dialog.getByText(text.statusDisconnected)).toBeVisible();
     await page.waitForTimeout(1200);
-    await dialog.getByRole("button", { name: text.connect, exact: true }).click();
+    await pointer.click(dialog.getByRole("button", { name: text.connect, exact: true }));
     const dontAsk = page.getByRole("alertdialog").getByRole("button", { name: text.dontAskAgain });
     await expect(dontAsk).toBeFocused();
     await page.waitForTimeout(1500);
-    await dontAsk.click();
+    await pointer.click(dontAsk);
     await expect(dialog.getByText(text.statusConnected, { exact: true })).toBeVisible();
     await page.waitForTimeout(1500);
   },
@@ -210,9 +273,9 @@ export const mcpConnectScene: Scene = {
 
 // 사이트 기능 페이지 장면
 
-export const markdownInputScene: Scene = {
+export const markdownInputScene: Scene = closeUp({
   prepare: blankNote((text) => text.markdownInput.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language].markdownInput;
     await typeSlowly(page, text.heading);
     await page.keyboard.press("Enter");
@@ -230,21 +293,21 @@ export const markdownInputScene: Scene = {
     await typeSlowly(page, text.code);
     await page.waitForTimeout(800);
   },
-};
+});
 
-export const markdownPasteScene: Scene = {
+export const markdownPasteScene: Scene = closeUp({
   prepare: blankNote((text) => text.markdownPaste.title),
-  async act({ app, page, language }) {
+  async act({ app, page, language, pointer }) {
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), SCENE_TEXT[language].markdownPaste.markdown);
     await page.waitForTimeout(600);
     await page.keyboard.press("ControlOrMeta+v");
     await page.waitForTimeout(1500);
   },
-};
+});
 
-export const tableScene: Scene = {
+export const tableScene: Scene = closeUp({
   prepare: blankNote((text) => text.table.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language];
     const editor = editorText.in(language);
     await typeSlowly(page, `/${text.blockQuery.table}`);
@@ -258,39 +321,39 @@ export const tableScene: Scene = {
     const body = editorBody(page);
     const menu = page.getByRole("menu", { name: editor.table });
     const cells = body.locator("td");
-    await cells.nth(2).click();
+    await pointer.click(cells.nth(2));
     await page.keyboard.down("Shift");
-    await cells.nth(5).click();
+    await pointer.click(cells.nth(5));
     await page.keyboard.up("Shift");
     await page.waitForTimeout(400);
-    await cells.nth(2).click({ button: "right" });
+    await pointer.click(cells.nth(2), { button: "right" });
     await page.waitForTimeout(500);
-    await menu.getByRole("menuitem", { name: editor.mergeCells }).click();
+    await pointer.click(menu.getByRole("menuitem", { name: editor.mergeCells }));
     const merged = body.locator("td[rowspan='2']");
-    await merged.click();
+    await pointer.click(merged);
     await typeSlowly(page, text.table.mergedCell);
     for (const item of [editor.alignCenter, editor.alignMiddle, editor.cellBackgroundNamed(editor.colorName("yellow"))]) {
-      await merged.click({ button: "right" });
+      await pointer.click(merged, { button: "right" });
       await page.waitForTimeout(500);
-      await menu.getByRole("menuitemradio", { name: item }).click();
+      await pointer.click(menu.getByRole("menuitemradio", { name: item }));
       await page.waitForTimeout(300);
     }
     const header = await body.locator("th").first().boundingBox();
     if (header === null) throw new Error("칸이 보이지 않는다");
     const edgeX = header.x + header.width - 1;
     const middleY = header.y + header.height / 2;
-    await page.mouse.move(edgeX - 20, middleY);
-    await page.mouse.move(edgeX, middleY, { steps: 4 });
+    await pointer.moveTo(edgeX - 20, middleY);
+    await pointer.moveTo(edgeX, middleY);
     await page.mouse.down();
-    await page.mouse.move(edgeX - 120, middleY, { steps: 15 });
+    await pointer.moveTo(edgeX - 120, middleY);
     await page.mouse.up();
     await page.waitForTimeout(600);
   },
-};
+});
 
-export const codeBlockScene: Scene = {
+export const codeBlockScene: Scene = closeUp({
   prepare: blankNote((text) => text.codeBlock.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language];
     const editor = editorText.in(language);
     await typeSlowly(page, `/${text.blockQuery.codeBlock}`);
@@ -302,22 +365,22 @@ export const codeBlockScene: Scene = {
     }
     const block = editorBody(page).locator(".code-block");
     await page.waitForTimeout(500);
-    await block.getByRole("button", { name: editor.codeLanguage }).click();
+    await pointer.click(block.getByRole("button", { name: editor.codeLanguage }));
     await page.waitForTimeout(500);
     await page.keyboard.type("c", { delay: 150 });
     await page.waitForTimeout(400);
-    await page.getByRole("option", { name: "C", exact: true }).click();
+    await pointer.click(page.getByRole("option", { name: "C", exact: true }));
     await page.waitForTimeout(800);
-    await block.hover();
+    await pointer.hover(block);
     await page.waitForTimeout(400);
-    await block.getByRole("button", { name: editor.copyCode }).click();
+    await pointer.click(block.getByRole("button", { name: editor.copyCode }));
     await page.waitForTimeout(1000);
   },
-};
+});
 
-export const mathScene: Scene = {
+export const mathScene: Scene = closeUp({
   prepare: blankNote((text) => text.math.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language].math;
     await typeSlowly(page, text.before);
     await typeSlowly(page, text.inline);
@@ -325,7 +388,7 @@ export const mathScene: Scene = {
     await page.keyboard.press("Enter");
     await typeSlowly(page, text.block);
     await page.waitForTimeout(900);
-    await editorBody(page).locator(".math-block").click();
+    await pointer.click(editorBody(page).locator(".math-block"));
     // 수식 입력칸의 이름은 언어와 관계없이 LaTeX 다
     const input = page.getByRole("textbox", { name: "LaTeX" });
     await input.press("End");
@@ -335,11 +398,11 @@ export const mathScene: Scene = {
     await input.press("Enter");
     await page.waitForTimeout(600);
   },
-};
+});
 
-export const calloutScene: Scene = {
+export const calloutScene: Scene = closeUp({
   prepare: blankNote((text) => text.callout.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language];
     const slash = `/${text.blockQuery.callout}`;
     await typeSlowly(page, slash);
@@ -347,11 +410,11 @@ export const calloutScene: Scene = {
     await page.keyboard.press("Enter");
     await typeSlowly(page, text.callout.tip);
     const first = editorBody(page).locator(".callout").first();
-    await first.getByRole("button", { name: editorText.in(language).calloutType }).click();
+    await pointer.click(first.getByRole("button", { name: editorText.in(language).calloutType }));
     await page.waitForTimeout(600);
-    await page.getByRole("option", { name: renderText.in(language).calloutTip, exact: true }).click();
+    await pointer.click(page.getByRole("option", { name: renderText.in(language).calloutTip, exact: true }));
     await page.waitForTimeout(400);
-    await first.click();
+    await pointer.click(first);
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -368,12 +431,12 @@ export const calloutScene: Scene = {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(600);
   },
-};
+});
 
 /** 글을 다 쓴 뒤 앞에서부터 글자 수로 골라 색을 입힌다. 색을 입힌 바로 뒤에 이어 치면 그 색이 따라온다 */
-export const textFormatScene: Scene = {
+export const textFormatScene: Scene = closeUp({
   prepare: blankNote((text) => text.textFormat.title),
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language].textFormat;
     const editor = editorText.in(language);
     const body = editorBody(page);
@@ -388,22 +451,22 @@ export const textFormatScene: Scene = {
       await page.waitForTimeout(300);
     };
     await typeSlowly(page, text.lead);
-    await page.getByRole("button", { name: editor.subscript }).click();
+    await pointer.click(page.getByRole("button", { name: editor.subscript }));
     await typeSlowly(page, text.subscript);
-    await page.getByRole("button", { name: editor.subscript }).click();
+    await pointer.click(page.getByRole("button", { name: editor.subscript }));
     await typeSlowly(page, text.middle);
     await page.keyboard.press("ControlOrMeta+Shift+Equal");
     await typeSlowly(page, text.superscript);
     await page.keyboard.press("ControlOrMeta+Shift+Equal");
     await typeSlowly(page, text.tail);
     await select(text.colored);
-    await page.getByRole("button", { name: editor.textColor }).click();
+    await pointer.click(page.getByRole("button", { name: editor.textColor }));
     await page.waitForTimeout(400);
-    await page.getByRole("button", { name: editor.colorName("red"), exact: true }).click();
+    await pointer.click(page.getByRole("button", { name: editor.colorName("red"), exact: true }));
     await select(text.highlighted);
-    await page.getByRole("button", { name: editor.highlight }).click();
+    await pointer.click(page.getByRole("button", { name: editor.highlight }));
     await page.waitForTimeout(400);
-    await page.getByRole("button", { name: editor.highlightNamed(editor.colorName("yellow")) }).click();
+    await pointer.click(page.getByRole("button", { name: editor.highlightNamed(editor.colorName("yellow")) }));
     await body.focus();
     await page.keyboard.press("End");
     await page.waitForTimeout(300);
@@ -415,11 +478,11 @@ export const textFormatScene: Scene = {
     await page.keyboard.type(".");
     await page.waitForTimeout(800);
   },
-};
+});
 
 /** Ctrl+P 로 노트를 찾아 열고, Ctrl+Shift+P 로 명령을 찾아 콜아웃을 넣는다. 녹화 전에 폴더 둘에 노트를 채우고 둘러보기 노트를 연다 */
 export const quickOpenScene: Scene = {
-  async prepare({ page, language }) {
+  async prepare({ page, language, pointer }) {
     const { notes } = SCENE_TEXT[language].quickOpen;
     const sample = SAMPLE_CONTENT[language];
     const folders = [...new Set(notes.map((note) => note.folder))];
@@ -431,12 +494,12 @@ export const quickOpenScene: Scene = {
     await seed(page, [...createFolders, ...createNotes].join(" "));
     await treeRow(page, sample.folder).waitFor();
     await page.waitForTimeout(500);
-    if (!(await treeRow(page, sample.mainTitle).isVisible())) await treeRow(page, sample.folder).click();
+    if (!(await treeRow(page, sample.mainTitle).isVisible())) await pointer.click(treeRow(page, sample.folder));
     await openNote(page, sample.mainTitle);
-    await page.mouse.move(0, 0);
+    await pointer.moveTo(0, 0);
     await page.waitForTimeout(600);
   },
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const text = SCENE_TEXT[language].quickOpen;
     const shell = shellText.in(language);
     const target = text.notes[0]?.title ?? "";
@@ -451,7 +514,7 @@ export const quickOpenScene: Scene = {
     await expect(page.locator(".note-title")).toHaveValue(target);
     await page.waitForTimeout(1000);
 
-    await editorBody(page).click();
+    await pointer.click(editorBody(page));
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.press("Enter");
     await page.keyboard.press("ControlOrMeta+Shift+P");
@@ -470,7 +533,7 @@ export const quickOpenScene: Scene = {
 /** [[ 로 링크를 걸고, 미리 보고, 따라가서 그 노트의 백링크에 방금 쓴 노트가 보이는 데까지 */
 export const linksScene: Scene = {
   prepare: blankNote((text) => text.links.title),
-  async act({ page, vault, language }) {
+  async act({ page, vault, language, pointer }) {
     const text = SCENE_TEXT[language].links;
     const editor = editorText.in(language);
     const { folder, linkedTitle } = SAMPLE_CONTENT[language];
@@ -483,19 +546,19 @@ export const linksScene: Scene = {
     const saved = noteFile(vault, folderPath(folder), noteFileNameOf(toSafeSegment(text.title)));
     await expect.poll(() => readText(saved), { timeout: 6000 }).toContain("note://");
     const link = editorBody(page).locator("a[href^='note://']");
-    await link.hover();
+    await pointer.hover(link);
     await expect(page.getByRole("tooltip")).toBeVisible();
     await page.waitForTimeout(1800);
-    await link.click({ modifiers: ["ControlOrMeta"] });
+    await pointer.click(link, { modifiers: ["ControlOrMeta"] });
     await expect(page.locator(".note-title")).toHaveValue(linkedTitle);
     // 커서가 열린 노트의 링크 위에 남아 미리보기를 띄우지 않게 비킨다
-    await page.mouse.move(700, 700, { steps: 8 });
+    await pointer.moveTo(700, 700);
     const backlinks = page.getByRole("region", { name: editor.backlinks });
     await expect(backlinks).toContainText(text.title);
     await page.waitForTimeout(1000);
-    await backlinks.getByRole("button", { name: text.title }).hover();
+    await pointer.hover(backlinks.getByRole("button", { name: text.title }));
     await page.waitForTimeout(800);
-    await backlinks.getByRole("button", { name: text.title }).click();
+    await pointer.click(backlinks.getByRole("button", { name: text.title }));
     await page.waitForTimeout(1000);
   },
 };
@@ -509,7 +572,7 @@ const HISTORY_VERSIONS: readonly { body: (text: SceneText["history"]) => string;
 /** 지난 판을 미리 보고 AI 가 정리한 판으로 되돌린다 */
 export const historyScene: Scene = {
   /** 버전이 쌓인 노트를 만든다. 버전은 시간을 정해 남겨야 해서 앱의 버전 저장소에 직접 쓴다 */
-  async prepare({ page, vault, language }) {
+  async prepare({ page, vault, language, pointer }) {
     const text = SCENE_TEXT[language].history;
     const folder = folderPath(SAMPLE_CONTENT[language].folder);
     const note = await page.evaluate(async ([category, title]) => {
@@ -531,23 +594,23 @@ export const historyScene: Scene = {
     await page.evaluate("location.reload()");
     await page.locator(".tree-panel").waitFor();
     await openNote(page, text.title);
-    await page.mouse.move(0, 0);
+    await pointer.moveTo(0, 0);
     await page.waitForTimeout(600);
   },
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const { title } = SCENE_TEXT[language].history;
     const history = historyText.in(language);
-    await treeRow(page, title).click({ button: "right" });
+    await pointer.click(treeRow(page, title), { button: "right" });
     await page.waitForTimeout(500);
-    await page.getByRole("menuitem", { name: treeText.in(language).versionHistory }).click();
+    await pointer.click(page.getByRole("menuitem", { name: treeText.in(language).versionHistory }));
     const dialog = page.getByRole("dialog", { name: history.versionHistory });
     await dialog.waitFor();
     await page.waitForTimeout(1200);
     for (const index of [2, 1]) {
-      await dialog.locator(".history-version").nth(index).click();
+      await pointer.click(dialog.locator(".history-version").nth(index));
       await page.waitForTimeout(1400);
     }
-    await dialog.getByRole("button", { name: history.restoreButton }).click();
+    await pointer.click(dialog.getByRole("button", { name: history.restoreButton }));
     await expect(dialog).toHaveCount(0);
     // AI 가 정리한 판에만 있는 함수 이름
     await expect(editorBody(page)).toContainText("SystemClock_Config");
@@ -557,27 +620,27 @@ export const historyScene: Scene = {
 
 /** 노트를 지우고 알림에서 되돌린 뒤, 다시 지워 휴지통 창에서 살린다. 우클릭으로 지워 연 노트는 그대로 둔다 */
 export const trashScene: Scene = {
-  async act({ page, language }) {
+  async act({ page, language, pointer }) {
     const { linkedTitle } = SAMPLE_CONTENT[language];
     const tree = treeText.in(language);
     const history = historyText.in(language);
     const moveToTrash = async () => {
-      await treeRow(page, linkedTitle).click({ button: "right" });
+      await pointer.click(treeRow(page, linkedTitle), { button: "right" });
       await page.waitForTimeout(500);
-      await page.getByRole("menuitem", { name: tree.trashMenu(1) }).click();
+      await pointer.click(page.getByRole("menuitem", { name: tree.trashMenu(1) }));
       await expect(treeRow(page, linkedTitle)).toHaveCount(0);
       await page.waitForTimeout(1200);
     };
     await moveToTrash();
-    await statusBar(page).getByRole("button", { name: tree.undo }).click();
+    await pointer.click(statusBar(page).getByRole("button", { name: tree.undo }));
     await expect(treeRow(page, linkedTitle)).toBeVisible();
     await page.waitForTimeout(1200);
     await moveToTrash();
-    await page.getByRole("button", { name: tree.trash, exact: true }).click();
+    await pointer.click(page.getByRole("button", { name: tree.trash, exact: true }));
     const trash = page.getByRole("dialog", { name: history.trash });
     await trash.waitFor();
     await page.waitForTimeout(1200);
-    await trash.locator(".trash-entry", { hasText: linkedTitle }).getByRole("button", { name: history.restore }).click();
+    await pointer.click(trash.locator(".trash-entry", { hasText: linkedTitle }).getByRole("button", { name: history.restore }));
     await expect(treeRow(page, linkedTitle)).toBeVisible();
     await page.waitForTimeout(800);
     await page.keyboard.press("Escape");
@@ -585,40 +648,55 @@ export const trashScene: Scene = {
   },
 };
 
-/** 폴더째 PDF 로. 저장 창 대신 DEVNOTE_EXPORT_DIR 에 쓴다 */
+/** 내보내는 동안을 몇 배로 빨리 돌릴지 */
+const EXPORT_FAST_FORWARD = 8;
+
+/** 폴더째 PDF 로. 저장 창 대신 DEVNOTE_EXPORT_DIR 에 쓴다. 만드는 동안은 빨리 돌리고, 만든 PDF 를 열어 넘겨 본다 */
 export const exportScene: Scene = {
-  async act({ page, language }) {
+  async act({ page, language, pointer, timeline, exports }) {
     const text = exportText.in(language);
-    await treeRow(page, SAMPLE_CONTENT[language].folder).click({ button: "right" });
+    await pointer.click(treeRow(page, SAMPLE_CONTENT[language].folder), { button: "right" });
     await page.waitForTimeout(500);
-    await page.getByRole("menuitem", { name: treeText.in(language).exportMenu }).click();
+    await pointer.click(page.getByRole("menuitem", { name: treeText.in(language).exportMenu }));
     const dialog = page.getByRole("dialog", { name: text.export });
     await dialog.waitFor();
     await page.waitForTimeout(900);
-    await dialog.getByRole("button", { name: text.showIncludedNotes }).click();
+    await pointer.click(dialog.getByRole("button", { name: text.showIncludedNotes }));
     await page.waitForTimeout(1200);
-    await dialog.getByRole("radio", { name: text.pdfName }).check();
+    await pointer.click(dialog.getByRole("radio", { name: text.pdfName }));
     await page.waitForTimeout(900);
-    await dialog.getByLabel(text.pdfToc).check();
+    await pointer.click(dialog.getByLabel(text.pdfToc));
     await page.waitForTimeout(900);
-    await dialog.getByRole("button", { name: text.exportButton }).click();
-    await expect(statusBar(page)).toContainText(messagePattern(text.exported), { timeout: 20000 });
-    await page.waitForTimeout(1200);
+    await pointer.click(dialog.getByRole("button", { name: text.exportButton }));
+    await page.waitForTimeout(400);
+    await timeline.fastForward(EXPORT_FAST_FORWARD, () => expect(statusBar(page)).toContainText(messagePattern(text.exported), { timeout: 30000 }));
+    await page.waitForTimeout(900);
+    await pointer.hover(statusBar(page).getByText(messagePattern(text.exported)));
+    await page.waitForTimeout(500);
+    const [pdf] = (await readdir(exports)).filter((file) => file.endsWith(".pdf"));
+    if (pdf === undefined) throw new Error("내보낸 PDF 가 없다");
+    const viewer = await PdfViewer.open(page, join(exports, pdf));
+    await page.waitForTimeout(1500);
+    for (let index = 1; index < viewer.shownPages; index += 1) {
+      await viewer.showPage(index);
+      await page.waitForTimeout(1200);
+    }
+    await page.waitForTimeout(600);
   },
 };
 
 /** 그림 장면. 붙여 넣을 캡처(PNG)를 받아 새 노트에서 시작한다. 캡션은 그림 차례대로 scene-text 에 있다 */
 export function figuresScene(images: readonly Buffer[]): Scene {
-  return {
+  return closeUp({
     prepare: blankNote((text) => text.figures.title),
-    async act({ page, language }) {
+    async act({ page, language, pointer }) {
       const { captions } = SCENE_TEXT[language].figures;
       const figures = editorBody(page).locator("figure[data-img]");
       for (const [index, png] of images.entries()) {
         await pastePng(page, png);
         await expect(figures).toHaveCount(index + 1);
         await page.waitForTimeout(500);
-        await figures.nth(index).locator("img").click();
+        await pointer.click(figures.nth(index).locator("img"));
         await page.waitForTimeout(300);
         await page.keyboard.press("Enter");
         await typeSlowly(page, captions[index] ?? "");
@@ -626,21 +704,22 @@ export function figuresScene(images: readonly Buffer[]): Scene {
         await page.waitForTimeout(400);
       }
       const first = figures.first();
-      await first.locator("img").click();
+      await pointer.click(first.locator("img"));
       const handle = first.locator(".figure-resize-handle.bottom-right");
       const grip = await handle.boundingBox();
       if (grip === null) throw new Error("크기 손잡이가 보이지 않는다");
-      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await pointer.moveTo(grip.x + grip.width / 2, grip.y + grip.height / 2);
       await page.mouse.down();
-      await page.mouse.move(grip.x + grip.width / 2 - 140, grip.y + grip.height / 2, { steps: 20 });
+      await pointer.moveTo(grip.x + grip.width / 2 - 140, grip.y + grip.height / 2);
       await page.mouse.up();
       await page.waitForTimeout(700);
       await dropImageBeside(page, 1, 0, 0.9);
       await page.waitForTimeout(400);
+      await pointer.moveTo(5, 400);
       await page.mouse.click(5, 400);
       await page.waitForTimeout(800);
     },
-  };
+  }, 620);
 }
 
 /** 이미지 편집기의 도구를 두루 쓰는 장면. 붙여 넣은 그림 하나를 편집한다. 좌표는 그림 위의 비율이다 */
@@ -664,29 +743,43 @@ export function annotateScene(png: Buffer, plan: AnnotationPlan): Scene {
       await blankNote((text) => text.annotate.title)(session);
       await pastePng(session.page, png);
       await expect(editorBody(session.page).locator("figure[data-img]")).toHaveCount(1);
-      await session.page.mouse.move(0, 0);
+      await session.pointer.moveTo(0, 0);
       await session.page.waitForTimeout(600);
     },
-    async act({ page, language }) {
+    async act({ page, language, camera, pointer }) {
       const text = imageEditorText.in(language);
       const color = sceneText.in(language).paletteColorName;
+      await pointer.hover(editorBody(page).locator("figure img").first());
       await openImageEditor(page);
       const box = await imageBox(page, [plan.size[0], plan.size[1]]);
+      camera.focus({ x: box.x - 40, y: box.y - 40, width: box.width + 80, height: box.height + 80 }, 0.9);
       const panel = page.locator(".image-tool-panel");
       const pick = async (group: string, name: string) => {
-        await panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }).click();
+        await pointer.click(panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }));
         await page.waitForTimeout(250);
+      };
+      // 그리기는 편집 시험의 손(page.mouse)을 그대로 쓰고, 그 앞뒤만 포인터를 미끄러뜨린다
+      const spot = ([x, y]: readonly [number, number]) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
+      const glide = (at: readonly [number, number]) => pointer.moveTo(spot(at).x, spot(at).y);
+      const dragOn = async (from: [number, number], to: [number, number]) => {
+        await glide(from);
+        await drag(page, box, from, to);
+        pointer.movedTo(spot(to).x, spot(to).y);
+      };
+      const clickOn = async (at: [number, number]) => {
+        await glide(at);
+        await click(page, box, at);
       };
       await page.waitForTimeout(500);
 
       await chooseTool(page, "r");
       await pick(text.strokeColor, color("red"));
       await pick(text.fill, text.fillTranslucent);
-      await drag(page, box, plan.box[0], plan.box[1]);
+      await dragOn(plan.box[0], plan.box[1]);
       await page.waitForTimeout(500);
 
       await chooseTool(page, "t");
-      await click(page, box, plan.note.at);
+      await clickOn(plan.note.at);
       await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
       await page.keyboard.type(SCENE_TEXT[language].annotate.note, { delay: 90 });
       await page.keyboard.press("Escape");
@@ -696,28 +789,129 @@ export function annotateScene(png: Buffer, plan: AnnotationPlan): Scene {
 
       await chooseTool(page, "a");
       await pick(text.strokeColor, color("orange"));
-      await drag(page, box, plan.note.arrow[0], plan.note.arrow[1]);
+      await dragOn(plan.note.arrow[0], plan.note.arrow[1]);
       await page.waitForTimeout(500);
 
       await chooseTool(page, "n");
       await pick(text.numberBackground, color("blue"));
       for (const at of plan.numbers) {
-        await click(page, box, at);
+        await clickOn(at);
         await page.waitForTimeout(350);
       }
 
       await chooseTool(page, "h");
-      await drag(page, box, plan.highlight[0], plan.highlight[1]);
+      await dragOn(plan.highlight[0], plan.highlight[1]);
       await page.waitForTimeout(400);
 
       await chooseTool(page, "m");
-      await drag(page, box, plan.mosaic[0], plan.mosaic[1]);
+      await dragOn(plan.mosaic[0], plan.mosaic[1]);
       await page.waitForTimeout(900);
 
       await chooseTool(page, "v");
       await page.waitForTimeout(600);
       await leave(page);
       await page.waitForTimeout(1200);
+    },
+  };
+}
+
+/** AI 장면 끝에 버전 기록을 열어 AI 가 만든 것이 "AI" 로 남은 것까지 보일지 */
+export interface AiSceneOptions {
+  readonly showHistory: boolean;
+}
+
+/** 터미널 창 자리(창 안쪽 CSS px). 왼쪽 트리는 가리지 않아 새 노트가 생기는 것이 보인다 */
+const TERMINAL_PLACEMENT = { left: 500, top: 300, width: 830, height: 430 } as const;
+
+/** 터미널에 보일 도구 결과 한 줄. 여러 줄이면 첫 줄과 남은 줄 수 */
+function firstLine(result: string): string {
+  const lines = result.split("\n").filter((line) => line.trim() !== "");
+  const rest = lines.length - 1;
+  const head = lines[0] ?? "";
+  return rest > 0 ? `${head} … +${rest} lines` : head;
+}
+
+/**
+ * 트리에서 노트 ID 를 복사해 Claude Code 에 붙여 넣고 노트를 부탁한다. 도구 호출은 실제 DevNote MCP 서버로 하고
+ * 결과 첫 줄을 터미널에 그대로 보인다. 앱 트리에 새 노트가 생기면 열어 훑어 내린다
+ */
+export function aiScene(options: AiSceneOptions): Scene {
+  return {
+    async act({ app, page, vault, trash, language, camera, pointer }) {
+      const text = SCENE_TEXT[language].ai;
+      const sample = SAMPLE_CONTENT[language];
+      const tree = treeText.in(language);
+
+      await pointer.click(treeRow(page, sample.mainTitle), { button: "right" });
+      await page.waitForTimeout(600);
+      await pointer.click(page.getByRole("menuitem", { name: tree.copyId, exact: true }));
+      await page.waitForTimeout(500);
+      const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+      const id = /\((n_[0-9a-f]+)\)/.exec(copied)?.[1];
+      if (id === undefined) throw new Error(`복사한 글에 노트 ID 가 없다: ${copied}`);
+
+      const mcp = await McpDriver.start(vault, trash);
+      try {
+        const terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
+        const terminalRegion = { x: TERMINAL_PLACEMENT.left, y: TERMINAL_PLACEMENT.top, width: TERMINAL_PLACEMENT.width, height: TERMINAL_PLACEMENT.height };
+        camera.focus(terminalRegion, 0.9);
+        await page.waitForTimeout(1100);
+        await terminal.paste(copied);
+        await page.waitForTimeout(500);
+        await terminal.type(text.request, 65);
+        await page.waitForTimeout(600);
+        await terminal.submit();
+        await terminal.thinking(text.thinking);
+        await page.waitForTimeout(1400);
+
+        const found = await mcp.tool("find", { id });
+        await terminal.tool("find", `id: "${id}"`, firstLine(found));
+        await page.waitForTimeout(900);
+        const guide = await mcp.tool("get_style_guide", {});
+        await terminal.tool("get_style_guide", "", firstLine(guide));
+        await terminal.thinking(text.writing);
+        await page.waitForTimeout(1800);
+
+        const created = await mcp.tool("create_note", { after: id, title: text.note.title, body: text.note.body });
+        await terminal.tool("create_note", `after: "${id}", title: "${text.note.title}", body: "<div data-callout=…"`, firstLine(created));
+        await page.waitForTimeout(700);
+        // 트리에 새 노트가 생기는 것을 가까이 본다
+        await expect(treeRow(page, text.note.title)).toBeVisible({ timeout: 10_000 });
+        await focusOn(camera, page.locator(".tree-panel"), 0, 0.8);
+        await page.waitForTimeout(1600);
+        camera.focus(terminalRegion, 0.8);
+        await page.waitForTimeout(700);
+        await terminal.say(text.reply);
+        await page.waitForTimeout(2600);
+        await terminal.close();
+      } finally {
+        await mcp.close();
+      }
+
+      camera.reset(0.9);
+      await pointer.click(treeRow(page, text.note.title));
+      await expect(page.locator(".note-title")).toHaveValue(text.note.title);
+      await pointer.moveTo(800, 450);
+      await page.waitForTimeout(1400);
+      for (let step = 0; step < 6; step += 1) {
+        await page.mouse.wheel(0, 260);
+        await page.waitForTimeout(650);
+      }
+      await page.waitForTimeout(900);
+
+      if (!options.showHistory) return;
+      const history = historyText.in(language);
+      await pointer.click(treeRow(page, text.note.title), { button: "right" });
+      await page.waitForTimeout(500);
+      await pointer.click(page.getByRole("menuitem", { name: tree.versionHistory }));
+      const dialog = page.getByRole("dialog", { name: history.versionHistory });
+      await dialog.waitFor();
+      await page.waitForTimeout(600);
+      await focusOn(camera, dialog.locator(".history-version").nth(1), 200, 0.8);
+      await page.waitForTimeout(2800);
+      await page.keyboard.press("Escape");
+      camera.reset(0.8);
+      await page.waitForTimeout(1000);
     },
   };
 }
