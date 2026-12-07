@@ -36,6 +36,7 @@ import {
 } from "./engine.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
+import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { CloseEditDialog, type CloseEditChoice } from "./CloseEditDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
@@ -141,6 +142,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [counterNext, setCounterNext] = useState<number | null>(null);
   const counterNextRef = useRef(counterNext);
   counterNextRef.current = counterNext;
+  const counterPlan = useRef<CounterPlan | null>(null);
   const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
 
@@ -405,6 +407,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         api.updateScene({ appState: { isBindingEnabled: false, suggestedBindings: [] }, captureUpdate: CaptureUpdateAction.NEVER });
       }
       setAutoCounterNext(nextCounterNumber(liveElements(api)));
+      if (counterPlan.current !== null) setCounterNext(plannedCounterNext(counterPlan.current, new Set(liveElements(api).map((element) => element.id))));
       syncCanvas();
       scheduleBake();
     },
@@ -479,7 +482,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           const counterIds = addCounter(api, origin.x, origin.y, currentStyle, scale, chosen ?? nextCounterNumber(liveElements(api)));
           for (const id of counterIds) appAddedIds.current.add(id);
           lastDrawn.current = { tool: current, ids: counterIds };
-          if (chosen !== null) setCounterNext(chosen + 1);
+          if (chosen !== null && counterPlan.current !== null) {
+            counterPlan.current = withStamp(counterPlan.current, counterIds, chosen);
+            counterNextRef.current = chosen + 1;
+            setCounterNext(chosen + 1);
+          }
           return;
         }
         if (current === "text" && host !== null) {
@@ -761,7 +768,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           selectedCount={selection.count}
           style={style}
           onChange={changeStyle}
-          counter={{ next: counterNext ?? autoCounterNext, onNext: (value) => setCounterNext(Math.min(999, Math.max(1, Math.round(value)))) }}
+          counter={{
+            next: counterNext ?? autoCounterNext,
+            onNext: (value) => {
+              const start = Math.min(999, Math.max(1, Math.round(value)));
+              counterPlan.current = startCounterPlan(start);
+              setCounterNext(start);
+            },
+          }}
           crop={
             cropping
               ? {

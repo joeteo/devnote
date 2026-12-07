@@ -273,6 +273,31 @@ test.describe("이미지 편집", () => {
       .toEqual(["2", "3", "7"]);
   });
 
+  test("번호: 다음 번호를 정하고 찍은 뒤 Ctrl+Z 면 번호가 돌아가고, 번호가 아닌 것을 되돌리면 그대로다", async ({ page }) => {
+    await pastedNote(page, "번호 되돌리기");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
+    await chooseTool(page, "n");
+    const nextNumber = page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" });
+    await nextNumber.fill("5");
+    await click(page, box, [0.6, 0.5]);
+    await click(page, box, [0.8, 0.5]);
+    await expect(nextNumber).toHaveValue("7");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(nextNumber).toHaveValue("6");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(nextNumber).toHaveValue("7");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(nextNumber).toHaveValue("5");
+    // 남은 되돌리기는 사각형이다. 번호는 그대로다
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(nextNumber).toHaveValue("5");
+    await leave(page);
+  });
+
   test("텍스트: 누르면 바로 쓰고, 패널에서 배경을 고르면 글상자 바탕이 칠해진다", async ({ page, vault }) => {
     await pastedNote(page, "글자");
     await openImageEditor(page);
