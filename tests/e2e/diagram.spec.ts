@@ -157,7 +157,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "글자.html")), { timeout: 6000 }).toContain("D[새 이름]");
   });
 
-  test("편집 화면이 열린 채 창을 닫아도 고친 것을 노트에 넣고 저장한다", async ({ app, page, vault }) => {
+  test("편집 화면이 열린 채 창을 닫으면 종료할지 묻고, 취소하면 그대로, 종료하면 고친 것을 노트에 넣고 저장한다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '창닫기');");
     await openNote(page, "창닫기");
     await insertFlowchart(page);
@@ -165,8 +165,21 @@ test.describe("다이어그램", () => {
     await dialog.getByRole("button", { name: "코드" }).click();
     await dialog.getByRole("textbox", { name: "Mermaid 코드" }).fill("flowchart TD\n  A[고친 처리] --> B[끝]");
     await expect(dialog.getByText("고친 처리", { exact: true }).first()).toBeVisible();
+    const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await requestClose();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText("DevNote 를 종료할까요?");
+    await expect(ask).toContainText("노트에 넣고 종료합니다");
+    // Esc 는 묻는 창만 닫고 편집 화면은 그대로 둔다
+    await page.keyboard.press("Escape");
+    await expect(ask).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    expect(app.windows()).toHaveLength(1);
+
     const closed = app.waitForEvent("close");
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await requestClose();
+    // 누르면 창이 닫히므로 누르기 뒤의 기다림이 없는 dispatchEvent 로 누른다
+    await page.getByRole("alertdialog").getByRole("button", { name: "종료" }).dispatchEvent("click");
     await closed;
     expect(await readText(noteFile(vault, "창닫기.html"))).toContain("A[고친 처리]");
   });

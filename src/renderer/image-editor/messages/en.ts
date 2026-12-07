@@ -155,8 +155,6 @@ export const en = {
   hue: (label: string) => `${label} hue`,
 
   // 창 닫기 확인
-  quitTitle: "Quit DevNote?",
   quitSavesEdits: "Your edits to the image will be saved before quitting.",
   quitEditorOpen: "The image editor is open.",
-  quit: "Quit",
 };

@@ -10,6 +10,8 @@ export const ko: Translation<typeof en> = {
   redoWithShortcut: (shortcut) => `다시 실행 (${shortcut})`,
   code: "코드",
   done: "완료",
+  quitSavesEdits: "편집 중인 다이어그램은 노트에 넣고 종료합니다.",
+  quitEditorOpen: "다이어그램 편집기가 열려 있습니다.",
   doneWithShortcut: (shortcut) => `완료 (Esc · ${shortcut})`,
   tools: "도구",
   select: "선택",

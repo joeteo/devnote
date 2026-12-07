@@ -4,4 +4,7 @@ export const en = {
   searchList: (label: string) => `Search ${label}`,
   searchPlaceholder: "Search",
   noMatchingItems: "No matching items.",
+  quitTitle: "Quit DevNote?",
+  cancel: "Cancel",
+  quit: "Quit",
 };

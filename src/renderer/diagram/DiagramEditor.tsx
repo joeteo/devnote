@@ -19,10 +19,12 @@ import { localizeVisimer } from "./visimer-adapter.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
 import { shortcutLabel } from "../ui/shortcut-label.js";
+import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
+import { flushAllPendingSaves } from "../editor/pending-saves.js";
 
 /**
  * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
- * 닫을 때([완료]·Ctrl+Enter·물러날 것이 없을 때의 Esc·창 닫기) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
+ * 닫을 때([완료]·Ctrl+Enter·물러날 것이 없을 때의 Esc·창 닫기에서 [종료]) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
  */
 
 interface DiagramEditorProps {
@@ -104,14 +106,23 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
 
   const finish = useCallback(() => onDone(codeRef.current), [onDone]);
 
-  // 편집 화면이 열린 채 창을 닫으면 고친 것을 노트에 넣고 닫는다([완료]와 같다)
+  // 편집 화면이 열린 채 창을 닫으려 하면(X·Alt+F4) 늘 묻는다. 종료하면 고친 것을 노트에 넣고 닫는다([완료]와 같다)
+  const [askClose, setAskClose] = useState<{ readonly changed: boolean; readonly answer: (choice: QuitEditorChoice) => void } | null>(null);
+  const askingClose = useRef(false);
   useEffect(
     () =>
       window.devnote.app.onBeforeClose(async () => {
+        askingClose.current = true;
+        const choice = await new Promise<QuitEditorChoice>((resolve) => setAskClose({ changed: codeRef.current !== source, answer: resolve }));
+        askingClose.current = false;
+        setAskClose(null);
+        if (choice === "cancel") return false;
+        // 노트 저장은 묻는 동안 이미 끝났다. 넣은 다이어그램을 닫기 전에 저장한다
         finish();
+        await flushAllPendingSaves();
         return true;
       }),
-    [finish],
+    [finish, source],
   );
 
   // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
@@ -172,6 +183,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Ctrl+Enter 는 닫는다. Esc 는 한 단계씩 물러난다: 글자 고치기 마치기(친 글자는 남긴다) → 연결 도구 → 선택 풀기 → 닫기([완료]와 같다)
   const closeKeys = useRef<(event: KeyboardEvent) => void>(() => {});
   closeKeys.current = (event: KeyboardEvent): void => {
+    // 종료를 묻는 동안의 키는 묻는 창이 받는다
+    if (askingClose.current) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
@@ -212,6 +225,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const title = kind?.name ?? text.diagram;
   return (
     <div ref={rootRef} className="diagram-editor" role="dialog" aria-label={text.editDiagram} tabIndex={-1} onKeyDown={onKeyDown}>
+      {askClose !== null && <QuitEditorDialog message={askClose.changed ? text.quitSavesEdits : text.quitEditorOpen} onChoose={askClose.answer} />}
       <div className="diagram-editor-bar">
         <div className="diagram-editor-history">
           <button type="button" className="diagram-editor-icon" aria-label={text.undo} title={text.undoWithShortcut(shortcutLabel("Ctrl+Z"))} disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>

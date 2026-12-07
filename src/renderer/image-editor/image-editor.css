@@ -748,67 +748,47 @@
   pointer-events: none;
 }
 
-/* 편집기 위의 확인 창: 편집기와 같은 어두운 창. 강조 버튼은 하나(파랑) */
-.image-dialog-backdrop {
-  position: fixed;
+/* 편집기 위의 확인 창(ui/QuitEditorDialog): 편집기와 같은 어두운 창. 강조 버튼은 하나(파랑) */
+.image-editor .dialog-backdrop {
   inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
   background: rgba(0, 0, 0, 0.45);
 }
 
-.image-dialog {
+.image-editor .dialog {
   width: 360px;
   padding: 20px 20px 16px;
-  border: 1px solid var(--image-control-line);
+  border-color: var(--image-control-line);
   border-radius: 8px;
   background: var(--image-bar);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   color: var(--image-text);
 }
 
-.image-dialog h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.image-dialog p {
-  margin: 0 0 18px;
+.image-editor .dialog-body {
   color: #d4d4d8;
-  font-size: 13px;
   line-height: 1.5;
 }
 
-.image-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.image-dialog-actions button {
+.image-editor .dialog-button {
   height: 30px;
   padding: 0 14px;
-  border: 1px solid var(--image-control-line);
+  border-color: var(--image-control-line);
   border-radius: 5px;
   background: var(--image-control);
   color: #e4e4e7;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
 }
 
-.image-dialog-actions button:hover {
+.image-editor .dialog-button:hover {
   background: #33363e;
 }
 
-.image-dialog-actions button.primary {
+.image-editor .dialog-button.primary {
   border-color: #4c8dff;
   background: #4c8dff;
   color: #ffffff;
 }
 
-.image-dialog-actions button.primary:hover {
+.image-editor .dialog-button.primary:hover {
   background: #3d7cf0;
+  opacity: 1;
 }

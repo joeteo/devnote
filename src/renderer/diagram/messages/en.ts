@@ -7,6 +7,8 @@ export const en = {
   redoWithShortcut: (shortcut: string) => `Redo (${shortcut})`,
   code: "Code",
   done: "Done",
+  quitSavesEdits: "Your edits to the diagram will be put in the note before quitting.",
+  quitEditorOpen: "The diagram editor is open.",
   doneWithShortcut: (shortcut: string) => `Done (Esc · ${shortcut})`,
   tools: "Tools",
   select: "Select",

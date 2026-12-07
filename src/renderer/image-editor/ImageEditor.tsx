@@ -38,7 +38,7 @@ import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
-import { CloseEditDialog, type CloseEditChoice } from "./CloseEditDialog.js";
+import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { imageEditorText } from "./messages/index.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
@@ -107,7 +107,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [appliedCrop, setAppliedCrop] = useState<SceneRect | null>(null);
   const [saving, setSaving] = useState(false);
   /** 창을 닫으려 할 때 바꾼 것이 있으면 묻는다. 답을 기다리는 동안 그 답을 받을 함수 */
-  const [askClose, setAskClose] = useState<{ readonly changed: boolean; readonly answer: (choice: CloseEditChoice) => void } | null>(null);
+  const [askClose, setAskClose] = useState<{ readonly changed: boolean; readonly answer: (choice: QuitEditorChoice) => void } | null>(null);
   const askingClose = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -578,7 +578,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
       const changed = JSON.stringify(scene) !== initialJson.current;
       askingClose.current = true;
-      const choice = await new Promise<CloseEditChoice>((resolve) => setAskClose({ changed, answer: resolve }));
+      const choice = await new Promise<QuitEditorChoice>((resolve) => setAskClose({ changed, answer: resolve }));
       askingClose.current = false;
       setAskClose(null);
       if (choice === "cancel") return false;
@@ -761,7 +761,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             </button>
           </div>
         </div>
-        {askClose !== null && <CloseEditDialog changed={askClose.changed} onChoose={askClose.answer} />}
+        {askClose !== null && <QuitEditorDialog message={askClose.changed ? text.quitSavesEdits : text.quitEditorOpen} onChoose={askClose.answer} />}
         <StylePanel
           kind={panelKind}
           tool={tool}

@@ -149,8 +149,6 @@ export const ko: Translation<typeof en> = {
   saturationBrightness: (label) => `${label} 채도·밝기`,
   hue: (label) => `${label} 색상`,
 
-  quitTitle: "DevNote 를 종료할까요?",
   quitSavesEdits: "편집 중인 이미지는 저장하고 종료합니다.",
   quitEditorOpen: "이미지 편집기가 열려 있습니다.",
-  quit: "종료",
 };

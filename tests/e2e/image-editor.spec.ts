@@ -124,7 +124,8 @@ test.describe("이미지 편집", () => {
 
     const closed = app.waitForEvent("close");
     await requestClose();
-    await page.getByRole("alertdialog").getByRole("button", { name: "종료" }).click();
+    // 누르면 창이 닫히므로 누르기 뒤의 기다림이 없는 dispatchEvent 로 누른다
+    await page.getByRole("alertdialog").getByRole("button", { name: "종료" }).dispatchEvent("click");
     await closed;
     expect((await savedScene(vault, folder)).elements).toHaveLength(1);
   });
