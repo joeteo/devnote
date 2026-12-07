@@ -352,6 +352,32 @@ test.describe("다이어그램", () => {
     await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
   });
 
+  test("다이어그램 캡션 글자를 마우스로 끌면 다이어그램이 아니라 글자가 골라지고, 친 글자로 바뀐다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "캡션끌기");
+    await openNote(page, "캡션끌기");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    await expect(figure.locator(".diagram-frame svg")).toBeVisible();
+
+    // 캡션 글자 처음부터 끝까지 끈다(사람처럼 여러 걸음으로)
+    const caption = figure.locator("figcaption");
+    const box = await caption.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.move(box.left + 1, box.y);
+    await page.mouse.down();
+    await page.mouse.move(box.right - 1, box.y, { steps: 12 });
+    await page.mouse.up();
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("측정 순서");
+
+    await page.keyboard.insertText("새 캡션");
+    await expect(caption).toHaveText("새 캡션");
+    await expect.poll(() => readText(noteFile(vault, "캡션끌기.html")), { timeout: 6000 }).toContain("<figcaption>새 캡션</figcaption>");
+  });
+
   test("고른 다이어그램의 모서리를 끌면 크기가 바뀌어 저장되고, 손잡이를 더블클릭하면 원래 크기로 돌아간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "크기", SMALL_NOTE);
     await openNote(page, "크기");
