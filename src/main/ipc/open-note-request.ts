@@ -2,7 +2,7 @@ import { ipcMain, type BrowserWindow } from "electron";
 import { APP_CHANNEL, APP_EVENT } from "@shared/ipc/contract.js";
 
 /**
- * "이 노트를 열어 달라"(MCP open_in_app, 설계서 11.6절).
+ * "이 노트를 열어 달라"(MCP open_in_app, 설계서 11.5절).
  * 받아 두고 창에 알린다. 창이 아직 없으면 renderer 가 뜬 뒤 꺼내 간다.
  */
 

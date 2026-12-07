@@ -7,7 +7,7 @@ import { useWorkspaceStore } from "./workspace-store.js";
 const WAIT_FOR_NOTE_MS = 15_000;
 
 /**
- * "이 노트를 열어 달라"(MCP open_in_app, 설계서 11.6절)를 받아 연다. 시작할 때 받아 둔 것도 꺼낸다.
+ * "이 노트를 열어 달라"(MCP open_in_app, 설계서 11.5절)를 받아 연다. 시작할 때 받아 둔 것도 꺼낸다.
  * 트리에 그 노트가 보이고 편집 화면(이미지·다이어그램)이 닫혀 있을 때 연다. 해제 함수를 돌려준다
  */
 export function followOpenNoteRequests(): () => void {
