@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { isLocale, SOURCE_LOCALE } from "../../src/shared/i18n/index.js";
 import { imageEditorText } from "../../src/renderer/image-editor/messages/index.js";
 import { toolByKey } from "../../src/renderer/image-editor/tools.js";
 import { editorBody, expect } from "./app.js";
@@ -13,10 +12,9 @@ export interface Box {
   readonly height: number;
 }
 
-/** 화면 언어의 이미지 편집기 문구. 앱이 <html lang> 에 언어를 적는다 */
+/** 화면 언어의 이미지 편집기 문구. <html lang> 은 편집 엔진이 바꾸므로 앱이 정한 언어를 묻는다 */
 async function textOf(page: Page): Promise<ReturnType<typeof imageEditorText>> {
-  const lang = await page.evaluate(() => document.documentElement.lang);
-  return imageEditorText.in(isLocale(lang) ? lang : SOURCE_LOCALE);
+  return imageEditorText.in(await page.evaluate(() => window.devnote.app.locale));
 }
 
 /** 이미지 편집 창 */
