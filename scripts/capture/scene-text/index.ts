@@ -15,7 +15,6 @@ export interface SceneText {
   readonly search: { readonly query: string; readonly hits: readonly [string, string] };
   /** / 메뉴로 넣은 표에 채우는 칸(머리글 행부터) */
   readonly slashMenu: { readonly cells: readonly string[] };
-  readonly imageEditor: { readonly note: string };
   readonly markdownInput: {
     readonly title: string;
     readonly heading: string;
@@ -69,6 +68,20 @@ export interface SceneText {
   readonly history: { readonly title: string; readonly userVersion: string; readonly aiVersion: string; readonly current: string };
   readonly figures: { readonly title: string; readonly captions: readonly string[] };
   readonly annotate: { readonly title: string; readonly note: string };
+  /** 샘플 흐름도를 그림 위에서 고친다. rename 은 도형 글자를 바꾸고, accent 는 강조 색을 칠할 도형의 글자다 */
+  readonly diagramEdit: { readonly rename: { readonly from: string; readonly to: string }; readonly accent: string };
+  /**
+   * Claude Code 에 노트를 부탁하는 장면. 복사한 노트 ID 를 붙여 넣고 request 를 친다.
+   * note 는 AI 가 만드는 노트(본문은 DevNote 형식 HTML), reply 는 다 만든 뒤 AI 의 말
+   */
+  readonly ai: {
+    readonly folder: string;
+    readonly request: string;
+    readonly thinking: string;
+    readonly writing: string;
+    readonly note: { readonly title: string; readonly body: string };
+    readonly reply: string;
+  };
 }
 
 export const SCENE_TEXT: Readonly<Record<Locale, SceneText>> = { en, ko };

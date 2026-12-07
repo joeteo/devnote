@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "scripts",
   testMatch: "**/*.spec.ts",
-  timeout: 120_000,
+  timeout: 300_000,
   expect: { timeout: 10_000 },
   workers: 1,
   reporter: [["list"]],
