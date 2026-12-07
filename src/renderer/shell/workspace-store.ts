@@ -22,6 +22,9 @@ interface WorkspaceState {
   readonly historyIndex: number;
   /** 검색 결과로 연 노트에서 칠해 보일 낱말과 찾아갈 줄. 편집기가 받아 칠하고 그 자리로 옮긴 뒤 비운다 */
   readonly reveal: (NoteReveal & { readonly noteId: string; readonly request: number }) | null;
+  /** 이미지·다이어그램 편집 화면이 노트 위에 열려 있다. 그동안 다른 노트로 바꾸지 않는다 */
+  readonly overlayOpen: boolean;
+  setOverlayOpen(open: boolean): void;
   /** 노트를 열고 그 안에서 낱말을 칠해 line 이 있는 곳으로 간다 */
   openAt(noteId: string, reveal: NoteReveal): void;
   takeReveal(noteId: string): NoteReveal | null;
@@ -48,6 +51,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   history: [],
   historyIndex: -1,
   reveal: null,
+  overlayOpen: false,
+  setOverlayOpen: (open) => set({ overlayOpen: open }),
   open: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: null, ...pushed(state, noteId) })),
   openUntitled: (noteId) => set((state) => ({ openNoteId: noteId, untitledNoteId: noteId, ...pushed(state, noteId) })),
   openAt: (noteId, reveal) =>

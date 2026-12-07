@@ -1,11 +1,12 @@
 import { DIAGRAM_ID_PATTERN } from "@shared/schema/index.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
-import { optionalBoolean, optionalString, requiredString } from "../tool-args.js";
+import { optionalBoolean, optionalString, requiredObjectList, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
-import { addedDiagramsLine, assertValidBody, saveNoteBody, saveNoteFile } from "../note-writer.js";
+import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
+import { placeFigureSources } from "../figure-sources.js";
 import { countOf } from "../counts.js";
 
 /** 노트 쓰기 도구. 모두 저장 관문(스키마 검사·다이어그램 검사)을 지나고, 기록에 "AI:" 로 남는다 */
@@ -16,7 +17,37 @@ function countOccurrences(text: string, needle: string): number {
   return count;
 }
 
-const BODY_SCHEMA = { type: "string", description: "Body HTML, without the h1 title. See get_style_guide for the format." } as const;
+const BODY_SCHEMA = { type: "string", description: "Body HTML, without the h1 title. See get_style_guide for the format. Images can be written with their file path (figure data-src); they are imported when saving." } as const;
+
+interface TextEdit {
+  readonly oldText: string;
+  readonly newText: string;
+  readonly all: boolean;
+}
+
+function textEditsOf(args: Readonly<Record<string, unknown>>): TextEdit[] {
+  return requiredObjectList(args, "edits").map((item, index) => {
+    const name = `edits[${index}]`;
+    const oldText = requiredString(item, "old_text", name);
+    if (oldText === "") throw new ToolError(`${name}.old_text is empty.`);
+    return { oldText, newText: requiredString(item, "new_text", name), all: optionalBoolean(item, "replace_all", false, name) };
+  });
+}
+
+/** 고칠 곳을 차례로 적용한다. 하나라도 맞지 않으면 아무것도 바꾸지 않게 던진다. 바꾼 본문과 바꾼 횟수를 돌려준다 */
+function applyTextEdits(body: string, edits: readonly TextEdit[]): { readonly body: string; readonly replaced: number } {
+  let current = body;
+  let replaced = 0;
+  edits.forEach((edit, index) => {
+    const count = countOccurrences(current, edit.oldText);
+    const name = edits.length === 1 ? "old_text" : `edits[${index}].old_text`;
+    if (count === 0) throw new ToolError(`Couldn't find ${name} in the body (after the earlier edits were applied). Nothing was saved. Read the current body with read_note and pass the text exactly, including indentation.`);
+    if (count > 1 && !edit.all) throw new ToolError(`${name} appears ${count} times in the body. Nothing was saved. Add surrounding text so it matches only once, or pass replace_all.`);
+    current = edit.all ? current.split(edit.oldText).join(edit.newText) : current.replace(edit.oldText, () => edit.newText);
+    replaced += edit.all ? count : 1;
+  });
+  return { body: current, replaced };
+}
 
 export function writeTools(context: ToolContext): readonly ToolSpec[] {
   return [
@@ -26,7 +57,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       description: `Creates a new note in a folder. If body is given, the body is filled in too. Returns the new note's ID and any new diagram IDs. For "create it below this note", pass that note's ID as after. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in. Optional when before or after is given." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
+        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in (an empty string for the top level). Required unless before or after is given, including when you use at." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
         required: ["title"],
       },
       readOnly: false,
@@ -37,8 +68,9 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const position = readPosition(tree, args);
           const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder");
-          const body = optionalString(args, "body")?.trim() ?? "";
+          const written = optionalString(args, "body")?.trim() ?? "";
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
+          const body = written === "" ? "" : await placeFigureSources(vault, context.jobs, written, assertValidBody);
           if (body !== "") await assertValidBody(body);
           const created = await vault.session.createNote(folder.path, title, "ai");
           if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
@@ -60,7 +92,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const saved = await saveNoteBody(vault, note, requiredString(args, "body"));
+          const body = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat);
+          const saved = await saveNoteBody(vault, note, body);
           return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
@@ -68,33 +101,38 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       name: "edit_note",
       title: "Edit part of a note",
       description:
-        "Finds old_text in the body and replaces it with new_text. old_text must match the read_note body exactly. If it appears more than once, pass replace_all or include more surrounding text. Returns the IDs of any new diagrams, so there's no need to read the note again.",
+        "Replaces parts of the body. Pass every change for the note in edits, in order; each old_text must match the read_note body exactly (after the earlier edits). If any old_text isn't found, or appears more than once without replace_all, nothing is saved. Returns the IDs of any new diagrams, so there's no need to read the note again.",
       inputSchema: {
         type: "object",
         properties: {
           id: NOTE_ID_SCHEMA,
-          old_text: { type: "string", description: "The part to replace (exactly as in the body HTML)" },
-          new_text: { type: "string", description: "New content (HTML)" },
-          replace_all: { type: "boolean", description: "Replace every occurrence (default false)" },
+          edits: {
+            type: "array",
+            description: "Changes to apply in order",
+            items: {
+              type: "object",
+              properties: {
+                old_text: { type: "string", description: "The part to replace (exactly as in the body HTML)" },
+                new_text: { type: "string", description: "New content (HTML)" },
+                replace_all: { type: "boolean", description: "Replace every occurrence (default false)" },
+              },
+              required: ["old_text", "new_text"],
+            },
+          },
         },
-        required: ["id", "old_text", "new_text"],
+        required: ["id", "edits"],
       },
       readOnly: false,
       run: (args) =>
         writing(context, async (vault) => {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
-          const oldText = requiredString(args, "old_text");
-          const newText = requiredString(args, "new_text");
-          if (oldText === "") throw new ToolError("old_text is empty.");
+          const edits = textEditsOf(args);
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const body = splitNote(before).body;
-          const count = countOccurrences(body, oldText);
-          if (count === 0) throw new ToolError("Couldn't find old_text in the body. Read the current body with read_note and pass the text exactly, including indentation.");
-          const all = optionalBoolean(args, "replace_all", false);
-          if (count > 1 && !all) throw new ToolError(`old_text appears ${count} times in the body. Add surrounding text so it matches only once, or pass replace_all.`);
-          const saved = await saveNoteBody(vault, note, all ? body.split(oldText).join(newText) : body.replace(oldText, () => newText));
-          return `Replaced ${countOf(all ? count : 1, "occurrence")}: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
+          const edited = applyTextEdits(splitNote(before).body, edits);
+          const body = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat);
+          const saved = await saveNoteBody(vault, note, body);
+          return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
         }),
     },
     {

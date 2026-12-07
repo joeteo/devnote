@@ -119,6 +119,8 @@ export const APP_CHANNEL = {
   pickFolder: "app:pick-folder",
   /** 화면 언어. preload 가 화면을 그리기 전에 동기로 묻는다 */
   locale: "app:locale",
+  /** 열어 달라고 받은 노트 ID 를 꺼낸다(MCP open_in_app). 없으면 null */
+  takeOpenNoteRequest: "app:take-open-note-request",
 } as const;
 
 /**
@@ -165,6 +167,8 @@ export function assetUrl(imageId: string, fileName: "composite.png" | "original.
 
 export const APP_EVENT = {
   beforeClose: "app:before-close",
+  /** 노트를 열어 달라는 요청이 왔다. takeOpenNoteRequest 로 꺼낸다 */
+  openNoteRequested: "app:open-note-requested",
 } as const;
 
 export type ChangeAuthor = "user" | "ai";
@@ -286,6 +290,10 @@ export interface DevNoteApi {
      * 등록 해제 함수를 돌려준다.
      */
     onBeforeClose(listener: () => Promise<boolean>): () => void;
+    /** 노트를 열어 달라는 요청이 오면 불린다. 등록 해제 함수를 돌려준다 */
+    onOpenNoteRequested(listener: () => void): () => void;
+    /** 받아 둔 열기 요청의 노트 ID 를 꺼낸다. 없으면 null */
+    takeOpenNoteRequest(): Promise<string | null>;
     /** http · https · mailto 만 연다. 나머지는 거부한다. */
     openExternal(url: string): Promise<void>;
     settings(): Promise<AppSettings>;

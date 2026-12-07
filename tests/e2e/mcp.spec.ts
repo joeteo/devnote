@@ -47,8 +47,9 @@ class McpClient {
     });
   }
 
-  static async start(vault: string): Promise<McpClient> {
-    const child = spawn(ELECTRON, [MCP_SCRIPT, "--vault", vault], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_TRASH: join(vault, ".test-trash") } });
+  /** userData 를 주면 그 프로필의 앱을 MCP 가 띄운다(open_in_app) */
+  static async start(vault: string, userData?: string): Promise<McpClient> {
+    const child = spawn(ELECTRON, [MCP_SCRIPT, "--vault", vault, ...(userData === undefined ? [] : ["--user-data", userData])], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_TRASH: join(vault, ".test-trash") } });
     const client = new McpClient(child);
     await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
@@ -114,7 +115,7 @@ test.describe("MCP", () => {
       const diagramId = /data-id="(dg_[0-9a-f]{12})"/.exec(read)?.[1] ?? "";
       expect(await mcp.tool("find", { id: diagramId })).toContain("부팅 흐름");
 
-      await mcp.tool("edit_note", { id: noteId, old_text: "세 단계", new_text: "네 단계" });
+      await mcp.tool("edit_note", { id: noteId, edits: [{ old_text: "세 단계", new_text: "네 단계" }] });
       await expect(editorBody(page)).toContainText("부팅은 네 단계다.");
 
       // 그리지 못하는 다이어그램은 거부하고, 다른 종류(상태도)는 받는다
@@ -128,6 +129,21 @@ test.describe("MCP", () => {
       await expect(treeRow(page, "부팅 순서")).toHaveCount(0);
       const trashed = (await page.evaluate("window.devnote.vault.trashEntries()")) as { title: string; author: string }[];
       expect(trashed[0]).toMatchObject({ title: "부팅 순서", author: "ai" });
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  test("open_in_app 은 떠 있는 앱에 그 노트를 연다. AI 가 막 만든 노트도 연다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "부팅 순서");
+    await openNote(page, "부팅 순서");
+    // 시험 앱과 같은 프로필을 줘야 새 실행이 떠 있는 앱에 넘기고 끝난다(단일 실행)
+    const mcp = await McpClient.start(vault, join(vault, ".profile"));
+    try {
+      const created = await mcp.tool("create_note", { folder: "", title: "AI 정리", body: "<p>AI 가 쓴 노트</p>" });
+      const noteId = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      expect(await mcp.tool("open_in_app", { id: noteId })).toContain("AI 정리");
+      await expect(editorBody(page)).toContainText("AI 가 쓴 노트");
     } finally {
       await mcp.close();
     }

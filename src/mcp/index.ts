@@ -2,6 +2,8 @@ import { appLaunchOf, createAppJobs } from "./app-jobs.js";
 import { serveStdio, type ToolSpec } from "./protocol.js";
 import { INSTRUCTIONS } from "./style-guide.js";
 import type { ToolContext } from "./tool-context.js";
+import { appTools } from "./tools/app-tools.js";
+import { historyTools } from "./tools/history-tools.js";
 import { mediaTools } from "./tools/media-tools.js";
 import { readTools } from "./tools/read-tools.js";
 import { writeTools } from "./tools/write-tools.js";
@@ -26,10 +28,11 @@ for (const method of ["log", "info", "warn", "debug"] as const) {
 }
 
 const argv = process.argv.slice(2);
-const jobs = createAppJobs(appLaunchOf(process.argv[1] ?? ""));
-const vault = new VaultAccess({ pinnedVault: optionOf(argv, "--vault"), userData: optionOf(argv, "--user-data") });
+const userData = optionOf(argv, "--user-data");
+const jobs = createAppJobs(appLaunchOf(process.argv[1] ?? ""), userData);
+const vault = new VaultAccess({ pinnedVault: optionOf(argv, "--vault"), userData });
 const context: ToolContext = { vault, jobs };
-const tools: readonly ToolSpec[] = [...readTools(context), ...writeTools(context), ...mediaTools(context)];
+const tools: readonly ToolSpec[] = [...readTools(context), ...writeTools(context), ...historyTools(context), ...mediaTools(context), ...appTools(context)];
 
 await serveStdio({ name: "devnote", version: VERSION, instructions: INSTRUCTIONS }, tools, process.stdin, process.stdout);
 await vault.close();

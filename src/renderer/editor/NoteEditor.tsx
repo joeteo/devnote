@@ -268,6 +268,11 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
+  const overlayOpen = imageEditing.session !== null || diagramEditing.session !== null;
+  useEffect(() => {
+    useWorkspaceStore.getState().setOverlayOpen(overlayOpen);
+    return () => useWorkspaceStore.getState().setOverlayOpen(false);
+  }, [overlayOpen]);
   editDiagramRef.current = (pos) => {
     setViewingDiagram(null);
     diagramEditing.begin(pos);

@@ -15,7 +15,7 @@ const ANCHOR = "A note ID (n_…) or folder path";
 export const POSITION_PROPERTIES = {
   before: { type: "string", description: `Place it directly above this item. ${ANCHOR}. It goes into that item's folder, so no folder is needed.` },
   after: { type: "string", description: `Place it directly below this item. ${ANCHOR}. It goes into that item's folder, so no folder is needed.` },
-  at: { type: "string", enum: ["first", "last"], description: "Place it at the start (first) or end (last) of the folder." },
+  at: { type: "string", enum: ["first", "last"], description: "Place it at the start (first) or end (last) of the folder. When creating, also give the folder (or parent)." },
 } as const;
 
 export const POSITION_NOTE = "Give only one of before, after, or at. Without any of them, it goes where the app puts new items (the end of the folder).";

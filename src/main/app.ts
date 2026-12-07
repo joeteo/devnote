@@ -2,6 +2,8 @@ import { BrowserWindow, app } from "electron";
 import { registerAssetScheme } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
+import { receiveOpenNoteRequest, registerOpenNoteRequestChannel } from "@main/ipc/open-note-request.js";
+import { openNoteHandoffOf, openNoteRequestOf, type OpenNoteHandoff } from "@shared/open-note.js";
 import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
 import { registerAboutChannel } from "@main/ipc/about-bridge.js";
 import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
@@ -56,15 +58,20 @@ export function startApp(): void {
   if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
 
   // 앱은 하나만 띄운다. 열린 Vault 가 하나여야 MCP 가 보는 Vault 와 화면이 늘 같다. 또 실행하면 떠 있는 창을 앞으로
-  if (!app.requestSingleInstanceLock()) {
+  // 열 노트(MCP open_in_app)는 잠금에 실어 떠 있는 앱에 넘긴다
+  const openNote = openNoteRequestOf(process.argv);
+  const handoff: OpenNoteHandoff | undefined = openNote === null ? undefined : { openNote };
+  if (!app.requestSingleInstanceLock(handoff)) {
     app.quit();
     return;
   }
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, _argv, _directory, data) => {
     if (mainWindow === null) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+    receiveOpenNoteRequest(openNoteHandoffOf(data), mainWindow);
   });
+  receiveOpenNoteRequest(openNote, null);
 
   void app.whenReady().then(async () => {
     await loadAppSettings();
@@ -76,6 +83,7 @@ export function startApp(): void {
     registerStartupChannel(() => host.current !== null, () => mainWindow);
     host.registerChannels();
     registerCloseGuardChannel();
+    registerOpenNoteRequestChannel();
     registerExternalLinkChannel();
     registerSettingsChannel();
     registerClaudeCodeChannel();

@@ -1,4 +1,3 @@
-import { readFile, stat } from "node:fs/promises";
 import { extname, isAbsolute } from "node:path";
 import type { ExportFormat, PdfMargin } from "@shared/export.js";
 import { NOTE_ID_PATTERN } from "@shared/schema/index.js";
@@ -10,49 +9,14 @@ import { noteMaterial } from "../note-material.js";
 import { imageFileOf } from "./read-tools.js";
 import { countOf } from "../counts.js";
 
-/** 이미지 넣기, 내보내기(앱과 같은 HTML·PDF·마크다운), 재가공 재료 */
+/** 내보내기(앱과 같은 HTML·PDF·마크다운), 재가공 재료 */
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-/** 이미지 파일 크기 한도. 캡처 한 장은 보통 수 MB 다 */
-const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 const FORMATS: readonly ExportFormat[] = ["html", "pdf", "markdown"];
 const MARGINS: readonly PdfMargin[] = ["normal", "narrow", "wide"];
 const EXTENSION: Readonly<Record<ExportFormat, string>> = { html: ".html", pdf: ".pdf", markdown: ".md" };
 
-const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
 export function mediaTools(context: ToolContext): readonly ToolSpec[] {
   return [
-    {
-      name: "import_image",
-      title: "Import an image",
-      description:
-        "Adds an image file (PNG, JPEG, etc.) to the vault and returns figure HTML for the note body. The image shows up in the note only after you insert that HTML where you want it with edit_note or write_note.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          file_path: { type: "string", description: "Absolute path of the image file" },
-          caption: { type: "string", description: "Caption below the image (recommended)" },
-        },
-        required: ["file_path"],
-      },
-      readOnly: false,
-      run: (args) =>
-        writing(context, async (vault) => {
-          const path = requiredString(args, "file_path");
-          if (!isAbsolute(path)) throw new ToolError("file_path must be an absolute path.");
-          const info = await stat(path).catch(() => null);
-          if (info === null || !info.isFile()) throw new ToolError(`File not found: ${path}`);
-          if (info.size > MAX_IMAGE_BYTES) throw new ToolError("The image is too large (over 50 MB).");
-          const bytes = await readFile(path);
-          const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
-          const png = isPng ? bytes : await context.jobs.convertImage(path);
-          const imported = await vault.session.importImage(png, "ai");
-          const caption = optionalString(args, "caption")?.trim() ?? "";
-          const figure = `<figure data-img="${imported.imageId}"><img src="" width="${imported.width}" height="${imported.height}">${caption === "" ? "" : `<figcaption>${escapeHtml(caption)}</figcaption>`}</figure>`;
-          return [`Imported the image (${imported.imageId}, ${imported.width}×${imported.height}). Insert the HTML below where you want it in the note body (the app fills in the img src):`, figure].join("\n");
-        }),
-    },
     {
       name: "export_notes",
       title: "Export",

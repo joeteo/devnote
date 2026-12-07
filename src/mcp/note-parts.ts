@@ -35,6 +35,75 @@ export function joinNote(parts: NoteParts, body: string): string {
   return `${parts.head}\n${body}\n${parts.tail}`;
 }
 
+export interface OutlineItem {
+  /** 1 부터. 0 은 첫 제목 앞의 글 */
+  readonly index: number;
+  /** h2~h4. 첫 제목 앞의 글은 2 */
+  readonly level: number;
+  readonly text: string;
+  /** 이 절(아래 단계 절 포함)의 글자 수 */
+  readonly chars: number;
+}
+
+interface Section extends OutlineItem {
+  readonly start: number;
+  readonly end: number;
+}
+
+const HEADING_LINE = /^(\s*)<h([2-4])(?:\s[^>]*)?>(.*)<\/h\2>\s*$/;
+
+function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
+/** 본문의 절. 본문은 블록마다 한 줄이고 맨 위 블록은 들여쓰기가 같다(저장 형식). 맨 위의 h2~h4 줄이 절을 나눈다 */
+function sectionsOf(body: string): { readonly lines: readonly string[]; readonly sections: readonly Section[] } {
+  const lines = body.split("\n");
+  const indent = /^\s*/.exec(lines.find((line) => line.trim() !== "") ?? "")?.[0] ?? "";
+  const headings = lines.flatMap((line, at) => {
+    const match = HEADING_LINE.exec(line);
+    return match !== null && match[1] === indent ? [{ at, level: Number(match[2]), text: plainText(match[3] ?? "") }] : [];
+  });
+  const size = (start: number, end: number): number => lines.slice(start, end).join("\n").length;
+  const sections: Section[] = [];
+  const firstAt = headings[0]?.at ?? lines.length;
+  if (lines.slice(0, firstAt).some((line) => line.trim() !== "")) sections.push({ index: 0, level: 2, text: "(before the first heading)", chars: size(0, firstAt), start: 0, end: firstAt });
+  headings.forEach((heading, order) => {
+    const next = headings.slice(order + 1).find((other) => other.level <= heading.level);
+    const end = next?.at ?? lines.length;
+    sections.push({ index: order + 1, level: heading.level, text: heading.text, chars: size(heading.at, end), start: heading.at, end });
+  });
+  return { lines, sections };
+}
+
+/** 제목 목록. 제목이 없으면 빈 목록 */
+export function outlineOf(body: string): OutlineItem[] {
+  const { sections } = sectionsOf(body);
+  if (!sections.some((section) => section.index > 0)) return [];
+  return sections.map(({ index, level, text, chars }) => ({ index, level, text, chars }));
+}
+
+/** 제목(글이나 outline 번호)의 절. 저장된 본문 글 그대로라 edit_note 의 old_text 로 쓸 수 있다 */
+export function sectionOf(body: string, heading: string): string {
+  const { lines, sections } = sectionsOf(body);
+  const wanted = heading.trim();
+  const byNumber = /^\d+$/.test(wanted) ? sections.filter((section) => section.index === Number(wanted)) : [];
+  const exact = sections.filter((section) => section.index > 0 && section.text === wanted);
+  const loose = sections.filter((section) => section.index > 0 && section.text.toLowerCase().includes(wanted.toLowerCase()));
+  const found = [byNumber, exact, loose].find((list) => list.length > 0) ?? [];
+  if (found.length === 0) throw new ToolError(`No heading matches "${heading}". Get the headings with outline.`);
+  if (found.length > 1) throw new ToolError(`${found.length} headings match "${heading}": ${found.map((section) => `${section.index}. ${section.text}`).join(", ")}. Pass the number from outline.`);
+  const section = found[0] as Section;
+  return lines.slice(section.start, section.end).join("\n");
+}
+
 export function textOf(node: ParsedNode): string {
   return childNodesOf(node)
     .map((child) => (isTextNode(child) ? child.value : isElement(child) ? textOf(child) : ""))

@@ -10,6 +10,10 @@ import type { AppJobs } from "../../src/mcp/app-jobs.js";
 import type { ToolContext } from "../../src/mcp/tool-context.js";
 import { readTools } from "../../src/mcp/tools/read-tools.js";
 import { writeTools } from "../../src/mcp/tools/write-tools.js";
+import { historyTools } from "../../src/mcp/tools/history-tools.js";
+import { appTools } from "../../src/mcp/tools/app-tools.js";
+import { outlineOf, sectionOf } from "../../src/mcp/note-parts.js";
+import { figureSourcesOf, withPlacedImages } from "../../src/mcp/figure-sources.js";
 
 const INFO = { name: "devnote", version: "0", instructions: "안내" };
 
@@ -59,13 +63,46 @@ describe("노트 조각", () => {
   });
 });
 
+describe("노트 절과 그림 경로", () => {
+  const body = ["  <p>머리말</p>", "  <h2>설치</h2>", "  <p>a</p>", "  <h3>세부</h3>", "  <p>b</p>", "  <h2>설정 &amp; 포트</h2>", "  <p>c</p>"].join("\n");
+
+  it("목차는 맨 위 제목만, 절은 같거나 높은 단계의 다음 제목 전까지", () => {
+    expect(outlineOf(body).map((item) => [item.index, item.level, item.text])).toEqual([
+      [0, 2, "(before the first heading)"],
+      [1, 2, "설치"],
+      [2, 3, "세부"],
+      [3, 2, "설정 & 포트"],
+    ]);
+    expect(sectionOf(body, "설치")).toBe(["  <h2>설치</h2>", "  <p>a</p>", "  <h3>세부</h3>", "  <p>b</p>"].join("\n"));
+    expect(sectionOf(body, "설정 & 포트")).toBe(["  <h2>설정 &amp; 포트</h2>", "  <p>c</p>"].join("\n"));
+    expect(sectionOf(body, "0")).toBe("  <p>머리말</p>");
+    expect(() => sectionOf(body, "설")).toThrow("2 headings match");
+    expect(outlineOf("  <p>제목 없음</p>")).toEqual([]);
+  });
+
+  it("그림 경로를 모으고 data-img 그림으로 바꾼다", () => {
+    const html = '<figure data-src="C:\\a&amp;b.png" data-width="50"><img src="x"><figcaption>가</figcaption></figure><figure data-img="img_000000000009"><img src=""></figure><figure data-src="C:\\a&amp;b.png"></figure>';
+    expect(figureSourcesOf(html)).toEqual(["C:\\a&b.png"]);
+    expect(withPlacedImages(html, new Map([["C:\\a&b.png", { imageId: "img_00000000000a", width: 3, height: 4 }]]))).toBe(
+      '<figure data-img="img_00000000000a" data-width="50"><img src="" width="3" height="4"><figcaption>가</figcaption></figure><figure data-img="img_000000000009"><img src=""></figure><figure data-img="img_00000000000a"><img src="" width="3" height="4"></figure>',
+    );
+  });
+});
+
+/** 1×1 투명 PNG */
+const ONE_PIXEL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
 describe("MCP 도구(Vault)", () => {
   let root: string;
   let context: ToolContext;
   let tools: Map<string, ToolSpec>;
+  const opened: string[] = [];
   const jobs: AppJobs = {
     convertImage: async () => new Uint8Array(),
     exportNotes: async () => ({ path: "", bytes: 0, noteCount: 0, warnings: [] }),
+    openNote: async (noteId) => {
+      opened.push(noteId);
+    },
   };
   const call = (name: string, args: Record<string, unknown>): Promise<string> => {
     const tool = tools.get(name);
@@ -77,7 +114,7 @@ describe("MCP 도구(Vault)", () => {
     root = await mkdtemp(join(tmpdir(), "devnote-mcp-"));
     await writeFile(join(root, "vault.json"), JSON.stringify({ schemaVersion: 1, createdAt: "2026-12-01T00:00:00.000Z", appearance: { bodyFont: null, bodyFontSize: 15 } }));
     context = { vault: new VaultAccess({ pinnedVault: root, userData: null }), jobs };
-    tools = new Map([...readTools(context), ...writeTools(context)].map((tool) => [tool.name, tool]));
+    tools = new Map([...readTools(context), ...writeTools(context), ...historyTools(context), ...appTools(context)].map((tool) => [tool.name, tool]));
   });
 
   afterEach(async () => {
@@ -120,10 +157,112 @@ describe("MCP 도구(Vault)", () => {
   it("edit_note 는 여러 곳이면 거부하고, replace_all 이면 모두 바꾼다", async () => {
     const created = await call("create_note", { folder: "", title: "반복", body: "<p>값</p><p>값</p>" });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
-    await expect(call("edit_note", { id, old_text: "값", new_text: "새 값" })).rejects.toThrow("appears 2 times");
-    await expect(call("edit_note", { id, old_text: "없는 글", new_text: "x" })).rejects.toThrow("Couldn't find old_text");
-    expect(await call("edit_note", { id, old_text: "값", new_text: "새 값", replace_all: true })).toContain("Replaced 2 occurrences");
+    await expect(call("edit_note", { id, edits: [{ old_text: "값", new_text: "새 값" }] })).rejects.toThrow("appears 2 times");
+    await expect(call("edit_note", { id, edits: [{ old_text: "없는 글", new_text: "x" }] })).rejects.toThrow("Couldn't find old_text");
+    expect(await call("edit_note", { id, edits: [{ old_text: "값", new_text: "새 값", replace_all: true }] })).toContain("(2 replacements)");
     expect(await call("read_note", { id })).toContain("<p>새 값</p>");
+  });
+
+  it("edit_note 는 여러 곳을 차례로 한 번에 고치고, 하나라도 못 찾으면 아무것도 저장하지 않는다", async () => {
+    const created = await call("create_note", { folder: "", title: "여러 곳", body: "<h2>설치</h2><p>하나</p><h2>설정</h2><p>둘</p>" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    await expect(call("edit_note", { id, edits: [{ old_text: "하나", new_text: "첫째" }, { old_text: "없음", new_text: "x" }] })).rejects.toThrow("edits[1].old_text");
+    expect(await call("read_note", { id })).toContain("<p>하나</p>");
+    // 뒤 항목은 앞 항목을 적용한 본문에서 찾는다
+    expect(await call("edit_note", { id, edits: [{ old_text: "하나", new_text: "첫째" }, { old_text: "첫째", new_text: "1번" }, { old_text: "둘", new_text: "2번" }] })).toContain("Applied 3 edits");
+    const body = await call("read_note", { id });
+    expect(body).toContain("<p>1번</p>");
+    expect(body).toContain("<p>2번</p>");
+    await expect(call("edit_note", { id, edits: [] })).rejects.toThrow("edits is required");
+  });
+
+  it("본문에 그림 파일 경로(data-src)를 쓰면 저장하며 가져온다. 파일이 없으면 아무것도 넣지 않는다", async () => {
+    const picture = join(root, "..", `devnote-mcp-picture-${Date.now()}.png`);
+    await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));
+    try {
+      const created = await call("create_note", { folder: "", title: "그림", body: `<p>위</p><figure data-src="${picture}"><figcaption>화면</figcaption></figure>` });
+      const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      const body = await call("read_note", { id });
+      const imageId = /data-img="(img_[0-9a-f]{12})"/.exec(body)?.[1] ?? "";
+      expect(imageId).not.toBe("");
+      expect(body).not.toContain("data-src");
+      expect(await readdir(join(root, "assets", imageId))).toContain("original.png");
+
+      // edit_note 로 넣어도 같다
+      await call("edit_note", { id, edits: [{ old_text: "<p>위</p>", new_text: `<figure data-src="${picture}"><img src="x"><figcaption>둘째</figcaption></figure>` }] });
+      expect([...(await call("read_note", { id })).matchAll(/data-img="img_/g)]).toHaveLength(2);
+
+      const before = (await readdir(join(root, "assets"))).length;
+      await expect(call("edit_note", { id, edits: [{ old_text: "둘째", new_text: "셋째</figcaption></figure><figure data-src=\"C:\\없는\\파일.png\"><figcaption>x" }] })).rejects.toThrow("Image file not found");
+      await expect(call("write_note", { id, body: `<figure data-src="${picture}"><figcaption>x</figcaption></figure><div>틀림</div>` })).rejects.toThrow("don't match the DevNote format");
+      expect((await readdir(join(root, "assets"))).length).toBe(before);
+    } finally {
+      await rm(picture, { force: true });
+    }
+  });
+
+  it("read_note 는 목차와 절 하나만 돌려줄 수 있고, 절 글은 edit_note 에 그대로 쓴다", async () => {
+    const created = await call("create_note", { folder: "", title: "긴 노트", body: "<p>머리말</p><h2>설치</h2><p>내려받기</p><h3>Windows</h3><p>exe</p><h2>설정</h2><p>포트</p>" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    const outline = await call("read_note", { id, outline: true });
+    expect(outline).toContain("1. 설치");
+    expect(outline).toContain("  2. Windows");
+    expect(outline).not.toContain("포트");
+    const section = (await call("read_note", { id, heading: "설치" })).split("----- Section -----\n")[1] ?? "";
+    expect(section).toContain("exe");
+    expect(section).not.toContain("포트");
+    expect(await call("read_note", { id, heading: "3" })).toContain("포트");
+    await expect(call("read_note", { id, heading: "없는 제목" })).rejects.toThrow("No heading matches");
+    expect(await call("edit_note", { id, edits: [{ old_text: section, new_text: "<h2>설치</h2>\n<p>새 설치</p>" }] })).toContain("Applied 1 edit");
+    expect(await call("read_note", { id })).toContain("<p>포트</p>");
+  });
+
+  it("버전 목록을 보고 옛 판을 읽고 되돌린다", async () => {
+    const created = await call("create_note", { folder: "", title: "버전", body: "<p>처음</p>" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    await call("edit_note", { id, edits: [{ old_text: "처음", new_text: "나중" }] });
+    const list = await call("list_versions", { id });
+    const versions = [...list.matchAll(/^- (\S+) · /gm)].map((match) => match[1] ?? "");
+    expect(versions.length).toBeGreaterThanOrEqual(2);
+    const oldest = versions[versions.length - 1] ?? "";
+    expect(await call("read_note", { id, version: oldest })).toContain("<p>처음</p>");
+    await expect(call("read_note", { id, version: "없음" })).rejects.toThrow("No version");
+    expect(await call("restore_version", { id, version: oldest })).toContain("Restored");
+    expect(await call("read_note", { id })).toContain("<p>처음</p>");
+  });
+
+  it("지운 노트를 휴지통에서 보고 되살린다", async () => {
+    await call("create_folder", { parent: "", title: "보관" });
+    const created = await call("create_note", { folder: "보관", title: "지울 노트" });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    expect(await call("list_trash", {})).toContain("The trash is empty");
+    await call("delete_note", { id });
+    const trash = await call("list_trash", {});
+    expect(trash).toContain('note "지울 노트" · 보관');
+    const trashId = /^- (t_\S+) · /m.exec(trash)?.[1] ?? "";
+    expect(await call("restore_from_trash", { id: trashId })).toContain(`"지울 노트" (${id}, folder: 보관)`);
+    expect(await call("get_tree", {})).toContain("지울 노트");
+    await expect(call("restore_from_trash", { id: trashId })).rejects.toThrow("No item");
+  });
+
+  it("find 는 노트를 가리키는 노트를 알리고, search_notes 는 찾을 곳을 좁힌다", async () => {
+    const target = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "UART 정리", body: "<p>속도</p>" }))?.[1] ?? "";
+    await call("create_note", { folder: "", title: "참고", body: `<p><a href="note://${target}">UART 정리</a> 를 본다</p>` });
+    expect(await call("find", { id: target })).toMatch(/Linked from:\n- 참고 \(n_[0-9a-f]{12}\)/);
+    expect(await call("find", { id: /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "외톨이" }))?.[1] ?? "" })).toContain("Linked from: no notes");
+    const everywhere = await call("search_notes", { query: "UART" });
+    expect(everywhere).toContain("참고");
+    const titles = await call("search_notes", { query: "UART", field: "title" });
+    expect(titles).toContain("UART 정리");
+    expect(titles).not.toContain("참고");
+    await expect(call("search_notes", { query: "UART", field: "모름" })).rejects.toThrow("field must be one of");
+  });
+
+  it("open_in_app 은 있는 노트만 앱에 열어 달라고 한다", async () => {
+    const id = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "볼 노트" }))?.[1] ?? "";
+    expect(await call("open_in_app", { id })).toContain("볼 노트");
+    expect(opened).toEqual([id]);
+    await expect(call("open_in_app", { id: "n_0123456789ab" })).rejects.toThrow("Couldn't find note");
   });
 
   it("다이어그램에 ID 를 주고, ID 로 찾는다", async () => {
@@ -141,10 +280,10 @@ describe("MCP 도구(Vault)", () => {
     await expect(call("find", { id: "x_1" })).rejects.toThrow("Unknown ID");
 
     // 고칠 때는 이번에 새로 생긴 것만 알린다
-    const edited = await call("edit_note", { id, old_text: "</figure>", new_text: '</figure><figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart LR\n  C --&gt; D</code></pre><figcaption>둘째</figcaption></figure>' });
+    const edited = await call("edit_note", { id, edits: [{ old_text: "</figure>", new_text: '</figure><figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart LR\n  C --&gt; D</code></pre><figcaption>둘째</figcaption></figure>' }] });
     expect(edited).toMatch(/New diagram: 둘째 \(dg_[0-9a-f]{12}\)$/);
     expect(edited).not.toContain(diagramId);
-    expect(await call("edit_note", { id, old_text: "둘째", new_text: "둘째 그림" })).not.toContain("New diagram");
+    expect(await call("edit_note", { id, edits: [{ old_text: "둘째", new_text: "둘째 그림" }] })).not.toContain("New diagram");
   }, 20_000);
 
   it("before·after·at 으로 노트·폴더를 놓고, 붙여 넣은 \"제목 (ID)\" 를 받는다", async () => {
@@ -172,6 +311,7 @@ describe("MCP 도구(Vault)", () => {
     await expect(call("create_note", { folder: "보관", after: first, title: "x" })).rejects.toThrow("The anchor item is in");
     await expect(call("create_note", { before: first, at: "last", title: "x" })).rejects.toThrow("Give only one of before, after, or at");
     await expect(call("create_note", { title: "x" })).rejects.toThrow("Either folder or before/after");
+    await expect(call("create_note", { title: "x", at: "first" })).rejects.toThrow("Either folder or before/after");
     await expect(call("move_note", { id: first, after: first })).rejects.toThrow("its own anchor");
   });
 });

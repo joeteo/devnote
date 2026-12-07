@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { APP_JOB_FLAG, appJobResultFile, type AppJob, type AppJobResult, type ExportJobReport, type ExportJobRequest } from "@shared/app-job.js";
+import { OPEN_NOTE_FLAG } from "@shared/open-note.js";
 import { ToolError } from "./protocol.js";
 
 /**
@@ -14,6 +15,8 @@ export interface AppJobs {
   /** PNG 가 아닌 이미지(JPEG 등)를 PNG 로 바꾼다 */
   convertImage(source: string): Promise<Uint8Array>;
   exportNotes(vault: string, request: ExportJobRequest): Promise<ExportJobReport>;
+  /** 앱에서 노트를 연다. 떠 있는 앱에 넘기거나 앱을 켠다. 기다리지 않는다 */
+  openNote(noteId: string): Promise<void>;
 }
 
 export interface AppLaunch {
@@ -35,8 +38,7 @@ async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
   const jobFile = join(folder, "job.json");
   try {
     await writeFile(jobFile, JSON.stringify(job), "utf8");
-    const env = { ...process.env };
-    delete env["ELECTRON_RUN_AS_NODE"];
+    const env = appEnvironment(null);
     const args = [...(launch.appRoot === null ? [] : [launch.appRoot]), APP_JOB_FLAG, jobFile];
     const child = spawn(launch.command, args, { env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     let errors = "";
@@ -70,7 +72,24 @@ async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
   }
 }
 
-export function createAppJobs(launch: AppLaunch): AppJobs {
+/** 앱으로 띄울 환경. userData 를 맞춰야 떠 있는 앱과 같은 단일 실행 잠금을 본다 */
+function appEnvironment(userData: string | null): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env["ELECTRON_RUN_AS_NODE"];
+  if (userData !== null) env["DEVNOTE_USER_DATA"] = userData;
+  return env;
+}
+
+async function launchApp(launch: AppLaunch, userData: string | null, args: readonly string[]): Promise<void> {
+  const child = spawn(launch.command, [...(launch.appRoot === null ? [] : [launch.appRoot]), ...args], { env: appEnvironment(userData), stdio: "ignore", detached: true });
+  await new Promise<void>((done, fail) => {
+    child.once("spawn", () => done());
+    child.once("error", (cause) => fail(new ToolError(`Couldn't start DevNote: ${cause.message}`)));
+  });
+  child.unref();
+}
+
+export function createAppJobs(launch: AppLaunch, userData: string | null = null): AppJobs {
   return {
     convertImage: async (source) => {
       const folder = await mkdtemp(join(tmpdir(), "devnote-image-"));
@@ -83,5 +102,6 @@ export function createAppJobs(launch: AppLaunch): AppJobs {
       }
     },
     exportNotes: async (vault, request) => (await runJob(launch, { kind: "export", vault, request })) as ExportJobReport,
+    openNote: (noteId) => launchApp(launch, userData, [OPEN_NOTE_FLAG, noteId]),
   };
 }

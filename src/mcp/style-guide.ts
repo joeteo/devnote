@@ -12,10 +12,12 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - If the user refers to a note by name or content instead of an ID, look it up with search_notes or get_tree. If there are several candidates, ask the user which one.
 - Read get_style_guide once before creating a note or making major edits. Saving goes through the app's format check; if something is wrong, you get back what to fix, so fix it and send again.
 - Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, state, class, and more).
-- To bring another document (docx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, create the note with create_note, and add images with import_image.
+- To bring another document (docx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
+- For a long note, read its outline with read_note (outline) and then only the section you need (heading). Put all the changes to one note in a single edit_note call.
 - Export HTML, PDF, and Markdown files with export_notes, which produces the same result as the app. For other formats such as PowerPoint or Word, build them from the material returned by export_note_for_ai (including image file paths).
-- Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash, where they can be restored in the app for 30 days.
-- When you edit a note, the before and after are kept in the app's version history as "AI", so the user can restore them.
+- Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash for 30 days; list_trash and restore_from_trash bring them back.
+- When you edit a note, the before and after are kept in the version history as "AI". list_versions, read_note (version), and restore_version read and restore them.
+- After creating or editing a note the user wants to see, open it in the app with open_in_app.
 - Write note content (titles, body, captions, diagram labels) in the language the user is writing to you in, unless they ask for another.`;
 
 export const STYLE_GUIDE = `# DevNote note format and writing rules
@@ -32,7 +34,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Quote: <blockquote><p>quote</p></blockquote>
 - Code: <pre><code data-lang="c">int x;</code></pre>. Always give the language (lowercase: c, cpp, python, bash, powershell, json, yaml, rust, typescript, makefile, plaintext, etc.). Write <, >, & inside code as &lt; &gt; &amp;.
 - Table: <table><thead><tr><th>header</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>. Cell attributes: colspan, rowspan, data-align="center|right", data-valign="middle|bottom", data-bg (one of the 11 highlight colors), data-width (column width in %, an integer on each cell of the first row, summing to 100).
-- Image: insert the <figure data-img="img_…"><img src="" width=".." height=".."><figcaption>caption</figcaption></figure> returned by import_image as is. For 2–3 images side by side: <div data-figgroup="2">two figures</div>.
+- Image: write a new image with the absolute path of its file: <figure data-src="C:\\captures\\login.png"><figcaption>caption</figcaption></figure> (PNG, JPEG, etc.). Saving imports the file and turns it into <figure data-img="img_…"><img src="" width=".." height=".."><figcaption>…</figcaption></figure>, which is how existing images appear when you read a note; keep those as they are. For 2–3 images side by side: <div data-figgroup="2">two figures</div>.
 - Diagram: <figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD
   A[Start] --> B[End]</code></pre><figcaption>caption</figcaption></figure>. Don't put data-id on new diagrams (the app assigns dg_…). Write > inside code as &gt;.
 - Callout: <div data-callout="info"><p>content</p></div>. Kinds: info, summary, tip, important, warn (caution), danger (warning).

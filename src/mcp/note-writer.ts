@@ -41,14 +41,27 @@ export async function saveNoteFile(vault: OpenedVault, note: TreeNote, before: s
   return outcome.html;
 }
 
-/** 저장하지 않고 본문만 검사한다(새 노트를 만들기 전에) */
-export async function assertValidBody(body: string): Promise<void> {
+/** 빈 노트에 본문을 넣은 파일 */
+function checkedFile(body: string): { readonly empty: string; readonly candidate: string } | null {
   const empty = createEmptyDocument("n_000000000000", "Check", new Date().toISOString());
-  if (!empty.ok) return;
-  const candidate = joinNote(splitNote(empty.html), body.trim());
-  await assertDiagramsDraw(empty.html, candidate);
-  const checked = normalizeDocument(candidate, { imageSource: (imageId) => `../assets/${imageId}/composite.png`, diagramIds: { create: createDiagramId } });
+  if (!empty.ok) return null;
+  return { empty: empty.html, candidate: joinNote(splitNote(empty.html), body.trim()) };
+}
+
+/** 저장하지 않고 본문의 형식만 검사한다 */
+export function assertValidFormat(body: string): void {
+  const file = checkedFile(body);
+  if (file === null) return;
+  const checked = normalizeDocument(file.candidate, { imageSource: (imageId) => `../assets/${imageId}/composite.png`, diagramIds: { create: createDiagramId } });
   if (!checked.ok) throw new ToolError(violationReport(checked.violations));
+}
+
+/** 저장하지 않고 본문의 형식과 다이어그램을 검사한다(새 노트를 만들기 전에) */
+export async function assertValidBody(body: string): Promise<void> {
+  const file = checkedFile(body);
+  if (file === null) return;
+  await assertDiagramsDraw(file.empty, file.candidate);
+  assertValidFormat(body);
 }
 
 /** 저장하며 새로 생긴 다이어그램의 ID. 고친 뒤 노트를 다시 읽지 않아도 되게 결과에 붙인다. 없으면 빈 글 */

@@ -38,6 +38,14 @@ const api: DevNoteApi = {
         beforeCloseListeners.delete(listener);
       };
     },
+    onOpenNoteRequested(listener) {
+      const handler = (): void => listener();
+      ipcRenderer.on(APP_EVENT.openNoteRequested, handler);
+      return () => {
+        ipcRenderer.removeListener(APP_EVENT.openNoteRequested, handler);
+      };
+    },
+    takeOpenNoteRequest: () => ipcRenderer.invoke(APP_CHANNEL.takeOpenNoteRequest),
     openExternal: (url) => ipcRenderer.invoke(APP_CHANNEL.openExternal, url),
     settings: () => ipcRenderer.invoke(APP_CHANNEL.settings),
     updateSettings: (patch) => ipcRenderer.invoke(APP_CHANNEL.updateSettings, patch),

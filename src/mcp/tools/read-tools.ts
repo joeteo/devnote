@@ -3,10 +3,10 @@ import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN, validateDocument
 import type { ImageId } from "@shared/vault-model/index.js";
 import { existsSync } from "node:fs";
 import { ToolError, type ToolSpec } from "../protocol.js";
-import { optionalNumber, optionalString, requiredString } from "../tool-args.js";
+import { oneOf, optionalBoolean, optionalNumber, optionalString, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, type ToolContext } from "../tool-context.js";
 import { describeNote, folderTitleOf, loadTree, normalizeFolderPath, requireFolder, requireNote, TOP_LEVEL, type VaultTree } from "../vault-notes.js";
-import { diagramsOf, imagesOf, splitNote } from "../note-parts.js";
+import { diagramsOf, imagesOf, outlineOf, sectionOf, splitNote } from "../note-parts.js";
 import type { OpenedVault } from "../vault-access.js";
 import { STYLE_GUIDE } from "../style-guide.js";
 import { countOf } from "../counts.js";
@@ -55,7 +55,15 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
   const tree = await loadTree(vault.session);
   if (NOTE_ID_PATTERN.test(id)) {
     const note = requireNote(tree, id);
-    return `Note ${describeNote(tree, note)}\nFolder path: ${note.categoryPath}\nModified: ${note.updated ?? "unknown"}`;
+    await vault.search.refresh();
+    const linking = await vault.search.backlinks(note.id);
+    return [
+      `Note ${describeNote(tree, note)}`,
+      `Folder path: ${note.categoryPath}`,
+      `Modified: ${note.updated ?? "unknown"}`,
+      linking.length === 0 ? "Linked from: no notes" : "Linked from:",
+      ...linking.map((other) => `- ${other.title} (${other.id})`),
+    ].join("\n");
   }
   if (DIAGRAM_ID_PATTERN.test(id)) {
     const places = await notesContaining(vault, tree, `data-id="${id}"`);
@@ -89,6 +97,15 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
     return lines.join("\n");
   }
   throw new ToolError(`Unknown ID: ${id}. DevNote IDs start with n_ (note), dg_ (diagram), or img_ (image).`);
+}
+
+/** search_notes 의 field 값과 검색 엔진의 칸 */
+const SEARCH_FIELDS = { title: "title", body: "body", code: "code", caption: "captions" } as const;
+
+async function readVersion(vault: OpenedVault, noteId: string, versionId: string): Promise<string> {
+  const known = await vault.session.versions(noteId);
+  if (!known.some((item) => item.id === versionId)) throw new ToolError(`No version ${versionId} for this note. Get version IDs with list_versions.`);
+  return vault.session.readVersion(noteId, versionId);
 }
 
 /** 한 노트에서 보일 형식 위반 수 */
@@ -160,12 +177,13 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "search_notes",
       title: "Search notes",
       description:
-        'The same search as "Search all notes" in the app. Space-separated words must all appear (AND), "…" matches an exact phrase, and a leading title:, body:, code:, or caption: searches only that field.',
+        'The same search as "Search all notes" in the app. Space-separated words must all appear (AND), and "…" matches an exact phrase. Each note comes with its matching lines, so there\'s usually no need to read the whole note.',
       inputSchema: {
         type: "object",
         properties: {
           query: { type: "string", description: "Search query" },
           folder: { ...FOLDER_SCHEMA, description: "Search only within this folder. Defaults to everything." },
+          field: { type: "string", enum: ["title", "body", "code", "caption"], description: "Search only this part of notes (code: code blocks, caption: image and diagram captions). Defaults to all." },
           limit: { type: "number", description: "Maximum number of notes (default 20)" },
         },
         required: ["query"],
@@ -175,8 +193,10 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
         const query = requiredString(args, "query");
         const vault = await context.vault.open();
         const folder = optionalString(args, "folder");
+        const field = optionalString(args, "field");
+        const fieldFilter = field === undefined ? undefined : SEARCH_FIELDS[oneOf(field, ["title", "body", "code", "caption"] as const, "field")];
         await vault.search.refresh();
-        const hits = await vault.search.search(query, { ...(folder === undefined ? {} : { scope: normalizeFolderPath(folder) }), limit: Math.max(1, Math.min(100, optionalNumber(args, "limit", 20))) });
+        const hits = await vault.search.search(query, { ...(folder === undefined ? {} : { scope: normalizeFolderPath(folder) }), ...(fieldFilter === undefined ? {} : { field: fieldFilter }), limit: Math.max(1, Math.min(100, optionalNumber(args, "limit", 20))) });
         if (hits.length === 0) return `No notes match "${query}".`;
         const lines: string[] = [];
         hits.forEach((hit, index) => {
@@ -191,7 +211,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "find",
       title: "Find by ID",
       description:
-        "Tells you what an ID the user copied from the app refers to and where it is. n_… (note), dg_… (diagram: the note that contains it and its Mermaid code), img_… (image: the notes that use it and its file path).",
+        "Tells you what an ID the user copied from the app refers to and where it is. n_… (note: its folder and the notes that link to it), dg_… (diagram: the note that contains it and its Mermaid code), img_… (image: the notes that use it and its file path).",
       inputSchema: { type: "object", properties: { id: { type: "string", description: "An ID starting with n_, dg_, or img_" } }, required: ["id"] },
       readOnly: true,
       run: async (args) => findId(context, requiredString(args, "id")),
@@ -200,21 +220,42 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "read_note",
       title: "Read a note",
       description:
-        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. Diagrams appear as Mermaid code inside figure[data-diagram].",
-      inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA }, required: ["id"] },
+        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. Diagrams appear as Mermaid code inside figure[data-diagram]. For a long note you only need part of, read the outline first, then just that section with heading.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: NOTE_ID_SCHEMA,
+          outline: { type: "boolean", description: "Return only the numbered list of headings and the size of each section, instead of the body" },
+          heading: { type: "string", description: "Return only this section: the heading (its text or its number from the outline) and everything under it up to the next heading of the same or higher level" },
+          version: { type: "string", description: "Read an earlier version (an ID from list_versions) instead of the current body" },
+        },
+        required: ["id"],
+      },
       readOnly: true,
       run: async (args) => {
         const vault = await context.vault.open();
         const tree = await loadTree(vault.session);
         const note = requireNote(tree, requiredString(args, "id"));
-        const html = await vault.session.readNote(note.categoryPath, note.fileName);
-        return [
+        const version = optionalString(args, "version");
+        const html = version === undefined ? await vault.session.readNote(note.categoryPath, note.fileName) : await readVersion(vault, note.id, version);
+        const body = splitNote(html).body;
+        const heading = optionalString(args, "heading");
+        const head = [
           `Note: "${note.title}" (${note.id})`,
           `Folder: ${folderTitleOf(tree, note.categoryPath)} (path: ${note.categoryPath})`,
-          `Modified: ${note.updated ?? "unknown"}`,
+          version === undefined ? `Modified: ${note.updated ?? "unknown"}` : `Version: ${version} (to bring it back, use restore_version)`,
+        ];
+        if (optionalBoolean(args, "outline", false)) {
+          const outline = outlineOf(body);
+          if (outline.length === 0) return [...head, "No headings. Read the whole body without outline."].join("\n");
+          return [...head, "----- Outline (number. heading — characters in the section) -----", ...outline.map((item) => `${"  ".repeat(Math.max(0, item.level - 2))}${item.index}. ${item.text} — ${item.chars}`)].join("\n");
+        }
+        const part = heading === undefined ? body : sectionOf(body, heading);
+        return [
+          ...head,
           "To change the body, use edit_note (part of it) or write_note (all of it). To change the title, use rename_note.",
-          "----- Body -----",
-          splitNote(html).body,
+          heading === undefined ? "----- Body -----" : "----- Section -----",
+          part,
         ].join("\n");
       },
     },

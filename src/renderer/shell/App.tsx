@@ -8,6 +8,7 @@ import { ShortcutSheet } from "./ShortcutSheet.js";
 import { reportError, reportNotice } from "./notice-store.js";
 import { usePaletteStore } from "./palette-store.js";
 import { followLastNote } from "./last-note.js";
+import { followOpenNoteRequests } from "./open-note-request.js";
 import { followExpandedFolders } from "../tree/expanded-memory.js";
 import { LeftPanel } from "./LeftPanel.js";
 import { loadLeftWidth } from "./left-width.js";
@@ -72,6 +73,7 @@ export function App() {
 
   useEffect(() => {
     let stopLastNote: (() => void) | null = null;
+    let stopOpenRequests: (() => void) | null = null;
     let stopExpanded: (() => void) | null = null;
     let closed = false;
     void window.devnote.vault.info().then((info) => {
@@ -79,6 +81,7 @@ export function App() {
       if (closed) return;
       stopExpanded = followExpandedFolders(info.root);
       stopLastNote = followLastNote(info.root);
+      stopOpenRequests = followOpenNoteRequests();
     });
     void useSettingsStore.getState().load();
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
@@ -89,6 +92,7 @@ export function App() {
       stopUpdates();
       stopUnreadable();
       stopLastNote?.();
+      stopOpenRequests?.();
       stopExpanded?.();
       stopBeforeClose();
     };

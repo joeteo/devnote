@@ -4,9 +4,12 @@ import { ToolError } from "./protocol.js";
 
 type Args = Readonly<Record<string, unknown>>;
 
-export function requiredString(args: Args, name: string): string {
+/** owner 는 배열 안 항목의 인자일 때 그 자리(예: edits[0]). 오류에 붙인다 */
+const nameOf = (name: string, owner?: string): string => (owner === undefined ? name : `${owner}.${name}`);
+
+export function requiredString(args: Args, name: string, owner?: string): string {
   const value = args[name];
-  if (typeof value !== "string") throw new ToolError(`${name} is required (a string).`);
+  if (typeof value !== "string") throw new ToolError(`${nameOf(name, owner)} is required (a string).`);
   return value;
 }
 
@@ -17,10 +20,10 @@ export function optionalString(args: Args, name: string): string | undefined {
   return value;
 }
 
-export function optionalBoolean(args: Args, name: string, fallback: boolean): boolean {
+export function optionalBoolean(args: Args, name: string, fallback: boolean, owner?: string): boolean {
   const value = args[name];
   if (value === undefined || value === null) return fallback;
-  if (typeof value !== "boolean") throw new ToolError(`${name} must be true or false.`);
+  if (typeof value !== "boolean") throw new ToolError(`${nameOf(name, owner)} must be true or false.`);
   return value;
 }
 
@@ -37,6 +40,14 @@ export function requiredStringList(args: Args, name: string): readonly string[] 
     throw new ToolError(`${name} is required (a list of one or more strings).`);
   }
   return value as string[];
+}
+
+export function requiredObjectList(args: Args, name: string): readonly Args[] {
+  const value = args[name];
+  if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== "object" || item === null || Array.isArray(item))) {
+    throw new ToolError(`${name} is required (a list of one or more objects).`);
+  }
+  return value as Args[];
 }
 
 export function oneOf<T extends string>(value: string, allowed: readonly T[], name: string): T {
