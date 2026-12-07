@@ -73,7 +73,7 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "check_notes", arguments: {} } },
     ]);
     expect(output).toContain("MCP 노트");
-    expect(output).toContain("읽지 못하는 노트가 없습니다");
+    expect(output).toContain("No unreadable notes.");
     expect(output).not.toContain('"isError":true');
   } finally {
     await rm(home, { recursive: true, force: true });
