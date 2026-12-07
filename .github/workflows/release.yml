@@ -33,8 +33,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx electron-vite build
-      # 코드 서명 없이 배포한다. macOS 는 서명 인증서를 찾지 않게 한다. 릴리스 제목은 태그와 같다(v0.2.0)
-      - run: npx electron-builder --publish ${{ github.event_name == 'push' && 'always' || 'never' }} "-c.releaseInfo.releaseName=${{ github.ref_name }}"
+      # 코드 서명 없이 배포한다. macOS 는 서명 인증서를 찾지 않게 한다. 릴리스 제목은 "DevNote 0.2.0"(태그에서 v 를 뗀 버전)
+      - run: npx electron-builder --publish ${{ github.event_name == 'push' && 'always' || 'never' }} "-c.releaseInfo.releaseName=DevNote ${GITHUB_REF_NAME#v}"
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
