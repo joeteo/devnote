@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, ipcMain, nativeTheme } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
-import { DEFAULT_APP_SETTINGS, normalizeAppSettings, type AppSettings } from "@shared/app-settings.js";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings, upgradeSavedSettings, type AppSettings } from "@shared/app-settings.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { applyLocale, registerLocaleChannel } from "./locale.js";
 
@@ -22,7 +22,7 @@ export function onAppSettingsChanged(listener: (settings: AppSettings) => void):
 /** 저장된 설정을 읽기만 한다. 없거나 깨졌으면 기본값. 창 없는 일은 임시 프로필로 바꾸기 전에 이것으로 원래 언어를 얻는다 */
 export function readSavedAppSettings(): AppSettings {
   try {
-    return normalizeAppSettings(JSON.parse(readFileSync(settingsFile(), "utf8")));
+    return normalizeAppSettings(upgradeSavedSettings(JSON.parse(readFileSync(settingsFile(), "utf8"))));
   } catch {
     return DEFAULT_APP_SETTINGS;
   }

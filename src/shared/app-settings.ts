@@ -42,6 +42,16 @@ export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSiz
 
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
+/**
+ * 저장된 설정 파일을 지금 형식으로 올린다. language 가 없는 파일은 언어 고르기가 생기기 전 판(0.1)이 쓴 것이고,
+ * 그 판은 한국어뿐이었다. 쓰던 사람은 OS 언어와 관계없이 한국어로 이어 간다
+ */
+export function upgradeSavedSettings(value: unknown): unknown {
+  const record = asRecord(value);
+  const language: Locale = "ko";
+  return "language" in record ? record : { ...record, language };
+}
+
 /** 파일에서 읽은 값이 틀렸으면 그 항목만 기본값으로 둔다. */
 export function normalizeAppSettings(value: unknown): AppSettings {
   const record = asRecord(value);
