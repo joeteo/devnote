@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, ipcMain, nativeTheme } from "electron";
 import { APP_CHANNEL } from "@shared/ipc/contract.js";
-import { DEFAULT_APP_SETTINGS, normalizeAppSettings, upgradeSavedSettings, type AppSettings } from "@shared/app-settings.js";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings, writtenBeforeLanguages, type AppSettings } from "@shared/app-settings.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { applyLocale, registerLocaleChannel } from "./locale.js";
 
@@ -11,6 +11,8 @@ import { applyLocale, registerLocaleChannel } from "./locale.js";
 const settingsFile = (): string => join(app.getPath("userData"), "settings.json");
 
 let current: AppSettings = DEFAULT_APP_SETTINGS;
+/** 이 PC 의 설정 파일이 0.1 판이 쓴 것이다(언어를 정할 때 본다, main/locale.ts) */
+let beforeLanguages = false;
 const listeners = new Set<(settings: AppSettings) => void>();
 
 /** 설정이 바뀌면 불린다(업데이트 켜기·끄기). 해제 함수를 돌려준다 */
@@ -19,19 +21,26 @@ export function onAppSettingsChanged(listener: (settings: AppSettings) => void):
   return () => listeners.delete(listener);
 }
 
+export interface SavedAppSettings {
+  readonly settings: AppSettings;
+  /** 언어 고르기가 생기기 전 판(0.1)이 쓴 설정 파일이다 */
+  readonly beforeLanguages: boolean;
+}
+
 /** 저장된 설정을 읽기만 한다. 없거나 깨졌으면 기본값. 창 없는 일은 임시 프로필로 바꾸기 전에 이것으로 원래 언어를 얻는다 */
-export function readSavedAppSettings(): AppSettings {
+export function readSavedAppSettings(): SavedAppSettings {
   try {
-    return normalizeAppSettings(upgradeSavedSettings(JSON.parse(readFileSync(settingsFile(), "utf8"))));
+    const saved: unknown = JSON.parse(readFileSync(settingsFile(), "utf8"));
+    return { settings: normalizeAppSettings(saved), beforeLanguages: writtenBeforeLanguages(saved) };
   } catch {
-    return DEFAULT_APP_SETTINGS;
+    return { settings: DEFAULT_APP_SETTINGS, beforeLanguages: false };
   }
 }
 
 export async function loadAppSettings(): Promise<AppSettings> {
-  current = readSavedAppSettings();
+  ({ settings: current, beforeLanguages } = readSavedAppSettings());
   nativeTheme.themeSource = current.theme;
-  applyLocale(current);
+  applyLocale(current, beforeLanguages);
   return current;
 }
 
@@ -43,7 +52,7 @@ export function appSettings(): AppSettings {
 export async function updateAppSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
   current = normalizeAppSettings({ ...current, ...patch });
   nativeTheme.themeSource = current.theme;
-  applyLocale(current);
+  applyLocale(current, beforeLanguages);
   await writeFile(settingsFile(), `${JSON.stringify(current, null, 2)}\n`, "utf8");
   for (const listener of listeners) listener(current);
   return current;

@@ -32,7 +32,7 @@ export function runAppJob(jobFile: string): void {
   // 시험은 DEVNOTE_USER_DATA 로 앱 프로필을 바꾼다(app.ts). 언어도 그 프로필에서 읽는다
   const userDataOverride = process.env["DEVNOTE_USER_DATA"];
   if (userDataOverride !== undefined) app.setPath("userData", userDataOverride);
-  const settings = readSavedAppSettings();
+  const saved = readSavedAppSettings();
   const profile = mkdtempSync(join(tmpdir(), "devnote-job-profile-"));
   app.setPath("userData", profile);
   app.disableHardwareAcceleration();
@@ -40,7 +40,7 @@ export function runAppJob(jobFile: string): void {
   app.on("window-all-closed", () => undefined);
 
   void app.whenReady().then(async () => {
-    applyLocale(settings);
+    applyLocale(saved.settings, saved.beforeLanguages);
     let result: AppJobResult;
     try {
       const job = JSON.parse(await readFile(jobFile, "utf8")) as AppJob;
