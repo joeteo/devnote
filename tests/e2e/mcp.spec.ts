@@ -150,6 +150,8 @@ test.describe("MCP", () => {
   });
 
   test("AI 가 노트를 만들고 앱과 같은 HTML·마크다운으로 내보낸다", async ({ page, vault }) => {
+    // 내보내기마다 앱 실행 파일을 하나씩 띄운다(두 번). 전체 실행 중 바쁠 때는 30초를 넘는다
+    test.setTimeout(60_000);
     await seed(page, "await v.createCategory('', '펌웨어');");
     const mcp = await McpClient.start(vault);
     try {

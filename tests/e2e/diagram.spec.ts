@@ -42,6 +42,13 @@ async function composeKorean(page: Page, text: string): Promise<void> {
   }
 }
 
+/** 편집 화면을 [완료]로 닫는다. 열린 채 끝내면 앱 종료가 "종료할까요?" 에 막힌다 */
+async function finishEditing(page: Page): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+  await dialog.getByRole("button", { name: /완료/ }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 async function insertFlowchart(page: Page): Promise<void> {
   await editorBody(page).click();
   await page.keyboard.type("/다이어그램");
@@ -71,12 +78,18 @@ test.describe("다이어그램", () => {
       await dialog.getByRole("button", { name: "강조 빨강" }).click({ timeout: 2000 });
     }).toPass({ timeout: 15_000 });
 
-    // 칠한 뒤에도 다시 그린다. 그린 도형이 보인 뒤에 자리를 잰다
-    await expect(dialog.getByText("처리 A", { exact: true }).first()).toBeVisible();
-    await expect(dialog.getByText("시작", { exact: true }).first()).toBeVisible();
-    const from = await dialog.getByText("처리 A", { exact: true }).first().boundingBox();
-    const to = await dialog.getByText("시작", { exact: true }).first().boundingBox();
-    if (from === null || to === null) throw new Error("도형이 보이지 않습니다");
+    // 칠한 뒤에도 다시 그린다. 다 그려 자리가 멈춘 뒤에 잰다(그리는 중이면 도형이 잠깐 없다)
+    const shapeBox = async (name: string) => dialog.getByText(name, { exact: true }).first().boundingBox({ timeout: 2000 });
+    const settledBoxes = async () => {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const first = [await shapeBox("처리 A"), await shapeBox("시작")];
+        await page.waitForTimeout(200);
+        const again = [await shapeBox("처리 A"), await shapeBox("시작")];
+        if (first[0] && first[1] && JSON.stringify(first) === JSON.stringify(again)) return { from: first[0], to: first[1] };
+      }
+      throw new Error("도형이 보이지 않습니다");
+    };
+    const { from, to } = await settledBoxes();
     await page.keyboard.down("Alt");
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
@@ -214,6 +227,7 @@ test.describe("다이어그램", () => {
     await expect(numbering).toHaveAttribute("aria-pressed", "true");
     await numbering.click();
     await expect(code).not.toHaveValue(/autonumber/);
+    await finishEditing(page);
   });
 
   test("시퀀스 참여자 이름을 바꾼 뒤에도 Esc 로 편집 화면을 닫는다", async ({ page, vault }) => {
@@ -274,6 +288,7 @@ test.describe("다이어그램", () => {
     const canvas = await dialog.locator(".diagram-canvas").boundingBox();
     await page.mouse.click((canvas?.x ?? 0) + 40, (canvas?.y ?? 0) + 40);
     await expect(menu).toHaveCount(0);
+    await finishEditing(page);
   });
 
   test("흐름도에서 도형 둘을 Ctrl+클릭으로 골라 지우면 되돌리기 한 번에 둘 다 돌아온다", async ({ page }) => {
@@ -291,6 +306,7 @@ test.describe("다이어그램", () => {
     await expect(code).not.toHaveValue(/처리 A|처리 B/);
     await dialog.getByRole("button", { name: "되돌리기" }).click();
     await expect(code).toHaveValue(before);
+    await finishEditing(page);
   });
 
   test("편집 화면의 Esc 는 고른 것을 풀고, 물러날 것이 없으면 [완료]처럼 닫는다", async ({ page }) => {
@@ -322,6 +338,7 @@ test.describe("다이어그램", () => {
 
     await editorBody(page).locator("figure[data-diagram] .diagram-frame").dblclick();
     await expect(page.getByRole("dialog", { name: "다이어그램 편집" }).getByText("시퀀스")).toBeVisible();
+    await finishEditing(page);
   });
 
   test("그림을 한 번 누르면 다이어그램을 고르고, 캡션을 누르면 글 커서가 든다", async ({ page }) => {
@@ -426,6 +443,7 @@ test.describe("다이어그램", () => {
     await viewer.getByRole("button", { name: "편집" }).click();
     await expect(viewer).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "다이어그램 편집" })).toBeVisible();
+    await finishEditing(page);
   });
 
   test("그리지 못하는 코드는 그 자리에 알린다", async ({ page }) => {
