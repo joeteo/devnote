@@ -50,9 +50,7 @@ export async function launch(language: Locale, environment?: Environment): Promi
     env: { ...env, ...extra, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(home, "profile"), DEVNOTE_TRASH: join(home, "trash"), DEVNOTE_EXPORT_DIR: join(home, "exports") },
   });
   const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }, size) => {
-    for (const window of BrowserWindow.getAllWindows()) window.setSize(size.width, size.height);
-  }, WINDOW);
+  await resizeWindow(app, WINDOW);
   await page.locator(".tree-panel").waitFor();
   await page.locator(".tree-row").filter({ hasText: sample.folder }).first().click();
   await page.locator(".tree-row").filter({ hasText: sample.mainTitle }).click();
@@ -62,9 +60,25 @@ export async function launch(language: Locale, environment?: Environment): Promi
   return { app, page, home, vault, language };
 }
 
+/** 화면(창 안쪽) 크기를 바꾼다. 캡처가 이 크기로 나온다 */
+export async function resizeWindow(app: ElectronApplication, size: { readonly width: number; readonly height: number }): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, { width, height }) => {
+    for (const window of BrowserWindow.getAllWindows()) window.setContentSize(width, height);
+  }, size);
+}
+
 export async function shot(page: Page, path: string): Promise<void> {
   await page.waitForTimeout(400);
   await page.screenshot({ path });
+}
+
+/** 평소 캡처 너비에 size 의 비율로 찍어 size 로 줄인다. 툴바가 그대로 한 줄에 들어간다 */
+export async function scaledShot(session: { readonly app: ElectronApplication; readonly page: Page }, path: string, size: { readonly width: number; readonly height: number }): Promise<void> {
+  await resizeWindow(session.app, { width: WINDOW.width, height: Math.round((WINDOW.width * size.height) / size.width) });
+  const full = `${path}.full.png`;
+  await shot(session.page, full);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", full, "-vf", `scale=${size.width}:${size.height}:flags=lanczos`, path]);
+  await rm(full);
 }
 
 /** 녹화 결과를 둘 곳. 형식마다 하나 */
