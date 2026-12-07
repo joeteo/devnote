@@ -118,6 +118,39 @@ test.describe("이미지", () => {
     await expect.poll(() => figure.locator("img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(200);
   });
 
+  test("캡션 글자를 마우스로 끌면 이미지가 아니라 글자가 골라지고, 친 글자로 바뀐다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '캡션고르기');");
+    await openNote(page, "캡션고르기");
+    await editorBody(page).click();
+    await pasteImage(page, 400, 200);
+    const figure = editorBody(page).locator("figure[data-img]");
+    await figure.locator("img").click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("기능 체크 화면");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("아래 문단");
+
+    // 캡션 글자 처음부터 끝까지 끈다(사람처럼 여러 걸음으로)
+    const caption = figure.locator("figcaption");
+    const box = await caption.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.move(box.left + 1, box.y);
+    await page.mouse.down();
+    await page.mouse.move(box.right - 1, box.y, { steps: 12 });
+    await page.mouse.up();
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("기능 체크 화면");
+
+    await page.keyboard.insertText("새 캡션");
+    await expect(caption).toHaveText("새 캡션");
+    await expect(figure.locator("img")).toHaveCount(1);
+    await expect.poll(() => readText(noteFile(vault, "캡션고르기.html")), { timeout: 6000 }).toContain("<figcaption>새 캡션</figcaption>");
+  });
+
   test("캡션이 빈 이미지는 고르지 않으면 캡션 자리를 비워 둔다", async ({ page }) => {
     await seed(page, "await v.createNote('', '빈 캡션');");
     await openNote(page, "빈 캡션");

@@ -212,7 +212,8 @@ export const Figure = Node.create<FigureOptions>({
           return true;
         },
         ignoreMutation: (mutation) => !caption.contains(mutation.target),
-        stopEvent: isResizeHandleEvent,
+        // 캡션 안 누르기는 편집기가 받지 않는다. 받으면 블록을 끌 수 있게 해(draggable) 끌기가 글 고르기가 되지 않는다
+        stopEvent: (event) => isResizeHandleEvent(event) || (event.type === "mousedown" && event.target instanceof globalThis.Node && caption.contains(event.target)),
       };
     };
   },
