@@ -10,22 +10,24 @@
 
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
-<p align="center"><img src="docs/images/en/overview.png" alt="DevNote window" width="900"></p>
+<p align="center"><img src="docs/images/en/image-editor.gif" alt="Drawing a box, text, an arrow, numbers, a highlight and pixelation on a screenshot pasted into a note" width="900"></p>
 
 ## What it does
 
-- **Your notes stay on your computer** — no server, no account. Notes are HTML files in a folder you choose, and everything works offline. Work code and configuration values you write down never leave your machine
-- **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML, a PDF (with a table of contents and page numbers) or Markdown, to share and print
-- **Markdown input, richer formatting** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
+- **Annotate screenshots right in the note** — paste a screenshot with `Ctrl+V` and draw rectangles, arrows, numbers, text, highlights, pixelation and blur. No switching to another program, and the original is kept so you can open it again and change any mark
+- **Edit flowcharts on the picture** — in flowcharts and sequence diagrams, double-click a box to rename it, connect arrows and add accent colors. Edit the Mermaid code instead and the picture follows. Diagrams are saved as Mermaid code, so AI can read and edit them too
+- **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a note about RS-485 below this note", "Move this document into a DevNote note", "Fix the boot flow diagram"
+  - Every change AI makes is marked **AI** in version history, so you can undo it
+  - Saves go through the same format check as the app, so notes AI writes follow the app's formatting
+- **A WYSIWYG editor you type like Markdown** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type, with no symbols left behind. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
   - Tables: merged cells, cell background colors, horizontal and vertical alignment per cell, column widths
   - Text: text and highlight colors, superscript and subscript, paragraph alignment
   - Blocks: callouts, images with captions, image resizing and side-by-side layout, footnotes, equations, diagrams
-- **Annotate screenshots right in the note** — paste a screenshot with `Ctrl+V` and draw rectangles, arrows, numbers, text, pixelation and blur. No switching to another program, and the original is kept so you can edit again anytime
-- **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a UART setup note under the firmware folder", "Move this document into a DevNote note", "Fix the boot flow diagram". AI changes are kept in version history so you can undo them
+- **Your notes stay on your computer** — no server, no account. Notes are HTML files in a folder you choose, and everything works offline. Work code and configuration values you write down never leave your machine
+- **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML, a PDF (with a table of contents and page numbers) or Markdown, to share and print
 
 ## Also
 
-- **Diagrams** — edit flowcharts and sequence diagrams on the picture. They're saved as Mermaid code, so AI can read and edit them too
 - **Find and link** — search the titles, text, code and captions of all notes, `[[` note links and backlinks, quick open (`Ctrl+P`) and the command palette (`Ctrl+Shift+P`)
 - **History and safety** — autosave, per-note version history, 30-day trash
 - **Code blocks** — syntax highlighting, language picker, copy
@@ -36,13 +38,9 @@ A new vault comes with a sample note, **"Welcome to DevNote"**, that shows the f
 |---|
 | <img src="docs/images/en/slash-menu.gif" alt="Inserting a table from the / menu"> |
 
-| Draw on images |
-|---|
-| <img src="docs/images/en/image-editor.gif" alt="Drawing an arrow and text on an image"> |
-
 | Edit diagrams |
 |---|
-| <img src="docs/images/en/diagram.gif" alt="Editing the code updates the flowchart"> |
+| <img src="docs/images/en/diagram.gif" alt="Renaming a box and coloring another on the flowchart, then adding a step in the code updates the picture"> |
 
 | Search all notes |
 |---|
@@ -91,7 +89,11 @@ If [Claude Code](https://claude.com/claude-code) is installed, click **Settings 
 |---|
 | <img src="docs/images/en/mcp-connect.gif" alt="Connecting to Claude Code from the MCP settings"> |
 
-- Ask things like "Create a UART setup note under the firmware folder", "Find the UART note in DevNote and summarize it", or "Move this document into a DevNote note"
+| Ask AI for a note |
+|---|
+| <img src="docs/images/en/ai.gif" alt="Asking Claude Code for a note creates it in DevNote, and version history marks it as AI"> |
+
+- Ask things like "Create a note about RS-485 below this note", "Find the UART note in DevNote and summarize it", or "Move this document into a DevNote note"
 - Right-click a note in the sidebar or an image in a note to copy its `Title (n_…)`, and paste it to point the AI at it
 - Notes changed by AI show **AI** in version history, so you can undo the changes
 
