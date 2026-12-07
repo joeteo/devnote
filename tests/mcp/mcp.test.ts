@@ -193,7 +193,7 @@ describe("MCP 도구(Vault)", () => {
       expect([...(await call("read_note", { id })).matchAll(/data-img="img_/g)]).toHaveLength(2);
 
       const before = (await readdir(join(root, "assets"))).length;
-      await expect(call("edit_note", { id, edits: [{ old_text: "둘째", new_text: "셋째</figcaption></figure><figure data-src=\"C:\\없는\\파일.png\"><figcaption>x" }] })).rejects.toThrow("Image file not found");
+      await expect(call("edit_note", { id, edits: [{ old_text: "둘째", new_text: `셋째</figcaption></figure><figure data-src="${join(root, "없는 파일.png")}"><figcaption>x` }] })).rejects.toThrow("Image file not found");
       await expect(call("write_note", { id, body: `<figure data-src="${picture}"><figcaption>x</figcaption></figure><div>틀림</div>` })).rejects.toThrow("don't match the DevNote format");
       expect((await readdir(join(root, "assets"))).length).toBe(before);
     } finally {
