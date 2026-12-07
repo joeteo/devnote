@@ -16,7 +16,7 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - Export HTML, PDF, and Markdown files with export_notes, which produces the same result as the app. For other formats such as PowerPoint or Word, build them from the material returned by export_note_for_ai (including image file paths).
 - Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash, where they can be restored in the app for 30 days.
 - When you edit a note, the before and after are kept in the app's version history as "AI", so the user can restore them.
-- Write note content (titles, body, captions, diagram labels) in the user's language.`;
+- Write note content (titles, body, captions, diagram labels) in the language the user is writing to you in, unless they ask for another.`;
 
 export const STYLE_GUIDE = `# DevNote note format and writing rules
 
@@ -53,11 +53,11 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 - Always give the language of code blocks. Use inline <code> for commands, register names, and paths.
 - Give every image a caption (one line on what it shows).
 - Cite sources in footnotes.
-- Write in the user's language.
+- Write in the language the user is writing to you in.
 
 ## 3. Diagram rules (Mermaid)
 - Flowcharts (flowchart) and sequence diagrams (sequenceDiagram) can be edited visually in the app. Other types also render, and the user edits them in the app's code view.
-- Flowchart direction: TD for top to bottom, LR for left to right. Shape IDs are ASCII (A, init, rx_done), and visible text goes inside [ ] in the user's language.
+- Flowchart direction: TD for top to bottom, LR for left to right. Shape IDs are ASCII (A, init, rx_done), and visible text goes inside [ ] in the same language as the note.
 - For emphasis, add a single style line using one of 6 colors: style A fill:#FEF9C3,stroke:#EAB308 (yellow) / #DCFCE7,#22C55E (green) / #FEE2E2,#EF4444 (red) / #FFEDD5,#F97316 (orange) / #F3E8FF,#A855F7 (purple) / #F1F5F9,#94A3B8 (gray).
 - Draw hardware block diagrams as a flowchart with subgraph groups. Use tables instead of diagrams for memory maps and register bit layouts.
 - State diagrams use stateDiagram-v2. State IDs are ASCII and visible names are written like state "Waiting" as Idle. Default to direction TB (top to bottom); LR gets wide and makes the text small. TD draws the states as boxes.
