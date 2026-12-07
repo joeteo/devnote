@@ -1,11 +1,12 @@
 import type { Translation } from "@shared/i18n/index.js";
+import { withObjectParticle } from "@shared/i18n/korean.js";
 import type { en } from "./en.js";
 
 export const ko: Translation<typeof en> = {
   rootFolderTitle: "전체",
   copyTitle: (title) => `${title} (사본)`,
   vaultTooNew: "이 Vault는 더 새 버전의 DevNote로 저장됐습니다. DevNote를 업데이트한 뒤 여세요.",
-  missingUpgradeStep: (version) => `Vault 형식 ${version} 을 바꾸는 단계가 없습니다`,
+  missingUpgradeStep: (version) => `Vault 형식 ${withObjectParticle(String(version))} 바꾸는 단계가 없습니다`,
   unreadableMeta: "메타를 읽을 수 없다",
   moveFolderIntoItself: "폴더를 자기 자신이나 하위 폴더로 옮길 수 없습니다",
   notTrashEntry: (id) => `휴지통 항목이 아니다: ${id}`,

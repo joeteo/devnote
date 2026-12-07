@@ -1,4 +1,4 @@
-import { withObjectParticle } from "@shared/i18n/korean.js";
+import { withObjectParticle, withSubjectParticle } from "@shared/i18n/korean.js";
 import type { Translation } from "@shared/i18n/index.js";
 import type { en } from "./en.js";
 
@@ -166,13 +166,13 @@ export const ko: Translation<typeof en> = {
   updateReadyInstaller: (version) => `${withObjectParticle(version)} 받았습니다. [설치]를 누르면 설치 창을 엽니다.`,
   updateReadyPassword: (version) => `${withObjectParticle(version)} 받았습니다. [설치]를 누르면 시스템 관리자 비밀번호를 묻고 설치합니다.`,
   updateReadyRestart: (version) => `${withObjectParticle(version)} 받았습니다. 다시 시작하면 적용됩니다.`,
-  updateDownloadFailed: (version) => `새 버전 ${version}이 나왔지만 받지 못했습니다. [받기]로 다시 받거나 릴리스 페이지에서 받아 주세요.`,
+  updateDownloadFailed: (version) => `새 버전 ${withSubjectParticle(version)} 나왔지만 받지 못했습니다. [받기]로 다시 받거나 릴리스 페이지에서 받아 주세요.`,
   updateHandoff: "열린 창에서 DevNote를 응용 프로그램 폴더로 끌어다 놓고 '대치'를 누르세요. 그 전에 DevNote를 끝냅니다.",
   updateError: (message) => `확인하지 못했습니다: ${message}`,
   updateReadyInstallerNotice: (version) => `DevNote ${withObjectParticle(version)} 받았습니다. [설치]를 누르면 설치 창을 엽니다.`,
   updateReadyPasswordNotice: (version) => `DevNote ${withObjectParticle(version)} 받았습니다. 설치할 때 시스템 관리자 비밀번호를 묻습니다.`,
   updateReadyRestartNotice: (version) => `DevNote ${withObjectParticle(version)} 받았습니다. 다시 시작하면 적용됩니다.`,
-  updateDownloadFailedNotice: (version) => `DevNote 새 버전 ${version}을 받지 못했습니다.`,
+  updateDownloadFailedNotice: (version) => `DevNote 새 버전 ${withObjectParticle(version)} 받지 못했습니다.`,
   updateHandoffNotice: "열린 창에서 DevNote를 응용 프로그램 폴더로 끌어다 놓고 '대치'를 누르세요.",
 
   // 첫 화면

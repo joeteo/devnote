@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withObjectParticle } from "../../src/shared/i18n/korean.js";
+import { withObjectParticle, withSubjectParticle } from "../../src/shared/i18n/korean.js";
 
 describe("withObjectParticle", () => {
   it("받침에 따라 을/를을 고른다", () => {
@@ -15,5 +15,12 @@ describe("withObjectParticle", () => {
 
   it("영문으로 끝나면 둘 다 적는다", () => {
     expect(withObjectParticle("'Docker'")).toBe("'Docker'을(를)");
+  });
+});
+
+describe("withSubjectParticle", () => {
+  it("버전 번호는 끝 숫자를 읽는 소리를 따른다", () => {
+    expect(withSubjectParticle("0.2.0")).toBe("0.2.0이");
+    expect(withSubjectParticle("0.1.5")).toBe("0.1.5가");
   });
 });

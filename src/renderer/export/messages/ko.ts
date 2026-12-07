@@ -35,7 +35,7 @@ export const ko: Translation<typeof en> = {
   exportFailed: "내보내지 못했습니다",
   missingImages: (count) => `이미지 ${count}개를 찾지 못했습니다.`,
   brokenLinks: (count) => `가리키는 노트가 없는 링크 ${count}개는 글자로만 남겼습니다.`,
-  noteNotFound: (key) => `노트 을 찾지 못했습니다: ${key}`,
+  noteNotFound: (key) => `노트를 찾지 못했습니다: ${key}`,
   folderNotFound: (key) => `폴더 을 찾지 못했습니다: ${key}`,
   titleWithMore: (firstTitle, moreCount) => `${firstTitle} 외 ${moreCount}개`,
   selectedItems: (count) => `선택한 항목 ${count}개`,

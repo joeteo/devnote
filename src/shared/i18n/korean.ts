@@ -20,6 +20,13 @@ export function withTopicParticle(word: string): string {
   return `${word}${final ? "은" : "는"}`;
 }
 
+/** 주격 조사를 붙인다. "0.2.0" → "0.2.0이", "0.1.5" → "0.1.5가", 판단할 수 없으면 "이(가)". */
+export function withSubjectParticle(word: string): string {
+  const final = hasFinalConsonant(word);
+  if (final === null) return `${word}이(가)`;
+  return `${word}${final ? "이" : "가"}`;
+}
+
 /** 목적격 조사를 붙인다. "출발" → "출발을", "노트" → "노트를", 판단할 수 없으면 "을(를)". */
 export function withObjectParticle(word: string): string {
   const final = hasFinalConsonant(word);
