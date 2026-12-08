@@ -2,7 +2,7 @@
 
 <h1 align="center">DevNote</h1>
 
-<p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and every feature works offline.</p>
+<p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and apart from AI, updates and sync, every feature works offline.</p>
 
 <p align="center"><b>Connect Claude Code over MCP, and AI creates, finds and edits your notes directly</b> — <a href="#working-with-ai-mcp">how to connect</a></p>
 
@@ -18,13 +18,14 @@
 - **Edit flowcharts on the picture** — in flowcharts and sequence diagrams, double-click a box to rename it, connect arrows and add accent colors. Edit the Mermaid code instead and the picture follows. Diagrams are saved as Mermaid code, so AI can read and edit them too
 - **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a note about RS-485 below this note", "Move this document into a DevNote note", "Fix the boot flow diagram"
   - Every change AI makes is marked **AI** in version history, so you can undo it
-  - Saves go through the same format check as the app, so notes AI writes follow the app's formatting
+  - Saves go through the same format check as the app, so notes AI writes don't break in the app
+  - Only the notes AI finds or reads are sent to Claude
 - **A WYSIWYG editor you type like Markdown** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type, with no symbols left behind. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
   - Tables: merged cells, cell background colors, horizontal and vertical alignment per cell, column widths
-  - Text: text and highlight colors, superscript and subscript, paragraph alignment
-  - Blocks: callouts, images with captions, image resizing and side-by-side layout, footnotes, equations, diagrams
-- **Your notes stay on your computer** — no server, no account. Notes are HTML files in a folder you choose, and everything works offline. Work code and configuration values you write down never leave your machine
-- **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML, a PDF (with a table of contents and page numbers) or Markdown, to share and print
+  - Text: text colors, superscript and subscript, paragraph alignment
+  - Images: captions, resizing, side by side
+- **Your notes stay as files in your folder** — no server, no account. Notes are HTML files, an open format, in a folder you choose. Copy the folder and you have a backup. Apart from AI, updates and sync, every feature works offline
+- **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML or a PDF (with a table of contents and page numbers), to share and print
 
 ## Also
 
