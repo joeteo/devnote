@@ -225,8 +225,9 @@ test.describe("이미지", () => {
     await editorBody(page).click();
     await pasteImage(page, 1600, 900);
     await editorBody(page).locator("figure img").click({ button: "right" });
-    // 묶음: 이미지 복사 · ID 복사
-    await expect(page.getByRole("menuitem")).toHaveText(["이미지 복사", "ID 복사"]);
+    // 묶음: ID 복사 | 이미지 복사
+    await expect(page.getByRole("menuitem")).toHaveText(["ID 복사", "이미지 복사"]);
+    await expect(page.locator(".context-menu-separator")).toHaveCount(1);
     await page.getByRole("menuitem", { name: "이미지 복사" }).click();
     await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
     // 붙여 넣은 그림은 본문 폭으로 줄여 보이지만 복사는 원래 크기다

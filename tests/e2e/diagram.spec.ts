@@ -479,7 +479,8 @@ test.describe("다이어그램", () => {
     await frame.locator("svg").waitFor();
     const shown = await frame.locator("svg").evaluate((svg) => (svg as SVGSVGElement).viewBox.baseVal.width);
     await frame.click({ button: "right" });
-    await expect(page.getByRole("menuitem")).toHaveText(["이미지로 복사", "ID 복사"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["ID 복사", "이미지로 복사"]);
+    await expect(page.locator(".context-menu-separator")).toHaveCount(1);
     await page.getByRole("menuitem", { name: "이미지로 복사" }).click();
     await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
     const shots = process.env["SHOTS"];

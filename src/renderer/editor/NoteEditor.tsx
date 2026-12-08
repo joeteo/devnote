@@ -14,7 +14,7 @@ import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
 import { figureIdAt, type FigureId } from "./figure-id.js";
 import { copyFigureImage } from "./figure-copy.js";
-import { ContextMenu } from "../ui/ContextMenu.js";
+import { ContextMenu, MENU_SEPARATOR } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
 import { documentProblem } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
@@ -477,7 +477,6 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           x={figureMenu.x}
           y={figureMenu.y}
           items={[
-            { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
             {
               label: text.copyId,
               run: () => {
@@ -490,6 +489,8 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
                 copyReference(labeledId(caption, id));
               },
             },
+            MENU_SEPARATOR,
+            { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
           ]}
           onClose={() => setFigureMenu(null)}
         />
