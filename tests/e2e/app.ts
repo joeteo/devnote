@@ -13,6 +13,11 @@ interface AppFixtures {
   readonly language: Locale;
   /** 바깥 변경 알림을 이만큼 늦춘다(ms). 0 이면 앱 기본값. 늦은 알림 시험은 test.use({ watchDelayMs: 3000 }) */
   readonly watchDelayMs: number;
+  /**
+   * 앱을 띄우기 전에 Vault 폴더에 파일을 미리 둔다. 열 때 하는 일(정리 등) 시험은 test.use({ prepareVault: { run: async (vault) => … } }).
+   * 함수를 그대로 넘기면 Playwright 가 고정 장치로 여겨 객체에 담는다
+   */
+  readonly prepareVault: { readonly run: (vault: string) => Promise<void> } | null;
   /** 시험마다 새로 만드는 빈 Vault. */
   readonly vault: string;
   readonly app: ElectronApplication;
@@ -39,12 +44,13 @@ export async function prepareProfile(profile: string, language: Locale = "ko"): 
 export const test = base.extend<AppFixtures>({
   language: ["ko", { option: true }],
   watchDelayMs: [0, { option: true }],
+  prepareVault: [null, { option: true }],
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: [async ({ vault, language, watchDelayMs }, use, testInfo) => {
+  app: [async ({ vault, language, watchDelayMs, prepareVault }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
@@ -52,6 +58,7 @@ export const test = base.extend<AppFixtures>({
       ),
     );
     await prepareProfile(join(vault, ".profile"), language);
+    if (prepareVault !== null) await prepareVault.run(vault);
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.

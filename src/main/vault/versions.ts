@@ -82,6 +82,8 @@ export interface VersionStore {
   /** 최근 몇 버전 안에 같은 내용이 있나 */
   isRecent(noteId: string, html: string): Promise<boolean>;
   read(noteId: string, versionId: string): Promise<string>;
+  /** 모든 노트의 모든 버전과 DevNote 가 마지막으로 쓴 내용. 안 쓰는 이미지를 가릴 때 읽는다 */
+  allContents(): AsyncIterable<string>;
   /**
    * 30일 지난 버전을 지운다. keep(지금 있거나 휴지통에 있는 노트)의 노트는 최근 10개를 날짜와 관계없이 남긴다.
    * keep 에 없는 노트(읽지 못했거나 휴지통에서도 빠진 노트)는 그 10개도 30일이 지나면 지운다
@@ -161,6 +163,22 @@ export function createVersionStore(layout: VaultLayout): VersionStore {
     async read(noteId, versionId) {
       if (parseName(versionId) === null) throw new Error(vaultText().notVersionName(versionId));
       return gunzipSync(await readFile(toLongPath(join(folderOf(noteId), versionId)))).toString("utf8");
+    },
+
+    async *allContents() {
+      let folders: string[];
+      try {
+        folders = await readdir(toLongPath(root));
+      } catch {
+        return;
+      }
+      for (const noteId of folders) {
+        if (!NOTE_ID_FOLDER.test(noteId)) continue;
+        for (const name of await readdir(toLongPath(join(root, noteId)))) {
+          if (name !== OWN_FILE && parseName(name) === null) continue;
+          yield gunzipSync(await readFile(toLongPath(join(root, noteId, name)))).toString("utf8");
+        }
+      }
     },
 
     async prune(keep, now = new Date()) {

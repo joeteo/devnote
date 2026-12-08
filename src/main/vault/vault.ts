@@ -30,6 +30,7 @@ import {
   type MoveCategoryOutcome,
 } from "./category-store.js";
 import type { ChangeAuthor } from "./change-author.js";
+import { trashUnusedAssets } from "./asset-cleanup.js";
 import { createVersionStore, type NoteVersion, type VersionAuthor } from "./versions.js";
 import { expiredTrash, listTrash, moveToTrash, removeFromTrash, takeFromTrash, trashedContentOf, trashEntry, type TrashEntry } from "./trash-store.js";
 import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile, segmentOfNoteFileName, type VaultLayout } from "./layout.js";
@@ -431,7 +432,7 @@ export async function openVault(
     return ids;
   }
 
-  /** 보관 기간이 지난 휴지통 항목을 OS 휴지통으로 넘기고, 오래된 버전을 지운다 */
+  /** 보관 기간이 지난 휴지통 항목을 OS 휴지통으로 넘기고, 오래된 버전을 지우고, 어디서도 가리키지 않는 이미지 폴더를 OS 휴지통으로 넘긴다 */
   async function housekeep(): Promise<void> {
     const trashItem = options.trash;
     if (trashItem !== undefined) {
@@ -447,6 +448,7 @@ export async function openVault(
     }
     const keep = new Set<string>([...indexNotesById(await buildTree(layout)).keys(), ...(await listTrash(layout)).flatMap((entry) => entry.noteIds)]);
     await versions.prune(keep);
+    if (trashItem !== undefined) await trashUnusedAssets(layout, versions, trashItem, new Date(now()));
   }
   if (options.housekeeping === true) void housekeep().catch(() => undefined);
 

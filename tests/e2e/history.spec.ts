@@ -1,4 +1,6 @@
-import { writeFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, treeRow, typeAtEnd } from "./app.js";
 
 const shotDir = process.env["DEVNOTE_SHOT_DIR"];
@@ -153,5 +155,50 @@ test.describe("버전 기록 미리보기", () => {
     await expect(preview.locator("figure[data-diagram] .figure-resize-handle")).toHaveCount(0);
     await preview.locator(".math-inline").click();
     await expect(page.getByRole("textbox", { name: "LaTeX" })).toHaveCount(0);
+  });
+});
+
+test.describe("안 쓰는 이미지 정리", () => {
+  const LONG_AGO = new Date("2020-01-01T00:00:00.000Z");
+  const shown = "img_00000000000a";
+  const unused = "img_00000000000b";
+  const recent = "img_00000000000c";
+
+  /** 이미지 폴더 하나. old 면 폴더와 파일을 오래전에 고친 것으로 둔다 */
+  async function imageFolder(vault: string, imageId: string, old: boolean): Promise<void> {
+    const folder = join(vault, "assets", imageId);
+    await mkdir(folder, { recursive: true });
+    for (const name of ["original.png", "scene.json", "composite.png"]) await writeFile(join(folder, name), "");
+    if (!old) return;
+    for (const name of await readdir(folder)) await utimes(join(folder, name), LONG_AGO, LONG_AGO);
+    await utimes(folder, LONG_AGO, LONG_AGO);
+  }
+
+  test.use({
+    prepareVault: {
+      run: async (vault) => {
+        await mkdir(join(vault, "notes"), { recursive: true });
+        const note = [
+          "<!-- devnote v1 -->",
+          '<article data-id="n_00000000000a" data-created="2026-01-01T00:00:00.000Z" data-updated="2026-01-01T00:00:00.000Z">',
+          "  <h1>그림 노트</h1>",
+          `  <figure data-img="${shown}"><img src="../assets/${shown}/composite.png" width="1" height="1"><figcaption></figcaption></figure>`,
+          "</article>",
+          "",
+        ];
+        await writeFile(join(vault, "notes", "그림 노트.html"), note.join("\n"), "utf8");
+        await imageFolder(vault, shown, true);
+        await imageFolder(vault, unused, true);
+        await imageFolder(vault, recent, false);
+      },
+    },
+  });
+
+  test("Vault 를 열면 노트가 가리키지 않고 7일 넘게 손대지 않은 이미지 폴더를 휴지통으로 보낸다", async ({ page, vault }) => {
+    await expect(treeRow(page, "그림 노트")).toBeVisible();
+    const trashed = (): string[] => (existsSync(join(vault, ".test-trash")) ? readdirSync(join(vault, ".test-trash")) : []);
+    await expect.poll(trashed).toEqual([expect.stringMatching(new RegExp(`-${unused}$`))]);
+    expect(existsSync(join(vault, "assets", shown))).toBe(true);
+    expect(existsSync(join(vault, "assets", recent))).toBe(true);
   });
 });

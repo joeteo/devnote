@@ -78,6 +78,7 @@ export type { ChangeAuthor } from "./change-author.js";
 
 export { createVersionStore, VERSION_KEEP_DAYS, VERSION_KEEP_LATEST, type NoteVersion, type VersionAuthor, type VersionStore } from "./versions.js";
 
+export { trashUnusedAssets, UNUSED_ASSET_GRACE_DAYS } from "./asset-cleanup.js";
 export { listTrash, TRASH_KEEP_DAYS, type TrashEntry } from "./trash-store.js";
 
 export {
