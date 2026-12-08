@@ -2,7 +2,7 @@
 
 <h1 align="center">DevNote</h1>
 
-<p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and apart from AI, updates and sync, every feature works offline.</p>
+<p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and everything works offline except AI, updates and sync.</p>
 
 <p align="center"><b>Connect Claude Code over MCP, and AI creates, finds and edits your notes directly</b> — <a href="#working-with-ai-mcp">how to connect</a></p>
 
@@ -15,16 +15,16 @@
 ## What it does
 
 - **Annotate screenshots right in the note** — paste a screenshot with `Ctrl+V` and draw rectangles, arrows, numbers, text, highlights, pixelation and blur. No switching to another program, and the original is kept so you can open it again and change any mark
-- **Edit flowcharts on the picture** — in flowcharts and sequence diagrams, double-click a box to rename it, connect arrows and add accent colors. Edit the Mermaid code instead and the picture follows. Diagrams are saved as Mermaid code, so AI can read and edit them too
+- **Edit flowcharts visually** — in flowcharts and sequence diagrams, double-click a box to rename it, connect arrows and add accent colors. Edit the Mermaid code instead and the diagram follows. Diagrams are saved as Mermaid code, so AI can read and edit them too
 - **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a note about RS-485 below this note", "Move this document into a DevNote note", "Fix the boot flow diagram"
   - Every change AI makes is marked **AI** in version history, so you can undo it
-  - Saves go through the same format check as the app, so notes AI writes don't break in the app
+  - Saves go through the same format check as the app, so notes AI writes won't break the app's formatting
   - Only the notes AI finds or reads are sent to Claude
 - **A WYSIWYG editor you type like Markdown** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type, with no symbols left behind. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
   - Tables: merged cells, cell background colors, horizontal and vertical alignment per cell, column widths
   - Text: text colors, superscript and subscript, paragraph alignment
   - Images: captions, resizing, side by side
-- **Your notes stay as files in your folder** — no server, no account. Notes are HTML files, an open format, in a folder you choose. Copy the folder and you have a backup. Apart from AI, updates and sync, every feature works offline
+- **Your notes stay as files in your folder** — no server, no account. Notes are saved as plain HTML files in a folder you choose. Copy the folder and you have a backup. Everything works offline except AI, updates and sync
 - **Write like a document, export as a document** — not an infinite canvas, but a fixed-width page you write from top to bottom. Export exactly what you see as a single-file HTML or a PDF (with a table of contents and page numbers), to share and print
 
 ## Also
@@ -45,7 +45,7 @@ A new vault comes with a sample note, **"Welcome to DevNote"**, that shows the f
 
 | Edit diagrams |
 |---|
-| <img src="docs/images/en/diagram.gif" alt="Renaming a box and coloring another on the flowchart, then adding a step in the code updates the picture"> |
+| <img src="docs/images/en/diagram.gif" alt="Renaming a box and coloring another on the flowchart, then adding a step in the code updates the diagram"> |
 
 | Search all notes |
 |---|
@@ -69,12 +69,12 @@ DevNote isn't code-signed, so your OS warns you the first time you run it.
 - **Windows** — in the "Windows protected your PC" dialog, click **More info** → **Run anyway**. DevNote installs into your user folder without administrator rights
 - **macOS** — DevNote is a free app without an Apple developer signature, so you need to allow it once
   1. Move DevNote to the Applications folder and open it. When a dialog blocks it, click **Done**
-  2. In **System Settings → Privacy & Security**, click **Open Anyway** under "Security" at the bottom (it shows for about an hour after the block)
+  2. In **System Settings → Privacy & Security**, click **Open Anyway** under "Security" at the bottom (the button only appears for about an hour after DevNote is blocked)
   3. Open DevNote again, click **Open**, and enter your Mac password. From then on it opens normally
   4. If you see "DevNote is damaged and can't be opened", run `xattr -cr /Applications/DevNote.app` in Terminal and open it again
 
-  A dmg downloaded in the browser goes through these steps for every version. Once installed, get new versions from **Settings → About** and open them with **Install**
-- **Linux** — for the AppImage, run `chmod +x DevNote-*.AppImage` and then run it. For the deb, `sudo apt install ./DevNote-*.deb`
+  If you download the dmg in a browser, you need to repeat these steps for each new version. Once installed, get new versions from **Settings → About** and open them with **Install**
+- **Linux** — for the AppImage, run `chmod +x DevNote-*.AppImage` and then run it. For the deb, run `sudo apt install ./DevNote-*.deb`
 
 DevNote downloads new versions automatically (you can turn this off in Settings → About).
 

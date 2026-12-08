@@ -1,7 +1,7 @@
 /** English sample notes */
 import type { SampleContent } from "./types.js";
 
-const MAIN = String.raw`<div data-callout="summary"><p>DevNote is a local note app for developers. Your notes are saved as HTML files in a folder on this computer, and apart from AI, updates and sync, every feature works offline. This note shows the features in action. Edit it freely, and delete it when you're done.</p></div>
+const MAIN = String.raw`<div data-callout="summary"><p>DevNote is a local note app for developers. Your notes are saved as HTML files in a folder on this computer, and everything works offline except AI, updates and sync. This note shows the features in action. Edit it freely, and delete it when you're done.</p></div>
 <h2>Try these first</h2>
 <ul><li data-checked="false">Type <code>/</code> on an empty line to open the insert menu — tables, code, diagrams, equations, callouts</li><li data-checked="false"><strong>Double-click the image</strong> below to open the image editor</li><li data-checked="false">Press <code>Ctrl+P</code> to open a note quickly, <code>Ctrl+Shift+P</code> to find any command</li><li data-checked="true">Install DevNote</li></ul>
 <p>On macOS, press <code>⌘</code> instead of <code>Ctrl</code>. Press <code>Ctrl+/</code> to see all keyboard shortcuts.</p>
@@ -23,7 +23,7 @@ bool ring_put(ring_t *r, uint8_t byte)
     r-&gt;head = next;
     return true;
 }</code></pre>
-<p>Code is colored by language. Pick the language or copy the code at the top right, or press <code>Ctrl+Alt+L</code> to open the language list.</p>
+<p>Code is syntax-highlighted. Pick the language or copy the code at the top right, or press <code>Ctrl+Alt+L</code> to open the language list.</p>
 <h3>Tables</h3>
 <table><thead><tr><th data-width="55">Action</th><th data-width="45">Shortcut</th></tr></thead><tbody><tr><td>Quick open</td><td><code>Ctrl+P</code></td></tr><tr><td>Command palette</td><td><code>Ctrl+Shift+P</code></td></tr><tr><td>Search all notes</td><td><code>Ctrl+Shift+F</code></td></tr><tr><td>Find · replace in note</td><td><code>Ctrl+F</code> · <code>Ctrl+H</code></td></tr><tr><td>Add link</td><td><code>Ctrl+K</code></td></tr><tr><td>Copy as Markdown</td><td><code>Ctrl+Shift+C</code></td></tr><tr><td>Back · forward</td><td><code>Alt+←</code> · <code>Alt+→</code></td></tr></tbody></table>
 <p>Right-click a cell to add rows and columns, merge cells, align, or set a background color.</p>
@@ -37,7 +37,7 @@ bool ring_put(ring_t *r, uint8_t byte)
 __FIGURE__
 <ol><li>Sidebar — folders and notes. Drag to move; right-click to create, export, or open version history</li><li>Toolbar — text formatting and inserting blocks</li><li>Body — where you write, like this note</li></ol>
 <h3>Diagrams</h3>
-<p>Diagrams are saved as Mermaid code, so AI can read and edit them too. Double-click to edit shapes and connections right on the picture.</p>
+<p>Diagrams are saved as Mermaid code, so AI can read and edit them too. Double-click to edit shapes and connections right on the diagram.</p>
 <figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD
   power[Power on] --&gt; clock[Configure clock]
   clock --&gt; check{Config file?}
