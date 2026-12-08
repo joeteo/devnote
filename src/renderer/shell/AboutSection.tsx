@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AboutInfo } from "@shared/app-update.js";
-import { ISSUES_URL, feedbackFormUrl } from "@shared/app-links.js";
+import { ISSUES_URL } from "@shared/app-links.js";
 import appIcon from "../../../resources/icon.svg";
 import { LicensesView } from "./LicensesView.js";
 import { shellText } from "./messages/index.js";
@@ -56,11 +56,6 @@ export function AboutSection() {
         </button>
       </SettingsRow>
       <SettingsRow name={text.sendFeedback} description={text.sendFeedbackDescription}>
-        {about !== null && feedbackFormUrl !== null && (
-          <button type="button" className="settings-button primary" onClick={() => open(feedbackFormUrl?.(about.version, about.platform) ?? "")}>
-            {text.sendFeedback}
-          </button>
-        )}
         {about !== null && (
           <button type="button" className="settings-button" onClick={() => open(issueUrl(about))}>
             {text.reportOnGitHub}
