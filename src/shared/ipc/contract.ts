@@ -17,6 +17,7 @@ export const VAULT_CHANNEL = {
   tree: "vault:tree",
   readNote: "vault:read-note",
   saveNote: "vault:save-note",
+  saveEditedNote: "vault:save-edited-note",
   createNote: "vault:create-note",
   copyNote: "vault:copy-note",
   renameNote: "vault:rename-note",
@@ -214,6 +215,9 @@ export type SaveNoteReply =
   | { readonly ok: true; readonly note: NoteSummary; readonly html: string }
   | { readonly ok: false; readonly violations: readonly Violation[] };
 
+/** 편집기 저장. 파일이 편집기가 모르는 내용으로 바뀌었으면 쓰지 않고 지금 내용을 돌려준다(지워졌으면 null) */
+export type EditedNoteSaveReply = SaveNoteReply | { readonly ok: false; readonly changedOnDisk: string | null };
+
 export interface CreateNoteReply {
   readonly result: SaveReply;
   readonly pathReport: PathLengthReport;
@@ -331,6 +335,8 @@ export interface DevNoteApi {
       html: string,
       author?: ChangeAuthor,
     ): Promise<SaveNoteReply>;
+    /** 편집기가 저장한다. expected 는 편집기가 마지막으로 읽거나 쓴 파일 내용이다 */
+    saveEditedNote(categoryPath: string, fileName: string, html: string, expected: string): Promise<EditedNoteSaveReply>;
     createNote(
       categoryPath: string,
       title: string,

@@ -14,6 +14,7 @@ import {
   type TrashEntrySummary,
   type CreateCategoryReply,
   type CreateNoteReply,
+  type EditedNoteSaveReply,
   type ImportImageReply,
   type MoveCategoryReply,
   type MoveNoteReply,
@@ -138,6 +139,15 @@ export function registerVaultBridge(
       return outcome.ok
         ? { ok: true, note: toNoteSummary(outcome.record), html: outcome.html }
         : { ok: false, violations: outcome.violations };
+    },
+  );
+
+  handle(
+    VAULT_CHANNEL.saveEditedNote,
+    async (categoryPath: string, fileName: string, html: string, expected: string): Promise<EditedNoteSaveReply> => {
+      const outcome = await vault.saveEditedNote(categoryPath, fileName, html, expected);
+      if (outcome.ok) return { ok: true, note: toNoteSummary(outcome.record), html: outcome.html };
+      return "changedOnDisk" in outcome ? outcome : { ok: false, violations: outcome.violations };
     },
   );
 

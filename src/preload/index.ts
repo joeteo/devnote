@@ -78,6 +78,8 @@ const api: DevNoteApi = {
     reveal: (categoryPath, fileName) => ipcRenderer.invoke(VAULT_CHANNEL.reveal, categoryPath, fileName),
     saveNote: (categoryPath, fileName, html, author: ChangeAuthor = "user") =>
       ipcRenderer.invoke(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
+    saveEditedNote: (categoryPath, fileName, html, expected) =>
+      ipcRenderer.invoke(VAULT_CHANNEL.saveEditedNote, categoryPath, fileName, html, expected),
     createNote: (categoryPath, title, author: ChangeAuthor = "user") =>
       ipcRenderer.invoke(VAULT_CHANNEL.createNote, categoryPath, title, author),
     copyNote: (fromCategoryPath, fileName, toCategoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.copyNote, fromCategoryPath, fileName, toCategoryPath),

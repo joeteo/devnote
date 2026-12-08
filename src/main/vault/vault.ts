@@ -88,6 +88,9 @@ function isEmptyNote(html: string): boolean {
 /** 밖에서 바뀐 노트를 보기 전에 기다리는 시간. MCP 가 "AI" 버전을 남길 틈 */
 const EXTERNAL_SETTLE_MS = 1500;
 
+/** 편집기 저장의 결과. 파일이 편집기가 모르는 내용으로 바뀌었으면 쓰지 않고 지금 내용을 돌려준다(지워졌으면 null) */
+export type EditedSaveOutcome = SaveOutcome | { readonly ok: false; readonly changedOnDisk: string | null };
+
 export type ExternalChangeListener = (changes: readonly VaultChange[]) => void;
 
 /** 바뀐 경로(Vault 루트 기준). 앱이 쓴 것과 밖에서 바뀐 것을 모두 알린다. 검색 색인이 쓴다. */
@@ -109,6 +112,11 @@ export interface VaultSession {
     html: string,
     author?: ChangeAuthor,
   ): Promise<SaveOutcome>;
+  /**
+   * 편집기가 저장한다. 파일이 expected(편집기가 마지막으로 읽거나 쓴 내용)와도, 앱이 마지막으로 쓴 내용과도 다르면
+   * 밖에서 바뀐 것을 편집기가 아직 모르는 것이다. 덮어쓰지 않고 돌려준다. 감시 알림이 늦어도 바깥 변경을 잃지 않는다
+   */
+  saveEditedNote(categoryPath: string, fileName: string, html: string, expected: string): Promise<EditedSaveOutcome>;
   createNote(
     categoryPath: string,
     title: string,
@@ -209,6 +217,8 @@ export async function openVault(
   /** 버전으로 아직 남기지 않은 사용자 편집. 노트 ID → 마지막으로 저장한 내용 */
   /** 이 세션이 마지막으로 쓴 노트 내용(이름 바꾸기·옮기기 포함). 밖에서 바뀐 것과 가른다 */
   const ownWrites = new Map<string, string>();
+  /** 이 세션이 노트 파일에 마지막으로 쓴 내용. 절대 경로 → 내용. 앱이 옮기며 고쳐 쓴 파일을 바깥 변경으로 보지 않게 한다 */
+  const lastWritten = new Map<string, string>();
   function rememberOwn(html: string): void {
     const noteId = readDocumentMeta(html)?.id;
     if (noteId !== undefined) ownWrites.set(noteId, html);
@@ -290,15 +300,31 @@ export async function openVault(
   /** 앱이 쓴 파일 내용을 워처에 알리고 git 에 기록할 경로로 돌려준다. */
   function remember(absolutePath: string, content: string): string {
     watcher?.rememberWrite(absolutePath, content);
+    lastWritten.set(absolutePath, content);
     if (isNoteFileName(absolutePath.split(sep).pop() ?? "")) rememberOwn(content);
     return vaultPathOf(layout, absolutePath);
   }
 
   /** 앱이 파일을 건드리기 직전에 워처에 알린다(쓴 내용·지운 파일). 디스크가 느려도 자기 변경이 외부 변경으로 새지 않는다 */
   const ownFileChanges: FileChangeHooks = {
-    beforeWrite: (target, html) => watcher?.rememberWrite(target, html),
+    beforeWrite: (target, html) => {
+      watcher?.rememberWrite(target, html);
+      lastWritten.set(target, html);
+    },
     beforeRemove: (path) => watcher?.rememberRemoval(path),
   };
+
+  /** before 는 쓰기 전 파일 내용이다. DevNote 가 마지막으로 쓴 것과 다르면 밖에서 바뀐 것이라 버전으로 남긴다 */
+  async function writeNote(categoryPath: string, fileName: string, html: string, author: ChangeAuthor, before: string | null): Promise<SaveOutcome> {
+    const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
+    const ownBefore = beforeId === undefined ? null : await ownContentOf(beforeId);
+    const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now(), ownFileChanges);
+    if (outcome.ok) {
+      announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
+      await keepSaveVersions(outcome.record.id, before, ownBefore, outcome.html, author);
+    }
+    return outcome;
+  }
 
   /** 제목과 파일명을 함께 바꾼다. 폴더 순서 목록의 이름도 따라 바꾼다 */
   async function renameNoteAt(categoryPath: string, fileName: string, title: string, author: ChangeAuthor): Promise<SaveOutcome> {
@@ -435,17 +461,14 @@ export async function openVault(
     noteRecord: (categoryPath, fileName) => readNoteRecord(layout, categoryPath, fileName),
 
     async saveNote(categoryPath, fileName, html, author = "user") {
-      const file = noteFile(layout, categoryPath, fileName);
       const before = await readNoteHtml(layout, categoryPath, fileName).catch(() => null);
-      // DevNote 가 마지막으로 쓴 것과 다르면 밖에서 바뀐 것이다. 저장하면 바뀌므로 먼저 읽어 둔다
-      const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
-      const ownBefore = beforeId === undefined ? null : await ownContentOf(beforeId);
-      const outcome = await saveNoteHtml(layout, categoryPath, fileName, html, now(), ownFileChanges);
-      if (outcome.ok) {
-        announce([remember(file, outcome.html)]);
-        await keepSaveVersions(outcome.record.id, before, ownBefore, outcome.html, author);
-      }
-      return outcome;
+      return writeNote(categoryPath, fileName, html, author, before);
+    },
+
+    async saveEditedNote(categoryPath, fileName, html, expected) {
+      const before = await readNoteHtml(layout, categoryPath, fileName).catch(() => null);
+      if (before !== expected && before !== lastWritten.get(noteFile(layout, categoryPath, fileName))) return { ok: false, changedOnDisk: before };
+      return writeNote(categoryPath, fileName, html, "user", before);
     },
 
     async createNote(categoryPath, title, author = "user") {

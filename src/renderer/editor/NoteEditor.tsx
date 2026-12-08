@@ -135,6 +135,8 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   const knownHtml = useRef(fileHtml);
   const [conflict, setConflict] = useState<{ readonly document: NoteDocument; readonly html: string } | null>(null);
   const conflicted = useRef(false);
+  /** 저장이 "파일이 밖에서 바뀌었다" 로 돌아왔을 때. 저장 예약보다 뒤에 정의되는 상태를 써서 ref 로 둔다 */
+  const foundChangedOnDisk = useRef<(html: string) => void>(() => undefined);
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
   const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly caption: string } | null>(null);
@@ -203,10 +205,13 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           editorToStoredHtml(editor.getHTML()),
         );
         try {
-          const reply = await window.devnote.vault.saveNote(current.categoryPath, current.fileName, html);
+          const reply = await window.devnote.vault.saveEditedNote(current.categoryPath, current.fileName, html, knownHtml.current);
           if (reply.ok) {
             knownHtml.current = reply.html;
             status.setSaved(new Date());
+          } else if ("changedOnDisk" in reply) {
+            // 지워졌으면 트리가 편집기를 닫는다. 지운 사람의 뜻이라 다시 만들지 않는다
+            if (reply.changedOnDisk !== null) foundChangedOnDisk.current(reply.changedOnDisk);
           } else status.setFailed(reply.violations[0]?.detail ?? editorText().validationFailed);
         } catch (cause) {
           status.setFailed(errorMessageOf(cause));
@@ -325,16 +330,35 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     showExternal(next, html);
   });
 
+  /** 저장을 멈추고 바깥 내용과 내 내용 중 고르게 한다 */
+  const askToChoose = (external: NoteDocument, html: string): void => {
+    if (!conflicted.current) {
+      conflicted.current = true;
+      scheduler.suspend();
+    }
+    setConflict({ document: external, html });
+  };
+
+  // 저장하려 보니 파일이 밖에서 바뀌어 있었다(감시 알림이 늦었다). 내 변경은 쌓아 두고 고르게 한다
+  foundChangedOnDisk.current = (html) => {
+    knownHtml.current = html;
+    const external = parseNoteDocument(html);
+    if (external === null) {
+      // 읽지 못하는 바깥 내용은 바깥 변경 알림 때처럼 알리기만 하고 내 내용으로 저장한다
+      reportNotice({ level: "warn", text: editorText().externalChangeUnreadable });
+      scheduler.markDirty();
+      return;
+    }
+    askToChoose(external, html);
+    scheduler.markDirty();
+  };
+
   // 저장하지 않은 변경이 없으면 바로 다시 읽고, 있으면 저장을 멈추고 사용자에게 고르게 한다.
   useExternalNoteChange(noteId, knownHtml, (external, html) => {
     // 이름을 바꾸는 동안에는 앱이 파일을 옮기고 제목을 고쳐 쓴다. 끝나면 파일을 다시 읽어 맞춘다(rename)
     if (renaming.current) return;
     if (conflicted.current || scheduler.hasPendingChanges) {
-      if (!conflicted.current) {
-        conflicted.current = true;
-        scheduler.suspend();
-      }
-      setConflict({ document: external, html });
+      askToChoose(external, html);
       return;
     }
     showExternal(external, html);

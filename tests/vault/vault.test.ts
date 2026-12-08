@@ -253,6 +253,52 @@ async function bodyOf(category: string, fileName: string): Promise<string> {
   return /<p>(.*?)<\/p>/.exec(await vault.readNote(category, fileName))?.[1] ?? "";
 }
 
+describe("편집기 저장", () => {
+  it("파일이 편집기가 아는 내용 그대로면 쓴다", async () => {
+    const category = (await vault.createCategory("", "편집")).path;
+    const note = await createdNote(category, "노트");
+    const known = await vault.readNote(category, note.fileName);
+    const saved = await vault.saveEditedNote(category, note.fileName, noteHtml(note.id, "노트", "내 글"), known);
+    expect(saved.ok).toBe(true);
+    expect(await vault.readNote(category, note.fileName)).toContain("내 글");
+  });
+
+  it("밖에서 바뀐 것을 편집기가 모르면 쓰지 않고 바뀐 내용을 돌려준다", async () => {
+    const category = (await vault.createCategory("", "편집")).path;
+    const note = await createdNote(category, "노트");
+    const known = await vault.readNote(category, note.fileName);
+    const outside = noteHtml(note.id, "노트", "밖의 글");
+    await writeFile(join(vault.layout.notes, category, note.fileName), outside, "utf8");
+
+    const saved = await vault.saveEditedNote(category, note.fileName, noteHtml(note.id, "노트", "내 글"), known);
+    expect(saved).toEqual({ ok: false, changedOnDisk: outside });
+    expect(await vault.readNote(category, note.fileName)).toBe(outside);
+  });
+
+  it("앱이 스스로 고쳐 쓴 파일은 편집기가 몰라도 쓴다", async () => {
+    const category = (await vault.createCategory("", "편집")).path;
+    const note = await createdNote(category, "옛 제목");
+    const known = await vault.readNote(category, note.fileName);
+    const renamed = await vault.renameNote(category, note.fileName, "새 제목");
+    if (!renamed.ok) throw new Error("이름을 바꾸지 못함");
+
+    const saved = await vault.saveEditedNote(category, renamed.record.fileName, noteHtml(note.id, "새 제목", "내 글"), known);
+    expect(saved.ok).toBe(true);
+  });
+
+  it("밖에서 지운 노트는 다시 만들지 않는다", async () => {
+    const category = (await vault.createCategory("", "편집")).path;
+    const note = await createdNote(category, "노트");
+    const known = await vault.readNote(category, note.fileName);
+    const file = join(vault.layout.notes, category, note.fileName);
+    await rm(file);
+
+    const saved = await vault.saveEditedNote(category, note.fileName, noteHtml(note.id, "노트", "내 글"), known);
+    expect(saved).toEqual({ ok: false, changedOnDisk: null });
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
 describe("버전 기록", () => {
   it("내 편집은 마지막 버전에서 10분이 지났을 때만 고치기 전 상태를 남긴다", async () => {
     const category = (await vault.createCategory("", "버전")).path;
