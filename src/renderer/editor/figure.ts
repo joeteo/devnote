@@ -201,6 +201,14 @@ export const Figure = Node.create<FigureOptions>({
         dom.classList.toggle("has-caption", node.content.size > 0);
       };
       refresh();
+      // 빈 캡션은 브라우저가 커서를 놓을 글자가 없어 근처 다른 자리(나란히 놓은 묶음이면 묶음 밖)에 놓는다. 캡션 첫 자리에 직접 놓는다
+      caption.addEventListener("mousedown", (event) => {
+        const pos = getPos();
+        if (event.button !== 0 || node.content.size > 0 || pos === undefined || editor.isDestroyed) return;
+        event.preventDefault();
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos + 1)));
+        editor.view.focus();
+      });
       // 편집해 합성 결과가 바뀌면 다시 읽는다
       const stopWatching = onImageVersion((imageId) => {
         if (imageId === node.attrs["imageId"]) setImageSource(image, node);

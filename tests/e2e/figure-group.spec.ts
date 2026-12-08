@@ -61,6 +61,30 @@ test.describe("이미지 나란히 배치", () => {
       .toMatch(/<div data-figgroup="2">\s*<figure[^>]*>\s*<img[^>]*>\s*<figcaption>수정 전<\/figcaption>\s*<\/figure>\s*<figure[^>]*>\s*<img[^>]*>\s*<\/figure>\s*<\/div>/);
   });
 
+  test("세 장 묶음에서 그림을 고르고 빈 캡션 안내를 누르면 그 캡션에 커서가 든다", async ({ page }) => {
+    await threeImages(page, "빈 캡션");
+    await dragImage(page, 1, 0, 0.9);
+    await dragImage(page, 2, 1, 0.9);
+    const figures = editorBody(page).locator("div[data-figgroup] figure");
+    await expect(figures).toHaveCount(3);
+    for (const index of [0, 1, 2]) {
+      await figures.nth(index).locator("img").click();
+      const caption = await figures.nth(index).locator("figcaption").boundingBox();
+      if (caption === null) throw new Error("캡션 안내가 보이지 않는다");
+      await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
+      // 커서가 그 그림의 캡션에 있다
+      const caretFigure = await editorBody(page).evaluate((root) => {
+        const anchor = window.getSelection()?.anchorNode;
+        const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+        const figure = element?.closest("figcaption")?.closest("figure");
+        return figure === null || figure === undefined ? -1 : Array.from(root.querySelectorAll("div[data-figgroup] figure")).indexOf(figure);
+      });
+      expect(caretFigure).toBe(index);
+      await page.keyboard.type(`캡션${index}`);
+    }
+    await expect(figures.locator("figcaption")).toHaveText(["캡션0", "캡션1", "캡션2"]);
+  });
+
   test("가운데에 놓으면 묶지 않는다", async ({ page }) => {
     await threeImages(page, "가운데");
     await dragImage(page, 1, 0, 0.5);
