@@ -159,7 +159,10 @@ test("영어 화면: 첫 화면과 새 Vault 의 샘플 노트가 영어다", as
     await expectEnglish(page);
 
     await page.getByRole("button", { name: "Change location…" }).waitFor();
-    await page.evaluate((folder) => window.devnote.app.switchVault(folder), join(home, "vault"));
+    // 앱이 응답 전에 창을 새로 읽을 수 있으니 응답을 기다리지 않고 바뀐 화면을 기다린다
+    await page.evaluate((folder) => {
+      void window.devnote.app.switchVault(folder);
+    }, join(home, "vault"));
     await page.locator(".tree-panel").waitFor();
     await expect(treeRow(page, "Getting started")).toBeVisible();
     await treeRow(page, "Getting started").click();
