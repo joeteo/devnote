@@ -61,6 +61,8 @@ export interface VaultOptions {
   readonly now?: () => string;
   /** false 면 파일 워처를 띄우지 않는다. 테스트와 MCP 단발 실행에 쓴다. */
   readonly watch?: boolean;
+  /** 바깥 변경을 모아 알리기까지의 간격. E2E 가 늦게 오는 알림을 만들 때만 준다 */
+  readonly watchDelayMs?: number;
   /** 휴지통 보관 기간이 지난 것을 넘길 OS 휴지통. 앱만 넘긴다 */
   readonly trash?: TrashItem;
   /** 열 때 오래된 버전을 지우고 휴지통을 비운다. 앱만 켠다(MCP 는 짧게 여닫는다) */
@@ -282,11 +284,15 @@ export async function openVault(
   const watcher: VaultWatcher | null =
     options.watch === false
       ? null
-      : watchVault(layout, (changes) => {
-          for (const listener of listeners) listener(changes);
-          announce(changes.map((change) => change.path));
-          void keepExternalVersions(changes).catch(() => undefined);
-        });
+      : watchVault(
+          layout,
+          (changes) => {
+            for (const listener of listeners) listener(changes);
+            announce(changes.map((change) => change.path));
+            void keepExternalVersions(changes).catch(() => undefined);
+          },
+          options.watchDelayMs === undefined ? {} : { batchDelayMs: options.watchDelayMs },
+        );
 
   // 초기 스캔이 끝나기 전의 변경은 감지되지 않는다. 열기를 여기서 기다린다.
   await watcher?.ready;

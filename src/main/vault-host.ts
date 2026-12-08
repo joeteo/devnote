@@ -13,6 +13,12 @@ import { updateAppSettings } from "@main/app-settings.js";
 import { addSampleNotes } from "@main/sample-vault.js";
 import { appText } from "@main/messages/index.js";
 
+/** E2E 가 바깥 변경 알림을 늦출 때(DEVNOTE_WATCH_DELAY_MS). 알림이 자동 저장보다 늦어도 바깥 변경을 덮지 않는지 본다 */
+function testWatchDelay(): { readonly watchDelayMs?: number } {
+  const delay = Number(process.env["DEVNOTE_WATCH_DELAY_MS"]);
+  return Number.isFinite(delay) && delay > 0 ? { watchDelayMs: delay } : {};
+}
+
 /**
  * 지금 연 Vault 하나를 맡는다. 열기·닫기와, 다른 폴더로 바꿔 열기.
  * 바꿔 열면 IPC·이미지 주소를 새 Vault 로 다시 잇고 창을 새로 읽는다.
@@ -32,7 +38,7 @@ export class VaultHost {
   }
 
   async open(root: string): Promise<void> {
-    const session = await openVault(root, { trash: this.trash, housekeeping: true });
+    const session = await openVault(root, { trash: this.trash, housekeeping: true, ...testWatchDelay() });
     // 색인은 기다리지 않는다. 처음 맞추는 동안에도 앱은 열리고, 검색은 지금 색인으로 답한다
     const search = startSearchService(session.layout);
     this.session = session;

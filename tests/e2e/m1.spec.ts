@@ -192,6 +192,28 @@ test.describe("열린 노트의 바깥 변경", () => {
     await expect.poll(() => readText(file)).toContain("<p>내 글</p>");
   });
 
+  test.describe("알림이 자동 저장보다 늦게 오면", () => {
+    test.use({ watchDelayMs: 3000 });
+
+    test("저장할 때 바깥 변경을 알아채 덮어쓰지 않고 고르게 한다", async ({ page, vault }) => {
+      await seed(page, "await v.createNote('', '늦은알림');");
+      const file = noteFile(vault, "늦은알림.html");
+      await openNote(page, "늦은알림");
+      // 노트를 만들고 연 변경의 알림 묶음이 나간 뒤에 시작한다. 그래야 바깥 변경 알림이 3초 늦는다
+      await page.waitForTimeout(3500);
+      await typeAtEnd(page, "내 글");
+      await rewriteFirstParagraph(file, "밖의 글");
+
+      // 자동 저장(2초)이 알림(3초)보다 먼저 돈다
+      const bar = page.getByRole("alert").filter({ hasText: "다른 곳에서 이 노트를 수정했습니다" });
+      await expect(bar).toBeVisible();
+      expect(await readText(file)).toContain("<p>밖의 글</p>");
+
+      await bar.getByRole("button", { name: "내 내용으로 덮어쓰기" }).click();
+      await expect.poll(() => readText(file)).toContain("<p>내 글</p>");
+    });
+  });
+
   test("부딪힌 채로 창을 닫으면 묻고, 취소하면 닫지 않는다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '닫기');");
     const file = noteFile(vault, "닫기.html");
