@@ -42,6 +42,7 @@ import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } fro
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
+import { drawingFontReady } from "../styles/fonts.js";
 import { imageEditorText } from "./messages/index.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
@@ -155,7 +156,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     let cancelled = false;
     void (async () => {
       try {
-        const image = await loadOriginal(imageId);
+        // 엔진이 글자 크기를 재기 전에 그림 속 글꼴(본문 글꼴)을 읽어 둔다
+        const [image] = await Promise.all([loadOriginal(imageId), drawingFontReady()]);
         // 지난 편집이 있으면 가장 오래된 장면으로 열고, 나머지를 되돌리기 기록으로 쌓는다
         const history = pastScenes(imageId, initial);
         const first = history[0] ?? initial;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { DEFAULT_APP_SETTINGS, DEFAULT_APPEARANCE, type AppSettings, type VaultAppearance } from "@shared/app-settings.js";
+import { setDrawingFont } from "../styles/fonts.js";
 import { shellText } from "./messages/index.js";
 import { reportError } from "./notice-store.js";
 
@@ -26,6 +27,7 @@ function applyAppearance(appearance: VaultAppearance): void {
   if (appearance.bodyFont === null) root.removeProperty("--font-reading");
   else root.setProperty("--font-reading", `${quoteFamily(appearance.bodyFont)}, var(--font-body)`);
   root.setProperty("--body-size", `${appearance.bodyFontSize}px`);
+  setDrawingFont(appearance.bodyFont);
 }
 
 /** 테마는 main 이 nativeTheme 로 바꾸고 CSS 가 prefers-color-scheme 으로 따른다. */

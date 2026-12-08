@@ -5,6 +5,7 @@ import type { Scene } from "@shared/scene/index.js";
 import { bakeEffects, effectRegions, isEffect } from "./effects.js";
 import { CANVAS_BACKGROUND, insideImage, resultArea, sceneElements } from "./excalidraw-scene.js";
 import { imageEditorText } from "./messages/index.js";
+import { drawingFontReady } from "../styles/fonts.js";
 
 /** 표시를 그린 캔버스 둘레 여백. 선 굵기·화살촉이 범위 밖으로 나가는 만큼 */
 const OVERLAY_PADDING = 64;
@@ -34,6 +35,7 @@ export async function renderComposite(image: ImageBitmap, scene: Scene): Promise
   }
   context.drawImage(baked, -area.x, -area.y);
   if (marks.length > 0) {
+    await drawingFontReady();
     const overlay = await exportToCanvas({
       elements: marks as readonly ExcalidrawElement[],
       appState: { exportBackground: false, viewBackgroundColor: "transparent", exportScale: 1 },
