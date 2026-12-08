@@ -2,25 +2,25 @@
 
 <h1 align="center">DevNote</h1>
 
-<p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC 의 폴더에 HTML 파일로 저장되고, AI 연결·업데이트·동기화 말고는 인터넷 없이 모든 기능이 동작한다.</p>
+<p align="center"><b>개발자를 위한 로컬 노트 앱</b><br>노트는 내 PC의 폴더에 HTML 파일로 저장되고, AI 연결·업데이트·동기화 말고는 인터넷 없이 모든 기능이 동작한다.</p>
 
-<p align="center"><b>Claude Code 를 MCP 로 연결하면 AI 가 노트를 직접 만들고, 찾고, 고친다</b> — <a href="#ai-와-함께-쓰기-mcp">연결하는 법</a></p>
+<p align="center"><b>Claude Code를 MCP로 연결하면 AI가 노트를 직접 만들고, 찾고, 고친다</b> — <a href="#ai와-함께-쓰기-mcp">연결하는 법</a></p>
 
 <p align="center"><a href="https://devnote-app.pages.dev"><b>웹사이트</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>내려받기</b></a></p>
 
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
-<p align="center"><img src="docs/images/ko/hero.gif" alt="마크다운으로 쓰기, 캡처에 표시하기, 흐름도 고치기, Claude Code 가 DevNote 에 노트 쓰기" width="900"></p>
+<p align="center"><img src="docs/images/ko/hero.gif" alt="마크다운으로 쓰기, 캡처에 표시하기, 흐름도 고치기, Claude Code가 DevNote에 노트 쓰기" width="900"></p>
 
 ## 무엇을 할 수 있나
 
-- **캡처를 노트 안에서 바로 고친다** — `Ctrl+V` 로 붙인 캡처에 상자·화살표·번호·글·형광펜·모자이크·블러를 그린다. 다른 프로그램을 오갈 필요가 없고, 원본이 남아 언제든 다시 열어 표시를 고친다
-- **흐름도를 그림 위에서 고친다** — 흐름도·시퀀스는 상자를 두 번 눌러 글자를 고치고, 화살표를 잇고, 강조 색을 칠한다. Mermaid 코드를 고쳐도 그림이 바로 따라온다. Mermaid 코드로 저장되어 AI 도 읽고 고친다
-- **AI 가 노트를 직접 다룬다** — MCP 로 Claude Code 를 연결하면 "이 노트 아래에 RS-485 노트 만들어 줘", "이 문서를 DevNote 노트로 옮겨 줘", "부팅 흐름 다이어그램 고쳐 줘" 처럼 말로 노트를 만들고, 찾고, 고친다
-  - AI 가 고친 것은 버전 기록에 **AI** 로 남아 되돌릴 수 있다
-  - 저장할 때 앱과 같은 형식 검사를 거쳐, AI 가 쓴 노트도 앱에서 깨지지 않는다
-  - AI 가 찾거나 읽은 노트만 Claude 로 전송된다
-- **마크다운처럼 쓰는 WYSIWYG 편집기** — `#`·`-`·`- [ ]`·`` ``` ``·`**굵게**`·`==형광==`·`$수식$` 처럼 치면 바로 서식이 되고 기호는 남지 않는다. AI 답변처럼 마크다운으로 된 글을 붙여 넣어도 서식으로 바뀐다. 여기에 마크다운에는 없는 서식도 함께 쓸 수 있다
+- **캡처를 노트 안에서 바로 고친다** — `Ctrl+V`로 붙인 캡처에 상자·화살표·번호·글·형광펜·모자이크·블러를 그린다. 다른 프로그램을 오갈 필요가 없고, 원본이 남아 언제든 다시 열어 표시를 고친다
+- **흐름도를 그림 위에서 고친다** — 흐름도·시퀀스는 상자를 두 번 눌러 글자를 고치고, 화살표를 잇고, 강조 색을 칠한다. Mermaid 코드를 고쳐도 그림이 바로 따라온다. Mermaid 코드로 저장되어 AI도 읽고 고친다
+- **AI가 노트를 직접 다룬다** — MCP로 Claude Code를 연결하면 "이 노트 아래에 RS-485 노트 만들어 줘", "이 문서를 DevNote 노트로 옮겨 줘", "부팅 흐름 다이어그램 고쳐 줘" 처럼 말로 노트를 만들고, 찾고, 고친다
+  - AI가 고친 것은 버전 기록에 **AI**로 남아 되돌릴 수 있다
+  - 저장할 때 앱과 같은 형식 검사를 거쳐, AI가 쓴 노트도 앱에서 깨지지 않는다
+  - AI가 찾거나 읽은 노트만 Claude로 전송된다
+- **마크다운처럼 쓰는 WYSIWYG 편집기** — `#`·`-`·`- [ ]`·`` ``` ``·`**굵게**`·`==형광==`·`$수식$`처럼 치면 바로 서식이 되고 기호는 남지 않는다. AI 답변처럼 마크다운으로 된 글을 붙여 넣어도 서식으로 바뀐다. 여기에 마크다운에는 없는 서식도 함께 쓸 수 있다
   - 표: 칸 병합, 칸 배경색, 칸마다 가로·세로 정렬, 열 너비
   - 글: 글자색, 위첨자·아래첨자, 문단 정렬
   - 그림: 캡션, 크기 조절, 나란히 놓기
@@ -33,7 +33,7 @@
 - **기록과 안전** — 자동 저장, 노트별 버전 기록, 30일 휴지통
 - **코드블록** — 문법 하이라이팅, 언어 고르기, 복사
 
-처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생긴다.
+처음 Vault를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」**가 함께 생긴다.
 
 | 캡처에 표시하기 |
 |---|
@@ -53,7 +53,7 @@
 
 ## 설치
 
-[Releases](https://github.com/joeteo/devnote/releases/latest) 에서 OS 에 맞는 파일을 받아 실행한다.
+[Releases](https://github.com/joeteo/devnote/releases/latest)에서 OS에 맞는 파일을 받아 실행한다.
 
 | OS | 파일 |
 |---|---|
@@ -62,51 +62,51 @@
 | macOS (Intel) | `DevNote-<버전>-macos-x64.dmg` |
 | Linux | `DevNote-<버전>-linux-x86_64.AppImage` 또는 `DevNote-<버전>-linux-amd64.deb` |
 
-Windows 설치 파일은 시작할 때 언어(English · 한국어)를 묻고, DevNote 도 그 언어로 뜬다. 나중에 설정 → 일반에서 바꿀 수 있다.
+Windows 설치 파일은 시작할 때 언어(English · 한국어)를 묻고, DevNote도 그 언어로 뜬다. 나중에 설정 → 일반에서 바꿀 수 있다.
 
-DevNote 는 코드 서명을 하지 않아 처음 실행할 때 OS 가 경고한다.
+DevNote는 코드 서명을 하지 않아 처음 실행할 때 OS가 경고한다.
 
 - **Windows** — "Windows의 PC 보호" 창에서 **추가 정보** → **실행**. 관리자 권한 없이 사용자 폴더에 설치된다
 - **macOS** — Apple 개발자 서명이 없는 무료 배포 앱이라 처음 한 번은 직접 허용해야 한다
-  1. DevNote 를 응용 프로그램 폴더로 옮기고 실행한다. 막는 창이 뜨면 **완료** 를 누른다
-  2. **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 "보안" 의 **그래도 열기** 를 누른다(막힌 뒤 한 시간쯤만 보인다)
-  3. 다시 실행해 **열기** 를 누르고 Mac 암호를 넣는다. 다음부터는 바로 열린다
-  4. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app` 을 실행한 뒤 다시 연다
+  1. DevNote를 응용 프로그램 폴더로 옮기고 실행한다. 막는 창이 뜨면 **완료**를 누른다
+  2. **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 "보안" 의 **그래도 열기**를 누른다(이 버튼은 막힌 뒤 한 시간쯤만 보인다)
+  3. 다시 실행해 **열기**를 누르고 Mac 암호를 넣는다. 다음부터는 바로 열린다
+  4. "손상되었기 때문에 열 수 없습니다" 가 뜨면 터미널에서 `xattr -cr /Applications/DevNote.app`을 실행한 뒤 다시 연다
 
-  브라우저로 받은 dmg 는 판마다 이 과정을 다시 거친다. 설치한 뒤에는 **설정 → 정보** 에서 새 판을 받아 **설치** 로 연다
-- **Linux** — AppImage 는 `chmod +x DevNote-*.AppImage` 뒤 실행한다. deb 는 `sudo apt install ./DevNote-*.deb`
+  브라우저로 받은 dmg는 버전마다 이 과정을 다시 거친다. 설치한 뒤에는 **설정 → 정보**에서 새 버전을 받아 **설치**로 연다
+- **Linux** — AppImage는 `chmod +x DevNote-*.AppImage` 뒤 실행한다. deb는 `sudo apt install ./DevNote-*.deb`로 설치한다
 
 새 버전이 나오면 앱이 알아서 받아 둔다(설정 → 정보에서 끌 수 있다).
 
 ## 처음 쓸 때
 
-1. 첫 화면에서 노트를 둘 폴더(Vault)를 정한다. 기본 위치는 홈 폴더의 `DevNote` 다
-2. 샘플 노트 「DevNote 둘러보기」 를 읽어 본다
-3. 단축키는 `Ctrl+/`(macOS 는 `⌘/`), 모든 명령은 `Ctrl+Shift+P` 에서 찾는다
+1. 첫 화면에서 노트를 둘 폴더(Vault)를 정한다. 기본 위치는 홈 폴더의 `DevNote`다
+2. 샘플 노트 「DevNote 둘러보기」를 읽어 본다
+3. 단축키는 `Ctrl+/`(macOS는 `⌘/`), 모든 명령은 `Ctrl+Shift+P`에서 찾는다
 
-Vault 는 보통 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 구조의 HTML 파일로, 그림은 `assets` 에 저장된다. 폴더째 복사하면 백업이고, 동기화 폴더에 두면 다른 PC 에서도 쓴다.
+Vault는 평범한 폴더다. 노트는 `notes` 아래에 트리와 같은 폴더 구조의 HTML 파일로, 그림은 `assets`에 저장된다. 폴더째 복사하면 백업이고, 동기화 폴더에 두면 다른 PC에서도 쓴다.
 
-## AI 와 함께 쓰기 (MCP)
+## AI와 함께 쓰기 (MCP)
 
-[Claude Code](https://claude.com/claude-code) 가 설치되어 있으면 **설정 → MCP → 연결** 을 누른다. 새로 여는 Claude Code 세션부터 DevNote 도구를 쓴다.
+[Claude Code](https://claude.com/claude-code)가 설치되어 있으면 **설정 → MCP → 연결**을 누른다. 새로 여는 Claude Code 세션부터 DevNote 도구를 쓴다.
 
-| Claude Code 에 연결 |
+| Claude Code에 연결 |
 |---|
-| <img src="docs/images/ko/mcp-connect.gif" alt="설정의 MCP 에서 Claude Code 에 연결"> |
+| <img src="docs/images/ko/mcp-connect.gif" alt="설정의 MCP에서 Claude Code에 연결"> |
 
-| AI 에게 노트 부탁하기 |
+| AI에게 노트 부탁하기 |
 |---|
-| <img src="docs/images/ko/ai.gif" alt="Claude Code 에 노트를 부탁하면 DevNote 에 노트가 생기고 버전 기록에 AI 로 남는다"> |
+| <img src="docs/images/ko/ai.gif" alt="Claude Code에 노트를 부탁하면 DevNote에 노트가 생기고 버전 기록에 AI로 남는다"> |
 
-- "이 노트 아래에 RS-485 노트 만들어 줘", "DevNote 에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말한다
-- 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)` 을 붙여 넣으면 그것을 가리킨다
-- AI 가 고친 노트는 버전 기록에 **AI** 로 남아 되돌릴 수 있다
+- "이 노트 아래에 RS-485 노트 만들어 줘", "DevNote에서 UART 노트 찾아서 요약해 줘", "이 문서를 DevNote 노트로 옮겨 줘" 처럼 말한다
+- 트리의 노트나 본문 그림을 우클릭해 복사한 `제목 (n_…)`을 붙여 넣으면 AI가 그 노트를 찾는다
+- AI가 고친 노트는 버전 기록에 **AI**로 남아 되돌릴 수 있다
 
-직접 등록하려면 같은 화면의 **터미널에서 직접 하기** 에 나오는 명령을 복사해 실행한다.
+직접 등록하려면 같은 화면의 **터미널에서 직접 하기**에 나오는 명령을 복사해 실행한다.
 
 ## 의견·버그
 
-[Issues](https://github.com/joeteo/devnote/issues) 에 남긴다. 설정 → 정보에 바로 가는 단추가 있다.
+[Issues](https://github.com/joeteo/devnote/issues)에 남긴다. 설정 → 정보에 바로 가는 단추가 있다.
 
 ## 개발
 
@@ -115,9 +115,9 @@ npm ci
 npm run dev          # 개발 실행
 npm test             # 단위 시험
 npm run test:e2e     # 실제 앱을 띄우는 E2E 시험
-npm run dist         # 이 OS 의 설치 파일(dist/)
+npm run dist         # 이 OS의 설치 파일(dist/)
 ```
 
 ## 라이선스
 
-[MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/) 와 앱의 설정 → 정보 → 라이선스에 있다.
+[MIT](LICENSE). 함께 쓰는 오픈소스와 글꼴의 고지는 [licenses](licenses/)와 앱의 설정 → 정보 → 라이선스에 있다.
