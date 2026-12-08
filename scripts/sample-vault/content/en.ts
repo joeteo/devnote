@@ -1,7 +1,7 @@
 /** English sample notes */
 import type { SampleContent } from "./types.js";
 
-const MAIN = String.raw`<div data-callout="summary"><p>DevNote is a local note app for developers. Your notes are saved as HTML files in a folder on this computer, and every feature works offline. This note shows the features in action. Edit it freely, and delete it when you're done.</p></div>
+const MAIN = String.raw`<div data-callout="summary"><p>DevNote is a local note app for developers. Your notes are saved as HTML files in a folder on this computer, and apart from AI, updates and sync, every feature works offline. This note shows the features in action. Edit it freely, and delete it when you're done.</p></div>
 <h2>Try these first</h2>
 <ul><li data-checked="false">Type <code>/</code> on an empty line to open the insert menu — tables, code, diagrams, equations, callouts</li><li data-checked="false"><strong>Double-click the image</strong> below to open the image editor</li><li data-checked="false">Press <code>Ctrl+P</code> to open a note quickly, <code>Ctrl+Shift+P</code> to find any command</li><li data-checked="true">Install DevNote</li></ul>
 <p>On macOS, press <code>⌘</code> instead of <code>Ctrl</code>. Press <code>Ctrl+/</code> to see all keyboard shortcuts.</p>

@@ -1,7 +1,7 @@
 /** 한국어 샘플 노트 */
 import type { SampleContent } from "./types.js";
 
-const MAIN = String.raw`<div data-callout="summary"><p>DevNote 는 개발자를 위한 로컬 노트 앱입니다. 노트는 이 PC 의 폴더에 HTML 파일로 저장되고, 인터넷 없이 모든 기능이 동작합니다. 이 노트는 기능을 실제로 써 둔 예시입니다. 마음껏 고쳐 보고, 다 보면 지워도 됩니다.</p></div>
+const MAIN = String.raw`<div data-callout="summary"><p>DevNote 는 개발자를 위한 로컬 노트 앱입니다. 노트는 이 PC 의 폴더에 HTML 파일로 저장되고, AI 연결·업데이트·동기화 말고는 인터넷 없이 모든 기능이 동작합니다. 이 노트는 기능을 실제로 써 둔 예시입니다. 마음껏 고쳐 보고, 다 보면 지워도 됩니다.</p></div>
 <h2>먼저 해 볼 것</h2>
 <ul><li data-checked="false">빈 줄에서 <code>/</code> 를 쳐서 블록 메뉴 열기 — 표·코드·다이어그램·수식·콜아웃을 넣습니다</li><li data-checked="false">아래 <strong>이미지를 두 번 눌러</strong> 이미지 편집기 열기</li><li data-checked="false"><code>Ctrl+P</code> 로 노트 빨리 열기, <code>Ctrl+Shift+P</code> 로 모든 명령 찾기</li><li data-checked="true">DevNote 설치하기</li></ul>
 <p>macOS 에서는 <code>Ctrl</code> 대신 <code>⌘</code> 를 누릅니다. 모든 단축키는 <code>Ctrl+/</code> 로 볼 수 있습니다.</p>
