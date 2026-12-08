@@ -158,7 +158,7 @@ mark {
   border-top: 1px solid var(--border-strong);
 }
 
-/* 나란히 놓은 이미지 — 균등 폭, 위쪽 정렬. 세로 비율이 달라도 억지로 높이를 맞추지 않는다 */
+/* 나란히 놓은 이미지 — 높이를 맞추고 폭은 가로세로 비율(--figure-ratio)대로 나눈다. 그러면 줄을 꽉 채우며 높이가 같아진다 */
 .note-body div[data-figgroup] {
   display: flex;
   align-items: flex-start;
@@ -167,9 +167,14 @@ mark {
 }
 
 .note-body div[data-figgroup] > figure[data-img] {
-  flex: 1 1 0;
+  flex: var(--figure-ratio, 1) 1 0;
   min-width: 0;
   margin: 0;
+}
+
+/* 좁은 이미지의 캡션이 그림 폭을 밀어 높이가 어긋나지 않게 한다 */
+.note-body div[data-figgroup] > figure[data-img] figcaption {
+  min-width: 0;
 }
 
 .note-body div[data-figgroup] > figure[data-img] img {
@@ -192,7 +197,7 @@ mark {
   box-shadow: 0 0 0 1px var(--border);
 }
 
-/* 크기를 정한 이미지. 나란히 놓은 묶음 안에서는 묶음 규칙(균등 분할)이 이긴다 */
+/* 크기를 정한 이미지. 나란히 놓은 묶음 안에서는 묶음 규칙(높이 맞춤)이 이긴다 */
 .note-body figure[data-img][data-width] img {
   width: var(--figure-width);
 }

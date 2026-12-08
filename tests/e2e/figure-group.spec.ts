@@ -43,9 +43,11 @@ test.describe("이미지 나란히 배치", () => {
     const group = editorBody(page).locator("div[data-figgroup]");
     await expect(group).toHaveCount(1);
     await expect(group.locator("figure")).toHaveCount(2);
-    // 균등 폭
-    const widths = await group.locator("figure").evaluateAll((figures) => figures.map((figure) => Math.round(figure.getBoundingClientRect().width)));
-    expect(Math.abs((widths[0] ?? 0) - (widths[1] ?? 0))).toBeLessThanOrEqual(1);
+    // 높이를 맞추고 폭은 비율대로: 넓은 그림(380×160)이 좁은 그림(340×160)보다 넓다
+    const sizes = await group.locator("figure img").evaluateAll((images) => images.map((image) => image.getBoundingClientRect()).map(({ width, height }) => ({ width, height })));
+    const [wide, narrow] = sizes[0] !== undefined && sizes[1] !== undefined && sizes[0].width > sizes[1].width ? [sizes[0], sizes[1]] : [sizes[1], sizes[0]];
+    expect(Math.abs((wide?.height ?? 0) - (narrow?.height ?? -9))).toBeLessThanOrEqual(1);
+    expect((wide?.width ?? 0) / (narrow?.width ?? 1)).toBeCloseTo(380 / 340, 1);
 
     await group.locator("figure img").first().click();
     await page.keyboard.press("Enter");

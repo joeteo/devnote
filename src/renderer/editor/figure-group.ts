@@ -87,7 +87,7 @@ function tidyGroups(state: EditorState): Transaction | null {
 const dropKey = new PluginKey("figureGroupDrop");
 
 /**
- * div[data-figgroup] — 이미지 2~3장을 한 줄에 균등 폭으로 놓는다. 캡션은 이미지마다 따로다.
+ * div[data-figgroup] — 이미지 2~3장을 한 줄에 높이를 맞춰 놓는다(폭은 가로세로 비율대로). 캡션은 이미지마다 따로다.
  * 이미지를 다른 이미지의 좌우 가장자리(폭 25%)에 놓으면 묶고, 묶음 밖으로 끌어내면 풀린다.
  */
 export const FigureGroup = Node.create({

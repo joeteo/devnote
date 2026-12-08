@@ -14,6 +14,7 @@ import { codeLanguageName } from "./code-languages.js";
 import { COPY_ICON, calloutIconSvg, calloutName, iconSvg, type CalloutKind } from "./icons.js";
 import { renderText } from "./messages/index.js";
 import { mathToHtml } from "./math.js";
+import { figureRatio } from "./figure-ratio.js";
 import { columnPercents, parseColumnWidths } from "./table-columns.js";
 import { visibleText } from "./visible-text.js";
 
@@ -73,10 +74,11 @@ function attributes(pairs: readonly (readonly [string, string | null | undefined
     .join("");
 }
 
-/** 이미지·다이어그램 표시 폭. 화면은 --figure-width 로 받는다 */
-function figureSize(figure: ParsedElement): string {
+/** 이미지·다이어그램 표시 폭(--figure-width)과 묶음 안 폭 비중(--figure-ratio) */
+function figureSize(figure: ParsedElement, ratio: string | null = null): string {
   const width = attributeValueOf(figure, "data-width");
-  return width === undefined ? "" : ` data-width="${escapeAttribute(width)}" style="--figure-width: ${escapeAttribute(width)}%"`;
+  const style = [...(width === undefined ? [] : [`--figure-width: ${width}%`]), ...(ratio === null ? [] : [`--figure-ratio: ${ratio}`])];
+  return `${width === undefined ? "" : ` data-width="${escapeAttribute(width)}"`}${style.length === 0 ? "" : ` style="${escapeAttribute(style.join("; "))}"`}`;
 }
 
 function textOf(node: ParsedNode): string {
@@ -168,7 +170,7 @@ class NoteRenderer {
     }
     const group = attributeValueOf(element, "data-figgroup");
     if (group !== undefined) {
-      const figures = childNodesOf(element).filter(isElement).map((figure) => this.figure(figure));
+      const figures = childNodesOf(element).filter(isElement).map((figure) => this.figure(figure, true));
       return `<div data-figgroup="${figures.length}">${figures.join("")}</div>`;
     }
     return this.blocks(element);
@@ -251,7 +253,7 @@ class NoteRenderer {
     return `<figure data-diagram="mermaid"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
-  private figure(figure: ParsedElement): string {
+  private figure(figure: ParsedElement, grouped = false): string {
     const imageId = attributeValueOf(figure, "data-img") ?? "";
     const children = childNodesOf(figure).filter(isElement);
     const image = children.find((child) => child.tagName === "img");
@@ -261,7 +263,8 @@ class NoteRenderer {
     const size: [string, string | undefined][] = image === undefined ? [] : [["width", attributeValueOf(image, "width")], ["height", attributeValueOf(image, "height")]];
     const captionHtml = caption === undefined ? "" : this.inline(caption);
     const img = `<img${attributes([["src", source ?? ""], ...size, ["alt", textOf(caption ?? figure).trim()]])}>`;
-    return `<figure data-img="${escapeAttribute(imageId)}"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+    const ratio = grouped && image !== undefined ? figureRatio(attributeValueOf(image, "width"), attributeValueOf(image, "height")) : null;
+    return `<figure data-img="${escapeAttribute(imageId)}"${figureSize(figure, ratio)}${captionHtml === "" ? "" : ' class="has-caption"'}>${img}${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   inline(parent: ParsedNode): string {

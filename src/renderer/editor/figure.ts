@@ -4,6 +4,7 @@ import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { compositeUrl, onImageVersion } from "./asset-versions.js";
 import { restoreComposite } from "./composite-restore.js";
+import { figureRatio } from "@shared/render/figure-ratio.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 import { isImageFile } from "./image-file.js";
 import { editorText } from "./messages/index.js";
@@ -193,6 +194,10 @@ export const Figure = Node.create<FigureOptions>({
       const refresh = (): void => {
         setImageSource(image, node);
         setDisplayWidth(dom, displayWidthOf(node.attrs["displayWidth"]));
+        // 나란히 놓으면 이 비중으로 폭을 나눠 높이를 맞춘다. 혼자일 때는 쓰지 않는다
+        const ratio = figureRatio(node.attrs["width"], node.attrs["height"]);
+        if (ratio === null) dom.style.removeProperty("--figure-ratio");
+        else dom.style.setProperty("--figure-ratio", ratio);
         dom.classList.toggle("has-caption", node.content.size > 0);
       };
       refresh();
