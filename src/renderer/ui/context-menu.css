@@ -37,8 +37,10 @@
   color: var(--muted);
 }
 
+/* 칠한 1px 상자는 화면 배율(125%·150%)에서 놓인 자리에 따라 1~2 화면 픽셀로 번진다. 테두리는 화면 픽셀에 맞춰 그려 늘 한 줄이다 */
 .context-menu-separator {
-  height: 1px;
+  flex: none;
+  height: 0;
   margin: 4px 6px;
-  background: var(--border);
+  border-top: 1px solid var(--border);
 }
