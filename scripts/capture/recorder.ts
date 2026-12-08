@@ -119,8 +119,11 @@ const MP4_WIDTH = 1920;
 /** README GIF 너비. GitHub 본문 폭(약 880px)보다 조금 넓게 둔다. 카메라가 움직이면 화면 전체가 바뀌어 GIF 가 커지므로 더 키우지 않는다 */
 const GIF_WIDTH = 1000;
 
+/** 장면 GIF 의 초당 장면 수 */
+const GIF_FPS = 10;
+
 /** GIF 는 바뀐 곳 위주로 팔레트를 뽑아 글자가 뭉개지지 않게 한다. 디더링은 글자에 점무늬를 남기고 용량을 키워 끈다 */
-const GIF_FILTER = `fps=10,scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
+const gifFilter = (fps: number) => `fps=${fps},scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
 const MP4_FILTER = `scale=${MP4_WIDTH}:-2:flags=lanczos,format=yuv420p`;
 const MP4_ARGS = ["-c:v", "libx264", "-crf", "22", "-preset", "slow", "-movflags", "+faststart"];
 
@@ -168,7 +171,7 @@ export async function record(outputs: Outputs, language: Locale, scene: Scene): 
   await writeFile(concat, `${list.join("\n")}\nfile '${(shots[shots.length - 1]?.file ?? "").replaceAll("\\", "/")}'\n`);
   const input = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat];
   const timing = ["fps=30", ...(camera.moved ? [camera.filter(videoTime, SCALE)] : [])].join(",");
-  if (outputs.gif !== undefined) execFileSync("ffmpeg", [...input, "-vf", `${timing},${GIF_FILTER}`, "-loop", "0", outputs.gif]);
+  if (outputs.gif !== undefined) execFileSync("ffmpeg", [...input, "-vf", `${timing},${gifFilter(GIF_FPS)}`, "-loop", "0", outputs.gif]);
   if (outputs.mp4 !== undefined) execFileSync("ffmpeg", [...input, "-vf", `${timing},${MP4_FILTER}`, ...MP4_ARGS, outputs.mp4]);
   await rm(frames, { recursive: true, force: true });
 }
@@ -186,6 +189,11 @@ export interface Clip {
 
 function durationOf(file: string): number {
   return Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).trim());
+}
+
+/** 다 만든 MP4 를 GIF 로 바꾼다 */
+export function videoToGif(mp4: string, gif: string, fps: number): void {
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", gifFilter(fps), "-loop", "0", gif]);
 }
 
 /** 따로 녹화한 MP4 들을 차례로 이어 하나로 만든다. 장면 사이는 겹쳐 넘긴다. 각 영상이 시작하는 초를 돌려준다 */

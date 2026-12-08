@@ -77,13 +77,14 @@ export class Pointer {
     const distance = Math.hypot(x - this.x, y - this.y);
     if (distance > 4) {
       const duration = Math.min(650, 220 + distance * 0.35);
-      const steps = Math.max(2, Math.round(duration / STEP_MS));
       const from = { x: this.x, y: this.y };
-      for (let step = 1; step <= steps; step += 1) {
-        const progress = step / steps;
+      // 걸음 수가 아니라 지난 시간으로 나아간다. 녹화 부하로 한 걸음이 느려져도 이동 시간은 그대로다
+      const start = Date.now();
+      for (let progress = 0; progress < 1; ) {
+        await this.page.waitForTimeout(STEP_MS);
+        progress = Math.min(1, (Date.now() - start) / duration);
         const eased = progress * progress * (3 - 2 * progress);
         await this.page.mouse.move(from.x + (x - from.x) * eased, from.y + (y - from.y) * eased);
-        await this.page.waitForTimeout(STEP_MS);
       }
     }
     this.x = x;

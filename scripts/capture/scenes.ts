@@ -752,8 +752,13 @@ export function annotateScene(png: Buffer, plan: AnnotationPlan): Scene {
       await pointer.hover(editorBody(page).locator("figure img").first());
       await openImageEditor(page);
       const box = await imageBox(page, [plan.size[0], plan.size[1]]);
-      camera.focus({ x: box.x - 40, y: box.y - 40, width: box.width + 80, height: box.height + 80 }, 0.9);
       const panel = page.locator(".image-tool-panel");
+      // 색을 고르는 패널까지 보여야 화면 밖에서 저절로 바뀌는 것처럼 보이지 않는다
+      const panelBox = await panel.boundingBox();
+      if (panelBox === null) throw new Error("설정 패널이 보이지 않는다");
+      const left = box.x - 24;
+      const top = Math.min(box.y, panelBox.y) - 24;
+      camera.focus({ x: left, y: top, width: panelBox.x + panelBox.width - left, height: box.y + box.height + 24 - top }, 0.9);
       const pick = async (group: string, name: string) => {
         await pointer.click(panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }));
         await page.waitForTimeout(250);
