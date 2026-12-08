@@ -10,7 +10,7 @@
 
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
-<p align="center"><img src="docs/images/ko/image-editor.gif" alt="노트에 붙인 캡처에 상자·글·화살표·번호·형광펜·모자이크를 그리고 노트로 돌아온다" width="900"></p>
+<p align="center"><img src="docs/images/ko/hero.gif" alt="마크다운으로 쓰기, 캡처에 표시하기, 흐름도 고치기, Claude Code 가 DevNote 에 노트 쓰기" width="900"></p>
 
 ## 무엇을 할 수 있나
 
@@ -33,6 +33,10 @@
 - **코드블록** — 문법 하이라이팅, 언어 고르기, 복사
 
 처음 Vault 를 만들면 기능을 실제로 써 둔 샘플 노트 **「DevNote 둘러보기」** 가 함께 생긴다.
+
+| 캡처에 표시하기 |
+|---|
+| <img src="docs/images/ko/image-editor.gif" alt="노트에 붙인 캡처에 상자·글·화살표·번호·형광펜·모자이크를 그리고 노트로 돌아온다"> |
 
 | `/` 메뉴로 블록 넣기 |
 |---|

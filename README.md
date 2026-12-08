@@ -10,7 +10,7 @@
 
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
-<p align="center"><img src="docs/images/en/image-editor.gif" alt="Drawing a box, text, an arrow, numbers, a highlight and pixelation on a screenshot pasted into a note" width="900"></p>
+<p align="center"><img src="docs/images/en/hero.gif" alt="Typing Markdown, annotating a screenshot, editing a flowchart, and Claude Code writing a note in DevNote" width="900"></p>
 
 ## What it does
 
@@ -33,6 +33,10 @@
 - **Code blocks** — syntax highlighting, language picker, copy
 
 A new vault comes with a sample note, **"Welcome to DevNote"**, that shows the features in action.
+
+| Annotate a screenshot |
+|---|
+| <img src="docs/images/en/image-editor.gif" alt="Drawing a box, text, an arrow, numbers, a highlight and pixelation on a screenshot pasted into a note"> |
 
 | Insert blocks with the `/` menu |
 |---|
