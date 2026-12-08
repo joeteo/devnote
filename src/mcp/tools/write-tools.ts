@@ -6,7 +6,7 @@ import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, require
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
 import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
-import { placeFigureSources } from "../figure-sources.js";
+import { placeFigureSources, placedFiguresLines } from "../figure-sources.js";
 import { countOf } from "../counts.js";
 
 /** 노트 쓰기 도구. 모두 저장 관문(스키마 검사·다이어그램 검사)을 지나고, 기록에 "AI:" 로 남는다 */
@@ -17,7 +17,10 @@ function countOccurrences(text: string, needle: string): number {
   return count;
 }
 
-const BODY_SCHEMA = { type: "string", description: "Body HTML, without the h1 title. See get_style_guide for the format. Images can be written with their file path (figure data-src); they are imported when saving." } as const;
+const BODY_SCHEMA = {
+  type: "string",
+  description: "Body HTML, without the h1 title. See get_style_guide for the format. Images can be written with their file path (figure data-src), with marks to draw on them (data-marks) and a crop (data-crop); they are imported when saving.",
+} as const;
 
 interface TextEdit {
   readonly oldText: string;
@@ -70,14 +73,15 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder");
           const written = optionalString(args, "body")?.trim() ?? "";
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
-          const body = written === "" ? "" : await placeFigureSources(vault, context.jobs, written, assertValidBody);
+          const figures = written === "" ? { body: "", placed: [] } : await placeFigureSources(vault, context.jobs, written, assertValidBody);
+          const body = figures.body;
           if (body !== "") await assertValidBody(body);
           const created = await vault.session.createNote(folder.path, title, "ai");
           if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
           const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
-          return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}`;
+          return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}${placedFiguresLines(figures.placed)}`;
         }),
     },
     {
@@ -92,9 +96,9 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const body = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat);
-          const saved = await saveNoteBody(vault, note, body);
-          return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
+          const figures = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat);
+          const saved = await saveNoteBody(vault, note, figures.body);
+          return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
         }),
     },
     {
@@ -130,9 +134,9 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const edits = textEditsOf(args);
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
           const edited = applyTextEdits(splitNote(before).body, edits);
-          const body = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat);
-          const saved = await saveNoteBody(vault, note, body);
-          return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}`;
+          const figures = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat);
+          const saved = await saveNoteBody(vault, note, figures.body);
+          return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
         }),
     },
     {

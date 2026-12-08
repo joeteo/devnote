@@ -10,6 +10,7 @@ import { usePaletteStore } from "./palette-store.js";
 import { followLastNote } from "./last-note.js";
 import { followOpenNoteRequests } from "./open-note-request.js";
 import { followExpandedFolders } from "../tree/expanded-memory.js";
+import { followExternalImageChanges } from "../editor/asset-versions.js";
 import { LeftPanel } from "./LeftPanel.js";
 import { loadLeftWidth } from "./left-width.js";
 import { useNoteNavigation } from "./navigation.js";
@@ -87,8 +88,10 @@ export function App() {
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
     const stopUpdates = watchUpdates();
     const stopUnreadable = watchUnreadable();
+    const stopImageChanges = followExternalImageChanges();
     return () => {
       closed = true;
+      stopImageChanges();
       stopUpdates();
       stopUnreadable();
       stopLastNote?.();

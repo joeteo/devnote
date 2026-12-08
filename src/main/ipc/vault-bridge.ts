@@ -287,9 +287,13 @@ export function registerVaultBridge(
   const unsubscribe = vault.onExternalChange((changes) => {
     windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);
   });
+  const unsubscribeImages = vault.onExternalImageChange((imageIds) => {
+    windowOf()?.webContents.send(VAULT_EVENT.externalImageChange, imageIds);
+  });
 
   return () => {
     unsubscribe();
+    unsubscribeImages();
     for (const channel of Object.values(VAULT_CHANNEL)) {
       ipcMain.removeHandler(channel);
     }

@@ -1,4 +1,6 @@
 import type { ExportFormat, PdfMargin } from "./export.js";
+import type { Scene, SceneV2 } from "./scene/index.js";
+import type { MarkEdits } from "./scene/marks.js";
 
 /**
  * 앱 실행 파일을 한 번 띄워 Electron 이 있어야 하는 일을 맡기는 약속(설계서 11.6절).
@@ -27,9 +29,41 @@ export interface ExportJobReport {
   readonly warnings: readonly string[];
 }
 
+/** 그림 한 장에 표시를 그린다(AI 의 표시 넣기·고치기). 원본 PNG 경로에서 읽고 합성 그림을 composite 경로에 쓴다 */
+export interface MarksJobImage {
+  readonly original: string;
+  readonly scene: Scene;
+  readonly edits: MarkEdits;
+  readonly composite: string;
+}
+
+export interface MarksJobRequest {
+  /** 그림 속 글자를 그릴 본문 글꼴(Vault 설정). null 이면 Pretendard */
+  readonly bodyFont: string | null;
+  readonly images: readonly MarksJobImage[];
+}
+
+/** 그림마다 새 장면과 합성 그림 크기 */
+export interface MarksJobOutcome {
+  readonly scene: SceneV2;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** 숨은 창이 받는 일: 원본은 바이트로 */
+export interface MarksViewRequest {
+  readonly bodyFont: string | null;
+  readonly images: readonly { readonly original: Uint8Array; readonly scene: Scene; readonly edits: MarkEdits }[];
+}
+
+export interface MarksViewOutcome extends MarksJobOutcome {
+  readonly png: Uint8Array;
+}
+
 export type AppJob =
   | { readonly kind: "convertImage"; readonly source: string; readonly target: string }
-  | { readonly kind: "export"; readonly vault: string; readonly request: ExportJobRequest };
+  | { readonly kind: "export"; readonly vault: string; readonly request: ExportJobRequest }
+  | { readonly kind: "drawMarks"; readonly request: MarksJobRequest };
 
 export type AppJobResult = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string };
 

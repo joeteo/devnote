@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, relative, sep } from "node:path";
 import type { VaultLayout } from "./layout.js";
 
@@ -15,6 +16,8 @@ export interface VaultWatcherOptions {
   readonly batchDelayMs?: number;
   /** 앱이 스스로 쓴 파일을 무시하는 시간. */
   readonly suppressWindowMs?: number;
+  /** 밖에서 그림의 합성 결과(assets/<이미지 ID>/composite.png)를 바꿨을 때. 열린 노트가 그림을 다시 읽는다 */
+  readonly onImageChange?: (imageIds: readonly string[]) => void;
 }
 
 export interface VaultWatcher {
@@ -32,6 +35,8 @@ export interface VaultWatcher {
    * rememberWrite 처럼 시간으로 가리지 않아 디스크가 느려 이벤트가 늦게 와도 새지 않는다.
    */
   rememberRemoval(absolutePath: string): void;
+  /** 앱이 쓴 그림 합성 결과를 알린다. 지금 내용이 이것과 같으면 밖에서 바뀐 그림으로 알리지 않는다 */
+  rememberImageWrite(absolutePath: string, content: Uint8Array): void;
   close(): Promise<void>;
 }
 
@@ -60,6 +65,12 @@ function kindOf(eventType: string, absolutePath: string): VaultChangeKind | null
   } catch {
     return null;
   }
+}
+
+/** 그림 합성 결과 파일이면 그 이미지 ID. 그 밖의 assets 파일은 노트가 가리킬 때만 의미가 있어 보지 않는다 */
+function compositeImageOf(absolutePath: string, layout: VaultLayout): string | null {
+  const parts = relative(layout.root, absolutePath).split(sep);
+  return parts.length === 3 && parts[0] === "assets" && parts[2] === "composite.png" && /^img_[0-9a-f]{12}$/.test(parts[1] ?? "") ? (parts[1] as string) : null;
 }
 
 /**
@@ -95,10 +106,26 @@ export function watchVault(
       return false;
     }
   };
+  /** 합성 결과 파일(절대 경로) → 앱이 마지막으로 쓴 내용의 해시 */
+  const writtenImages = new Map<string, string>();
+  const isOwnImage = (absolutePath: string): boolean => {
+    const digest = writtenImages.get(absolutePath);
+    if (digest === undefined) return false;
+    try {
+      return digestOf(readFileSync(absolutePath)) === digest;
+    } catch {
+      return false;
+    }
+  };
   let timer: NodeJS.Timeout | null = null;
+  /** 이미지 ID → 바뀐 합성 결과 파일 */
+  const changedImages = new Map<string, string>();
 
   const flush = (): void => {
     timer = null;
+    const imageIds = [...changedImages].filter(([, path]) => !isOwnImage(path)).map(([imageId]) => imageId);
+    changedImages.clear();
+    if (imageIds.length > 0) options.onImageChange?.(imageIds);
     if (pending.size === 0) return;
 
     const changes = [...pending]
@@ -124,6 +151,12 @@ export function watchVault(
   const watcher: FSWatcher = watch(layout.root, { recursive: true }, (eventType, fileName) => {
     if (fileName === null) return;
     const absolutePath = join(layout.root, fileName);
+    const imageId = compositeImageOf(absolutePath, layout);
+    if (imageId !== null) {
+      changedImages.set(imageId, absolutePath);
+      if (timer === null) timer = setTimeout(flush, batchDelayMs);
+      return;
+    }
     if (isIgnored(absolutePath, layout)) return;
     const kind = kindOf(eventType, absolutePath);
     if (kind !== null) record(kind, absolutePath);
@@ -149,15 +182,23 @@ export function watchVault(
       removed.add(path);
       written.delete(path);
     },
+    rememberImageWrite(absolutePath: string, content: Uint8Array): void {
+      writtenImages.set(absolutePath, digestOf(content));
+    },
     async close(): Promise<void> {
       if (timer !== null) {
         clearTimeout(timer);
         timer = null;
       }
       pending.clear();
+      changedImages.clear();
       watcher.close();
     },
   };
+}
+
+function digestOf(content: Uint8Array): string {
+  return createHash("sha1").update(content).digest("hex");
 }
 
 function toVaultPath(layout: VaultLayout, absolutePath: string): string {

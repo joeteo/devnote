@@ -15,9 +15,12 @@ document.documentElement.dataset["platform"] = IS_MAC ? "mac" : "pc";
 const container = document.getElementById("root");
 if (container === null) throw new Error("Missing #root element");
 
-// 창 없는 내보내기(MCP 가 맡긴 일)면 앱 화면 없이 그 일만 한다
-if (new URLSearchParams(window.location.search).get("job") === "export") {
-  void import("./export/export-job.js").then((job) => job.runExportJob());
+// 창 없는 일(MCP 가 맡긴 내보내기·표시 그리기)이면 앱 화면 없이 그 일만 한다
+const job = new URLSearchParams(window.location.search).get("job");
+if (job === "export") {
+  void import("./export/export-job.js").then((module) => module.runExportJob());
+} else if (job === "marks") {
+  void import("./image-editor/marks-job.js").then((module) => module.runMarksJob());
 } else {
   // 열 Vault 가 없으면(첫 실행, 지난번 Vault 를 찾지 못함) 첫 화면에서 고른다
   void window.devnote.app.startup().then((state) => {

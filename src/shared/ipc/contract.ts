@@ -4,7 +4,7 @@ import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { Locale } from "../i18n/locales.js";
 import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search/index.js";
 import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportRequest } from "../export.js";
-import type { AppJobResult, ExportJobRequest } from "../app-job.js";
+import type { AppJobResult, ExportJobRequest, MarksViewRequest } from "../app-job.js";
 import type { AboutInfo, UpdateState } from "../app-update.js";
 import type { LicenseBundle } from "../third-party-notices.js";
 
@@ -51,6 +51,8 @@ export const VAULT_CHANNEL = {
 /** main 에서 renderer 로 밀어내는 채널. */
 export const VAULT_EVENT = {
   externalChange: "vault:external-change",
+  /** 밖에서 그림의 합성 결과를 바꿨다(이미지 ID 목록). 그 그림을 다시 읽는다 */
+  externalImageChange: "vault:external-image-change",
 } as const;
 
 /** 검색 색인(설계서 6절). */
@@ -95,9 +97,10 @@ export interface ClaudeCodeInfo {
   readonly commands: { readonly add: string; readonly check: string; readonly remove: string };
 }
 
-/** 창 없는 내보내기(MCP 가 맡긴 일). 화면이 할 일을 받고 결과를 돌려준다 */
+/** 창 없는 일(MCP 가 맡긴 내보내기·표시 그리기). 화면이 할 일을 받고 결과를 돌려준다 */
 export const JOB_CHANNEL = {
   exportRequest: "job:export-request",
+  marksRequest: "job:marks-request",
   done: "job:done",
 } as const;
 
@@ -405,6 +408,8 @@ export interface DevNoteApi {
     updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
+    /** 밖(AI 등)에서 표시를 고친 그림들. 등록 해제 함수를 돌려준다. */
+    onExternalImageChange(listener: (imageIds: readonly string[]) => void): () => void;
   };
   readonly search: {
     /** 검색어 문법: 띄어 쓴 낱말은 모두(AND), "…" 는 이어진 문구, 맨 앞 제목:·코드:·캡션: 은 그 칸만. */
@@ -443,9 +448,10 @@ export interface DevNoteApi {
     /** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다 */
     setAutoApprove(allowed: boolean): Promise<ClaudeCodeInfo>;
   };
-  /** 창 없는 내보내기 화면만 쓴다 */
+  /** 창 없는 일 화면만 쓴다 */
   readonly job: {
     exportRequest(): Promise<ExportJobRequest>;
+    marksRequest(): Promise<MarksViewRequest>;
     done(result: AppJobResult): Promise<void>;
   };
 }

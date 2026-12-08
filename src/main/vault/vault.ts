@@ -6,6 +6,7 @@ import { readDocumentMeta, withTitle } from "@shared/schema/index.js";
 import { NOTES_FOLDER, joinCategoryPath, placeInOrder, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   COMPOSITE_FILE,
+  assetFile,
   countImageReferences,
   duplicateImage,
   importImage as importImageFiles,
@@ -193,6 +194,8 @@ export interface VaultSession {
   deleteTrashEntry(id: string): Promise<void>;
   /** 등록을 해제하는 함수를 돌려준다. */
   onExternalChange(listener: ExternalChangeListener): () => void;
+  /** 밖(MCP 등)에서 그림의 합성 결과를 바꿨을 때. 등록을 해제하는 함수를 돌려준다. */
+  onExternalImageChange(listener: (imageIds: readonly string[]) => void): () => void;
   /** 앱이 쓴 것까지 포함한 모든 변경. 등록을 해제하는 함수를 돌려준다. */
   onChange(listener: VaultChangeListener): () => void;
 
@@ -277,6 +280,7 @@ export async function openVault(
   }
 
   const listeners = new Set<ExternalChangeListener>();
+  const imageListeners = new Set<(imageIds: readonly string[]) => void>();
   const changeListeners = new Set<VaultChangeListener>();
   function announce(paths: readonly string[]): void {
     if (paths.length === 0) return;
@@ -292,7 +296,12 @@ export async function openVault(
             announce(changes.map((change) => change.path));
             void keepExternalVersions(changes).catch(() => undefined);
           },
-          options.watchDelayMs === undefined ? {} : { batchDelayMs: options.watchDelayMs },
+          {
+            ...(options.watchDelayMs === undefined ? {} : { batchDelayMs: options.watchDelayMs }),
+            onImageChange: (imageIds) => {
+              for (const listener of imageListeners) listener(imageIds);
+            },
+          },
         );
 
   // 초기 스캔이 끝나기 전의 변경은 감지되지 않는다. 열기를 여기서 기다린다.
@@ -303,6 +312,9 @@ export async function openVault(
     watcher?.suppress(absolutePath);
     return vaultPathOf(layout, absolutePath);
   }
+
+  /** 앱이 쓸 그림 합성 결과를 워처에 알린다. 열린 노트가 같은 그림을 괜히 다시 읽지 않게 */
+  const rememberComposite = (path: string, compositePng: Uint8Array): void => watcher?.rememberImageWrite(path, compositePng);
 
   /** 앱이 쓴 파일 내용을 워처에 알리고 git 에 기록할 경로로 돌려준다. */
   function remember(absolutePath: string, content: string): string {
@@ -618,7 +630,7 @@ export async function openVault(
     },
 
     async importImage(png, author = "user") {
-      const imported = await importImageFiles(layout, png);
+      const imported = await importImageFiles(layout, png, rememberComposite);
       // 합성 결과는 캐시라 기록하지 않는다(기록 폴더의 info/exclude).
       const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
       announce(tracked.map((path) => vaultPathOf(layout, path)));
@@ -628,7 +640,7 @@ export async function openVault(
     async beginImageEdit(imageId, note, referencesInNote) {
       const others = await countImageReferences(layout, imageId, noteFile(layout, note.categoryPath, note.fileName));
       if (referencesInNote + others <= 1) return { imageId, scene: await readScene(layout, imageId) };
-      const copy = await duplicateImage(layout, imageId);
+      const copy = await duplicateImage(layout, imageId, rememberComposite);
       const tracked = copy.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
       announce(tracked.map((path) => vaultPathOf(layout, path)));
       return { imageId: copy.imageId, scene: await readScene(layout, copy.imageId) };
@@ -636,11 +648,16 @@ export async function openVault(
 
     readScene: (imageId) => readScene(layout, imageId),
 
-    restoreComposite: (imageId, compositePng) => writeComposite(layout, imageId, compositePng),
+    restoreComposite: (imageId, compositePng) => {
+      rememberComposite(assetFile(layout, imageId, COMPOSITE_FILE), compositePng);
+      return writeComposite(layout, imageId, compositePng);
+    },
 
     async saveImageEdit(imageId, scene, compositePng, author = "user") {
       const checked = parseScene(serializeScene(scene));
       if (!checked.ok) throw new Error(vaultText().invalidScene(checked.reason));
+      // 앱이 쓴 합성 결과는 밖에서 바뀐 그림이 아니다(워처가 다시 읽으라고 알리지 않게)
+      rememberComposite(assetFile(layout, imageId, COMPOSITE_FILE), compositePng);
       const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng);
       if (sceneFile !== undefined) announce([vaultPathOf(layout, sceneFile)]);
     },
@@ -722,6 +739,11 @@ export async function openVault(
     onExternalChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+
+    onExternalImageChange(listener) {
+      imageListeners.add(listener);
+      return () => imageListeners.delete(listener);
     },
 
     onChange(listener) {

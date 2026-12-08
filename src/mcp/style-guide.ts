@@ -1,3 +1,5 @@
+import { MARKS_GUIDE } from "./marks-guide.js";
+
 /**
  * AI 에게 주는 안내(설계서 11.5절). INSTRUCTIONS 는 세션을 열 때 읽히는 짧은 안내(4,096자 안),
  * STYLE_GUIDE 는 get_style_guide 가 돌려주는 형식·작성 규칙 전문이다.
@@ -12,7 +14,8 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - If the user refers to a note by name or content instead of an ID, look it up with search_notes or get_tree. If there are several candidates, ask the user which one.
 - Read get_style_guide once before creating a note or making major edits. Saving goes through the app's format check; if something is wrong, you get back what to fix, so fix it and send again.
 - Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, state, class, and more).
-- To bring another document (docx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
+- To bring another document (docx, pptx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
+- To point things out on an image (boxes, arrows, numbers, text, highlights, mosaic), give data-marks on its figure instead of drawing them into the image file: the original stays and the user can edit the marks in the app (get_style_guide section 5). The save result lists each image file; open it to check the marks, and fix them with edit_image_marks.
 - For a long note, read its outline with read_note (outline) and then only the section you need (heading). Put all the changes to one note in a single edit_note call.
 - Export HTML, PDF, and Markdown files with export_notes, which produces the same result as the app. For other formats such as PowerPoint or Word, build them from the material returned by export_note_for_ai (including image file paths).
 - Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash for 30 days; list_trash and restore_from_trash bring them back.
@@ -34,7 +37,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Quote: <blockquote><p>quote</p></blockquote>
 - Code: <pre><code data-lang="c">int x;</code></pre>. Always give the language (lowercase: c, cpp, python, bash, powershell, json, yaml, rust, typescript, makefile, plaintext, etc.). Write <, >, & inside code as &lt; &gt; &amp;.
 - Table: <table><thead><tr><th>header</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>. Cell attributes: colspan, rowspan, data-align="center|right", data-valign="middle|bottom", data-bg (one of the 11 highlight colors), data-width (column width in %, an integer on each cell of the first row, summing to 100).
-- Image: write a new image with the absolute path of its file: <figure data-src="C:\\captures\\login.png"><figcaption>caption</figcaption></figure> (PNG, JPEG, etc.). Saving imports the file and turns it into <figure data-img="img_…"><img src="" width=".." height=".."><figcaption>…</figcaption></figure>, which is how existing images appear when you read a note; keep those as they are. For 2–3 images side by side: <div data-figgroup="2">two figures</div>.
+- Image: write a new image with the absolute path of its file: <figure data-src="C:\\captures\\login.png"><figcaption>caption</figcaption></figure> (PNG, JPEG, etc.). Saving imports the file and turns it into <figure data-img="img_…"><img src="" width=".." height=".."><figcaption>…</figcaption></figure>, which is how existing images appear when you read a note; keep those as they are. Marks and a crop can be given with the path (section 5). For 2–3 images side by side: <div data-figgroup="2">two figures</div>.
 - Diagram: <figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD
   A[Start] --> B[End]</code></pre><figcaption>caption</figcaption></figure>. Don't put data-id on new diagrams (the app assigns dg_…). Write > inside code as &gt;.
 - Callout: <div data-callout="info"><p>content</p></div>. Kinds: info, summary, tip, important, warn (caution), danger (warning).
@@ -68,4 +71,17 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 ## 4. Export
 - HTML, PDF, Markdown: export_notes (same result as the app's Export).
 - PowerPoint, Word, etc.: get the material (outline, blocks, image paths) with export_note_for_ai and build from it.
+
+## 5. Marks on images (point out, number, explain)
+Give a new image marks with data-marks (a JSON list) and, if needed, show only part of it with data-crop="x,y,w,h" (pixels of the original):
+<figure data-src="C:\\captures\\settings.png" data-crop="0,80,1280,620" data-marks='[{"type":"rect","x":412,"y":230,"w":180,"h":64},{"type":"counter","x":398,"y":224},{"type":"text","x":604,"y":238,"text":"Click Save"}]'><figcaption>caption</figcaption></figure>
+- Write data-marks in single quotes; write ' inside it as &#39;. If a mark is wrong, nothing is saved and you get what to fix.
+- Keep the original whole and crop with data-crop, so the user can widen the crop later: a full datasheet page cropped to the pin table, a full-screen capture cropped to one window. Cut the file yourself only to leave out what must not be stored.
+- Don't draw marks or explanations into the image file yourself (with HTML, an image library, etc.). Marks given this way stay editable in the app.
+- Keep marks few and clear: outline or highlight the part that matters, number the steps with counters, and explain in the caption or the body (an ordered list that matches the numbers). Put short labels on the image only when the place itself needs a name. Hide secrets (tokens, passwords, emails, internal IPs) with mosaic or blur.
+- After saving, the result lists each image file. Open it and check that every mark is where it should be; fix misplaced ones with edit_image_marks (read_image_marks lists mark IDs). Coordinates stay in the original's pixels even when the image is cropped.
+- Converting PowerPoint or Word: write slide and page text as note text (headings, lists, tables), not as images. Extract each picture's original file for data-src. Turn shapes drawn over a picture (boxes, arrows, callouts, numbers) into data-marks: convert their position to the picture's pixels (pixel = (shape position − picture position) ÷ picture display size × picture pixel size, after the picture's own crop) and use the closest mark type. Drawings made only of shapes (flows, blocks) become Mermaid diagrams.
+- Datasheets and web pages: capture at full resolution (a whole PDF page, a full browser window), then crop and mark in DevNote.
+
+${MARKS_GUIDE}
 `;

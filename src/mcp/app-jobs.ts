@@ -2,7 +2,9 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { APP_JOB_FLAG, appJobResultFile, type AppJob, type AppJobResult, type ExportJobReport, type ExportJobRequest } from "@shared/app-job.js";
+import { APP_JOB_FLAG, appJobResultFile, type AppJob, type AppJobResult, type ExportJobReport, type ExportJobRequest, type MarksJobOutcome } from "@shared/app-job.js";
+import type { Scene } from "@shared/scene/index.js";
+import type { MarkEdits } from "@shared/scene/marks.js";
 import { OPEN_NOTE_FLAG } from "@shared/open-note.js";
 import { ToolError } from "./protocol.js";
 
@@ -15,8 +17,20 @@ export interface AppJobs {
   /** PNG 가 아닌 이미지(JPEG 등)를 PNG 로 바꾼다 */
   convertImage(source: string): Promise<Uint8Array>;
   exportNotes(vault: string, request: ExportJobRequest): Promise<ExportJobReport>;
+  /** 그림마다 표시 고치기를 장면에 입히고 합성 그림을 그린다(앱의 이미지 편집 엔진). 원본은 PNG 파일 경로 */
+  drawMarks(bodyFont: string | null, images: readonly MarksDrawing[]): Promise<DrawnMarks[]>;
   /** 앱에서 노트를 연다. 떠 있는 앱에 넘기거나 앱을 켠다. 기다리지 않는다 */
   openNote(noteId: string): Promise<void>;
+}
+
+export interface MarksDrawing {
+  readonly original: string;
+  readonly scene: Scene;
+  readonly edits: MarkEdits;
+}
+
+export interface DrawnMarks extends MarksJobOutcome {
+  readonly png: Uint8Array;
 }
 
 export interface AppLaunch {
@@ -31,7 +45,7 @@ export function appLaunchOf(scriptPath: string): AppLaunch {
   return { command: process.execPath, appRoot: appRoot.toLowerCase().endsWith(".asar") ? null : appRoot };
 }
 
-const TIMEOUT_MS = { convertImage: 30_000, export: 180_000 } as const;
+const TIMEOUT_MS = { convertImage: 30_000, export: 180_000, drawMarks: 120_000 } as const;
 
 async function runJob(launch: AppLaunch, job: AppJob): Promise<unknown> {
   const folder = await mkdtemp(join(tmpdir(), "devnote-job-"));
@@ -102,6 +116,16 @@ export function createAppJobs(launch: AppLaunch, userData: string | null = null)
       }
     },
     exportNotes: async (vault, request) => (await runJob(launch, { kind: "export", vault, request })) as ExportJobReport,
+    drawMarks: async (bodyFont, images) => {
+      const folder = await mkdtemp(join(tmpdir(), "devnote-marks-"));
+      try {
+        const targets = images.map((image, index) => ({ ...image, composite: join(folder, `composite-${index}.png`) }));
+        const outcomes = (await runJob(launch, { kind: "drawMarks", request: { bodyFont, images: targets } })) as MarksJobOutcome[];
+        return await Promise.all(outcomes.map(async (outcome, index) => ({ ...outcome, png: await readFile(targets[index]?.composite ?? "") })));
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
     openNote: (noteId) => launchApp(launch, userData, [OPEN_NOTE_FLAG, noteId]),
   };
 }

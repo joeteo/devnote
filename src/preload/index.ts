@@ -126,6 +126,16 @@ const api: DevNoteApi = {
         ipcRenderer.off(VAULT_EVENT.externalChange, handler);
       };
     },
+
+    onExternalImageChange(listener: (imageIds: readonly string[]) => void) {
+      const handler = (_event: unknown, imageIds: readonly string[]): void => {
+        listener(imageIds);
+      };
+      ipcRenderer.on(VAULT_EVENT.externalImageChange, handler);
+      return () => {
+        ipcRenderer.off(VAULT_EVENT.externalImageChange, handler);
+      };
+    },
   },
   search: {
     query: (input, options) => ipcRenderer.invoke(SEARCH_CHANNEL.query, input, options),
@@ -158,6 +168,7 @@ const api: DevNoteApi = {
   },
   job: {
     exportRequest: () => ipcRenderer.invoke(JOB_CHANNEL.exportRequest),
+    marksRequest: () => ipcRenderer.invoke(JOB_CHANNEL.marksRequest),
     done: (result) => ipcRenderer.invoke(JOB_CHANNEL.done, result),
   },
 };

@@ -1,19 +1,25 @@
-import { readFile, stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
-import type { AppJobs } from "./app-jobs.js";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { pngSize } from "@main/vault/index.js";
+import { emptyScene } from "@shared/scene/index.js";
+import { MarkProblems, NO_EDITS, readCrop, readMarks, type MarkEdits } from "@shared/scene/marks.js";
+import type { AppJobs, DrawnMarks } from "./app-jobs.js";
 import { ToolError } from "./protocol.js";
 import type { OpenedVault } from "./vault-access.js";
+import { imageFileOf } from "./tools/read-tools.js";
 
 /**
  * 본문의 그림 파일 경로(figure[data-src])를 Vault 그림으로 바꾼다(설계서 11.4절).
  * AI 는 그림을 따로 가져오지 않고 본문에 경로를 써서 한 번에 저장한다. 저장 관문은 data-img 만 받으므로 저장 전에 바꾼다.
+ * data-marks(표시 목록 JSON)·data-crop(자르기)을 함께 주면 원본은 그대로 두고 표시를 scene.json 에 남긴다 — 앱 이미지 편집기에서 이어서 고친다.
  */
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** 그림 파일 크기 한도. 캡처 한 장은 보통 수 MB 다 */
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
-const FIGURE_OPEN = /<figure\b([^>]*)>(\s*<img\b[^>]*>)?/g;
-const SOURCE_ATTRIBUTE = /\s*\bdata-src\s*=\s*"([^"]*)"/;
+/** figure 여는 태그. 속성값 안의 > (표시 글자) 에서 끊기지 않게 따옴표를 건너뛴다 */
+const FIGURE_OPEN = /<figure\b((?:[^>"']|"[^"]*"|'[^']*')*)>(\s*<img\b[^>]*>)?/g;
 
 interface PlacedImage {
   readonly imageId: string;
@@ -21,30 +27,69 @@ interface PlacedImage {
   readonly height: number;
 }
 
+/** 본문에 쓴 그림 하나. 같은 파일·표시·자르기면 같은 그림이다 */
+export interface FigureSource {
+  readonly key: string;
+  readonly path: string;
+  /** data-marks 값(JSON 글). 없으면 null */
+  readonly marks: string | null;
+  /** data-crop 값. 없으면 null */
+  readonly crop: string | null;
+}
+
+/** 넣은 그림. 결과에 적어 AI 가 합성 그림을 열어 보고 ID 로 고치게 한다 */
+export interface PlacedFigure extends PlacedImage {
+  readonly source: string;
+  readonly marked: boolean;
+  /** 노트에 보이는 그림 파일 */
+  readonly file: string | null;
+}
+
 function decodeAttribute(value: string): string {
-  return value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  return value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 
-/** 본문에 쓴 그림 파일 경로들(처음 나온 순서, 겹치지 않게) */
-export function figureSourcesOf(body: string): string[] {
-  const paths: string[] = [];
+function attributePattern(name: string): RegExp {
+  return new RegExp(String.raw`\s*\b${name}\s*=\s*(?:"([^"]*)"|'([^']*)')`);
+}
+
+const SOURCE_ATTRIBUTE = attributePattern("data-src");
+const MARKS_ATTRIBUTE = attributePattern("data-marks");
+const CROP_ATTRIBUTE = attributePattern("data-crop");
+
+function attributeOf(attributes: string, pattern: RegExp): string | null {
+  const match = pattern.exec(attributes);
+  return match === null ? null : decodeAttribute(match[1] ?? match[2] ?? "");
+}
+
+function sourceOf(attributes: string): FigureSource | null {
+  const path = attributeOf(attributes, SOURCE_ATTRIBUTE);
+  if (path === null) return null;
+  const marks = attributeOf(attributes, MARKS_ATTRIBUTE);
+  const crop = attributeOf(attributes, CROP_ATTRIBUTE);
+  // 경로에는 줄바꿈이 없으니 줄바꿈으로 이어 열쇠를 만든다
+  return { key: [path, marks ?? "", crop ?? ""].join("\n"), path, marks, crop };
+}
+
+/** 본문에 쓴 그림들(처음 나온 순서, 겹치지 않게) */
+export function figureSourcesOf(body: string): FigureSource[] {
+  const sources: FigureSource[] = [];
   for (const match of body.matchAll(FIGURE_OPEN)) {
-    const source = SOURCE_ATTRIBUTE.exec(match[1] ?? "");
-    if (source === null) continue;
-    const path = decodeAttribute(source[1] ?? "");
-    if (!paths.includes(path)) paths.push(path);
+    const source = sourceOf(match[1] ?? "");
+    if (source !== null && !sources.some((known) => known.key === source.key)) sources.push(source);
   }
-  return paths;
+  return sources;
 }
 
-/** data-src 그림을 data-img 그림으로 바꾼다. 경로 뒤에 있던 img 는 앱이 쓰는 img 로 바꾼다 */
+/** data-src 그림을 data-img 그림으로 바꾼다. 경로 뒤에 있던 img 는 앱이 쓰는 img 로 바꾼다. placed 의 열쇠는 FigureSource.key */
 export function withPlacedImages(body: string, placed: ReadonlyMap<string, PlacedImage>): string {
   return body.replace(FIGURE_OPEN, (whole, attributes: string) => {
-    const source = SOURCE_ATTRIBUTE.exec(attributes);
+    const source = sourceOf(attributes);
     if (source === null) return whole;
-    const image = placed.get(decodeAttribute(source[1] ?? ""));
+    const image = placed.get(source.key);
     if (image === undefined) return whole;
-    return `<figure data-img="${image.imageId}"${attributes.replace(SOURCE_ATTRIBUTE, "")}><img src="" width="${image.width}" height="${image.height}">`;
+    const rest = attributes.replace(SOURCE_ATTRIBUTE, "").replace(MARKS_ATTRIBUTE, "").replace(CROP_ATTRIBUTE, "");
+    return `<figure data-img="${image.imageId}"${rest}><img src="" width="${image.width}" height="${image.height}">`;
   });
 }
 
@@ -55,23 +100,104 @@ async function checkedFile(path: string): Promise<void> {
   if (info.size > MAX_IMAGE_BYTES) throw new ToolError(`The image is too large (over 50 MB): ${path}`);
 }
 
+/** 그림마다 표시 고치기. 표시도 자르기도 없는 그림은 빠진다 */
+function editsOf(sources: readonly FigureSource[]): Map<string, MarkEdits> {
+  const problems = new MarkProblems();
+  const edits = new Map<string, MarkEdits>();
+  sources.forEach((source, index) => {
+    if (source.marks === null && source.crop === null) return;
+    const name = `figure ${index + 1} (${source.path})`;
+    let parsed: unknown = [];
+    if (source.marks !== null) {
+      try {
+        parsed = JSON.parse(source.marks);
+      } catch (cause) {
+        problems.add(`${name} data-marks`, `isn't valid JSON (${cause instanceof Error ? cause.message : String(cause)}). Write it in single quotes, data-marks='[{"type":"rect",...}]', with ' in text written as &#39;`);
+        return;
+      }
+    }
+    const add = readMarks(parsed, `${name} data-marks`, problems);
+    const crop = readCrop(source.crop ?? undefined, `${name} data-crop`, problems);
+    edits.set(source.key, { ...NO_EDITS, add, crop });
+  });
+  if (problems.items.length > 0) throw new ToolError(["Nothing was saved. Some image marks are wrong:", ...problems.items.map((item) => `- ${item}`)].join("\n"));
+  return edits;
+}
+
+/** 표시가 있는 그림을 앱을 한 번만 띄워 함께 그린다. 열쇠는 FigureSource.key */
+async function drawAll(vault: OpenedVault, jobs: AppJobs, marked: readonly FigureSource[], pngs: ReadonlyMap<string, Uint8Array>, edits: ReadonlyMap<string, MarkEdits>): Promise<Map<string, DrawnMarks>> {
+  const drawn = new Map<string, DrawnMarks>();
+  if (marked.length === 0) return drawn;
+  const folder = await mkdtemp(join(tmpdir(), "devnote-originals-"));
+  try {
+    const drawings = await Promise.all(
+      marked.map(async (source, index) => {
+        const png = pngs.get(source.path) as Uint8Array;
+        const size = pngSize(png);
+        if (size === null) throw new ToolError(`Couldn't read the image size: ${source.path}`);
+        const original = join(folder, `${index}.png`);
+        await writeFile(original, png);
+        return { original, scene: emptyScene(size.width, size.height), edits: edits.get(source.key) ?? NO_EDITS };
+      }),
+    );
+    let outcomes: DrawnMarks[];
+    try {
+      outcomes = await jobs.drawMarks(vault.session.config.appearance.bodyFont, drawings);
+    } catch (cause) {
+      throw new ToolError(`Nothing was saved. Couldn't draw the image marks: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+    marked.forEach((source, index) => {
+      const outcome = outcomes[index];
+      if (outcome !== undefined) drawn.set(source.key, outcome);
+    });
+    return drawn;
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 /**
  * 본문의 그림 파일을 Vault 에 넣고 data-img 본문을 돌려준다. 경로가 없으면 본문 그대로다.
- * 파일과 형식(check)을 먼저 본 뒤에 넣어, 틀린 본문 때문에 쓰지 않는 그림이 남지 않게 한다
+ * 파일·표시·형식(check)을 먼저 보고, 표시는 넣기 전에 그려 둔다. 그래서 틀린 본문이나 그리기 실패 때문에 쓰지 않는 그림이 남지 않는다
  */
-export async function placeFigureSources(vault: OpenedVault, jobs: AppJobs, body: string, check: (placeholderBody: string) => Promise<void> | void): Promise<string> {
-  const paths = figureSourcesOf(body);
-  if (paths.length === 0) return body;
-  for (const path of paths) await checkedFile(path);
-  const placeholders = new Map(paths.map((path, index) => [path, { imageId: `img_${index.toString(16).padStart(12, "0")}`, width: 1, height: 1 }]));
+export async function placeFigureSources(
+  vault: OpenedVault,
+  jobs: AppJobs,
+  body: string,
+  check: (placeholderBody: string) => Promise<void> | void,
+): Promise<{ readonly body: string; readonly placed: readonly PlacedFigure[] }> {
+  const sources = figureSourcesOf(body);
+  if (sources.length === 0) return { body, placed: [] };
+  for (const source of sources) await checkedFile(source.path);
+  const edits = editsOf(sources);
+  const placeholders = new Map(sources.map((source, index) => [source.key, { imageId: `img_${index.toString(16).padStart(12, "0")}`, width: 1, height: 1 }]));
   await check(withPlacedImages(body, placeholders));
-  const placed = new Map<string, PlacedImage>();
-  for (const path of paths) {
-    const bytes = await readFile(path);
+
+  const pngs = new Map<string, Uint8Array>();
+  for (const source of sources) {
+    if (pngs.has(source.path)) continue;
+    const bytes = await readFile(source.path);
     const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
-    const png = isPng ? bytes : await jobs.convertImage(path);
-    const imported = await vault.session.importImage(png, "ai");
-    placed.set(path, { imageId: imported.imageId, width: imported.width, height: imported.height });
+    pngs.set(source.path, isPng ? bytes : await jobs.convertImage(source.path));
   }
-  return withPlacedImages(body, placed);
+  const drawn = await drawAll(vault, jobs, sources.filter((source) => edits.has(source.key)), pngs, edits);
+
+  const placed = new Map<string, PlacedImage>();
+  const report: PlacedFigure[] = [];
+  for (const source of sources) {
+    const imported = await vault.session.importImage(pngs.get(source.path) as Uint8Array, "ai");
+    const outcome = drawn.get(source.key);
+    if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, "ai");
+    const image = { imageId: imported.imageId, width: outcome?.width ?? imported.width, height: outcome?.height ?? imported.height };
+    placed.set(source.key, image);
+    report.push({ ...image, source: source.path, marked: outcome !== undefined, file: imageFileOf(vault, imported.imageId) });
+  }
+  return { body: withPlacedImages(body, placed), placed: report };
+}
+
+/** 넣은 그림 줄(쓰기 도구 결과). 표시를 그린 그림은 합성 그림을 열어 보라고 적는다. 없으면 빈 글 */
+export function placedFiguresLines(placed: readonly PlacedFigure[]): string {
+  if (placed.length === 0) return "";
+  const lines = placed.map((image) => `- ${image.imageId} (${image.width}×${image.height}) from ${image.source}${image.marked ? ` — marks drawn; open ${image.file ?? "(missing)"} to check their positions, fix with edit_image_marks` : ""}`);
+  return `\nImages:\n${lines.join("\n")}`;
 }

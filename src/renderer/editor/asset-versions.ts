@@ -18,6 +18,13 @@ export function bumpImageVersion(imageId: string): void {
   for (const listener of listeners) listener(imageId);
 }
 
+/** 밖(AI 등)에서 표시를 고친 그림을 새로 읽게 한다. 등록 해제 함수를 돌려준다. */
+export function followExternalImageChanges(): () => void {
+  return window.devnote.vault.onExternalImageChange((imageIds) => {
+    for (const imageId of imageIds) bumpImageVersion(imageId);
+  });
+}
+
 /** 등록 해제 함수를 돌려준다. */
 export function onImageVersion(listener: (imageId: string) => void): () => void {
   listeners.add(listener);

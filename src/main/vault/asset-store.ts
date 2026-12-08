@@ -57,7 +57,10 @@ async function claimImageDirectory(layout: VaultLayout): Promise<ImageId> {
  * PNG 를 새 이미지 폴더에 넣는다. 같은 바이트라도 늘 새 폴더다 — 표시는 이미지마다 따로다.
  * 표시가 없으니 합성 결과는 원본과 같다.
  */
-export async function importImage(layout: VaultLayout, png: Uint8Array): Promise<ImportedImage> {
+/** 앱이 합성 결과를 쓰기 직전에 부른다. 워처가 그 쓰기를 밖에서 바뀐 그림으로 알리지 않게 한다 */
+export type BeforeCompositeWrite = (path: string, compositePng: Uint8Array) => void;
+
+export async function importImage(layout: VaultLayout, png: Uint8Array, beforeCompositeWrite?: BeforeCompositeWrite): Promise<ImportedImage> {
   const size = pngSize(png);
   if (size === null) throw new Error(vaultText().notPngImage);
 
@@ -69,6 +72,7 @@ export async function importImage(layout: VaultLayout, png: Uint8Array): Promise
   ] as const;
   await writeFile(toLongPath(files[0]), png);
   await writeFile(toLongPath(files[1]), serializeScene(emptyScene(size.width, size.height)), "utf8");
+  beforeCompositeWrite?.(files[2], png);
   await writeFile(toLongPath(files[2]), png);
   return { imageId, ...size, files };
 }
@@ -107,11 +111,14 @@ export async function writeComposite(layout: VaultLayout, imageId: ImageId, comp
 }
 
 /** 이미지 폴더를 새 ID 로 복사한다. 같은 이미지를 가리키는 블록 하나를 떼어 낼 때 쓴다. */
-export async function duplicateImage(layout: VaultLayout, imageId: ImageId): Promise<ImportedImage> {
+export async function duplicateImage(layout: VaultLayout, imageId: ImageId, beforeCompositeWrite?: BeforeCompositeWrite): Promise<ImportedImage> {
   const scene = await readScene(layout, imageId);
   const copyId = await claimImageDirectory(layout);
   const names = [ORIGINAL_FILE, SCENE_FILE, COMPOSITE_FILE] as const;
-  for (const name of names) await cp(toLongPath(assetFile(layout, imageId, name)), toLongPath(assetFile(layout, copyId, name)));
+  for (const name of [ORIGINAL_FILE, SCENE_FILE] as const) await cp(toLongPath(assetFile(layout, imageId, name)), toLongPath(assetFile(layout, copyId, name)));
+  const composite = await readFile(toLongPath(assetFile(layout, imageId, COMPOSITE_FILE)));
+  beforeCompositeWrite?.(assetFile(layout, copyId, COMPOSITE_FILE), composite);
+  await writeFile(toLongPath(assetFile(layout, copyId, COMPOSITE_FILE)), composite);
   const files = names.map((name) => assetFile(layout, copyId, name));
   return { imageId: copyId, width: scene.base.w, height: scene.base.h, files };
 }

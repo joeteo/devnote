@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import { appJobResultFile, type AppJob, type AppJobResult } from "@shared/app-job.js";
 import { runExportJob } from "./export-job.js";
+import { runMarksJob } from "./marks-job.js";
 import { readSavedAppSettings } from "@main/app-settings.js";
 import { applyLocale } from "@main/locale.js";
 import { jobText } from "./messages/index.js";
@@ -25,6 +26,8 @@ async function perform(job: AppJob): Promise<unknown> {
     }
     case "export":
       return runExportJob(job.vault, job.request);
+    case "drawMarks":
+      return runMarksJob(job.request);
   }
 }
 

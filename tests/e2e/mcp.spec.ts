@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
 import { TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { chooseTool, drag, imageBox, leave, openImageEditor } from "./image-editor-kit.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe", darwin: join("Electron.app", "Contents", "MacOS", "Electron") };
@@ -93,6 +94,40 @@ class McpClient {
   }
 }
 
+
+/** 시험용 캡처 PNG(회색 바탕에 파란 단추 하나)를 화면의 캔버스로 만들어 파일로 쓴다 */
+async function writeCapture(page: Page, path: string, width: number, height: number): Promise<void> {
+  const base64 = await page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("no canvas");
+      context.fillStyle = "#f1f3f5";
+      context.fillRect(0, 0, w, h);
+      context.fillStyle = "#1c7ed6";
+      context.fillRect(100, 80, 200, 60);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+      let text = "";
+      for (const byte of bytes) text += String.fromCharCode(byte);
+      return btoa(text);
+    },
+    [width, height] as const,
+  );
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, Buffer.from(base64, "base64"));
+}
+
+type SceneFile = { crop: { x: number; y: number; w: number; h: number } | null; elements: { id: string; type: string; x: number; y: number; width: number; strokeColor: string; customData?: { devnote?: string } }[] };
+
+async function sceneOf(vault: string, imageId: string): Promise<SceneFile> {
+  return JSON.parse(await readFile(join(vault, "assets", imageId, "scene.json"), "utf8")) as SceneFile;
+}
+
+/** read_image_marks·edit_image_marks 결과의 표시 줄(JSON) */
+function marksIn(answer: string): { id: string; type: string; number?: number; x?: number; y?: number; text?: string; color?: string }[] {
+  return answer.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as { id: string; type: string });
+}
+
 const DIAGRAM = "flowchart TD\\n  A[리셋] --&gt; B[초기화]";
 
 async function seedDiagramNote(page: Page, title: string): Promise<void> {
@@ -103,6 +138,72 @@ async function seedDiagramNote(page: Page, title: string): Promise<void> {
 }
 
 test.describe("MCP", () => {
+
+  test("AI 가 표시를 준 그림으로 노트를 만들면 원본과 표시가 따로 남고, 고친 표시는 열린 노트에 바로 보이고, 앱 이미지 편집기에서 다룰 수 있다", async ({ page, vault }) => {
+    // 표시를 그릴 때마다 앱 실행 파일을 하나씩 띄운다(두 번)
+    test.setTimeout(90_000);
+    const captures = await mkdtemp(join(tmpdir(), "devnote-captures-"));
+    const source = join(captures, "panel.png");
+    await writeCapture(page, source, 800, 500);
+    const mcp = await McpClient.start(vault);
+    try {
+      const marks = [
+        { type: "rect", x: 100, y: 80, w: 200, h: 60 },
+        { type: "counter", x: 92, y: 74 },
+        { type: "counter", x: 420, y: 74 },
+        { type: "arrow", from: [500, 300], to: [320, 130], color: "blue" },
+        { type: "text", x: 520, y: 290, text: "전원 > 켜기 (it's here)" },
+        { type: "highlight", x: 100, y: 200, w: 300, h: 24 },
+        { type: "mosaic", x: 600, y: 20, w: 150, h: 30 },
+      ];
+      const attribute = JSON.stringify(marks).replace(/'/g, "&#39;");
+      const created = await mcp.tool("create_note", { folder: "", title: "패널 설명", body: `<p>설명</p><figure data-src="${source}" data-crop="0,0,800,400" data-marks='${attribute}'><figcaption>패널</figcaption></figure>` });
+      expect(created).toContain("marks drawn");
+      const noteId = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      const imageId = /(img_[0-9a-f]{12}) \(800×400\)/.exec(created)?.[1] ?? "";
+      expect(imageId).not.toBe("");
+
+      // 원본은 받은 파일 그대로, 표시는 앱 편집기의 요소로 scene.json 에
+      expect(await readFile(join(vault, "assets", imageId, "original.png"))).toEqual(await readFile(source));
+      const scene = await sceneOf(vault, imageId);
+      expect(scene.crop).toEqual({ x: 0, y: 0, w: 800, h: 400 });
+      const roles = scene.elements.map((element) => element.customData?.devnote ?? element.type);
+      expect(roles).toEqual(["rectangle", "counter", "counter", "counter", "counter", "arrow", "textbox", "text", "highlight", "mosaic"]);
+
+      const read = marksIn(await mcp.tool("read_image_marks", { image: imageId }));
+      expect(read.map((mark) => mark.type)).toEqual(["rect", "counter", "counter", "arrow", "text", "highlight", "mosaic"]);
+      expect(read.filter((mark) => mark.type === "counter").map((mark) => mark.number)).toEqual([1, 2]);
+      expect(read.find((mark) => mark.type === "text")?.text).toBe("전원 > 켜기 (it's here)");
+
+      // 앱에서 노트를 연 채 AI 가 표시를 고치면 그림을 다시 읽는다
+      await openNote(page, "패널 설명");
+      const image = editorBody(page).locator("figure img");
+      await expect(image).toHaveAttribute("width", "800");
+      await expect(image).toHaveAttribute("height", "400");
+      const rect = read.find((mark) => mark.type === "rect");
+      const mosaic = read.find((mark) => mark.type === "mosaic");
+      const edited = await mcp.tool("edit_image_marks", { note: noteId, image: imageId, update: [{ target: 2, x: 430, y: 90 }, { target: rect?.id, color: "green" }], remove: [mosaic?.id] });
+      expect(edited).toContain(`Saved the marks on image ${imageId}`);
+      const after = marksIn(edited);
+      expect(after.map((mark) => mark.type)).toEqual(["rect", "counter", "counter", "arrow", "text", "highlight"]);
+      expect(after.find((mark) => mark.number === 2)).toMatchObject({ x: 430, y: 90 });
+      expect(after.find((mark) => mark.type === "rect")).toMatchObject({ id: rect?.id, color: "#37b24d" });
+      await expect(image).toHaveAttribute("src", /\?v=\d+/);
+
+      // 앱 이미지 편집기에서 AI 가 그린 표시를 사용자가 그린 것처럼 고르고 지운다
+      await openImageEditor(page);
+      await chooseTool(page, "v");
+      const box = await imageBox(page, [800, 400]);
+      await drag(page, box, [-0.05, -0.08], [1.05, 1.08]);
+      await expect(page.getByRole("complementary", { name: "설정" }).getByRole("heading")).toContainText(/외 \d+개/);
+      await page.keyboard.press("Delete");
+      await leave(page);
+      await expect.poll(async () => (await sceneOf(vault, imageId)).elements.length).toBe(0);
+    } finally {
+      await mcp.close();
+      await rm(captures, { recursive: true, force: true });
+    }
+  });
   test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 버전 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "부팅 순서");
     await openNote(page, "부팅 순서");

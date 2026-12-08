@@ -71,3 +71,30 @@ describe("워처: 앱 자신의 변경", () => {
     expect(seen.some((change) => change.path.endsWith("남은.html"))).toBe(true);
   });
 });
+
+describe("워처: 그림", () => {
+  it("밖에서 바꾼 합성 결과(composite.png)는 그림 ID 로 따로 알리고, 앱이 쓴 내용 그대로인 것과 다른 assets 파일은 알리지 않는다", async () => {
+    await watcher.close();
+    const images: string[] = [];
+    watcher = watchVault(layout, (changes) => seen.push(...changes), { batchDelayMs: 50, onImageChange: (ids) => images.push(...ids) });
+    const folder = join(layout.root, "assets", "img_00000000000a");
+    const own = join(layout.root, "assets", "img_00000000000b");
+    await mkdir(folder, { recursive: true });
+    await mkdir(own, { recursive: true });
+    await untilWatching();
+
+    await writeFile(join(folder, "scene.json"), "{}", "utf8");
+    await writeFile(join(folder, "composite.png"), "png", "utf8");
+    watcher.rememberImageWrite(join(own, "composite.png"), Buffer.from("png"));
+    await writeFile(join(own, "composite.png"), "png", "utf8");
+    await settle();
+    expect([...new Set(images)]).toEqual(["img_00000000000a"]);
+    expect(seen.filter((change) => change.path.startsWith("assets/"))).toEqual([]);
+
+    // 앱이 쓴 뒤 밖에서 다시 바꾸면 알린다
+    images.length = 0;
+    await writeFile(join(own, "composite.png"), "png2", "utf8");
+    await settle();
+    expect([...new Set(images)]).toEqual(["img_00000000000b"]);
+  });
+});

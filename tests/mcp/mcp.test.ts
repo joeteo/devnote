@@ -6,12 +6,13 @@ import { createDispatcher, ToolError, type ToolSpec } from "../../src/mcp/protoc
 import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
 import { noteMaterial } from "../../src/mcp/note-material.js";
 import { VaultAccess } from "../../src/mcp/vault-access.js";
-import type { AppJobs } from "../../src/mcp/app-jobs.js";
+import type { AppJobs, MarksDrawing } from "../../src/mcp/app-jobs.js";
 import type { ToolContext } from "../../src/mcp/tool-context.js";
 import { readTools } from "../../src/mcp/tools/read-tools.js";
 import { writeTools } from "../../src/mcp/tools/write-tools.js";
 import { historyTools } from "../../src/mcp/tools/history-tools.js";
 import { appTools } from "../../src/mcp/tools/app-tools.js";
+import { imageTools } from "../../src/mcp/tools/image-tools.js";
 import { outlineOf, sectionOf } from "../../src/mcp/note-parts.js";
 import { figureSourcesOf, withPlacedImages } from "../../src/mcp/figure-sources.js";
 
@@ -82,8 +83,9 @@ describe("노트 절과 그림 경로", () => {
 
   it("그림 경로를 모으고 data-img 그림으로 바꾼다", () => {
     const html = '<figure data-src="C:\\a&amp;b.png" data-width="50"><img src="x"><figcaption>가</figcaption></figure><figure data-img="img_000000000009"><img src=""></figure><figure data-src="C:\\a&amp;b.png"></figure>';
-    expect(figureSourcesOf(html)).toEqual(["C:\\a&b.png"]);
-    expect(withPlacedImages(html, new Map([["C:\\a&b.png", { imageId: "img_00000000000a", width: 3, height: 4 }]]))).toBe(
+    const [source] = figureSourcesOf(html);
+    expect(figureSourcesOf(html).map((item) => item.path)).toEqual(["C:\\a&b.png"]);
+    expect(withPlacedImages(html, new Map([[source?.key ?? "", { imageId: "img_00000000000a", width: 3, height: 4 }]]))).toBe(
       '<figure data-img="img_00000000000a" data-width="50"><img src="" width="3" height="4"><figcaption>가</figcaption></figure><figure data-img="img_000000000009"><img src=""></figure><figure data-img="img_00000000000a"><img src="" width="3" height="4"></figure>',
     );
   });
@@ -97,11 +99,22 @@ describe("MCP 도구(Vault)", () => {
   let context: ToolContext;
   let tools: Map<string, ToolSpec>;
   const opened: string[] = [];
+  const drawings: MarksDrawing[][] = [];
   const jobs: AppJobs = {
     convertImage: async () => new Uint8Array(),
     exportNotes: async () => ({ path: "", bytes: 0, noteCount: 0, warnings: [] }),
     openNote: async (noteId) => {
       opened.push(noteId);
+    },
+    // 엔진(화면)은 E2E 가 본다. 여기서는 맡긴 일과 결과 저장만 본다: 표시 하나를 사각형 요소 하나로 둔다
+    drawMarks: async (_bodyFont, images) => {
+      drawings.push([...images]);
+      return images.map((image) => {
+        const kept = image.edits.clear || image.scene.version !== 2 ? [] : image.scene.elements;
+        const added = image.edits.add.map((mark, index) => ({ id: `m${drawings.length}-${index}`, type: "rectangle", x: "x" in mark ? mark.x : 0, y: "y" in mark ? mark.y : 0, width: 10, height: 10 }));
+        const crop = image.edits.crop === undefined ? image.scene.crop : image.edits.crop;
+        return { scene: { version: 2, base: image.scene.base, crop, elements: [...kept, ...added] }, png: Buffer.from(ONE_PIXEL_PNG, "base64"), width: crop?.w ?? image.scene.base.w, height: crop?.h ?? image.scene.base.h };
+      });
     },
   };
   const call = (name: string, args: Record<string, unknown>): Promise<string> => {
@@ -114,7 +127,7 @@ describe("MCP 도구(Vault)", () => {
     root = await mkdtemp(join(tmpdir(), "devnote-mcp-"));
     await writeFile(join(root, "vault.json"), JSON.stringify({ schemaVersion: 1, createdAt: "2026-12-01T00:00:00.000Z", appearance: { bodyFont: null, bodyFontSize: 15 } }));
     context = { vault: new VaultAccess({ pinnedVault: root, userData: null }), jobs };
-    tools = new Map([...readTools(context), ...writeTools(context), ...historyTools(context), ...appTools(context)].map((tool) => [tool.name, tool]));
+    tools = new Map([...readTools(context), ...writeTools(context), ...imageTools(context), ...historyTools(context), ...appTools(context)].map((tool) => [tool.name, tool]));
   });
 
   afterEach(async () => {
@@ -196,6 +209,78 @@ describe("MCP 도구(Vault)", () => {
       await expect(call("edit_note", { id, edits: [{ old_text: "둘째", new_text: `셋째</figcaption></figure><figure data-src="${join(root, "없는 파일.png")}"><figcaption>x` }] })).rejects.toThrow("Image file not found");
       await expect(call("write_note", { id, body: `<figure data-src="${picture}"><figcaption>x</figcaption></figure><div>틀림</div>` })).rejects.toThrow("don't match the DevNote format");
       expect((await readdir(join(root, "assets"))).length).toBe(before);
+    } finally {
+      await rm(picture, { force: true });
+    }
+  });
+
+
+  it("그림에 data-marks·data-crop 을 주면 원본은 그대로 넣고 표시를 그려 scene.json 에 남긴다. 표시가 틀리면 아무것도 넣지 않는다", async () => {
+    const picture = join(root, "..", `devnote-mcp-marks-${Date.now()}.png`);
+    await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));
+    try {
+      const marks = JSON.stringify([{ type: "rect", x: 0, y: 0, w: 1, h: 1 }, { type: "text", x: 0, y: 0, text: "a > b, it's" }]).replace(/'/g, "&#39;");
+      const created = await call("create_note", {
+        folder: "",
+        title: "표시",
+        body: `<figure data-src="${picture}" data-crop="0,0,1,1" data-marks='${marks}'><figcaption>표시함</figcaption></figure><figure data-src="${picture}"><figcaption>그대로</figcaption></figure>`,
+      });
+      const drawn = drawings.at(-1) ?? [];
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0]?.edits).toMatchObject({ clear: false, crop: { x: 0, y: 0, w: 1, h: 1 }, add: [{ type: "rect" }, { type: "text", text: "a > b, it's" }] });
+      expect(drawn[0]?.scene).toMatchObject({ version: 2, base: { w: 1, h: 1 }, elements: [] });
+      expect(created).toMatch(/Images:\n- img_[0-9a-f]{12} \(1×1\) from .* — marks drawn; open .*composite\.png to check their positions/);
+      const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      const body = await call("read_note", { id });
+      expect(body).not.toMatch(/data-(src|marks|crop)/);
+      const [marked = "", plain = ""] = [...body.matchAll(/data-img="(img_[0-9a-f]{12})"/g)].map((match) => match[1] ?? "");
+      expect(marked).not.toBe(plain);
+      const scene = JSON.parse(await readFile(join(root, "assets", marked, "scene.json"), "utf8")) as { crop: unknown; elements: unknown[] };
+      expect(scene).toMatchObject({ crop: { x: 0, y: 0, w: 1, h: 1 } });
+      expect(scene.elements).toHaveLength(2);
+      expect(await call("read_image_marks", { image: `표시함 (${plain})` })).toContain("Marks: none");
+
+      const before = (await readdir(join(root, "assets"))).length;
+      const calls = drawings.length;
+      await expect(call("create_note", { folder: "", title: "틀림", body: `<figure data-src="${picture}" data-marks='[{"type":"rect"'></figure>` })).rejects.toThrow("isn't valid JSON");
+      await expect(call("create_note", { folder: "", title: "틀림", body: `<figure data-src="${picture}" data-marks='[{"type":"rect","x":0,"y":0,"w":-1,"h":1},{"type":"star"}]' data-crop="1,2"></figure>` })).rejects.toThrow(
+        /Some image marks are wrong:\n- figure 1 \(.*\) data-marks\[0\]\.w: must be a number greater than 0\n- figure 1 .* data-marks\[1\]\.type: must be one of .*\n- figure 1 .* data-crop: must be \[x, y, w, h\]/,
+      );
+      expect((await readdir(join(root, "assets"))).length).toBe(before);
+      expect(drawings.length).toBe(calls);
+    } finally {
+      await rm(picture, { force: true });
+    }
+  });
+
+  it("edit_image_marks 는 그 노트의 그림만 고친다. 다른 노트도 쓰는 그림이면 사본을 만들고, 그림 크기가 바뀌면 노트의 그림 크기도 맞춘다", async () => {
+    const picture = join(root, "..", `devnote-mcp-edit-${Date.now()}.png`);
+    await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));
+    try {
+      const first = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "첫 노트", body: `<figure data-src="${picture}"><figcaption>화면</figcaption></figure>` }))?.[1] ?? "";
+      const shared = /data-img="(img_[0-9a-f]{12})"/.exec(await call("read_note", { id: first }))?.[1] ?? "";
+      const second = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "둘째 노트", body: `<figure data-img="${shared}"><img src="" width="1" height="1"><figcaption>같은 그림</figcaption></figure>` }))?.[1] ?? "";
+
+      await expect(call("edit_image_marks", { note: second, image: "img_0123456789ab", add: [{ type: "counter", x: 0, y: 0 }] })).rejects.toThrow("doesn't show image img_0123456789ab");
+      await expect(call("edit_image_marks", { note: first, image: shared })).rejects.toThrow("Nothing to change");
+      await expect(call("edit_image_marks", { note: first, image: shared, remove: [0], add: [{ type: "rect" }] })).rejects.toThrow(/Nothing was saved\. Fix these and send again:\n- remove\[0\]: must be a mark ID.*\n- add\[0\]\.x: missing/);
+
+      const edited = await call("edit_image_marks", { note: first, image: shared, add: [{ type: "counter", x: 0, y: 0 }], crop: [0, 0, 3, 2] });
+      const copy = /own copy, (img_[0-9a-f]{12})/.exec(edited)?.[1] ?? "";
+      expect(copy).not.toBe("");
+      expect(edited).toContain("Crop: [0, 0, 3, 2]");
+      expect(edited).toMatch(/Marks \(1\):\n\{"id":"m\d+-0","type":"rect"/);
+      const firstBody = await call("read_note", { id: first });
+      expect(firstBody).toContain(`data-img="${copy}"`);
+      expect(firstBody).toMatch(/width="3" height="2"/);
+      expect(await call("read_note", { id: second })).toContain(`data-img="${shared}"`);
+      expect(await call("read_image_marks", { image: shared })).toContain("Marks: none");
+
+      // 이제 이 노트만 쓰는 그림이라 사본을 만들지 않는다. 앞서 그린 표시 위에 더한다
+      const again = await call("edit_image_marks", { note: first, image: copy, add: [{ type: "rect", x: 0, y: 0, w: 1, h: 1 }] });
+      expect(again).toContain(`Saved the marks on image ${copy} in`);
+      expect(again).not.toContain("own copy");
+      expect(drawings.at(-1)?.[0]?.scene).toMatchObject({ crop: { x: 0, y: 0, w: 3, h: 2 } });
     } finally {
       await rm(picture, { force: true });
     }
