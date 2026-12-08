@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { relative, isAbsolute } from "node:path";
 import { ipcMain, shell, type BrowserWindow } from "electron";
 import type { Scene } from "@shared/scene/index.js";
@@ -25,7 +26,7 @@ import {
   type TreeNode,
   type VaultInfo,
 } from "@shared/ipc/contract.js";
-import { categoryDirectory, noteFile } from "@main/vault/index.js";
+import { assetFile, categoryDirectory, COMPOSITE_FILE, noteFile, toLongPath } from "@main/vault/index.js";
 import type {
   NoteRecord,
   TrashEntry,
@@ -34,6 +35,7 @@ import type {
   VaultSession,
 } from "@main/vault/index.js";
 import { ipcText } from "./messages/index.js";
+import { writePngToClipboard } from "./clipboard-bridge.js";
 
 /** renderer 가 보낸 이미지 ID. 형식이 틀리면 경로로 쓰기 전에 거부한다. */
 function imageIdOf(value: string): ImageId {
@@ -275,6 +277,12 @@ export function registerVaultBridge(
   handle(VAULT_CHANNEL.restoreComposite, (imageId: string, compositePng: Uint8Array) =>
     vault.restoreComposite(imageIdOf(imageId), compositePng),
   );
+
+  handle(VAULT_CHANNEL.copyImage, async (imageId: string) => {
+    const png = await readFile(toLongPath(assetFile(vault.layout, imageIdOf(imageId), COMPOSITE_FILE))).catch(() => null);
+    if (png === null) throw new Error(ipcText().unreadableImage);
+    await writePngToClipboard(png);
+  });
 
   const unsubscribe = vault.onExternalChange((changes) => {
     windowOf()?.webContents.send(VAULT_EVENT.externalChange, changes);

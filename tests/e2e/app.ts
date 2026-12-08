@@ -258,3 +258,26 @@ export async function pasteImage(page: Page, width: number, height: number): Pro
     { width, height },
   );
 }
+
+/** 클립보드의 그림: 크기, 왼쪽 위 점의 색(#rrggbb), 흰색이 아닌 점이 있나. shotPath 를 주면 PNG 를 거기 쓴다 */
+export async function clipboardImage(page: Page, shotPath?: string): Promise<{ readonly width: number; readonly height: number; readonly corner: string; readonly drawn: boolean }> {
+  const read = await page.evaluate(async () => {
+    const item = (await navigator.clipboard.read()).find((entry) => entry.types.includes("image/png"));
+    if (item === undefined) return null;
+    const blob = await item.getType("image/png");
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("canvas 없음");
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const hex = (index: number): string => [0, 1, 2].map((offset) => (pixels[index + offset] ?? 0).toString(16).padStart(2, "0")).join("");
+    let drawn = false;
+    for (let index = 0; index < pixels.length && !drawn; index += 4) drawn = hex(index) !== "ffffff";
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return { width: bitmap.width, height: bitmap.height, corner: `#${hex(0)}`, drawn, base64: btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")) };
+  });
+  if (read === null) throw new Error("클립보드에 그림이 없다");
+  if (shotPath !== undefined) await writeFile(shotPath, Buffer.from(read.base64, "base64"));
+  return { width: read.width, height: read.height, corner: read.corner, drawn: read.drawn };
+}

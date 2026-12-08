@@ -12,7 +12,8 @@ import { CloseConflictDialog, type CloseConflictChoice } from "./CloseConflictDi
 import { EditorToolbar } from "./EditorToolbar.js";
 import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
-import { figureIdAt } from "./figure-id.js";
+import { figureIdAt, type FigureId } from "./figure-id.js";
+import { copyFigureImage } from "./figure-copy.js";
 import { ContextMenu } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
 import { documentProblem } from "@shared/schema/index.js";
@@ -139,7 +140,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   const foundChangedOnDisk = useRef<(html: string) => void>(() => undefined);
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
-  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly caption: string } | null>(null);
+  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId } | null>(null);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
@@ -456,7 +457,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
               const figure = figureIdAt(editor, event.target);
               if (figure === null) return;
               event.preventDefault();
-              setFigureMenu({ x: event.clientX, y: event.clientY, id: figure.id, caption: figure.caption });
+              setFigureMenu({ x: event.clientX, y: event.clientY, figure });
             }}
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
@@ -476,15 +477,17 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           x={figureMenu.x}
           y={figureMenu.y}
           items={[
+            { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
             {
               label: text.copyId,
               run: () => {
+                const { id, caption } = figureMenu.figure;
                 // 예전 노트의 다이어그램은 열 때 ID 를 받고 저장할 때 파일에 들어간다. AI 가 찾을 수 있게 바로 저장한다
-                if (!readOnly && !knownHtml.current.includes(figureMenu.id)) {
+                if (!readOnly && !knownHtml.current.includes(id)) {
                   scheduler.markDirty();
                   void scheduler.flush();
                 }
-                copyReference(labeledId(figureMenu.caption, figureMenu.id));
+                copyReference(labeledId(caption, id));
               },
             },
           ]}

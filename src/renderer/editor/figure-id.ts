@@ -1,12 +1,9 @@
 import type { Editor } from "@tiptap/core";
 
-/** 우클릭한 그림(이미지·다이어그램)의 ID 와 캡션. 그림이 아니면 null */
-export interface FigureId {
-  readonly kind: "image" | "diagram";
-  readonly id: string;
-  /** 캡션 글자. 없으면 빈 문자열 */
-  readonly caption: string;
-}
+/** 우클릭한 그림(이미지·다이어그램)의 ID 와 캡션, 다이어그램이면 Mermaid 코드. 그림이 아니면 null */
+export type FigureId =
+  | { readonly kind: "image"; readonly id: string; readonly caption: string }
+  | { readonly kind: "diagram"; readonly id: string; readonly caption: string; readonly source: string };
 
 export function figureIdAt(editor: Editor, target: EventTarget | null): FigureId | null {
   if (!(target instanceof Element)) return null;
@@ -25,7 +22,7 @@ export function figureIdAt(editor: Editor, target: EventTarget | null): FigureId
   const caption = figure.querySelector("figcaption")?.textContent ?? "";
   for (const node of candidates) {
     if (node === null) continue;
-    if (node.type.name === "diagram" && typeof node.attrs["id"] === "string") return { kind: "diagram", id: node.attrs["id"], caption };
+    if (node.type.name === "diagram" && typeof node.attrs["id"] === "string") return { kind: "diagram", id: node.attrs["id"], caption, source: String(node.attrs["source"] ?? "") };
     if (node.type.name === "figure" && typeof node.attrs["imageId"] === "string") return { kind: "image", id: node.attrs["imageId"], caption };
   }
   return null;

@@ -41,6 +41,7 @@ export const VAULT_CHANNEL = {
   saveImageEdit: "vault:save-image-edit",
   readScene: "vault:read-scene",
   restoreComposite: "vault:restore-composite",
+  copyImage: "vault:copy-image",
   appearance: "vault:appearance",
   updateAppearance: "vault:update-appearance",
   info: "vault:info",
@@ -67,6 +68,12 @@ export const EXPORT_CHANNEL = {
   document: "export:document",
   markdown: "export:markdown",
   reveal: "export:reveal",
+} as const;
+
+/** 노트 밖으로 그림 복사(설계서 5.6절·9.5절) */
+export const CLIPBOARD_CHANNEL = {
+  writePng: "clipboard:write-png",
+  diagramFontCss: "clipboard:diagram-font-css",
 } as const;
 
 /** Claude Code 연결(설계서 11.7절) */
@@ -392,6 +399,8 @@ export interface DevNoteApi {
     readScene(imageId: string): Promise<Scene>;
     /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
     restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;
+    /** 표시를 올린 그림(composite.png)을 원래 크기로 OS 클립보드에 넣는다 */
+    copyImage(imageId: string): Promise<void>;
     appearance(): Promise<VaultAppearance>;
     updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
     /** 등록 해제 함수를 돌려준다. */
@@ -418,6 +427,12 @@ export interface DevNoteApi {
     markdown(path: string, request: MarkdownExportRequest): Promise<ExportReport>;
     /** 내보낸 파일을 탐색기에서 고른 채 연다 */
     reveal(path: string): Promise<void>;
+  };
+  readonly clipboard: {
+    /** PNG 를 OS 클립보드에 그림으로 넣는다 */
+    writePng(png: Uint8Array): Promise<void>;
+    /** 다이어그램을 그림으로 바꿀 때 SVG 에 넣을 @font-face. text 의 글자만 담는다 */
+    diagramFontCss(text: string): Promise<string>;
   };
   readonly claudeCode: {
     /** 상태 확인에 1~2초 걸린다(등록되어 있으면 Claude Code 가 서버를 한 번 띄워 본다) */

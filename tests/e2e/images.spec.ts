@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test, typeAtEnd } from "./app.js";
+import { clipboardImage, editorBody, expect, noteFile, openNote, pasteImage, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
 
 const PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -217,6 +217,20 @@ test.describe("이미지", () => {
     await page.keyboard.press("Escape");
     await expect(viewer).toHaveCount(0);
     await expect(editorBody(page)).not.toContainText("x");
+  });
+
+  test("이미지를 우클릭해 이미지 복사를 고르면 원래 크기 그림이 클립보드에 들어간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '복사할 그림');");
+    await openNote(page, "복사할 그림");
+    await editorBody(page).click();
+    await pasteImage(page, 1600, 900);
+    await editorBody(page).locator("figure img").click({ button: "right" });
+    // 묶음: 이미지 복사 · ID 복사
+    await expect(page.getByRole("menuitem")).toHaveText(["이미지 복사", "ID 복사"]);
+    await page.getByRole("menuitem", { name: "이미지 복사" }).click();
+    await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
+    // 붙여 넣은 그림은 본문 폭으로 줄여 보이지만 복사는 원래 크기다
+    expect(await clipboardImage(page)).toMatchObject({ width: 1600, height: 900, corner: "#1c7ed6" });
   });
 
   test("/ 메뉴의 이미지로 파일을 고르면 그 자리에 들어간다", async ({ page }) => {

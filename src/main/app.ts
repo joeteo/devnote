@@ -6,6 +6,7 @@ import { receiveOpenNoteRequest, registerOpenNoteRequestChannel } from "@main/ip
 import { openNoteHandoffOf, openNoteRequestOf, type OpenNoteHandoff } from "@shared/open-note.js";
 import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
 import { registerAboutChannel } from "@main/ipc/about-bridge.js";
+import { registerClipboardChannel } from "@main/ipc/clipboard-bridge.js";
 import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { registerStartupChannel, vaultToOpen } from "@main/vault-choice.js";
@@ -88,6 +89,7 @@ export function startApp(): void {
     registerSettingsChannel();
     registerClaudeCodeChannel();
     registerAboutChannel();
+    registerClipboardChannel();
 
     mainWindow = createMainWindow();
   });

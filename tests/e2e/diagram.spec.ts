@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, editorBody, exportFolder, noteFile, openNote, readText, seed, statusBar, treeRow } from "./app.js";
+import { test, expect, clipboardImage, editorBody, exportFolder, noteFile, openNote, readText, seed, statusBar, treeRow } from "./app.js";
 
 /** 여러 시험이 노트에 넣어 두는 시퀀스 */
 const SEQUENCE_NOTE = ["sequenceDiagram", "  participant M as MCU", "  participant S as 센서", "  M->>S: 타이머 인터럽트", "  S-->>M: 측정 완료"].join("\\n");
@@ -470,6 +470,22 @@ test.describe("다이어그램", () => {
     await expect(viewer).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "다이어그램 편집" })).toBeVisible();
     await finishEditing(page);
+  });
+
+  test("다이어그램을 우클릭해 이미지로 복사를 고르면 흰 바탕 그림이 클립보드에 들어간다", async ({ page }) => {
+    await seedDiagramNote(page, "그림 복사", SMALL_NOTE);
+    await openNote(page, "그림 복사");
+    const frame = page.locator(".diagram-frame");
+    await frame.locator("svg").waitFor();
+    const shown = await frame.locator("svg").evaluate((svg) => (svg as SVGSVGElement).viewBox.baseVal.width);
+    await frame.click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(["이미지로 복사", "ID 복사"]);
+    await page.getByRole("menuitem", { name: "이미지로 복사" }).click();
+    await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
+    const shots = process.env["SHOTS"];
+    const image = await clipboardImage(page, shots === undefined ? undefined : join(shots, "diagram-copy.png"));
+    // 여백 16px 을 두고 2배로 그린다
+    expect(image).toMatchObject({ width: Math.ceil((shown + 32) * 2), corner: "#ffffff", drawn: true });
   });
 
   test("그리지 못하는 코드는 그 자리에 알린다", async ({ page }) => {
