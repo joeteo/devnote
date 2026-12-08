@@ -848,6 +848,13 @@
   pointer-events: none;
 }
 
+/* 나란히 놓은 좁은 이미지에서도 빈 캡션 안내는 한 줄이다 */
+.note-body div[data-figgroup] > figure[data-img]:not(.has-caption) figcaption::before {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* 다이어그램: 고르면 파란 테두리, 빈 캡션은 고르거나 커서가 들 때만 */
 .note-body figure[data-diagram] .diagram-frame {
   cursor: default;

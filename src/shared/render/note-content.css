@@ -172,8 +172,9 @@ mark {
   margin: 0;
 }
 
-/* 좁은 이미지의 캡션이 그림 폭을 밀어 높이가 어긋나지 않게 한다 */
+/* 캡션은 그림 폭을 따른다. 좁은 그림의 캡션이 폭을 밀어 높이가 어긋나지 않게 하고, 빈 캡션 안내도 그 폭에 한 줄로 둔다 */
 .note-body div[data-figgroup] > figure[data-img] figcaption {
+  align-self: stretch;
   min-width: 0;
 }
 

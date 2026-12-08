@@ -50,6 +50,10 @@ test.describe("이미지 나란히 배치", () => {
     expect((wide?.width ?? 0) / (narrow?.width ?? 1)).toBeCloseTo(380 / 340, 1);
 
     await group.locator("figure img").first().click();
+    // 고른 이미지의 빈 캡션 안내는 그림 폭에 한 줄로 보인다(글자마다 줄이 바뀌지 않는다)
+    const caption = group.locator("figure").first().locator("figcaption");
+    expect((await caption.boundingBox())?.height ?? 0).toBeLessThan(30);
+    expect(await caption.evaluate((element) => Math.round(element.getBoundingClientRect().width - (element.parentElement?.getBoundingClientRect().width ?? 0)))).toBe(0);
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("수정 전");
     await expect
