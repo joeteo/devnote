@@ -1,0 +1,3 @@
+- **AI draws editable marks on note images.** When an AI client adds an image over MCP, it can draw boxes, arrows, numbered circles, text, highlights and mosaic on it, and crop it. The marks are image editor marks, not pixels, so you and the AI can change them later. The original image is kept.
+- **Smaller fixes**
+  - In narrow windows, the image editor no longer shows the drawing engine's own toolbar.
