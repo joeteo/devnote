@@ -12,7 +12,8 @@ import { followOpenNoteRequests } from "./open-note-request.js";
 import { followExpandedFolders } from "../tree/expanded-memory.js";
 import { followExternalImageChanges } from "../editor/asset-versions.js";
 import { LeftPanel } from "./LeftPanel.js";
-import { loadLeftWidth } from "./left-width.js";
+import { LEFT_PANEL, MIN_CENTER_WIDTH, RIGHT_PANEL, loadPanelWidth, loadRightPanelOpen, saveRightPanelOpen } from "./panel-layout.js";
+import { PanelResizer } from "./PanelResizer.js";
 import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
@@ -31,6 +32,9 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { shellText } from "./messages/index.js";
 import "./shell.css";
 
+/** 접은 오른쪽 패널(펼치기 단추만 남은 띠)의 폭 */
+const COLLAPSED_RIGHT_WIDTH = 40;
+
 function lastSegmentOf(path: string): string {
   const segments = path.split(/[\\/]/).filter((segment) => segment !== "");
   return segments[segments.length - 1] ?? path;
@@ -38,15 +42,20 @@ function lastSegmentOf(path: string): string {
 
 export function App() {
   const [vaultName, setVaultName] = useState("");
-  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  const [sidePanelOpen, setSidePanelOpen] = useState(loadRightPanelOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [leftWidth, setLeftWidth] = useState(loadLeftWidth);
+  const [leftWidth, setLeftWidth] = useState(() => loadPanelWidth(LEFT_PANEL));
+  const [rightWidth, setRightWidth] = useState(() => loadPanelWidth(RIGHT_PANEL));
   useCommandShortcuts();
   useNoteNavigation();
   useExportCommands();
   const paletteOpen = usePaletteStore((state) => state.open);
   const whatsNewShown = useWhatsNewStore((state) => state.notes !== null);
+  // 새 기능 안내가 잠깐 펼친 것은 넣지 않는다. 사용자가 접고 편 것만 남긴다
+  useEffect(() => saveRightPanelOpen(sidePanelOpen), [sidePanelOpen]);
+  const rightShown = sidePanelOpen || whatsNewShown;
+  const rightColumn = rightShown ? rightWidth : COLLAPSED_RIGHT_WIDTH;
 
   useEffect(() => {
     const text = shellText();
@@ -112,12 +121,30 @@ export function App() {
   return (
     <div className="shell">
       <TopBar vaultName={vaultName} onOpenSettings={() => setSettingsOpen(true)} />
-      <div className={sidePanelOpen || whatsNewShown ? "shell-body" : "shell-body side-collapsed"} style={{ "--left-width": `${leftWidth}px` } as CSSProperties}>
-        <LeftPanel width={leftWidth} onResize={setLeftWidth} />
+      <div className="shell-body" style={{ "--left-width": `${leftWidth}px`, "--right-width": `${rightColumn}px` } as CSSProperties}>
+        <LeftPanel />
+        <PanelResizer
+          rule={LEFT_PANEL}
+          side="left"
+          label={shellText().leftPanelWidth}
+          width={leftWidth}
+          room={() => window.innerWidth - rightColumn - MIN_CENTER_WIDTH}
+          onResize={setLeftWidth}
+        />
         <main className="shell-center">
           <NoteEditor />
           <StatusBar />
         </main>
+        {rightShown && (
+          <PanelResizer
+            rule={RIGHT_PANEL}
+            side="right"
+            label={shellText().rightPanelWidth}
+            width={rightWidth}
+            room={() => window.innerWidth - leftWidth - MIN_CENTER_WIDTH}
+            onResize={setRightWidth}
+          />
+        )}
         <SidePanel open={sidePanelOpen} onToggle={() => setSidePanelOpen((open) => !open)} />
       </div>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}

@@ -45,7 +45,8 @@ export const ko: Translation<typeof en> = {
 
   // 화면 틀
   settings: "설정",
-  sidebarWidth: "왼쪽 패널 폭",
+  leftPanelWidth: "왼쪽 패널 폭",
+  rightPanelWidth: "오른쪽 패널 폭",
   resizeHint: "끌어서 폭 바꾸기 (두 번 누르면 기본 폭)",
   searchAllNotes: "모든 노트에서 찾기",
   searchAllNotesWithShortcut: (shortcut) => `모든 노트에서 찾기 (${shortcut})`,

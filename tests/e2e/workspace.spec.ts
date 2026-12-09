@@ -88,7 +88,7 @@ test("트리에 초점이 있으면 방향키로 옮긴 노트가 Enter 없이 �
 
   test("왼쪽 패널 경계를 끌어 폭을 바꾸고, 다시 열어도 남으며, 두 번 누르면 기본 폭", async ({ page }) => {
     const panel = page.locator(".left-panel");
-    const handle = page.locator(".left-resizer");
+    const handle = page.getByRole("separator", { name: "왼쪽 패널 폭" });
     const box = (await handle.boundingBox())!;
     await page.mouse.move(box.x + 3, box.y + 300);
     await page.mouse.down();
@@ -100,6 +100,43 @@ test("트리에 초점이 있으면 방향키로 옮긴 노트가 Enter 없이 �
     await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(360);
     await handle.dblclick();
     await expect.poll(() => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(260);
+  });
+
+  test("오른쪽 패널 경계를 끌어 폭을 바꾸고, 본문 칸을 남기며, 다시 열어도 남고, 두 번 누르면 기본 폭", async ({ page }) => {
+    const panel = page.getByRole("complementary", { name: "보조 패널" });
+    const handle = page.getByRole("separator", { name: "오른쪽 패널 폭" });
+    const width = () => panel.evaluate((element) => Math.round(element.getBoundingClientRect().width));
+    const drag = async (by: number): Promise<void> => {
+      const box = (await handle.boundingBox())!;
+      await page.mouse.move(box.x + 3, box.y + 300);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 3 + by, box.y + 300, { steps: 5 });
+      await page.mouse.up();
+    };
+    // 왼쪽으로 끌면 넓어진다
+    await drag(-60);
+    await expect.poll(width).toBe(308);
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect.poll(width).toBe(308);
+    // 아무리 끌어도 본문 칸(400px)은 남는다. 이 창에서 남는 폭이 패널 최대(480)보다 작으면 거기서 멈춘다
+    await drag(-400);
+    const room = (await page.evaluate("window.innerWidth")) as number - 260 - 400;
+    await expect.poll(width).toBe(Math.max(200, Math.min(480, room)));
+    await handle.dblclick();
+    await expect.poll(width).toBe(248);
+  });
+
+  test("오른쪽 패널을 접어 두면 다시 열어도 접혀 있다", async ({ page }) => {
+    await page.getByRole("button", { name: "패널 접기" }).click();
+    await expect(page.getByRole("separator", { name: "오른쪽 패널 폭" })).toHaveCount(0);
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect(page.getByRole("button", { name: "패널 펼치기" })).toBeVisible();
+    await page.getByRole("button", { name: "패널 펼치기" }).click();
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect(page.getByRole("button", { name: "패널 접기" })).toBeVisible();
   });
 
   test("펼친 폴더를 기억해 다시 열어도 그대로 펼쳐져 있다", async ({ page }) => {

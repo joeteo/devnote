@@ -55,18 +55,14 @@
 }
 
 .shell-body {
+  position: relative;
   min-height: 0;
   display: grid;
-  grid-template-columns: var(--left-width, 260px) minmax(0, 1fr) 248px;
-}
-
-.shell-body.side-collapsed {
-  grid-template-columns: var(--left-width, 260px) minmax(0, 1fr) 40px;
+  grid-template-columns: var(--left-width, 260px) minmax(0, 1fr) var(--right-width, 248px);
 }
 
 /* 왼쪽 패널: 맨 위 검색 입구, 그 아래 트리(또는 검색 화면) */
 .left-panel {
-  position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -75,19 +71,26 @@
   background: var(--panel);
 }
 
-/* 왼쪽 패널 오른쪽 경계. 끌어서 폭을 바꾼다 */
-.left-resizer {
+/* 패널과 본문 사이 경계. 끌어서 폭을 바꾼다 */
+.panel-resizer {
   position: absolute;
   top: 0;
-  right: -3px;
   bottom: 0;
   z-index: 15;
   width: 6px;
   cursor: col-resize;
 }
 
-.left-resizer:hover,
-.left-resizer:active {
+.panel-resizer.left {
+  left: calc(var(--left-width, 260px) - 3px);
+}
+
+.panel-resizer.right {
+  right: calc(var(--right-width, 248px) - 3px);
+}
+
+.panel-resizer:hover,
+.panel-resizer:active {
   background: color-mix(in srgb, var(--link) 35%, transparent);
 }
 

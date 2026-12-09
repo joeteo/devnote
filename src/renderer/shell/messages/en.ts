@@ -41,7 +41,8 @@ export const en = {
 
   // 화면 틀
   settings: "Settings",
-  sidebarWidth: "Sidebar width",
+  leftPanelWidth: "Left panel width",
+  rightPanelWidth: "Right panel width",
   resizeHint: "Drag to resize (double-click to reset)",
   searchAllNotes: "Search all notes",
   searchAllNotesWithShortcut: (shortcut: string) => `Search all notes (${shortcut})`,
