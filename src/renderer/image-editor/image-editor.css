@@ -160,7 +160,8 @@
   background: var(--image-line);
 }
 
-/* 캔버스: 엔진(Excalidraw)이 이 칸을 채운다. 엔진 자체 UI 는 숨기고 앱의 막대·패널을 쓴다 */
+/* 캔버스: 엔진(Excalidraw)이 이 칸을 채운다. 엔진 자체 UI 는 숨기고 앱의 막대·패널을 쓴다.
+   칸이 약 730px 보다 좁으면 엔진이 작은 화면 배치로 바뀌어 막대를 .App-top-bar·.mobile-misc-tools-container 에 그린다 */
 .image-stage {
   position: relative;
   flex: 1 1 auto;
@@ -175,6 +176,8 @@
 }
 
 .image-stage .layer-ui__wrapper,
+.image-stage .App-top-bar,
+.image-stage .mobile-misc-tools-container,
 .image-stage .App-bottom-bar,
 .image-stage .welcome-screen-center,
 .image-stage .HintViewer,

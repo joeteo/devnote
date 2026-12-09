@@ -517,4 +517,15 @@ test.describe("이미지 편집", () => {
     // 편집기가 열린 채 앱을 닫으면 종료할지 묻는다. 닫고 끝낸다
     await leave(page);
   });
+
+  test("좁은 창에서도 엔진 자체 도구 막대는 보이지 않고 앱 도구 막대만 보인다", async ({ page }) => {
+    await pastedNote(page, "좁은 창");
+    await openImageEditor(page);
+    // 시험 창(1024)에서는 캔버스 칸이 약 730px 보다 좁아 엔진이 작은 화면 배치로 그린다
+    await expect(page.locator(".image-stage .excalidraw")).toHaveClass(/excalidraw--mobile/);
+    await expect(page.locator(".image-stage .ToolIcon").filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator(".image-stage .Island").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "이미지 편집" }).getByRole("button", { name: "사각형 (R)" })).toBeVisible();
+    await leave(page);
+  });
 });
