@@ -641,6 +641,20 @@ describe("트리 순서", () => {
     const meta = JSON.parse(await readFile(join(root, "notes", "_category.json"), "utf8")) as { order: string[] };
     expect(meta.order).toEqual([renamed.record.fileName, folder.path]);
   });
+
+  it("붙여 넣은 노트는 새 노트처럼 폴더 맨 아래에 붙여 넣은 순서대로 생긴다", async () => {
+    const ga = await vault.createNote("", "가");
+    const na = await vault.createNote("", "나");
+    if (!ga.outcome.ok || !na.outcome.ok) throw new Error("실패");
+    await vault.setChildOrder("", [na.outcome.record.fileName, ga.outcome.record.fileName]);
+    await vault.copyNote("", ga.outcome.record.fileName, "");
+    expect(await childTitles()).toEqual(["나", "가", "가 (사본)"]);
+    // 순서 목록이 아직 없는 폴더에서도 이름순이 아니라 붙여 넣은 순서다
+    const folder = await vault.createCategory("", "보관");
+    await vault.copyNote("", na.outcome.record.fileName, folder.path);
+    await vault.copyNote("", ga.outcome.record.fileName, folder.path);
+    expect(await childTitles(folder.path)).toEqual(["나", "가"]);
+  });
 });
 
 describe("폴더 노트", () => {

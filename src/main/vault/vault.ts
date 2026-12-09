@@ -505,7 +505,9 @@ export async function openVault(
       const result = await copyNoteFile(layout, fromCategoryPath, fileName, toCategoryPath, now());
       if (result.outcome.ok) {
         const file = noteFile(layout, toCategoryPath, result.outcome.record.fileName);
-        announce([remember(file, result.outcome.html)]);
+        // 새 노트처럼 폴더 맨 아래에 둔다. 순서 목록에 없으면 이름순 자리(원본 옆)에 끼어든다
+        const orderFile = await appendToOrder(toCategoryPath, result.outcome.record.fileName);
+        announce([remember(file, result.outcome.html), orderFile]);
       }
       return result;
     },
