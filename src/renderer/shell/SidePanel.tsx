@@ -1,15 +1,19 @@
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useOutlineStore } from "../editor/outline-store.js";
 import { shellText } from "./messages/index.js";
+import { WhatsNewPanel } from "./WhatsNewPanel.js";
+import { useWhatsNewStore } from "./whats-new-store.js";
 
 interface SidePanelProps {
   readonly open: boolean;
   readonly onToggle: () => void;
 }
 
-/** 우측 목차 패널. 열린 노트의 제목 1·2·3 을 보이고, 지금 읽는 구간을 진하게 한다. */
+/** 우측 목차 패널. 열린 노트의 제목 1·2·3 을 보이고, 지금 읽는 구간을 진하게 한다. 업데이트 뒤에는 그 자리에 새 기능을 보인다 */
 export function SidePanel({ open, onToggle }: SidePanelProps) {
   const text = shellText();
+  const whatsNew = useWhatsNewStore((state) => state.notes);
+  if (whatsNew !== null) return <WhatsNewPanel release={whatsNew} />;
   const toggleButton = (
     <button
       type="button"

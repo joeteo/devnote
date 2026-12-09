@@ -58,6 +58,8 @@ const api: DevNoteApi = {
     startup: () => ipcRenderer.invoke(APP_CHANNEL.startup),
     pickFolder: (defaultPath) => ipcRenderer.invoke(APP_CHANNEL.pickFolder, defaultPath),
     locale: ipcRenderer.sendSync(APP_CHANNEL.locale) as DevNoteApi["app"]["locale"],
+    takeWhatsNew: () => ipcRenderer.invoke(APP_CHANNEL.takeWhatsNew),
+    currentReleaseNotes: () => ipcRenderer.invoke(APP_CHANNEL.currentReleaseNotes),
   },
   update: {
     state: () => ipcRenderer.invoke(UPDATE_CHANNEL.state),

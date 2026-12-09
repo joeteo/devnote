@@ -52,6 +52,14 @@ export const en = {
   outlineWithoutNote: "Open a note to see its outline here.",
   outlineWithoutHeadings: "Add headings to see the outline here.",
 
+  // 새 기능 안내
+  whatsNew: "What's new",
+  whatsNewVersion: (version: string) => `DevNote ${version}`,
+  smallerFixes: "Smaller fixes",
+  allChangesOnGitHub: "See all changes on GitHub",
+  showWhatsNewCommand: "Show what's new",
+  couldNotShowWhatsNew: "Couldn't show what's new",
+
   // 상태바
   unreadableNoteCount: (count: number) => (count === 1 ? "1 unreadable note" : `${count} unreadable notes`),
   saveFailed: (detail: string) => `Couldn't save: ${detail}`,
@@ -133,6 +141,9 @@ export const en = {
   updates: "Updates",
   autoUpdate: "Update automatically",
   autoUpdateDescription: "Downloads new versions in the background and applies them the next time DevNote starts.",
+  whatsNewSetting: "Show what's new after updates",
+  whatsNewSettingDescription: "The first time DevNote starts after an update, the right panel shows what changed.",
+  viewWhatsNew: "View",
   sendFeedback: "Send feedback",
   sendFeedbackDescription: "Report a bug or suggest an improvement.",
   reportOnGitHub: "Report on GitHub",

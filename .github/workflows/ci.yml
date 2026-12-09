@@ -15,6 +15,7 @@ on:
       - "scripts/sample-vault/**"
       - "scripts/app-icons.cjs"
       - "scripts/dev-first-run.mjs"
+      - "scripts/release-notes.mjs"
       - "playwright.docs.config.ts"
   pull_request:
     paths-ignore:
@@ -26,6 +27,7 @@ on:
       - "scripts/sample-vault/**"
       - "scripts/app-icons.cjs"
       - "scripts/dev-first-run.mjs"
+      - "scripts/release-notes.mjs"
       - "playwright.docs.config.ts"
 
 # 같은 브랜치에 새로 푸시하면 앞의 실행은 취소하고 마지막 것만 끝까지 돌린다

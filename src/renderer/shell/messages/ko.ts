@@ -56,6 +56,14 @@ export const ko: Translation<typeof en> = {
   outlineWithoutNote: "노트를 열면 목차가 여기에 나타납니다.",
   outlineWithoutHeadings: "제목을 넣으면 목차가 여기에 나타납니다.",
 
+  // 새 기능 안내
+  whatsNew: "새 기능",
+  whatsNewVersion: (version) => `DevNote ${version}`,
+  smallerFixes: "작은 수정",
+  allChangesOnGitHub: "GitHub에서 모든 변경 사항 보기",
+  showWhatsNewCommand: "새 기능 보기",
+  couldNotShowWhatsNew: "새 기능을 보이지 못했습니다",
+
   // 상태바
   unreadableNoteCount: (count) => `읽지 못하는 노트 ${count}개`,
   saveFailed: (detail) => `저장하지 못했습니다: ${detail}`,
@@ -136,6 +144,9 @@ export const ko: Translation<typeof en> = {
   updates: "업데이트",
   autoUpdate: "자동으로 업데이트",
   autoUpdateDescription: "새 버전을 알아서 받아 두고 다음에 시작할 때 적용합니다.",
+  whatsNewSetting: "업데이트 후 새 기능 보기",
+  whatsNewSettingDescription: "업데이트한 뒤 처음 시작할 때 오른쪽 패널에 바뀐 점을 보여 줍니다.",
+  viewWhatsNew: "보기",
   sendFeedback: "의견 보내기",
   sendFeedbackDescription: "버그나 바라는 점을 알려 주세요.",
   reportOnGitHub: "GitHub에서 신고",

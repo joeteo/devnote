@@ -187,7 +187,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
           </nav>
           <main className="settings-content">
             <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection />}
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection onClose={onClose} />}
           </main>
         </div>
       </div>

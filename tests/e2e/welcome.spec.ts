@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { TEST_APP_SWITCHES, fitTestWindow } from "./app.js";
+import { TEST_APP_SWITCHES, fitTestWindow, testProfileSettings } from "./app.js";
 
 /**
  * 첫 실행 첫 화면(설계서 13절). 다른 시험과 달리 DEVNOTE_VAULT 를 주지 않고 프로필(settings.json)만으로 띄운다.
@@ -24,7 +24,7 @@ const test = base.extend<Fixtures>({
     await use(async (settings) => {
       const profile = join(home, "profile");
       await mkdir(profile, { recursive: true });
-      await writeFile(join(profile, "settings.json"), JSON.stringify({ language: "ko", ...settings }));
+      await writeFile(join(profile, "settings.json"), JSON.stringify({ ...testProfileSettings(), ...settings }));
       const env = Object.fromEntries(
         Object.entries(process.env).filter(
           (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[0] !== "DEVNOTE_VAULT" && entry[1] !== undefined,

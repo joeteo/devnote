@@ -13,6 +13,8 @@ const settingsFile = (): string => join(app.getPath("userData"), "settings.json"
 let current: AppSettings = DEFAULT_APP_SETTINGS;
 /** 이 PC 의 설정 파일이 0.1 판이 쓴 것이다(언어를 정할 때 본다, main/locale.ts) */
 let beforeLanguages = false;
+/** 이번 실행 전에 설정 파일이 있었다. 없었으면 처음 설치다(main/whats-new.ts) */
+let existedAtStart = false;
 const listeners = new Set<(settings: AppSettings) => void>();
 
 /** 설정이 바뀌면 불린다(업데이트 켜기·끄기). 해제 함수를 돌려준다 */
@@ -25,20 +27,22 @@ export interface SavedAppSettings {
   readonly settings: AppSettings;
   /** 언어 고르기가 생기기 전 판(0.1)이 쓴 설정 파일이다 */
   readonly beforeLanguages: boolean;
+  /** 설정 파일이 있었다 */
+  readonly existed: boolean;
 }
 
 /** 저장된 설정을 읽기만 한다. 없거나 깨졌으면 기본값. 창 없는 일은 임시 프로필로 바꾸기 전에 이것으로 원래 언어를 얻는다 */
 export function readSavedAppSettings(): SavedAppSettings {
   try {
     const saved: unknown = JSON.parse(readFileSync(settingsFile(), "utf8"));
-    return { settings: normalizeAppSettings(saved), beforeLanguages: writtenBeforeLanguages(saved) };
+    return { settings: normalizeAppSettings(saved), beforeLanguages: writtenBeforeLanguages(saved), existed: true };
   } catch {
-    return { settings: DEFAULT_APP_SETTINGS, beforeLanguages: false };
+    return { settings: DEFAULT_APP_SETTINGS, beforeLanguages: false, existed: false };
   }
 }
 
 export async function loadAppSettings(): Promise<AppSettings> {
-  ({ settings: current, beforeLanguages } = readSavedAppSettings());
+  ({ settings: current, beforeLanguages, existed: existedAtStart } = readSavedAppSettings());
   nativeTheme.themeSource = current.theme;
   applyLocale(current, beforeLanguages);
   return current;
@@ -46,6 +50,11 @@ export async function loadAppSettings(): Promise<AppSettings> {
 
 export function appSettings(): AppSettings {
   return current;
+}
+
+/** 이번 실행 전에 설정 파일이 있었다(loadAppSettings 가 읽은 때) */
+export function settingsExistedAtStart(): boolean {
+  return existedAtStart;
 }
 
 /** 바꾼 항목만 받는다. 테마는 창 버튼 색까지 바로 따라간다(window-chrome 이 nativeTheme 를 듣는다). */

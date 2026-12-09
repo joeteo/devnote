@@ -7,8 +7,9 @@ import { useWorkspaceStore } from "./workspace-store.js";
 /**
  * 앱을 열면 이 PC 에서 그 Vault 를 마지막으로 볼 때 열려 있던 노트를 다시 연다(설계서 9.3절).
  * 기억은 이 PC 설정(settings.json)에 Vault 마다 둔다. 노트를 바꿔 열 때마다 적는다. 해제 함수를 돌려준다.
+ * onSettled 는 다시 열기를 마친 뒤(열 노트가 없었어도) 한 번 불린다.
  */
-export function followLastNote(vaultRoot: string): () => void {
+export function followLastNote(vaultRoot: string, onSettled?: () => void): () => void {
   let restored = false;
 
   const restore = (): void => {
@@ -16,10 +17,10 @@ export function followLastNote(vaultRoot: string): () => void {
     if (restored || tree.root === null || !useSettingsStore.getState().loaded) return;
     restored = true;
     const noteId = useSettingsStore.getState().app.lastNoteByVault[vaultRoot];
-    if (noteId === undefined || useWorkspaceStore.getState().openNoteId !== null) return;
-    const note = findNoteById(tree.index, noteId);
+    const note = noteId === undefined || useWorkspaceStore.getState().openNoteId !== null ? null : findNoteById(tree.index, noteId);
     // 지워졌으면 빈 화면 안내를 둔다
     if (note !== null) revealAndOpenNote(note);
+    onSettled?.();
   };
 
   const remember = (noteId: string | null): void => {

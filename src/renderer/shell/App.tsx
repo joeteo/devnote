@@ -16,6 +16,7 @@ import { loadLeftWidth } from "./left-width.js";
 import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
+import { followWhatsNew, showLatestWhatsNew, useWhatsNewStore } from "./whats-new-store.js";
 import { ExportDialog } from "../export/ExportDialog.js";
 import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
@@ -45,6 +46,7 @@ export function App() {
   useNoteNavigation();
   useExportCommands();
   const paletteOpen = usePaletteStore((state) => state.open);
+  const whatsNewShown = useWhatsNewStore((state) => state.notes !== null);
 
   useEffect(() => {
     const text = shellText();
@@ -54,6 +56,7 @@ export function App() {
       registerCommand({ id: "app.settings", title: text.settings, shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
       registerCommand({ id: "app.shortcuts", title: text.keyboardShortcutsCommand, shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
       registerCommand({ id: "app.toggleOutline", title: text.toggleOutline, run: () => setSidePanelOpen((open) => !open) }),
+      registerCommand({ id: "app.whatsNew", title: text.showWhatsNewCommand, run: () => void showLatestWhatsNew() }),
       registerCommand({ id: "app.trash", title: text.trash, run: () => useHistoryDialogs.getState().showTrash() }),
       registerCommand({
         id: "search.rebuild",
@@ -76,12 +79,16 @@ export function App() {
     let stopLastNote: (() => void) | null = null;
     let stopOpenRequests: (() => void) | null = null;
     let stopExpanded: (() => void) | null = null;
+    let stopWhatsNew: (() => void) | null = null;
     let closed = false;
     void window.devnote.vault.info().then((info) => {
       setVaultName(lastSegmentOf(info.root));
       if (closed) return;
       stopExpanded = followExpandedFolders(info.root);
-      stopLastNote = followLastNote(info.root);
+      // 새 기능 안내는 지난 노트를 다시 연 뒤에 띄운다. 그 뒤로 다른 노트를 열면 닫힌다
+      stopLastNote = followLastNote(info.root, () => {
+        if (!closed && stopWhatsNew === null) stopWhatsNew = followWhatsNew();
+      });
       stopOpenRequests = followOpenNoteRequests();
     });
     void useSettingsStore.getState().load();
@@ -97,6 +104,7 @@ export function App() {
       stopLastNote?.();
       stopOpenRequests?.();
       stopExpanded?.();
+      stopWhatsNew?.();
       stopBeforeClose();
     };
   }, []);
@@ -104,7 +112,7 @@ export function App() {
   return (
     <div className="shell">
       <TopBar vaultName={vaultName} onOpenSettings={() => setSettingsOpen(true)} />
-      <div className={sidePanelOpen ? "shell-body" : "shell-body side-collapsed"} style={{ "--left-width": `${leftWidth}px` } as CSSProperties}>
+      <div className={sidePanelOpen || whatsNewShown ? "shell-body" : "shell-body side-collapsed"} style={{ "--left-width": `${leftWidth}px` } as CSSProperties}>
         <LeftPanel width={leftWidth} onResize={setLeftWidth} />
         <main className="shell-center">
           <NoteEditor />

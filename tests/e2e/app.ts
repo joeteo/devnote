@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -18,6 +19,11 @@ interface AppFixtures {
    * 함수를 그대로 넘기면 Playwright 가 고정 장치로 여겨 객체에 담는다
    */
   readonly prepareVault: { readonly run: (vault: string) => Promise<void> } | null;
+  /**
+   * 프로필 설정 파일에 더하거나 바꿀 항목. undefined 를 주면 그 항목을 뺀다. null 이면 설정 파일 없이 띄운다(처음 설치).
+   * 업데이트 뒤 첫 실행 시험은 test.use({ profileSettings: { lastRunVersion: "0.2.2" } })
+   */
+  readonly profileSettings: Readonly<Record<string, unknown>> | null;
   /** 시험마다 새로 만드는 빈 Vault. */
   readonly vault: string;
   readonly app: ElectronApplication;
@@ -36,28 +42,37 @@ const APP_FIXTURE_TIMEOUT_MS = 45_000;
  * 시험 앱의 프로필 폴더를 만들고 화면 언어를 정해 둔다. 시험은 화면 문구로 요소를 찾으므로 OS 언어와 관계없이 같은 언어로 띄운다.
  * 기존 시험은 한국어 문구로 쓰여 있다
  */
-export async function prepareProfile(profile: string, language: Locale = "ko"): Promise<void> {
+export async function prepareProfile(profile: string, language: Locale = "ko", settings: Readonly<Record<string, unknown>> | null = {}): Promise<void> {
   await mkdir(profile, { recursive: true });
-  await writeFile(join(profile, "settings.json"), JSON.stringify({ language }), "utf8");
+  if (settings !== null) await writeFile(join(profile, "settings.json"), JSON.stringify({ ...testProfileSettings(language), ...settings }), "utf8");
 }
+
+/** 시험 프로필의 설정. 지난 실행 버전을 지금 버전으로 두어 업데이트 뒤 새 기능 안내가 뜨지 않게 한다 */
+export function testProfileSettings(language: Locale = "ko"): { readonly language: Locale; readonly lastRunVersion: string } {
+  return { language, lastRunVersion: APP_VERSION };
+}
+
+/** 시험하는 앱의 버전(package.json) */
+export const APP_VERSION = (JSON.parse(readFileSync(join(PROJECT_ROOT, "package.json"), "utf8")) as { version: string }).version;
 
 export const test = base.extend<AppFixtures>({
   language: ["ko", { option: true }],
   watchDelayMs: [0, { option: true }],
   prepareVault: [null, { option: true }],
+  profileSettings: [{}, { option: true }],
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: [async ({ vault, language, watchDelayMs, prepareVault }, use, testInfo) => {
+  app: [async ({ vault, language, watchDelayMs, prepareVault, profileSettings }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined,
       ),
     );
-    await prepareProfile(join(vault, ".profile"), language);
+    await prepareProfile(join(vault, ".profile"), language, profileSettings);
     if (prepareVault !== null) await prepareVault.run(vault);
     const app = await electron.launch({
       cwd: PROJECT_ROOT,

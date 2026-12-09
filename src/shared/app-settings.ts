@@ -22,6 +22,10 @@ export interface AppSettings {
   readonly autoUpdate: boolean;
   /** 화면 언어. null 이면 아직 고르지 않았다 — 설치 창에서 고른 언어나 OS 언어를 쓴다(main/locale.ts) */
   readonly language: Locale | null;
+  /** 지난번에 실행한 버전. 업데이트 뒤 첫 실행을 알아본다(설계서 13.1절). 0.2.2 까지는 적지 않았다 */
+  readonly lastRunVersion: string | null;
+  /** 업데이트 뒤 첫 실행에 오른쪽 패널에 새 기능을 보인다 */
+  readonly showWhatsNew: boolean;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -34,7 +38,7 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true };
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -56,6 +60,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "")
     .slice(-LAST_NOTE_VAULTS);
   const exportFolder = record["exportFolder"];
+  const lastRunVersion = record["lastRunVersion"];
   return {
     theme,
     vaultPath: typeof path === "string" && path.trim() !== "" ? path : null,
@@ -64,6 +69,8 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     confirmSingleDelete: record["confirmSingleDelete"] === true,
     autoUpdate: record["autoUpdate"] !== false,
     language: isLocale(record["language"]) ? record["language"] : null,
+    lastRunVersion: typeof lastRunVersion === "string" && /^\d+\.\d+\.\d+/.test(lastRunVersion) ? lastRunVersion : null,
+    showWhatsNew: record["showWhatsNew"] !== false,
   };
 }
 

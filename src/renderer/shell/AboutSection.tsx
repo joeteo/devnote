@@ -8,6 +8,7 @@ import { SettingsRow } from "./SettingsRow.js";
 import { useSettingsStore } from "./settings-store.js";
 import { useUpdateStore } from "./update-store.js";
 import { UpdateControl, updateText } from "./UpdateStatus.js";
+import { showLatestWhatsNew } from "./whats-new-store.js";
 
 /** 문제 신고 이슈. 버전·OS 를 미리 적어 둔다 */
 function issueUrl(about: AboutInfo): string {
@@ -15,14 +16,15 @@ function issueUrl(about: AboutInfo): string {
   return `${ISSUES_URL}/new?body=${encodeURIComponent(body)}`;
 }
 
-/** 설정 "정보": 앱 이름·버전, 업데이트, 의견 보내기, 라이선스(설계서 13절) */
-export function AboutSection() {
+/** 설정 "정보": 앱 이름·버전, 업데이트, 새 기능 안내, 의견 보내기, 라이선스(설계서 13절) */
+export function AboutSection({ onClose }: { readonly onClose: () => void }) {
   const text = shellText();
   const [about, setAbout] = useState<AboutInfo | null>(null);
   const [licensesOpen, setLicensesOpen] = useState(false);
   const closeLicenses = useCallback(() => setLicensesOpen(false), []);
   const state = useUpdateStore((store) => store.state);
   const automatic = useSettingsStore((store) => store.app.autoUpdate);
+  const showWhatsNew = useSettingsStore((store) => store.app.showWhatsNew);
 
   useEffect(() => {
     void window.devnote.app.about().then(setAbout);
@@ -51,6 +53,28 @@ export function AboutSection() {
           aria-label={text.autoUpdate}
           className={automatic ? "settings-switch on" : "settings-switch"}
           onClick={() => void useSettingsStore.getState().updateApp({ autoUpdate: !automatic })}
+        >
+          <span className="settings-switch-knob" />
+        </button>
+      </SettingsRow>
+      <SettingsRow name={text.whatsNewSetting} description={text.whatsNewSettingDescription}>
+        <button
+          type="button"
+          className="settings-button"
+          onClick={() => {
+            onClose();
+            void showLatestWhatsNew();
+          }}
+        >
+          {text.viewWhatsNew}
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showWhatsNew}
+          aria-label={text.whatsNewSetting}
+          className={showWhatsNew ? "settings-switch on" : "settings-switch"}
+          onClick={() => void useSettingsStore.getState().updateApp({ showWhatsNew: !showWhatsNew })}
         >
           <span className="settings-switch-knob" />
         </button>

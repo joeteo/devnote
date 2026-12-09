@@ -7,6 +7,7 @@ import type { ExportDocumentRequest, ExportFormat, ExportReport, MarkdownExportR
 import type { AppJobResult, ExportJobRequest, MarksViewRequest } from "../app-job.js";
 import type { AboutInfo, UpdateState } from "../app-update.js";
 import type { LicenseBundle } from "../third-party-notices.js";
+import type { VersionNotes } from "../release-notes.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -132,6 +133,10 @@ export const APP_CHANNEL = {
   locale: "app:locale",
   /** 열어 달라고 받은 노트 ID 를 꺼낸다(MCP open_in_app). 없으면 null */
   takeOpenNoteRequest: "app:take-open-note-request",
+  /** 업데이트 뒤 첫 실행이면 보일 지금 버전의 노트. 한 번만 내준다 */
+  takeWhatsNew: "app:take-whats-new",
+  /** 지금 버전의 릴리스 노트(설정 > 정보의 [보기]) */
+  currentReleaseNotes: "app:current-release-notes",
 } as const;
 
 /**
@@ -326,6 +331,8 @@ export interface DevNoteApi {
     pickFolder(defaultPath: string): Promise<PickedFolder | null>;
     /** 이 화면의 언어. 화면이 떠 있는 동안 바뀌지 않는다(바꾸면 창을 다시 읽는다) */
     readonly locale: Locale;
+    takeWhatsNew(): Promise<VersionNotes | null>;
+    currentReleaseNotes(): Promise<VersionNotes | null>;
   };
   readonly update: {
     state(): Promise<UpdateState>;
