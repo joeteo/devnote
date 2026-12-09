@@ -7,7 +7,7 @@ export const MARKS_GUIDE = `Marks are drawn over the original image and stay edi
 - {"type":"rect"|"ellipse","x":..,"y":..,"w":..,"h":..}: outline a box (ellipse fits the box). Optional: color, width (line px), line ("solid"|"dashed"|"dotted"), fill ("none"|"translucent"|"solid"), fill_color.
 - {"type":"arrow","from":[x,y],"to":[x,y]}: arrowhead at "to". Optional: color, width, line, both_ends, head ("triangle"|"arrow"); "points":[[x,y],...] instead of from/to for a bent arrow.
 - {"type":"line","from":[x,y],"to":[x,y]}: same options without heads.
-- {"type":"text","x":..,"y":..,"text":".."}: text box with its top-left at x,y. Optional: w (wraps inside it; default fits the text), size (font px), color, background, border (null for none), align ("left"|"center"|"right"). "\\n" breaks lines.
+- {"type":"text","x":..,"y":..,"text":".."}: text box with its top-left at x,y. Optional: w (wraps inside it; default fits the text), size (font px), color, background, border (null for none), align ("left"|"center"|"right", default "center"; the text is also centered vertically). "\\n" breaks lines.
 - {"type":"counter","x":..,"y":..}: numbered circle centered at x,y. Optional: number (default: next number), size (radius px), color, text_color.
 - {"type":"highlight","x":..,"y":..,"w":..,"h":..}: translucent highlighter band over the box (yellow by default). Optional: color.
 - {"type":"mosaic"|"blur","x":..,"y":..,"w":..,"h":..}: hides what is in the box (tokens, emails, internal IPs). Optional: strength (px).

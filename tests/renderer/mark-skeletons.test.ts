@@ -35,6 +35,6 @@ describe("AI 표시 → 편집기 요소 뼈대", () => {
 
   it("글 상자는 상자에 글을 달고, 빠진 테두리·배경은 없음이다", () => {
     const [box] = markSkeletons({ type: "text", x: 5, y: 6, text: "설명", border: "#f03e3e" }, SMALL, 1, "g");
-    expect(box).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e", backgroundColor: "transparent", customData: { devnote: "textbox" }, label: { text: "설명", fontSize: 18, textAlign: "left", verticalAlign: "top" } });
+    expect(box).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e", backgroundColor: "transparent", customData: { devnote: "textbox" }, label: { text: "설명", fontSize: 18, textAlign: "center", verticalAlign: "middle" } });
   });
 });
