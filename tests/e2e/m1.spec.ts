@@ -111,7 +111,7 @@ test.describe("트리 재배치", () => {
       "const a = (await v.createCategory('', '출발')).path; const b = (await v.createCategory(a, '하위')).path; await v.createNote(b, '노트'); await v.createCategory('', '도착');",
     );
     await dragRow(page, "출발", "도착");
-    await expect(statusBar(page)).toContainText("'출발'을 옮겼습니다", { timeout: 10_000 });
+    await expect(statusBar(page)).toContainText("'출발' 폴더(노트 1개 포함)를 옮겼습니다", { timeout: 10_000 });
     expect(existsSync(noteFile(vault, "도착", "출발", "하위", "노트.html"))).toBe(true);
   });
 
@@ -128,9 +128,9 @@ test.describe("트리 재배치", () => {
     await page.keyboard.press("Delete");
     // 노트가 든 폴더는 묻는다
     const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toContainText("'버릴 곳' 폴더와 안의 노트 1개를 휴지통으로 옮길까요?");
+    await expect(confirm).toContainText("'버릴 곳' 폴더(노트 1개 포함)를 휴지통으로 옮길까요?");
     await confirm.getByRole("button", { name: "휴지통으로 옮기기" }).click();
-    await expect(statusBar(page)).toContainText("'버릴 곳'을 휴지통으로 옮겼습니다", { timeout: 10_000 });
+    await expect(statusBar(page)).toContainText("'버릴 곳' 폴더(노트 1개 포함)를 휴지통으로 옮겼습니다", { timeout: 10_000 });
     await expect(treeRow(page, "버릴 곳")).toHaveCount(0);
     expect(existsSync(noteFile(vault, "버릴-곳"))).toBe(false);
     // 앱 휴지통(.devnote/trash)에 들어간다

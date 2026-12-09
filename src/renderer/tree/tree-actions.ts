@@ -32,11 +32,14 @@ function worstReport(reports: readonly PathLengthReport[]): PathLengthReport | n
   );
 }
 
-/** 알림에 쓸 대상. 하나면 이름, 여럿이면 개수. */
+/** 알림·확인 창에 쓸 대상. 하나면 이름, 여럿이면 폴더·노트 개수. 폴더 안 노트는 하위 폴더까지 센다 */
 function subjectOf(items: TreeItems): TreeSubject {
-  const count = itemCount(items);
-  if (count === 1) return { kind: "one", title: items.notes[0]?.title ?? items.categories[0]?.title ?? "" };
-  return { kind: items.categories.length === 0 ? "notes" : "items", count };
+  const notesInFolders = items.categories.reduce((total, category) => total + notesUnder(category).length, 0);
+  const note = items.notes[0];
+  const folder = items.categories[0];
+  if (itemCount(items) === 1 && note !== undefined) return { kind: "note", title: note.title };
+  if (itemCount(items) === 1 && folder !== undefined) return { kind: "folder", title: folder.title, notesInside: notesInFolders };
+  return { kind: "many", folders: items.categories.length, notesInFolders, notes: items.notes.length };
 }
 
 function reportPathLength(report: PathLengthReport): void {
@@ -198,14 +201,11 @@ export async function renameCategory(category: TreeCategoryNode, title: string):
  */
 function deleteQuestion(items: TreeItems): string | null {
   const text = treeText();
-  const count = itemCount(items);
-  const notesInFolders = items.categories.reduce((total, category) => total + notesUnder(category).length, 0);
-  if (count === 1 && notesInFolders === 0) {
-    return useSettingsStore.getState().app.confirmSingleDelete ? text.trashQuestion(subjectOf(items)) : null;
-  }
-  const folder = items.categories[0];
-  if (count === 1 && folder !== undefined) return text.trashFolderQuestion(folder.title, notesInFolders);
-  return text.trashQuestion(subjectOf(items));
+  const subject = subjectOf(items);
+  // 노트 하나·빈 폴더 하나는 설정을 따르고, 노트를 여럿 지우게 되면 늘 묻는다
+  const single = subject.kind === "note" || (subject.kind === "folder" && subject.notesInside === 0);
+  if (single && !useSettingsStore.getState().app.confirmSingleDelete) return null;
+  return text.trashQuestion(subject);
 }
 
 /** 마지막으로 지운 묶음. 트리의 Ctrl+Z 가 되살린다 */

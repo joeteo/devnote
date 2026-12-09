@@ -1,15 +1,19 @@
-/** 알림·확인 창이 가리키는 대상. 하나면 그 이름, 여럿이면 개수(폴더가 섞이면 항목) */
+/** 알림·확인 창이 가리키는 대상. 하나면 그 이름, 여럿이면 폴더·노트 개수. 폴더 안 노트 수는 하위 폴더까지 센다 */
 export type TreeSubject =
-  | { readonly kind: "one"; readonly title: string }
-  | { readonly kind: "notes"; readonly count: number }
-  | { readonly kind: "items"; readonly count: number };
+  | { readonly kind: "note"; readonly title: string }
+  | { readonly kind: "folder"; readonly title: string; readonly notesInside: number }
+  | { readonly kind: "many"; readonly folders: number; readonly notesInFolders: number; readonly notes: number };
 
 const notes = (count: number): string => (count === 1 ? "1 note" : `${count} notes`);
 const items = (count: number): string => (count === 1 ? "1 item" : `${count} items`);
+const folders = (count: number): string => (count === 1 ? "1 folder" : `${count} folders`);
+const inside = (count: number): string => (count > 0 ? ` (${notes(count)})` : "");
 
 function subject(target: TreeSubject): string {
-  if (target.kind === "one") return `"${target.title}"`;
-  return target.kind === "notes" ? notes(target.count) : items(target.count);
+  if (target.kind === "note") return `"${target.title}"`;
+  if (target.kind === "folder") return `the folder "${target.title}"${inside(target.notesInside)}`;
+  const parts = [target.folders > 0 ? folders(target.folders) + inside(target.notesInFolders) : "", target.notes > 0 ? notes(target.notes) : ""];
+  return parts.filter((part) => part !== "").join(" and ");
 }
 
 export const en = {
@@ -78,7 +82,6 @@ export const en = {
 
   // 휴지통으로
   trashQuestion: (target: TreeSubject) => `Move ${subject(target)} to Trash?`,
-  trashFolderQuestion: (folder: string, noteCount: number) => `Move the folder "${folder}" and the ${notes(noteCount)} in it to Trash?`,
   trashConfirmBody: "You can restore items from Trash for 30 days.",
   trashConfirm: "Move to Trash",
   trashed: (target: TreeSubject) => `Moved ${subject(target)} to Trash.`,

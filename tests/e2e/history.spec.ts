@@ -30,7 +30,7 @@ test.describe("휴지통", () => {
     await treeRow(page, "큰 폴더").click();
     await page.keyboard.press("Delete");
     const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toContainText("'큰 폴더' 폴더와 안의 노트 1개를 휴지통으로 옮길까요?");
+    await expect(confirm).toContainText("'큰 폴더' 폴더(노트 1개 포함)를 휴지통으로 옮길까요?");
     if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/h-confirm.png` });
     await confirm.getByRole("button", { name: "취소" }).click();
     await expect(treeRow(page, "큰 폴더")).toBeVisible();

@@ -4,10 +4,21 @@ import type { en, TreeSubject } from "./en.js";
 
 const notes = (count: number): string => `노트 ${count}개`;
 const items = (count: number): string => `항목 ${count}개`;
+const inside = (count: number): string => (count > 0 ? `(노트 ${count}개 포함)` : "");
 
-function subject(target: TreeSubject): string {
-  if (target.kind === "one") return `'${target.title}'`;
-  return target.kind === "notes" ? notes(target.count) : items(target.count);
+/** 괄호 설명을 붙인 대상에 목적격 조사를 단다. 조사는 괄호 앞 말에 맞춘다: "폴더 2개(노트 5개 포함)를" */
+function asObject(word: string, note = ""): string {
+  return withObjectParticle(word).replace(word, () => word + note);
+}
+
+function subjectObject(target: TreeSubject): string {
+  if (target.kind === "note") return withObjectParticle(`'${target.title}'`);
+  if (target.kind === "folder") return asObject(`'${target.title}' 폴더`, inside(target.notesInside));
+  if (target.folders === 0) return withObjectParticle(notes(target.notes));
+  const folderPart = `폴더 ${target.folders}개`;
+  if (target.notes === 0) return asObject(folderPart, inside(target.notesInFolders));
+  // "개" 에 받침이 없어 늘 "와" 다
+  return `${folderPart}${inside(target.notesInFolders)}와 ${withObjectParticle(notes(target.notes))}`;
 }
 
 export const ko: Translation<typeof en> = {
@@ -65,13 +76,12 @@ export const ko: Translation<typeof en> = {
   createFolderFailed: "폴더를 만들지 못했습니다",
   renameFailed: "이름을 바꾸지 못했습니다",
   moveFailed: "옮기지 못했습니다",
-  moved: (target) => `${withObjectParticle(subject(target))} 옮겼습니다`,
+  moved: (target) => `${subjectObject(target)} 옮겼습니다`,
 
-  trashQuestion: (target) => `${withObjectParticle(subject(target))} 휴지통으로 옮길까요?`,
-  trashFolderQuestion: (folder, noteCount) => `'${folder}' 폴더와 안의 노트 ${noteCount}개를 휴지통으로 옮길까요?`,
+  trashQuestion: (target) => `${subjectObject(target)} 휴지통으로 옮길까요?`,
   trashConfirmBody: "휴지통에서 30일 동안 되살릴 수 있습니다.",
   trashConfirm: "휴지통으로 옮기기",
-  trashed: (target) => `${withObjectParticle(subject(target))} 휴지통으로 옮겼습니다`,
+  trashed: (target) => `${subjectObject(target)} 휴지통으로 옮겼습니다`,
   undo: "되돌리기",
   trashFailed: "휴지통으로 옮기지 못했습니다",
   restoreFailed: "되살리지 못했습니다",
