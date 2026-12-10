@@ -106,6 +106,8 @@ test.describe("트리 되돌리기", () => {
     await seed(page, "await v.createNote('', '있던 노트');");
     await page.locator(".tree-new-note").click();
     await expect(treeRow(page, "제목 없음")).toBeVisible();
+    // 제목 칸이 초점을 받은 뒤에 친다(느린 기기에서는 노트가 열리는 동안 친 글자가 제목 칸에 들지 않는다)
+    await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
     // 제목 칸은 트리 작업이 아니어서 트리 되돌리기에 쌓이지 않는다
     await page.keyboard.type("새 제목");
     await page.keyboard.press("Enter");
