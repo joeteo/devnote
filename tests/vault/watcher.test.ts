@@ -1,9 +1,12 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { layoutOf, type VaultLayout } from "@main/vault/layout.js";
 import { watchVault, type VaultChange, type VaultWatcher } from "@main/vault/watcher.js";
+
+// 감시 시작(untilWatching)과 알림 기다리기(until)가 느린 OS 에서 기본 5초를 넘을 수 있다
+vi.setConfig({ testTimeout: 30_000 });
 
 let layout: VaultLayout;
 let watcher: VaultWatcher;
@@ -100,8 +103,9 @@ describe("워처: 바깥 프로그램의 쓰기", () => {
     await untilWatching();
 
     await writeFile(file, "", "utf8");
-    await until(() => seen.some((change) => change.path.endsWith("빈.html") && change.kind === "changed"));
-    expect(seen.some((change) => change.path.endsWith("빈.html") && change.kind === "changed")).toBe(true);
+    // macOS 는 내용을 고친 파일도 새로 생긴 것으로 알릴 수 있어 종류는 따지지 않는다
+    await until(() => seen.some((change) => change.path.endsWith("빈.html") && change.kind !== "removed"));
+    expect(seen.some((change) => change.path.endsWith("빈.html") && change.kind !== "removed")).toBe(true);
   });
 });
 
