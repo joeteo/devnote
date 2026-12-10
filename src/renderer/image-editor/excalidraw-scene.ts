@@ -20,7 +20,7 @@ export const CROP_ID = "devnote-crop";
 /** 가리기를 다시 구울 때 새 바탕이 다 읽힐 때까지 아래에 남겨 두는 옛 바탕 */
 export const PREVIOUS_BASE_ID = "devnote-base-previous";
 export const CANVAS_BACKGROUND = "#ffffff";
-/** 넓힐 때 바깥 표시와 가장자리 사이 여백(1600px 기준) */
+/** 넓힐 때 바깥 표시와 가장자리 사이 여백(노트에 보이는 px) */
 const CANVAS_PADDING = 16;
 
 /** 앱이 까는 요소(원본 이미지·넓힌 바탕). 표시가 아니다 */

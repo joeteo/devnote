@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { highlightBand, markSkeletons } from "../../src/renderer/image-editor/mark-skeletons.js";
 
-const SMALL = { w: 800, h: 600 };
-const LARGE = { w: 3200, h: 1800 };
+// 노트 폭(720px) 이하와 그 두 배
+const SMALL = { w: 700, h: 600 };
+const LARGE = { w: 1440, h: 810 };
 
 describe("AI 표시 → 편집기 요소 뼈대", () => {
   it("빠진 스타일은 편집기 기본값을 그림 크기에 맞춰 쓴다", () => {

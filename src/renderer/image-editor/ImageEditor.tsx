@@ -1,3 +1,4 @@
+import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { CaptureUpdateAction, Excalidraw, newElementWith } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -226,11 +227,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     syncCanvas();
   }, [cropMode, syncCanvas]);
 
-  /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다 */
-  const fitCanvas = useCallback((): void => {
-    const area = syncCanvas();
-    if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h });
-  }, [api, syncCanvas]);
+  /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다. asNote 면 노트에 보이는 크기보다 키우지 않는다 */
+  const fitCanvas = useCallback(
+    (asNote = false): void => {
+      const area = syncCanvas();
+      if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
+    },
+    [api, syncCanvas],
+  );
 
   // 엔진이 준비되면 지난 편집을 되돌리기 기록으로 쌓고, 화면에 맞추고, 지금 도구를 켠다
   useEffect(() => {
@@ -245,7 +249,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const removed = all.filter((element) => !kept.has(element.id) && element.id !== CANVAS_ID && !element.isDeleted).map((element) => newElementWith(element, { isDeleted: true }));
         api.updateScene({ elements: [...next, ...removed], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       }
-      fitCanvas();
+      fitCanvas(true);
       activateTool(api, toolRef.current, styleRef.current, scale);
       initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted()));
       rootRef.current?.focus();
@@ -783,7 +787,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               type="button"
               title={text.zoomToFit}
               aria-label={text.zoomToFit}
-              onClick={fitCanvas}
+              onClick={() => fitCanvas()}
             >
               <Maximize size={13} aria-hidden />
             </button>

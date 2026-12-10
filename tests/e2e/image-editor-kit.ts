@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { NOTE_WIDTH } from "../../src/shared/render/note-width.js";
 import { imageEditorText } from "../../src/renderer/image-editor/messages/index.js";
 import { toolByKey } from "../../src/renderer/image-editor/tools.js";
 import { editorBody, expect } from "./app.js";
@@ -31,11 +32,11 @@ export async function chooseTool(page: Page, key: string): Promise<void> {
   await expect((await imageEditorDialog(page)).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
 }
 
-/** 편집 화면에 맞춰 보이는 이미지의 자리. 엔진은 원본을 90% 안쪽에 맞추고, 원래 크기보다 키우지 않는다 */
+/** 처음 연 편집 화면에서 이미지의 자리. 노트에 보이는 크기(노트 폭까지)로 열고, 화면보다 크면 90% 안쪽에 맞춘다 */
 export async function imageBox(page: Page, size: [number, number]): Promise<Box> {
   const stage = await page.locator(".image-stage").boundingBox();
   if (stage === null) throw new Error("캔버스가 없다");
-  const zoom = Math.min(1, (stage.width * 0.9) / size[0], (stage.height * 0.9) / size[1]);
+  const zoom = Math.min(1, NOTE_WIDTH / size[0], (stage.width * 0.9) / size[0], (stage.height * 0.9) / size[1]);
   const width = size[0] * zoom;
   const height = size[1] * zoom;
   return { x: stage.x + (stage.width - width) / 2, y: stage.y + (stage.height - height) / 2, width, height };

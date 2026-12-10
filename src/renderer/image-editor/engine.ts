@@ -600,9 +600,9 @@ export function sendModKey(host: HTMLElement, init: KeyboardEventInit): void {
  * 원본 이미지를 화면 90% 안에 맞춘다. 작은 캡처를 억지로 키우지 않는다(100% 까지만).
  * 엔진 좌표: 화면 = (장면 + scroll) × zoom
  */
-export function fitToStage(api: Api, area: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): void {
+export function fitToStage(api: Api, area: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, maxZoom = 1): void {
   const { width: viewWidth, height: viewHeight } = api.getAppState();
-  const zoom = Math.max(0.1, Math.min(1, (viewWidth * 0.9) / area.width, (viewHeight * 0.9) / area.height));
+  const zoom = Math.max(0.1, Math.min(maxZoom, (viewWidth * 0.9) / area.width, (viewHeight * 0.9) / area.height));
   api.updateScene({
     appState: {
       zoom: { value: zoom as AppState["zoom"]["value"] },

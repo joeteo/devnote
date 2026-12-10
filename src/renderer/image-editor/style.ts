@@ -1,3 +1,4 @@
+import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { PALETTE_ROWS } from "@shared/scene/index.js";
 
 /**
@@ -28,7 +29,7 @@ export interface EditorStyle {
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
-  /** 글자 크기(px, 1600px 기준). 큰 캡처에서는 비례해 커진다 */
+  /** 글자 크기(px, 노트에 보이는 크기). 노트 폭보다 넓은 그림에서는 비례해 커진다 */
   readonly textSize: number;
   /** 텍스트 상자 배경·테두리. null 이면 없음 */
   readonly textBackground: string | null;
@@ -98,7 +99,7 @@ export const DEFAULT_STYLE: EditorStyle = {
 export const LEVEL_COUNT = 5;
 const RECENT_LIMIT = 8;
 
-/** 단계별 값(원본 1600px 기준). 큰 캡처에서도 같은 느낌이 나게 원본 크기에 비례한다 */
+/** 단계별 값(노트에 보이는 px). 노트 폭보다 넓은 그림은 노트에서 줄어 보이므로 그만큼 키워 그린다 */
 const LEVEL_VALUES = {
   width: [2, 3, 5, 8, 12],
   counterRadius: [10, 13, 16, 20, 26],
@@ -109,9 +110,9 @@ const LEVEL_VALUES = {
 
 export type LevelKind = keyof typeof LEVEL_VALUES;
 
-/** 원본 크기에 따른 배율. 1600px 이하면 1 */
+/** 원본 폭이 노트 폭보다 넓을 때 노트에서 줄어 보이는 비율의 역수. 노트 폭 이하면 1 */
 export function imageScale(base: { readonly w: number; readonly h: number }): number {
-  return Math.max(1, Math.max(base.w, base.h) / 1600);
+  return Math.max(1, base.w / NOTE_WIDTH);
 }
 
 /** 선을 쓰는 도구의 굵기 칸 */
