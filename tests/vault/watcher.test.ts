@@ -35,6 +35,11 @@ async function untilWatching(): Promise<void> {
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 600));
 
+/** 알림이 올 때까지 기다린다. 알림 지연은 OS 마다 달라(macOS FSEvents) 고정 시간으로 기다리지 않는다 */
+async function until(condition: () => boolean): Promise<void> {
+  for (let waited = 0; waited < 10_000 && !condition(); waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
 describe("워처: 앱 자신의 변경", () => {
   it("앱이 쓴 내용 그대로인 파일은 이벤트가 늦게 와도 알리지 않는다", async () => {
     await untilWatching();
@@ -57,7 +62,7 @@ describe("워처: 앱 자신의 변경", () => {
 
     // 앱이 지운 뒤 바깥에서 같은 이름으로 만들면 바깥 변경이다
     await writeFile(file, "바깥 글", "utf8");
-    await settle();
+    await until(() => seen.some((change) => change.path.endsWith("옛 이름.html") && change.kind !== "removed"));
     expect(seen.some((change) => change.path.endsWith("옛 이름.html") && change.kind !== "removed")).toBe(true);
   });
 
@@ -67,7 +72,7 @@ describe("워처: 앱 자신의 변경", () => {
     await untilWatching();
     watcher.rememberRemoval(file);
     await writeFile(file, "바깥에서 고친 글", "utf8");
-    await settle();
+    await until(() => seen.some((change) => change.path.endsWith("남은.html")));
     expect(seen.some((change) => change.path.endsWith("남은.html"))).toBe(true);
   });
 });
@@ -83,7 +88,7 @@ describe("워처: 바깥 프로그램의 쓰기", () => {
     expect(seen.filter((change) => change.path.endsWith("바깥.html"))).toEqual([]);
 
     await writeFile(file, "다시 쓴 글", "utf8");
-    await settle();
+    await until(() => seen.some((change) => change.path.endsWith("바깥.html")));
     expect(seen.filter((change) => change.path.endsWith("바깥.html")).length).toBeGreaterThan(0);
   });
 
@@ -95,7 +100,7 @@ describe("워처: 바깥 프로그램의 쓰기", () => {
     await untilWatching();
 
     await writeFile(file, "", "utf8");
-    await settle();
+    await until(() => seen.some((change) => change.path.endsWith("빈.html") && change.kind === "changed"));
     expect(seen.some((change) => change.path.endsWith("빈.html") && change.kind === "changed")).toBe(true);
   });
 });
