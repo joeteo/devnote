@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import {
   asNewDocument,
   createEmptyDocument,
@@ -18,6 +18,7 @@ import {
 } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
+import { readSettledFile } from "./partial-write.js";
 import type { TrashItem } from "./trash.js";
 import { vaultText } from "./messages/index.js";
 
@@ -39,7 +40,7 @@ export async function readNoteHtml(
   categoryPath: string,
   fileName: string,
 ): Promise<string> {
-  return readFile(toLongPath(noteFile(layout, categoryPath, fileName)), "utf8");
+  return readSettledFile(toLongPath(noteFile(layout, categoryPath, fileName)));
 }
 
 export async function readNoteRecord(

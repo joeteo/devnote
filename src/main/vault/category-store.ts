@@ -1,9 +1,10 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { joinCategoryPath, splitCategoryPath, toSafeSegment } from "@shared/vault-model/index.js";
 import { CATEGORY_META_FILE, categoryDirectory, categoryMetaFile, isNoteFileName, type VaultLayout } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import { renameWithRetry } from "./fs-retry.js";
+import { readSettledFile } from "./partial-write.js";
 import type { TrashItem } from "./trash.js";
 import { vaultText } from "./messages/index.js";
 
@@ -43,7 +44,7 @@ export async function readCategoryMeta(
   categoryPath: string,
 ): Promise<CategoryMeta> {
   try {
-    const raw = await readFile(toLongPath(categoryMetaFile(layout, categoryPath)), "utf8");
+    const raw = await readSettledFile(toLongPath(categoryMetaFile(layout, categoryPath)));
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object") return fallbackMeta(categoryPath);
 

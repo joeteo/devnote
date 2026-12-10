@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:
 import { createHash } from "node:crypto";
 import { join, relative, sep } from "node:path";
 import type { VaultLayout } from "./layout.js";
+import { isEmptyFile, WRITE_SETTLE_MS } from "./partial-write.js";
 
 export type VaultChangeKind = "added" | "changed" | "removed";
 
@@ -16,6 +17,8 @@ export interface VaultWatcherOptions {
   readonly batchDelayMs?: number;
   /** 앱이 스스로 쓴 파일을 무시하는 시간. */
   readonly suppressWindowMs?: number;
+  /** 비어 있는 파일(다른 프로그램이 쓰는 중)을 알리지 않고 기다리는 최대 시간. */
+  readonly writeSettleMs?: number;
   /** 밖에서 그림의 합성 결과(assets/<이미지 ID>/composite.png)를 바꿨을 때. 열린 노트가 그림을 다시 읽는다 */
   readonly onImageChange?: (imageIds: readonly string[]) => void;
 }
@@ -87,6 +90,7 @@ export function watchVault(
 ): VaultWatcher {
   const batchDelayMs = options.batchDelayMs ?? DEFAULT_BATCH_DELAY_MS;
   const suppressWindowMs = options.suppressWindowMs ?? DEFAULT_SUPPRESS_WINDOW_MS;
+  const writeSettleMs = options.writeSettleMs ?? WRITE_SETTLE_MS;
 
   const suppressedUntil = new Map<string, number>();
   const pending = new Map<string, VaultChangeKind>();
@@ -117,6 +121,20 @@ export function watchVault(
       return false;
     }
   };
+  /** 비어 있어 알리지 않고 기다리는 파일(Vault 상대 경로) → 기다리기 시작한 시각 */
+  const emptySince = new Map<string, number>();
+  /** 다른 프로그램이 아직 쓰고 있는 파일인가. 알리면 트리가 그 노트를 빼고 열린 편집기가 닫힌다. 오래 비어 있으면 그대로 알린다 */
+  const isBeingWritten = (path: string, kind: VaultChangeKind): boolean => {
+    if (kind === "removed" || !isEmptyFile(join(layout.root, path))) {
+      emptySince.delete(path);
+      return false;
+    }
+    const since = emptySince.get(path) ?? Date.now();
+    emptySince.set(path, since);
+    if (Date.now() - since < writeSettleMs) return true;
+    emptySince.delete(path);
+    return false;
+  };
   let timer: NodeJS.Timeout | null = null;
   /** 이미지 ID → 바뀐 합성 결과 파일 */
   const changedImages = new Map<string, string>();
@@ -128,10 +146,11 @@ export function watchVault(
     if (imageIds.length > 0) options.onImageChange?.(imageIds);
     if (pending.size === 0) return;
 
-    const changes = [...pending]
-      .filter(([path, kind]) => !isOwnChange(path, kind))
-      .map(([path, kind]) => ({ kind, path }));
-    pending.clear();
+    const ready = [...pending].filter(([path, kind]) => !isBeingWritten(path, kind));
+    for (const [path] of ready) pending.delete(path);
+    if (pending.size > 0) timer = setTimeout(flush, batchDelayMs);
+
+    const changes = ready.filter(([path, kind]) => !isOwnChange(path, kind)).map(([path, kind]) => ({ kind, path }));
     if (changes.length > 0) onChange(changes);
   };
 
@@ -191,6 +210,7 @@ export function watchVault(
         timer = null;
       }
       pending.clear();
+      emptySince.clear();
       changedImages.clear();
       watcher.close();
     },

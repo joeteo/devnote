@@ -55,6 +55,7 @@ import {
 import type { TrashItem } from "./trash.js";
 import { buildTree, indexNotesById, type TreeCategory } from "./tree.js";
 import { watchVault, type VaultChange, type VaultWatcher } from "./watcher.js";
+import { readSettledFile } from "./partial-write.js";
 import { vaultText } from "./messages/index.js";
 export type { ChangeAuthor } from "./change-author.js";
 
@@ -269,7 +270,7 @@ export async function openVault(
     for (const change of notes) {
       let html: string;
       try {
-        html = await readFile(toLongPath(join(layout.root, change.path)), "utf8");
+        html = await readSettledFile(toLongPath(join(layout.root, change.path)));
       } catch {
         continue;
       }

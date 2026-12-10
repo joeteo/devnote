@@ -72,6 +72,34 @@ describe("워처: 앱 자신의 변경", () => {
   });
 });
 
+describe("워처: 바깥 프로그램의 쓰기", () => {
+  it("파일을 비우고 다시 쓰면 다 쓴 뒤에 알린다. 빈 동안에는 알리지 않는다", async () => {
+    const file = join(layout.notes, "바깥.html");
+    await writeFile(file, "처음 글", "utf8");
+    await untilWatching();
+
+    await writeFile(file, "", "utf8");
+    await settle();
+    expect(seen.filter((change) => change.path.endsWith("바깥.html"))).toEqual([]);
+
+    await writeFile(file, "다시 쓴 글", "utf8");
+    await settle();
+    expect(seen.filter((change) => change.path.endsWith("바깥.html")).length).toBeGreaterThan(0);
+  });
+
+  it("기다려도 비어 있는 파일은 그대로 알린다", async () => {
+    await watcher.close();
+    watcher = watchVault(layout, (changes) => seen.push(...changes), { batchDelayMs: 50, writeSettleMs: 300 });
+    const file = join(layout.notes, "빈.html");
+    await writeFile(file, "글", "utf8");
+    await untilWatching();
+
+    await writeFile(file, "", "utf8");
+    await settle();
+    expect(seen.some((change) => change.path.endsWith("빈.html") && change.kind === "changed")).toBe(true);
+  });
+});
+
 describe("워처: 그림", () => {
   it("밖에서 바꾼 합성 결과(composite.png)는 그림 ID 로 따로 알리고, 앱이 쓴 내용 그대로인 것과 다른 assets 파일은 알리지 않는다", async () => {
     await watcher.close();

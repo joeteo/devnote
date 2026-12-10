@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { joinCategoryPath, NOTES_FOLDER, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   CATEGORY_META_FILE,
@@ -6,6 +6,7 @@ import {
   listCategoryChildren,
   noteFile,
   readCategoryMeta,
+  readSettledFile,
   toLongPath,
   type VaultLayout,
 } from "@main/vault/index.js";
@@ -98,7 +99,7 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
     if (signature !== undefined && signature.mtimeMs === info.mtimeMs && signature.size === info.size && signature.categoryTitles === titles) {
       return null;
     }
-    const html = await readFile(file, "utf8");
+    const html = await readSettledFile(file);
     return { ...location, categoryTitles: titles, mtimeMs: info.mtimeMs, size: info.size, text: extractNoteText(html), problem: documentProblem(html) };
   }
 
@@ -176,7 +177,7 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
       Promise.all(
         index.unreadable().map(async (note) => {
           try {
-            const html = await readFile(toLongPath(noteFile(layout, note.categoryPath, note.fileName)), "utf8");
+            const html = await readSettledFile(toLongPath(noteFile(layout, note.categoryPath, note.fileName)));
             return { ...note, reason: documentProblem(html) ?? note.reason };
           } catch {
             return note;

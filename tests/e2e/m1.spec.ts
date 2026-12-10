@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   dragRow,
@@ -212,6 +212,22 @@ test.describe("열린 노트의 바깥 변경", () => {
       await bar.getByRole("button", { name: "내 내용으로 덮어쓰기" }).click();
       await expect.poll(() => readText(file)).toContain("<p>내 글</p>");
     });
+  });
+
+  test("다른 프로그램이 파일을 비우고 다시 써도 편집기를 닫지 않고 고르게 한다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '다시 쓰기');");
+    const file = noteFile(vault, "다시-쓰기.html");
+    await openNote(page, "다시 쓰기");
+    await typeAtEnd(page, "내 글");
+    const html = await readText(file);
+    // 빈 동안 트리를 다시 읽어도 노트가 빠지지 않아야 편집기가 쓰지 않은 내 글을 지닌 채 남는다
+    await writeFile(file, "", "utf8");
+    await page.waitForTimeout(800);
+    await writeFile(file, html.replace("</article>", "  <p>밖의 글</p>\n</article>"), "utf8");
+
+    await expect(editorBody(page)).toContainText("내 글");
+    await page.getByRole("button", { name: "내 내용으로 덮어쓰기" }).click();
+    await expect.poll(() => readText(file)).toContain("<p>내 글</p>");
   });
 
   test("부딪힌 채로 창을 닫으면 묻고, 취소하면 닫지 않는다", async ({ app, page, vault }) => {

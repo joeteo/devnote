@@ -73,6 +73,7 @@ export {
   type VaultConfig,
 } from "./config.js";
 export { VaultTooNewError, vaultFormatOf } from "./format-upgrade.js";
+export { readSettledFile } from "./partial-write.js";
 
 export type { ChangeAuthor } from "./change-author.js";
 
