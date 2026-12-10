@@ -19,6 +19,8 @@ type McpAnswer = { result?: { content?: { text: string }[]; isError?: boolean } 
 
 /** 이 시간 안에 답이 없으면 그 요청에서 멈춘 것으로 보고 실패한다. 시험 시간(30초)보다 짧아야 어디서 멈췄는지 남는다 */
 const MCP_ANSWER_TIMEOUT_MS = 15_000;
+/** 입력을 닫은 뒤 서버가 끝나기를 기다리는 시간. 보통 0.1초 안에 끝난다 */
+const MCP_CLOSE_TIMEOUT_MS = 10_000;
 
 /** Claude Code 처럼 MCP 서버를 띄워 JSON-RPC 로 말한다. 서버가 끝나거나 답하지 않으면 표준 오류와 함께 바로 실패한다 */
 class McpClient {
@@ -86,11 +88,18 @@ class McpClient {
     return text;
   }
 
+  /** 입력을 닫아 끝내게 한다. 끝나지 않으면 프로세스를 끝내고(색인 파일을 쥔 채 남아 Vault 를 지우지 못한다) 표준 오류와 함께 실패한다 */
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
-    const exited = new Promise((done) => this.child.once("exit", done));
+    const exited = new Promise<"exited">((done) => this.child.once("exit", () => done("exited")));
     this.child.stdin.end();
+    let timer: NodeJS.Timeout | undefined;
+    const outcome = await Promise.race([exited, new Promise<"timeout">((done) => (timer = setTimeout(() => done("timeout"), MCP_CLOSE_TIMEOUT_MS)))]);
+    clearTimeout(timer);
+    if (outcome === "exited") return;
+    this.child.kill();
     await exited;
+    throw new Error(`MCP 서버가 입력을 닫은 뒤 ${MCP_CLOSE_TIMEOUT_MS / 1000}초 안에 끝나지 않았습니다.\n${this.stderr}`);
   }
 }
 
