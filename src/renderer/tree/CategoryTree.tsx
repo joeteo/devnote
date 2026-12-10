@@ -30,6 +30,7 @@ import {
   categoryKey,
   containingCategoryPath,
   deepestLevel,
+  DRAFT_KEY,
   itemCount,
   itemsToMove,
   keyOf,
@@ -237,6 +238,12 @@ export function CategoryTree() {
     const position = rowIndexByKey.get(selection.focus);
     if (position !== undefined) virtualizer.scrollToIndex(position, { align: "auto" });
   }, [selection.focus, rowIndexByKey, virtualizer]);
+
+  // 새 폴더 이름 칸이 화면 밖(폴더의 마지막 줄)이면 그 줄까지 내린다. 가상 목록이라 줄이 보여야 칸이 그려지고 초점을 받는다
+  const draftPosition = rowIndexByKey.get(DRAFT_KEY);
+  useEffect(() => {
+    if (draftPosition !== undefined) virtualizer.scrollToIndex(draftPosition, { align: "auto" });
+  }, [draftPosition, virtualizer]);
 
   /** 지금 보이는 순서의 항목 키(접힌 폴더 안은 빠진다). Shift 범위에 쓴다 */
   const visibleKeys = (): TreeKey[] => rows.filter((row) => row.type === "node").map((row) => row.key);

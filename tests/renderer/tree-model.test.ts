@@ -4,6 +4,7 @@ import {
   ancestorPaths,
   buildRows,
   categoryTrail,
+  DRAFT_KEY,
   categoryKey,
   deepestLevel,
   findNoteById,
@@ -47,14 +48,29 @@ describe("buildRows", () => {
     expect(deepestLevel(rows)).toBe(2);
   });
 
-  it("새로 만드는 중이면 부모 바로 아래 첫 자리에 입력 행을 끼운다", () => {
-    const rows = buildRows(tree, new Set(["dev"]), { kind: "createCategory", parentPath: "dev" });
-    expect(rows[1]).toMatchObject({ type: "draft", parentPath: "dev", level: 1 });
+  it("새로 만드는 중이면 폴더가 생길 자리, 부모의 마지막 줄(펼친 하위 내용 뒤)에 입력 행을 끼운다", () => {
+    const rows = buildRows(tree, new Set(["dev", "dev/wsl"]), { kind: "createCategory", parentPath: "dev" });
+    expect(rows.map((row) => row.key)).toEqual([
+      categoryKey("dev"),
+      categoryKey("dev/wsl"),
+      noteKey("dev/wsl", "setup.html"),
+      noteKey("dev", "docker.html"),
+      DRAFT_KEY,
+      noteKey("", "memo.html"),
+    ]);
+    expect(rows[4]).toMatchObject({ type: "draft", parentPath: "dev", level: 1 });
   });
 
-  it("루트에 만들면 입력 행이 맨 위에 온다", () => {
-    const rows = buildRows(tree, new Set(), { kind: "createCategory", parentPath: "" });
-    expect(rows[0]).toMatchObject({ type: "draft", level: 0 });
+  it("빈 폴더에 만들면 그 폴더 바로 아래에 온다", () => {
+    const rows = buildRows(tree, new Set(["dev", "dev/wsl"]), { kind: "createCategory", parentPath: "dev/wsl" });
+    expect(rows.map((row) => row.key).slice(0, 4)).toEqual([categoryKey("dev"), categoryKey("dev/wsl"), noteKey("dev/wsl", "setup.html"), DRAFT_KEY]);
+    const empty = category("", 0, [category("empty", 1, [])]);
+    expect(buildRows(empty, new Set(["empty"]), { kind: "createCategory", parentPath: "empty" })).toMatchObject([{ key: categoryKey("empty") }, { type: "draft", level: 1 }]);
+  });
+
+  it("루트에 만들면 입력 행이 맨 끝에 온다", () => {
+    const rows = buildRows(tree, new Set(["dev"]), { kind: "createCategory", parentPath: "" });
+    expect(rows[rows.length - 1]).toMatchObject({ type: "draft", level: 0 });
   });
 });
 

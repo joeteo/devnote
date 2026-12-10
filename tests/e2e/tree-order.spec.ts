@@ -48,3 +48,29 @@ test.describe("트리 순서 바꾸기", () => {
     await expect(treeRow(page, "밖 노트")).toHaveAttribute("aria-level", "2");
   });
 });
+
+test.describe("새 폴더 이름 칸", () => {
+  test("항목이 많은 폴더에서도 이름 칸이 폴더가 생길 자리(맨 끝)에 보이고, 폴더가 그 자리에 생긴다", async ({ page }) => {
+    await seed(page, "const folder = await v.createCategory('', '많은 폴더'); for (let i = 1; i <= 40; i += 1) await v.createNote(folder.path, '노트 ' + String(i).padStart(2, '0')); await v.createNote('', '밖 노트');");
+    await treeRow(page, "많은 폴더").click();
+    await treeRow(page, "많은 폴더").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "새 폴더" }).click();
+    const input = page.getByRole("textbox", { name: "새 폴더 이름" });
+    await expect(input).toBeFocused();
+    await expect(input).toBeInViewport();
+    const order = await labels(page);
+    // 이름 칸 줄은 이름이 없으니 목록에서 빠진다: 칸은 '노트 40' 과 '밖 노트' 사이
+    expect(order.slice(-2)).toEqual(["노트 40", "밖 노트"]);
+    await page.keyboard.type("새로 만든 폴더");
+    await page.keyboard.press("Enter");
+    await expect(treeRow(page, "새로 만든 폴더")).toBeInViewport();
+    await expect.poll(async () => (await labels(page)).slice(-3)).toEqual(["노트 40", "새로 만든 폴더", "밖 노트"]);
+  });
+
+  test("맨 위에 만들면 이름 칸이 트리 맨 끝에 뜬다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '폴더'); await v.createNote('', '노트');");
+    await page.locator(".tree-new-category").first().click();
+    const draftIndex = await page.locator(".tree-row").evaluateAll((rows) => rows.findIndex((row) => row.classList.contains("draft")));
+    expect(draftIndex).toBe(2);
+  });
+});

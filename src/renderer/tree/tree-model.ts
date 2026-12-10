@@ -35,7 +35,7 @@ export const DRAFT_KEY: TreeKey = "draft";
 /**
  * 펼쳐진 카테고리만 따라 내려가며 화면에 보일 행을 순서대로 만든다.
  * 루트는 행으로 나오지 않는다. 루트의 자식이 0 레벨이다.
- * 새로 만드는 중이면 부모 바로 아래 첫 자리에 입력 행을 끼운다.
+ * 새로 만드는 중이면 입력 행을 폴더가 생길 자리, 부모의 마지막 줄(펼친 하위 내용 뒤)에 끼운다.
  */
 export function buildRows(
   root: TreeCategoryNode,
@@ -47,14 +47,14 @@ export function buildRows(
   const rows: TreeRow[] = [];
 
   const walk = (category: TreeCategoryNode, level: number): void => {
-    if (draft !== null && draft.parentPath === category.path) {
-      rows.push({ type: "draft", key: DRAFT_KEY, parentPath: draft.parentPath, level });
-    }
     for (const child of category.children) {
       // 폴더 노트는 폴더 줄이 대신한다
       if (child.kind === "note" && child.id === category.introNoteId) continue;
       rows.push({ type: "node", key: keyOf(child), node: child, level });
       if (child.kind === "category" && expanded.has(child.path)) walk(child, level + 1);
+    }
+    if (draft !== null && draft.parentPath === category.path) {
+      rows.push({ type: "draft", key: DRAFT_KEY, parentPath: draft.parentPath, level });
     }
   };
 
