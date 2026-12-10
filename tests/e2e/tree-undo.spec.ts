@@ -154,18 +154,24 @@ test.describe("트리 되돌리기", () => {
 
   test("폴더 노트 추가하기·지우기를 되돌린다", async ({ page }) => {
     await seed(page, "await v.createCategory('', '소개 폴더');");
+    // 앱이 작업을 마치고 되돌리기를 쌓은 뒤에 Ctrl+Z 를 누른다. Vault 에 반영된 것만 보고 누르면 앞의 작업을 되돌린다
+    // 추가는 폴더 노트가 편집기에 열리면, 지우기는 끝 알림이 뜨면 마친 것이다
     await treeRow(page, "소개 폴더").click({ button: "right" });
     await page.getByRole("menuitem", { name: "폴더 노트 추가하기" }).click();
+    await expect(editorBody(page)).toBeVisible();
     await expect.poll(() => introOf(page, "소개 폴더")).not.toBeNull();
     await undo(page);
     await expect.poll(() => introOf(page, "소개 폴더")).toBeNull();
+    await expect(editorBody(page)).toHaveCount(0);
 
     await treeRow(page, "소개 폴더").click({ button: "right" });
     await page.getByRole("menuitem", { name: "폴더 노트 추가하기" }).click();
+    await expect(editorBody(page)).toBeVisible();
     await expect.poll(() => introOf(page, "소개 폴더")).not.toBeNull();
     const intro = await introOf(page, "소개 폴더");
     await treeRow(page, "소개 폴더").click({ button: "right" });
     await page.getByRole("menuitem", { name: "폴더 노트 지우기" }).click();
+    await expect(statusBar(page)).toContainText("폴더 노트를 휴지통으로 옮겼습니다");
     await expect.poll(() => introOf(page, "소개 폴더")).toBeNull();
     await undo(page);
     await expect.poll(() => introOf(page, "소개 폴더")).toBe(intro);

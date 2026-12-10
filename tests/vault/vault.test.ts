@@ -551,8 +551,8 @@ describe("워처를 켠 Vault", () => {
 
       await watched.saveNote("", outcome.record.fileName, html.replace("</article>", "<p>앱이 또 씀</p></article>"));
       await writeFile(file, html.replace("</article>", "<p>밖에서 씀</p></article>"), "utf8");
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      expect(seen).toContain(`notes/${outcome.record.fileName}`);
+      // 알림 지연은 OS 마다 달라 올 때까지 기다린다
+      await expect.poll(() => seen, { timeout: 10_000 }).toContain(`notes/${outcome.record.fileName}`);
     } finally {
       await watched.close();
       await rm(watched.layout.root, { recursive: true, force: true });

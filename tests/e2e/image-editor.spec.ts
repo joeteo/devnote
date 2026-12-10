@@ -2,7 +2,7 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test } from "./app.js";
-import { chooseTool, click, drag, imageBox, leave, openImageEditor } from "./image-editor-kit.js";
+import { chooseTool, click, drag, imageBox, leave, openImageEditor, settled } from "./image-editor-kit.js";
 
 const imageFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
 
@@ -38,11 +38,11 @@ test.describe("이미지 편집", () => {
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
+    await settled(page);
     await expect(editor).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
+    await settled(page);
     await expect(editor).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(editor).toHaveCount(0);
@@ -82,7 +82,7 @@ test.describe("이미지 편집", () => {
 
     await openImageEditor(page);
     await editor.getByRole("button", { name: "되돌리기" }).click();
-    await page.waitForTimeout(200);
+    await settled(page);
     await leave(page);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(0);
   });
@@ -281,7 +281,7 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     await page.mouse.down();
     await page.mouse.move(corner.x + box.width * 0.2, corner.y + box.height * 0.2, { steps: 8 });
     await page.mouse.up();
-    await page.waitForTimeout(100);
+    await settled(page);
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
 
     await chooseTool(page, "n");
@@ -555,7 +555,8 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     await pastedNote(page, "버튼");
     await editorBody(page).locator("figure img").hover();
     await page.getByRole("button", { name: "편집" }).click();
-    await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeVisible();
+    // 엔진이 뜨고 편집 화면에 초점이 와야 키를 받는다(openImageEditor 와 같다)
+    await expect(page.getByRole("dialog", { name: "이미지 편집" })).toBeFocused();
     // 편집기가 열린 채 앱을 닫으면 종료할지 묻는다. 닫고 끝낸다
     await leave(page);
   });

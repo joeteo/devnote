@@ -42,18 +42,35 @@ export async function imageBox(page: Page, size: [number, number]): Promise<Box>
   return { x: stage.x + (stage.width - width) / 2, y: stage.y + (stage.height - height) / 2, width, height };
 }
 
+/**
+ * 앱이 입력을 받아 걸어 둔 마무리(다음 틈 setTimeout 사슬·다음 그리기)가 다 돌 때까지 기다린다.
+ * 고정 시간 대신 쓴다. Chromium 은 입력을 타이머보다 먼저 처리하므로 기다리지 않으면 다음 입력이 마무리를 앞지른다
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const drain = (left: number): void => {
+          if (left === 0) resolve();
+          else setTimeout(() => drain(left - 1), 0);
+        };
+        requestAnimationFrame(() => drain(4));
+      }),
+  );
+}
+
 /** 이미지 위에서 비율 좌표(0~1)로 끈다 */
 export async function drag(page: Page, box: Box, from: [number, number], to: [number, number]): Promise<void> {
   await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
   await page.mouse.up();
-  await page.waitForTimeout(100);
+  await settled(page);
 }
 
 export async function click(page: Page, box: Box, at: [number, number]): Promise<void> {
   await page.mouse.click(box.x + box.width * at[0], box.y + box.height * at[1]);
-  await page.waitForTimeout(100);
+  await settled(page);
 }
 
 /** 이미지를 두 번 눌러 편집 화면을 연다. 엔진이 뜰 때까지 기다린다 */
@@ -69,7 +86,7 @@ export async function leave(page: Page): Promise<void> {
   const editor = await imageEditorDialog(page);
   // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(물러날 것이 없으면 Esc 로 이미 닫힌다)
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(100);
+  await settled(page);
   if ((await editor.count()) > 0) await page.keyboard.press("ControlOrMeta+Enter");
   await expect(editor).toHaveCount(0);
 }
