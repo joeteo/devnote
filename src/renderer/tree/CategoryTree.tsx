@@ -52,6 +52,7 @@ import { dropNotesAt } from "../editor/note-drop.js";
 import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
 import { treeText } from "./messages/index.js";
+import { sortableChildren, type TreeSort } from "./tree-sort.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { folderReference } from "@shared/vault-model/index.js";
 
@@ -307,12 +308,30 @@ export function CategoryTree() {
         { label: text.newFolder, run: () => startCreateCategory(parentPath) },
       );
     }
+    const sortTarget = target === null ? root : target.kind === "category" ? target : null;
     if (target !== null && target.kind === "category") {
       items.push(
         target.introNoteId === null
           ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }
           : { label: text.removeFolderNote, run: () => void actions.removeFolderNote(target) },
       );
+    }
+    // 정렬: 그 폴더 바로 아래 항목을 한 번 줄 세운다. 줄 세울 것이 둘 이상일 때만
+    if (sortTarget !== null && sortableChildren(sortTarget).length > 1) {
+      const sortBy = (sort: TreeSort) => () => void actions.sortCategory(sortTarget.path, sort);
+      items.push(MENU_SEPARATOR, {
+        label: text.sortMenu,
+        submenu: [
+          { label: text.sortTitleAscending, run: sortBy({ key: "title", direction: "ascending" }) },
+          { label: text.sortTitleDescending, run: sortBy({ key: "title", direction: "descending" }) },
+          MENU_SEPARATOR,
+          { label: text.sortUpdatedNewest, run: sortBy({ key: "updated", direction: "descending" }) },
+          { label: text.sortUpdatedOldest, run: sortBy({ key: "updated", direction: "ascending" }) },
+          MENU_SEPARATOR,
+          { label: text.sortCreatedNewest, run: sortBy({ key: "created", direction: "descending" }) },
+          { label: text.sortCreatedOldest, run: sortBy({ key: "created", direction: "ascending" }) },
+        ],
+      });
     }
     items.push(MENU_SEPARATOR);
     const copiedCount = useNoteClipboard.getState().notes.length;

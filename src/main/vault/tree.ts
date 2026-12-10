@@ -11,6 +11,7 @@ export interface TreeNote {
   readonly title: string;
   readonly categoryPath: string;
   readonly fileName: string;
+  readonly created: string | null;
   readonly updated: string | null;
 }
 
@@ -98,6 +99,7 @@ async function buildNote(
     title: meta.title === "" ? segmentOfNoteFileName(fileName) : meta.title,
     categoryPath,
     fileName,
+    created: meta.created,
     updated: meta.updated,
   };
 }

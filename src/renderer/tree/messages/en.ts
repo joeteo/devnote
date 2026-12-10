@@ -50,6 +50,13 @@ export const en = {
   versionHistory: "Version history",
   rename: "Rename",
   trashMenu: (count: number) => (count > 1 ? `Move ${count} items to Trash` : "Move to Trash"),
+  sortMenu: "Sort",
+  sortTitleAscending: "Title (A to Z)",
+  sortTitleDescending: "Title (Z to A)",
+  sortUpdatedNewest: "Date modified (newest first)",
+  sortUpdatedOldest: "Date modified (oldest first)",
+  sortCreatedNewest: "Date created (newest first)",
+  sortCreatedOldest: "Date created (oldest first)",
 
   // 명령 팔레트
   addFolderNoteCommand: "Add folder note to selected folder",
@@ -77,6 +84,7 @@ export const en = {
   folderCreated: (title: string) => `Created folder "${title}".`,
   createFolderFailed: "Couldn't create the folder",
   renameFailed: "Couldn't rename",
+  sortFailed: "Couldn't sort",
   moveFailed: "Couldn't move",
   moved: (target: TreeSubject) => `Moved ${subject(target)}.`,
 

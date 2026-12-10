@@ -4,7 +4,7 @@ import { searchNotes } from "../../src/renderer/tree/note-search.js";
 import { indexByKey } from "../../src/renderer/tree/tree-model.js";
 
 const note = (id: string, title: string, categoryPath: string, updated: string) =>
-  ({ kind: "note", id, title, categoryPath, fileName: `${title}.html`, updated }) as const;
+  ({ kind: "note", id, title, categoryPath, fileName: `${title}.html`, created: null, updated }) as const;
 
 const root: TreeCategoryNode = {
   kind: "category", path: "", title: "", depth: 0, noteCount: 3, introNoteId: null,

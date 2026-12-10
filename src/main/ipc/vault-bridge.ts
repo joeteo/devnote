@@ -73,6 +73,7 @@ function toTreeNode(entry: TreeEntry): TreeNode {
       title: entry.title,
       categoryPath: entry.categoryPath,
       fileName: entry.fileName,
+      created: entry.created,
       updated: entry.updated,
     };
   }

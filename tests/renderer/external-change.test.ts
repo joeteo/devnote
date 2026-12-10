@@ -3,7 +3,7 @@ import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { noteVaultPath } from "@shared/vault-model/index.js";
 import { touchesNote } from "../../src/renderer/editor/external-change.js";
 
-const note: TreeNoteNode = { kind: "note", id: "n1", title: "세팅", categoryPath: "dev/wsl", fileName: "setup.html", updated: null };
+const note: TreeNoteNode = { kind: "note", id: "n1", title: "세팅", categoryPath: "dev/wsl", fileName: "setup.html", created: null, updated: null };
 
 describe("touchesNote", () => {
   it("노트 경로는 워처가 알리는 Vault 상대 경로와 같다", () => {

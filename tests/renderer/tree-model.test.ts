@@ -17,7 +17,7 @@ import {
 } from "../../src/renderer/tree/tree-model.js";
 
 function note(categoryPath: string, fileName: string, id: string): TreeNoteNode {
-  return { kind: "note", id, title: fileName, categoryPath, fileName, updated: null };
+  return { kind: "note", id, title: fileName, categoryPath, fileName, created: null, updated: null };
 }
 
 function category(path: string, depth: number, children: TreeCategoryNode["children"]): TreeCategoryNode {

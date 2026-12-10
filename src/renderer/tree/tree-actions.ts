@@ -11,6 +11,8 @@ import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
 import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
 import { treeText, type TreeSubject } from "./messages/index.js";
+import { sortedChildOrder, type TreeSort } from "./tree-sort.js";
+import { activeLocale } from "@shared/i18n/index.js";
 
 /** 트리에서 일어나는 Vault 조작. 호출 → 트리 다시 읽기 → 선택 갱신 → 알림 순서를 한 곳에서 지킨다. */
 
@@ -92,6 +94,21 @@ export async function removeFolderNote(category: TreeCategoryNode): Promise<void
     reportNotice({ level: "info", text: text.folderNoteTrashed(category.title) });
   } catch (cause) {
     reportError(text.removeFolderNoteFailed, cause);
+  }
+}
+
+/** 폴더 바로 아래 항목을 한 번 줄 세워 순서 목록에 저장한다(맨 위는 ""). 정렬한 폴더는 펼쳐 결과를 보인다 */
+export async function sortCategory(categoryPath: string, sort: TreeSort): Promise<void> {
+  const category = categoryPath === "" ? store().root : store().index.get(categoryKey(categoryPath));
+  if (category === null || category === undefined || category.kind !== "category") return;
+  const before = category.children.map(orderNameOf);
+  const order = sortedChildOrder(category, sort, activeLocale());
+  try {
+    if (order.join("/") !== before.join("/")) await vault().setChildOrder(categoryPath, order);
+    await store().reload();
+    if (categoryPath !== "") store().setExpanded(categoryPath, true);
+  } catch (cause) {
+    reportError(treeText().sortFailed, cause);
   }
 }
 

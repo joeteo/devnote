@@ -74,3 +74,65 @@ test.describe("새 폴더 이름 칸", () => {
     expect(draftIndex).toBe(2);
   });
 });
+
+test.describe("폴더 정렬", () => {
+  const seedFolder = "const f = await v.createCategory('', '장'); await v.createNote(f.path, '10장'); await v.createCategory(f.path, '하위'); await v.createNote(f.path, '가 메모'); await v.createNote(f.path, '2장');";
+
+  test("하위 메뉴에서 고르면 폴더를 위에, 노트는 숫자를 숫자로 비교해 줄 세우고 접힌 폴더를 펼친다", async ({ page }) => {
+    await seed(page, seedFolder);
+    await treeRow(page, "장").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "정렬" }).hover();
+    await page.getByRole("menuitem", { name: "제목 (가나다순)" }).click();
+    await expect(page.locator(".context-menu")).toHaveCount(0);
+    await expect.poll(() => labels(page)).toEqual(["장", "하위", "2장", "10장", "가 메모"]);
+    await treeRow(page, "장").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "정렬" }).hover();
+    await page.getByRole("menuitem", { name: "제목 (가나다 역순)" }).click();
+    await expect.poll(() => labels(page)).toEqual(["장", "하위", "가 메모", "10장", "2장"]);
+    // 한 번 줄 세우기다. 다시 열어도 그 순서이고, 끌어서 옮길 수 있다
+    await page.evaluate("location.reload()");
+    await page.locator(".tree-panel").waitFor();
+    await expect.poll(() => labels(page)).toEqual(["장", "하위", "가 메모", "10장", "2장"]);
+    await dragTo(page, "2장", "가 메모", 0.1);
+    await expect.poll(() => labels(page)).toEqual(["장", "하위", "2장", "가 메모", "10장"]);
+  });
+
+  test("키보드: → 로 하위 메뉴를 열고 ← 로 닫고, Enter 로 고른다", async ({ page }) => {
+    await seed(page, seedFolder);
+    await treeRow(page, "장").click({ button: "right" });
+    const sortItem = page.getByRole("menuitem", { name: "정렬" });
+    await expect(page.getByRole("menuitem").first()).toBeFocused();
+    while (!(await sortItem.evaluate((element) => element === document.activeElement))) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitem", { name: "제목 (가나다순)" })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("menuitem", { name: "제목 (가나다순)" })).toHaveCount(0);
+    await expect(sortItem).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "제목 (가나다 역순)" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => labels(page)).toEqual(["장", "하위", "가 메모", "10장", "2장"]);
+  });
+
+  test("트리 빈 곳 우클릭으로 맨 위 항목을 정렬하고, 줄 세울 것이 하나뿐인 폴더에는 정렬이 없다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '나'); await v.createCategory('', '혼자'); await v.createNote('', '가');");
+    const tree = (await page.locator(".tree-scroll").boundingBox())!;
+    await page.mouse.click(tree.x + tree.width / 2, tree.y + tree.height - 20, { button: "right" });
+    await page.getByRole("menuitem", { name: "정렬" }).hover();
+    await page.getByRole("menuitem", { name: "제목 (가나다순)" }).click();
+    await expect.poll(() => labels(page)).toEqual(["혼자", "가", "나"]);
+    await treeRow(page, "혼자").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "새 폴더" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "정렬" })).toHaveCount(0);
+  });
+
+  test("하위 메뉴에서 다른 항목으로 옮기면 닫힌다", async ({ page }) => {
+    await seed(page, seedFolder);
+    await treeRow(page, "장").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "정렬" }).hover();
+    await expect(page.getByRole("menuitem", { name: "제목 (가나다순)" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "새 노트" }).hover();
+    await expect(page.getByRole("menuitem", { name: "제목 (가나다순)" })).toHaveCount(0);
+  });
+});

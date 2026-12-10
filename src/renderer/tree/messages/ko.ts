@@ -52,6 +52,13 @@ export const ko: Translation<typeof en> = {
   versionHistory: "버전 기록",
   rename: "이름 바꾸기",
   trashMenu: (count) => (count > 1 ? `${count}개 휴지통으로` : "휴지통으로"),
+  sortMenu: "정렬",
+  sortTitleAscending: "제목 (가나다순)",
+  sortTitleDescending: "제목 (가나다 역순)",
+  sortUpdatedNewest: "수정일 (최근 것부터)",
+  sortUpdatedOldest: "수정일 (오래된 것부터)",
+  sortCreatedNewest: "만든 날 (최근 것부터)",
+  sortCreatedOldest: "만든 날 (오래된 것부터)",
 
   addFolderNoteCommand: "트리에서 고른 폴더에 폴더 노트 추가하기",
   removeFolderNoteCommand: "트리에서 고른 폴더의 폴더 노트 지우기",
@@ -75,6 +82,7 @@ export const ko: Translation<typeof en> = {
   folderCreated: (title) => `'${title}' 폴더를 만들었습니다`,
   createFolderFailed: "폴더를 만들지 못했습니다",
   renameFailed: "이름을 바꾸지 못했습니다",
+  sortFailed: "정렬하지 못했습니다",
   moveFailed: "옮기지 못했습니다",
   moved: (target) => `${subjectObject(target)} 옮겼습니다`,
 

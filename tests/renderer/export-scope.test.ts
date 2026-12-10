@@ -3,7 +3,7 @@ import type { TreeCategoryNode, TreeNode, TreeNoteNode } from "../../src/shared/
 import { exportScope } from "../../src/renderer/export/export-scope.js";
 
 function note(categoryPath: string, title: string): TreeNoteNode {
-  return { kind: "note", id: `n_${title}`, title, categoryPath, fileName: `${title}.html`, updated: null };
+  return { kind: "note", id: `n_${title}`, title, categoryPath, fileName: `${title}.html`, created: null, updated: null };
 }
 
 function folder(path: string, title: string, children: readonly TreeNode[], introNoteId: string | null = null): TreeCategoryNode {

@@ -33,6 +33,20 @@
   outline: none;
 }
 
+.context-menu-item.open {
+  background: var(--hover);
+}
+
+.context-menu-arrow {
+  flex: none;
+  margin-right: -4px;
+  color: var(--muted);
+}
+
+.context-submenu {
+  display: contents;
+}
+
 .context-menu-item kbd {
   color: var(--muted);
 }
