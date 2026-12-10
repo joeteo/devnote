@@ -31,6 +31,11 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     if (opener.current?.isConnected === true) opener.current.focus({ preventScroll: true });
   };
   const [position, setPosition] = useState({ left: x, top: y });
+  // 부르는 쪽이 렌더마다 새 함수를 넘겨도 메뉴를 다시 걸지 않는다. 다시 걸면 초점이 첫 항목으로 돌아간다
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   // 창 밖으로 나가지 않게 당긴다
   useLayoutEffect(() => {
@@ -40,19 +45,21 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     setPosition({ left: Math.max(4, Math.min(x, window.innerWidth - width - 4)), top: Math.max(4, Math.min(y, window.innerHeight - height - 4)) });
   }, [x, y]);
 
+  // 열 때 한 번만 첫 항목에 초점을 두고 닫기 조건을 건다
   useEffect(() => {
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
 
+    const close = (): void => closeRef.current();
     const onPointerDown = (event: PointerEvent): void => {
-      if (!menuRef.current?.contains(event.target as Node)) onClose();
+      if (!menuRef.current?.contains(event.target as Node)) close();
     };
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("blur", onClose);
+    window.addEventListener("blur", close);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("blur", onClose);
+      window.removeEventListener("blur", close);
     };
-  }, [onClose]);
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     event.stopPropagation();
