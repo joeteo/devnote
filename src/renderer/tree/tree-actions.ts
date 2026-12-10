@@ -9,7 +9,8 @@ import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js"
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
-import { categoryKey, folderOfIntro, introNoteOf, itemCount, keyOf, noteKey, notesUnder, type TreeItems } from "./tree-model.js";
+import { categoryKey, findNoteById, folderOfIntro, introNoteOf, isWithin, itemCount, keyOf, noteKey, notesUnder, parentPathOf, type TreeItems } from "./tree-model.js";
+import { recordTreeUndo, undoTreeStep, type TreeUndoStep } from "./tree-undo.js";
 import { treeText, type TreeSubject } from "./messages/index.js";
 import { sortedChildOrder, type TreeSort } from "./tree-sort.js";
 import { activeLocale } from "@shared/i18n/index.js";
@@ -23,6 +24,35 @@ export function revealInFileManager(categoryPath: string, fileName: string | nul
   vault().reveal(categoryPath, fileName).catch((cause: unknown) => reportError(treeText().revealFailed, cause));
 }
 const store = () => useTreeStore.getState();
+
+/** 지금 트리의 그 폴더(맨 위는 ""). 없으면 null */
+function categoryAt(path: string): TreeCategoryNode | null {
+  const node = path === "" ? store().root : store().index.get(categoryKey(path));
+  return node?.kind === "category" ? node : null;
+}
+
+/** 그 폴더의 지금 보이는 순서(폴더명·노트 파일명). 옮기기·정렬을 되돌릴 때 이 순서로 다시 쓴다 */
+function childOrderOf(path: string): readonly string[] {
+  return categoryAt(path)?.children.map(orderNameOf) ?? [];
+}
+
+/** 열려 있으면 닫는다. 휴지통으로 보내기 전에 부른다 */
+function closeIfOpen(noteIds: ReadonlySet<string>): void {
+  const workspace = useWorkspaceStore.getState();
+  if (workspace.openNoteId !== null && noteIds.has(workspace.openNoteId)) workspace.close();
+}
+
+/** 되돌리기: 만든 노트들을 휴지통으로 보낸다. 하나도 남아 있지 않으면 false */
+async function trashCreatedNotes(noteIds: readonly string[]): Promise<boolean> {
+  await flushAllPendingSaves();
+  await store().reload();
+  const notes = noteIds.map((id) => findNoteById(store().index, id)).filter((note): note is TreeNoteNode => note !== null);
+  if (notes.length === 0) return false;
+  closeIfOpen(new Set(noteIds));
+  for (const note of notes) await vault().trashNote(note.categoryPath, note.fileName);
+  await store().reload();
+  return true;
+}
 
 const SEVERITY: Record<PathLengthReport["status"], number> = { ok: 0, warn: 1, tooLong: 2 };
 
@@ -77,6 +107,22 @@ export async function addFolderNote(category: TreeCategoryNode): Promise<void> {
     store().setExpanded(category.path, true);
     store().setSelection(selectOnly(categoryKey(category.path)));
     useWorkspaceStore.getState().open(reply.result.note.id);
+    if (category.introNoteId === null) {
+      const path = category.path;
+      const noteId = reply.result.note.id;
+      recordTreeUndo({
+        kind: "addFolderNote",
+        undo: async () => {
+          await flushAllPendingSaves();
+          await store().reload();
+          if (categoryAt(path)?.introNoteId !== noteId) return false;
+          closeIfOpen(new Set([noteId]));
+          await vault().removeFolderNote(path);
+          await store().reload();
+          return true;
+        },
+      });
+    }
   } catch (cause) {
     reportError(text.createFolderNoteFailed, cause);
   }
@@ -89,9 +135,11 @@ export async function removeFolderNote(category: TreeCategoryNode): Promise<void
     await flushAllPendingSaves();
     const intro = introNoteOf(category);
     if (intro !== null && useWorkspaceStore.getState().openNoteId === intro.id) useWorkspaceStore.getState().close();
-    await vault().removeFolderNote(category.path);
+    const entry = await vault().removeFolderNote(category.path);
     await store().reload();
     reportNotice({ level: "info", text: text.folderNoteTrashed(category.title) });
+    // 휴지통에서 되살리면 다시 폴더 노트가 된다
+    if (entry !== null) recordTreeUndo({ kind: "removeFolderNote", undo: () => restoreSilently(entry.id) });
   } catch (cause) {
     reportError(text.removeFolderNoteFailed, cause);
   }
@@ -103,10 +151,15 @@ export async function sortCategory(categoryPath: string, sort: TreeSort): Promis
   if (category === null || category === undefined || category.kind !== "category") return;
   const before = category.children.map(orderNameOf);
   const order = sortedChildOrder(category, sort, activeLocale());
+  if (order.join("/") === before.join("/")) {
+    if (categoryPath !== "") store().setExpanded(categoryPath, true);
+    return;
+  }
   try {
-    if (order.join("/") !== before.join("/")) await vault().setChildOrder(categoryPath, order);
+    await vault().setChildOrder(categoryPath, order);
     await store().reload();
     if (categoryPath !== "") store().setExpanded(categoryPath, true);
+    recordTreeUndo({ kind: "sort", undo: () => restoreOrders(new Map([[categoryPath, before]])) });
   } catch (cause) {
     reportError(treeText().sortFailed, cause);
   }
@@ -134,6 +187,7 @@ export async function createNote(parentPath: string): Promise<void> {
     store().setSelection(selectOnly(noteKey(note.categoryPath, note.fileName)));
     useWorkspaceStore.getState().openUntitled(note.id);
     if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
+    recordTreeUndo({ kind: "createNote", undo: () => trashCreatedNotes([note.id]) });
   } catch (cause) {
     reportError(text.createNoteFailed, cause);
   }
@@ -152,6 +206,7 @@ export async function pasteNotes(categoryPath: string): Promise<void> {
   const copied = useNoteClipboard.getState().notes;
   if (copied.length === 0) return;
   const text = treeText();
+  const pastedIds: string[] = [];
   try {
     // 편집 중인 내용까지 사본에 들어가게 먼저 저장한다
     await flushAllPendingSaves();
@@ -163,6 +218,7 @@ export async function pasteNotes(categoryPath: string): Promise<void> {
         continue;
       }
       pasted.push(noteKey(reply.result.note.categoryPath, reply.result.note.fileName));
+      pastedIds.push(reply.result.note.id);
       if (reply.pathReport.status !== "ok") reportPathLength(reply.pathReport);
       if (copied.length === 1) useWorkspaceStore.getState().open(reply.result.note.id);
     }
@@ -172,6 +228,7 @@ export async function pasteNotes(categoryPath: string): Promise<void> {
   } catch (cause) {
     reportError(text.pasteFailed, cause);
   }
+  if (pastedIds.length > 0) recordTreeUndo({ kind: "paste", undo: () => trashCreatedNotes(pastedIds) });
 }
 
 export async function createCategory(parentPath: string, title: string): Promise<void> {
@@ -183,12 +240,30 @@ export async function createCategory(parentPath: string, title: string): Promise
     store().setSelection(selectOnly(categoryKey(reply.path)));
     if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: text.folderCreated(title) });
     else reportPathLength(reply.pathReport);
+    recordTreeUndo({
+      kind: "createFolder",
+      undo: async () => {
+        await flushAllPendingSaves();
+        await store().reload();
+        const created = categoryAt(reply.path);
+        if (created === null) return false;
+        closeIfOpen(new Set(notesUnder(created).map((note) => note.id)));
+        await vault().trashCategory(reply.path);
+        await store().reload();
+        return true;
+      },
+    });
   } catch (cause) {
     reportError(text.createFolderFailed, cause);
   }
 }
 
-export async function renameNote(note: TreeNoteNode, title: string): Promise<void> {
+/** 쌓을 되돌리기. 트리에서 바꾼 이름만 트리 Ctrl+Z 로 되돌린다(편집기 제목 칸은 트리 작업이 아니다) */
+interface RenameOptions {
+  readonly undoable: boolean;
+}
+
+export async function renameNote(note: TreeNoteNode, title: string, { undoable }: RenameOptions = { undoable: false }): Promise<void> {
   const text = treeText();
   try {
     const reply = await vault().renameNote(note.categoryPath, note.fileName, title);
@@ -198,15 +273,42 @@ export async function renameNote(note: TreeNoteNode, title: string): Promise<voi
       return;
     }
     store().setSelection(selectOnly(noteKey(reply.note.categoryPath, reply.note.fileName)));
+    const noteId = reply.note.id;
+    const oldTitle = note.title;
+    if (undoable) recordTreeUndo({
+      kind: "rename",
+      undo: async () => {
+        await flushAllPendingSaves();
+        await store().reload();
+        const current = findNoteById(store().index, noteId);
+        if (current === null) return false;
+        const back = await vault().renameNote(current.categoryPath, current.fileName, oldTitle);
+        await store().reload();
+        if (back.ok) store().setSelection(selectOnly(noteKey(back.note.categoryPath, back.note.fileName)));
+        return back.ok;
+      },
+    });
   } catch (cause) {
     reportError(text.renameFailed, cause);
   }
 }
 
-export async function renameCategory(category: TreeCategoryNode, title: string): Promise<void> {
+export async function renameCategory(category: TreeCategoryNode, title: string, { undoable }: RenameOptions = { undoable: false }): Promise<void> {
   try {
     await vault().renameCategory(category.path, title);
     await store().reload();
+    const path = category.path;
+    const oldTitle = category.title;
+    if (undoable) recordTreeUndo({
+      kind: "rename",
+      undo: async () => {
+        await store().reload();
+        if (categoryAt(path) === null) return false;
+        await vault().renameCategory(path, oldTitle);
+        await store().reload();
+        return true;
+      },
+    });
   } catch (cause) {
     reportError(treeText().renameFailed, cause);
   }
@@ -224,9 +326,6 @@ function deleteQuestion(items: TreeItems): string | null {
   if (single && !useSettingsStore.getState().app.confirmSingleDelete) return null;
   return text.trashQuestion(subject);
 }
-
-/** 마지막으로 지운 묶음. 트리의 Ctrl+Z 가 되살린다 */
-let lastTrashed: readonly string[] = [];
 
 /** 노트와 카테고리를 휴지통으로 옮긴다. 열린 노트가 그 안에 있으면 닫는다. 알림의 [되돌리기]·Ctrl+Z 로 되살린다 */
 export async function trashItems(items: TreeItems): Promise<void> {
@@ -247,24 +346,24 @@ export async function trashItems(items: TreeItems): Promise<void> {
     for (const category of items.categories) entries.push((await vault().trashCategory(category.path)).id);
     for (const note of items.notes) entries.push((await vault().trashNote(note.categoryPath, note.fileName)).id);
     await store().reload();
-    lastTrashed = entries;
+    const step: TreeUndoStep = { kind: "trash", undo: () => restoreTrashed(entries) };
+    recordTreeUndo(step);
     reportNotice({
       level: "info",
       text: text.trashed(subjectOf(items)),
-      action: { label: text.undo, run: () => void restoreTrashed(entries) },
+      action: { label: text.undo, run: () => undoTreeStep(step) },
     });
   } catch (cause) {
     await store().reload();
-    if (entries.length > 0) lastTrashed = entries;
+    if (entries.length > 0) recordTreeUndo({ kind: "trash", undo: () => restoreTrashed(entries) });
     reportError(text.trashFailed, cause);
   }
 }
 
-/** 휴지통 항목들을 원래 자리로 되살리고 트리에서 고른다 */
-export async function restoreTrashed(entryIds: readonly string[]): Promise<void> {
-  if (entryIds.length === 0) return;
+/** 휴지통 항목들을 원래 자리로 되살리고 트리에서 고른다. 하나도 되살리지 못했으면 false */
+export async function restoreTrashed(entryIds: readonly string[]): Promise<boolean> {
+  if (entryIds.length === 0) return false;
   const text = treeText();
-  if (entryIds === lastTrashed) lastTrashed = [];
   const restored: RestoredTrashItem[] = [];
   try {
     // 지운 순서의 거꾸로 되살려야 순서 자리가 맞는다
@@ -273,18 +372,80 @@ export async function restoreTrashed(entryIds: readonly string[]): Promise<void>
     reportError(text.restoreFailed, cause);
   }
   await store().reload();
-  if (restored.length === 0) return;
+  if (restored.length === 0) return false;
   const keys = restored.map((item) => (item.kind === "note" ? noteKey(item.categoryPath, item.fileName) : categoryKey(item.path)));
   for (const item of restored) store().reveal(item.kind === "note" ? item.categoryPath : item.path.split("/").slice(0, -1).join("/"));
   store().setSelection(selectMany(keys));
   const movedToRoot = restored.some((item) => item.movedToRoot);
   reportNotice({ level: "info", text: movedToRoot ? text.restoredToTop : text.restored });
+  return true;
 }
 
-/** 트리의 Ctrl+Z: 마지막으로 지운 것을 되살린다. 없으면 false */
-export function undoLastTrash(): boolean {
-  if (lastTrashed.length === 0) return false;
-  void restoreTrashed(lastTrashed);
+/** 되돌리기: 휴지통 항목 하나를 알림 없이 되살린다(되돌리기 알림이 대신한다). 휴지통에 없으면 false */
+async function restoreSilently(entryId: string): Promise<boolean> {
+  const entries = await vault().trashEntries();
+  if (!entries.some((entry) => entry.id === entryId)) return false;
+  await vault().restoreTrash(entryId);
+  await store().reload();
+  return true;
+}
+
+/** 되돌리기: 폴더들의 순서를 그때 순서로 다시 쓴다. 폴더가 없어졌으면 false */
+async function restoreOrders(orders: ReadonlyMap<string, readonly string[]>): Promise<boolean> {
+  await store().reload();
+  if ([...orders.keys()].some((path) => categoryAt(path) === null)) return false;
+  for (const [path, order] of orders) await vault().setChildOrder(path, order);
+  await store().reload();
+  return true;
+}
+
+/** 옮기기 전 모습. 옮긴 것을 원래 폴더로 되돌리고 관련 폴더 순서를 그때 것으로 다시 쓴다 */
+interface MoveRecord {
+  /** 원래 폴더 → 그때 순서. 옮겨 간 폴더의 순서도 함께 둔다 */
+  readonly orders: Map<string, readonly string[]>;
+  readonly notes: { readonly id: string; readonly fromPath: string; readonly name: string }[];
+  readonly categories: { readonly fromPath: string; readonly name: string; readonly movedPath: string }[];
+}
+
+function startMoveRecord(items: TreeItems, targetPath: string): MoveRecord {
+  const parents = [targetPath, ...items.notes.map((note) => note.categoryPath), ...items.categories.map((category) => parentPathOf(category.path))];
+  return { orders: new Map(parents.map((path) => [path, childOrderOf(path)])), notes: [], categories: [] };
+}
+
+/** 되돌리기: 옮긴 것을 원래 폴더로 보내고 순서를 되살린다. 하나라도 찾지 못하면 아무것도 바꾸지 않고 false */
+async function undoMove(record: MoveRecord): Promise<boolean> {
+  await flushAllPendingSaves();
+  await store().reload();
+  const notes = record.notes.map((moved) => ({ moved, node: findNoteById(store().index, moved.id) }));
+  if (notes.some((entry) => entry.node === null)) return false;
+  if (record.categories.some((moved) => categoryAt(moved.movedPath) === null || isWithin(moved.fromPath, moved.movedPath))) return false;
+  if ([...record.orders.keys()].some((path) => categoryAt(path) === null)) return false;
+
+  // 돌아간 자리에 같은 이름이 생겼으면 앱이 이름을 바꿔 둔다. 그때 순서의 이름도 그것으로 바꿔 쓴다
+  const renamed = new Map<string, string>();
+  const keys: string[] = [];
+  for (const moved of [...record.categories].reverse()) {
+    const back = await vault().moveCategory(moved.movedPath, moved.fromPath);
+    renamed.set(`${moved.fromPath}\n${moved.name}`, back.path.split("/").pop() ?? moved.name);
+    keys.push(categoryKey(back.path));
+  }
+  for (const { moved, node } of notes) {
+    if (node === null) continue;
+    if (node.categoryPath === moved.fromPath) {
+      keys.push(noteKey(node.categoryPath, node.fileName));
+      continue;
+    }
+    const back = await vault().moveNote(node.categoryPath, node.fileName, moved.fromPath);
+    if (back.note === null) continue;
+    renamed.set(`${moved.fromPath}\n${moved.name}`, back.note.fileName);
+    keys.push(noteKey(back.note.categoryPath, back.note.fileName));
+  }
+  for (const [path, order] of record.orders) {
+    await vault().setChildOrder(path, order.map((name) => renamed.get(`${path}\n${name}`) ?? name));
+  }
+  await store().reload();
+  for (const path of record.orders.keys()) store().reveal(path);
+  if (keys.length > 0) store().setSelection(selectMany(keys));
   return true;
 }
 
@@ -305,6 +466,7 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
   const ordered: TreeNode[] = [...items.categories, ...items.notes].sort((a, b) => (position.get(keyOf(a)) ?? 0) - (position.get(keyOf(b)) ?? 0));
   const placed: { readonly name: string; readonly key: string }[] = [];
   const reports: PathLengthReport[] = [];
+  const record = startMoveRecord(items, parentPath);
   let movedAny = false;
   try {
     for (const node of ordered) {
@@ -314,11 +476,13 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
         const moved = await vault().moveCategory(node.path, parentPath);
         reports.push(moved.pathReport);
         movedAny = true;
+        record.categories.push({ fromPath: parentPathOf(node.path), name: orderNameOf(node), movedPath: moved.path });
         placed.push({ name: moved.path.split("/").pop() ?? "", key: categoryKey(moved.path) });
       } else {
         const moved = await vault().moveNote(node.categoryPath, node.fileName, parentPath);
         reports.push(moved.pathReport);
         movedAny = true;
+        record.notes.push({ id: node.id, fromPath: node.categoryPath, name: node.fileName });
         if (moved.note !== null) placed.push({ name: moved.note.fileName, key: noteKey(moved.note.categoryPath, moved.note.fileName) });
       }
     }
@@ -334,6 +498,7 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
   } catch (cause) {
     reportError(text.moveFailed, cause);
   }
+  if (placed.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(record) });
   await store().reload();
   store().reveal(parentPath);
   if (placed.length > 0) store().setSelection(selectMany(placed.map((entry) => entry.key)));
@@ -347,6 +512,7 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
   const text = treeText();
   const movedKeys: string[] = [];
   const reports: PathLengthReport[] = [];
+  const record = startMoveRecord(items, targetPath);
 
   await flushAllPendingSaves();
   try {
@@ -354,15 +520,18 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
       const moved = await vault().moveCategory(category.path, targetPath);
       movedKeys.push(categoryKey(moved.path));
       reports.push(moved.pathReport);
+      record.categories.push({ fromPath: parentPathOf(category.path), name: orderNameOf(category), movedPath: moved.path });
     }
     for (const note of items.notes) {
       const moved = await vault().moveNote(note.categoryPath, note.fileName, targetPath);
       reports.push(moved.pathReport);
+      record.notes.push({ id: note.id, fromPath: note.categoryPath, name: note.fileName });
       if (moved.note !== null) movedKeys.push(noteKey(moved.note.categoryPath, moved.note.fileName));
     }
   } catch (cause) {
     reportError(text.moveFailed, cause);
   }
+  if (record.notes.length + record.categories.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(record) });
   await store().reload();
   store().reveal(targetPath);
   if (movedKeys.length === 0) return;

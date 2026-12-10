@@ -384,8 +384,8 @@ export interface DevNoteApi {
     setChildOrder(categoryPath: string, order: readonly string[]): Promise<void>;
     /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것 */
     createFolderNote(categoryPath: string): Promise<CreateNoteReply>;
-    /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
-    removeFolderNote(categoryPath: string): Promise<void>;
+    /** 폴더 노트를 휴지통으로 보내고 지정을 푼다. 휴지통에 넣은 항목(되살리면 다시 폴더 노트가 된다). 지정만 풀었으면 null */
+    removeFolderNote(categoryPath: string): Promise<TrashEntrySummary | null>;
     /** 노트 버전 목록. 새것이 앞 */
     versions(noteId: string): Promise<readonly NoteVersionSummary[]>;
     /** 버전의 노트 파일 내용 */

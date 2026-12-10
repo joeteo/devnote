@@ -158,8 +158,8 @@ export interface VaultSession {
   trashCategory(categoryPath: string, author?: ChangeAuthor): Promise<TrashEntry>;
   /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것을 돌려준다 */
   createFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<CreateNoteOutcome>;
-  /** 폴더 노트를 휴지통으로 보내고 지정을 푼다 */
-  removeFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<void>;
+  /** 폴더 노트를 휴지통으로 보내고 지정을 푼다. 휴지통에 넣은 항목(되살리면 다시 폴더 노트가 된다). 노트 파일이 없어 지정만 풀었으면 null */
+  removeFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<TrashEntry | null>;
   /** 폴더 안 보이는 순서를 정한다. order 는 폴더명·노트 파일명을 섞은 목록이다 */
   setChildOrder(categoryPath: string, order: readonly string[], author?: ChangeAuthor): Promise<void>;
 
@@ -604,15 +604,13 @@ export async function openVault(
     async removeFolderNote(categoryPath, author = "user") {
       const existing = await folderNoteOf(categoryPath);
       // 폴더 노트를 휴지통으로 보내면 지정도 풀린다. 되살리면 다시 폴더 노트가 된다
-      if (existing !== null) {
-        await trashNoteAt(categoryPath, existing.fileName, author);
-        return;
-      }
+      if (existing !== null) return trashNoteAt(categoryPath, existing.fileName, author);
       const meta = await readCategoryMeta(layout, categoryPath);
-      if (meta.intro === null) return;
+      if (meta.intro === null) return null;
       const path = claim(categoryMetaFile(layout, categoryPath));
       await writeCategoryMeta(layout, categoryPath, { ...meta, intro: null });
       announce([path]);
+      return null;
     },
 
     async setChildOrder(categoryPath, order, author = "user") {

@@ -234,7 +234,10 @@ export function registerVaultBridge(
     return { result, pathReport: created.pathReport };
   });
 
-  handle(VAULT_CHANNEL.removeFolderNote, (categoryPath: string) => vault.removeFolderNote(categoryPath));
+  handle(VAULT_CHANNEL.removeFolderNote, async (categoryPath: string): Promise<TrashEntrySummary | null> => {
+    const entry = await vault.removeFolderNote(categoryPath);
+    return entry === null ? null : toTrashSummary(entry);
+  });
 
   handle(VAULT_CHANNEL.setChildOrder, (categoryPath: string, order: unknown) => {
     if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error(ipcText().orderNotNames);

@@ -1,6 +1,6 @@
 import { withObjectParticle } from "@shared/i18n/korean.js";
 import type { Translation } from "@shared/i18n/index.js";
-import type { en, TreeSubject } from "./en.js";
+import type { en, TreeSubject, TreeUndoKind } from "./en.js";
 
 const notes = (count: number): string => `노트 ${count}개`;
 const items = (count: number): string => `항목 ${count}개`;
@@ -20,6 +20,17 @@ function subjectObject(target: TreeSubject): string {
   // "개" 에 받침이 없어 늘 "와" 다
   return `${folderPart}${inside(target.notesInFolders)}와 ${withObjectParticle(notes(target.notes))}`;
 }
+
+const UNDONE_KO: Readonly<Record<Exclude<TreeUndoKind, "trash">, string>> = {
+  createNote: "새 노트 만들기를 되돌렸습니다. 노트는 휴지통에 있습니다.",
+  createFolder: "새 폴더 만들기를 되돌렸습니다. 폴더는 휴지통에 있습니다.",
+  paste: "붙여넣기를 되돌렸습니다. 사본은 휴지통에 있습니다.",
+  rename: "이름 바꾸기를 되돌렸습니다.",
+  move: "옮기기를 되돌렸습니다.",
+  sort: "정렬을 되돌렸습니다.",
+  addFolderNote: "폴더 노트 추가하기를 되돌렸습니다. 폴더 노트는 휴지통에 있습니다.",
+  removeFolderNote: "폴더 노트 지우기를 되돌렸습니다.",
+};
 
 export const ko: Translation<typeof en> = {
   panelLabel: "폴더",
@@ -95,4 +106,7 @@ export const ko: Translation<typeof en> = {
   restoreFailed: "되살리지 못했습니다",
   restored: "되살렸습니다",
   restoredToTop: "되살렸습니다. 원래 폴더가 없어 맨 위에 두었습니다.",
+
+  undone: (kind) => UNDONE_KO[kind],
+  cannotUndo: "되돌리지 못했습니다. 그사이 항목이 바뀌었습니다.",
 };

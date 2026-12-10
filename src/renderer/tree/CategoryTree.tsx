@@ -53,6 +53,7 @@ import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
 import { treeText } from "./messages/index.js";
 import { sortableChildren, type TreeSort } from "./tree-sort.js";
+import { undoLastTreeStep } from "./tree-undo.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { folderReference } from "@shared/vault-model/index.js";
 
@@ -387,17 +388,17 @@ export function CategoryTree() {
     if (current === null) return;
     if (current.kind === "createCategory") void actions.createCategory(current.parentPath, value);
     else if (row.type === "node" && value !== row.node.title) {
-      if (row.node.kind === "note") void actions.renameNote(row.node, value);
-      else void actions.renameCategory(row.node, value);
+      if (row.node.kind === "note") void actions.renameNote(row.node, value, { undoable: true });
+      else void actions.renameCategory(row.node, value, { undoable: true });
     }
   };
 
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (editing !== null) return;
     // 트리에 초점이 있을 때 Ctrl+C·Ctrl+V 는 노트 복사·붙여넣기(키 자리로 받는다)
-    // Ctrl+Z: 방금 지운 것을 되살린다(탐색기처럼)
+    // Ctrl+Z: 트리에서 한 마지막 작업을 되돌린다(탐색기처럼)
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyZ") {
-      if (actions.undoLastTrash()) event.preventDefault();
+      if (undoLastTreeStep()) event.preventDefault();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")) {
@@ -581,6 +582,10 @@ export function CategoryTree() {
           ref={setScrollRef}
           className={dropPath === "" ? "tree-scroll drop-target" : "tree-scroll"}
           onContextMenu={(event) => openMenu(event, null)}
+          // 줄 아래 빈 곳을 눌러도 트리에 초점을 둔다(탐색기처럼). 트리 Ctrl+Z·Ctrl+V 가 이어진다
+          onClick={(event) => {
+            if (!treeRef.current?.contains(event.target as Node)) treeRef.current?.focus({ preventScroll: true });
+          }}
         >
           {loadError !== null && <p className="tree-message error">{text.loadFailed(loadError)}</p>}
           {root !== null && rows.length === 0 && (

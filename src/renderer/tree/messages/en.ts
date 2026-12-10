@@ -4,6 +4,20 @@ export type TreeSubject =
   | { readonly kind: "folder"; readonly title: string; readonly notesInside: number }
   | { readonly kind: "many"; readonly folders: number; readonly notesInFolders: number; readonly notes: number };
 
+/** 되돌릴 수 있는 트리 작업 */
+export type TreeUndoKind = "trash" | "createNote" | "createFolder" | "paste" | "rename" | "move" | "sort" | "addFolderNote" | "removeFolderNote";
+
+const UNDONE_EN: Readonly<Record<Exclude<TreeUndoKind, "trash">, string>> = {
+  createNote: "Undid the new note. It's in Trash.",
+  createFolder: "Undid the new folder. It's in Trash.",
+  paste: "Undid the paste. The copies are in Trash.",
+  rename: "Undid the rename.",
+  move: "Undid the move.",
+  sort: "Undid the sort.",
+  addFolderNote: "Undid adding the folder note. It's in Trash.",
+  removeFolderNote: "Undid removing the folder note.",
+};
+
 const notes = (count: number): string => (count === 1 ? "1 note" : `${count} notes`);
 const items = (count: number): string => (count === 1 ? "1 item" : `${count} items`);
 const folders = (count: number): string => (count === 1 ? "1 folder" : `${count} folders`);
@@ -98,4 +112,8 @@ export const en = {
   restoreFailed: "Couldn't restore",
   restored: "Restored.",
   restoredToTop: "Restored. The original folder no longer exists, so it was placed at the top level.",
+
+  // 되돌리기(트리 Ctrl+Z). 휴지통으로 옮긴 것은 되살리기 알림이 따로 있다
+  undone: (kind: Exclude<TreeUndoKind, "trash">) => UNDONE_EN[kind],
+  cannotUndo: "Couldn't undo. The items changed since then.",
 };
