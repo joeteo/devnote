@@ -1,10 +1,12 @@
 import type { Editor } from "@tiptap/core";
-import { useCallback, useState } from "react";
+import { closeHistory } from "@tiptap/pm/history";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scene } from "@shared/scene/index.js";
 import { reportError } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { bumpImageVersion } from "./asset-versions.js";
+import { followImageRevisions, ImageEditUndo } from "./image-edit-undo.js";
 import { editorText } from "./messages/index.js";
 
 export interface ImageEditSession {
@@ -23,17 +25,21 @@ function countFigures(editor: Editor, imageId: string): number {
   return count;
 }
 
-/** 자르기·캔버스 넓히기로 합성 결과 크기가 바뀌면 이미지 블록의 크기(img width·height)도 맞춘다 */
-function resizeFigures(editor: Editor, imageId: string, width: number, height: number): void {
+/**
+ * 편집을 마친 이미지 블록에 새 판과 합성 결과 크기(자르기·캔버스 넓히기)를 적는다.
+ * 노트 되돌리기의 한 단계가 되도록 앞뒤 입력과 묶이지 않게 한다
+ */
+function markEdited(editor: Editor, imageId: string, attrs: { readonly width: number; readonly height: number; readonly sceneRevision: number }): void {
   if (editor.isDestroyed) return;
-  const tr = editor.state.tr;
+  const tr = closeHistory(editor.state.tr);
   editor.state.doc.descendants((node, pos) => {
-    if (node.type.name === "figure" && node.attrs["imageId"] === imageId && (node.attrs["width"] !== width || node.attrs["height"] !== height)) {
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, width, height });
-    }
+    if (node.type.name === "figure" && node.attrs["imageId"] === imageId) tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
     return node.type.name !== "figure";
   });
-  if (tr.docChanged) editor.view.dispatch(tr);
+  if (!tr.docChanged) return;
+  editor.view.dispatch(tr);
+  // 뒤이어 친 글도 이 단계에 묶이지 않게 기록을 닫는다
+  editor.view.dispatch(closeHistory(editor.state.tr));
 }
 
 /**
@@ -42,6 +48,11 @@ function resizeFigures(editor: Editor, imageId: string, width: number, height: n
  */
 export function useImageEditing(editor: Editor, noteId: string) {
   const [session, setSession] = useState<ImageEditSession | null>(null);
+  const undo = useRef(new ImageEditUndo());
+  /** 이번 편집에서 마지막으로 저장한 장면. 한 번 열어 두 번 저장해도 판이 이어지게 한다 */
+  const lastSaved = useRef<Scene | null>(null);
+
+  useEffect(() => followImageRevisions(editor, undo.current), [editor]);
 
   const begin = useCallback(
     async (pos: number): Promise<void> => {
@@ -61,6 +72,7 @@ export function useImageEditing(editor: Editor, noteId: string) {
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, imageId: begun.imageId }));
           }
         }
+        lastSaved.current = null;
         setSession({ imageId: begun.imageId, caption: node.textContent, scene: begun.scene });
       } catch (cause) {
         reportError(editorText().imageEditorFailed, cause);
@@ -73,7 +85,9 @@ export function useImageEditing(editor: Editor, noteId: string) {
     async (scene: Scene, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }): Promise<void> => {
       if (session === null) return;
       await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png);
-      resizeFigures(editor, session.imageId, composite.width, composite.height);
+      const sceneRevision = undo.current.record(session.imageId, lastSaved.current ?? session.scene, scene);
+      lastSaved.current = scene;
+      markEdited(editor, session.imageId, { width: composite.width, height: composite.height, sceneRevision });
       bumpImageVersion(session.imageId);
     },
     [editor, session],

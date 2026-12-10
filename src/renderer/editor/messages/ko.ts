@@ -195,6 +195,8 @@ export const ko: Translation<typeof en> = {
 
   diagramEditorFailed: "다이어그램 편집 화면을 열지 못했습니다",
   imageEditorFailed: "이미지 편집을 열지 못했습니다",
+  imageEditCannotUndo: "이미지 편집을 되돌리지 못했습니다. 그사이 이미지가 바뀌었습니다.",
+  imageEditUndoFailed: "이미지 편집을 되돌리지 못했습니다",
   openLinkFailed: "링크를 열지 못했습니다",
   linkTargetMissing: "가리키는 노트가 없습니다",
   insertImageFailed: "이미지를 넣지 못했습니다",

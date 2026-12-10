@@ -200,6 +200,8 @@ export const en = {
   // 열기·넣기 실패
   diagramEditorFailed: "Couldn't open the diagram editor",
   imageEditorFailed: "Couldn't open the image editor",
+  imageEditCannotUndo: "Couldn't undo the image edit. The image changed since then.",
+  imageEditUndoFailed: "Couldn't undo the image edit",
   openLinkFailed: "Couldn't open the link",
   linkTargetMissing: "The linked note doesn't exist.",
   insertImageFailed: "Couldn't insert the image",

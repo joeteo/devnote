@@ -122,6 +122,31 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     await expect.poll(arrowPoints, { timeout: 6000 }).toEqual([2, 3]);
   });
 
+  test("편집을 마친 뒤 노트에서 Ctrl+Z 를 누르면 글자 편집과 같은 순서로 이미지 편집이 되돌아가고, Ctrl+Y 로 다시 된다", async ({ page, vault }) => {
+    await pastedNote(page, "이미지 되돌리기");
+    const [folder = ""] = await imageFolders(vault);
+    const marks = async () => (await savedScene(vault, folder)).elements.length;
+    await openImageEditor(page);
+    await chooseTool(page, "r");
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
+    await leave(page);
+    await expect.poll(marks, { timeout: 6000 }).toBe(1);
+
+    // 그림 아래에 글을 쓰고, 되돌리기는 글 → 이미지 편집 순서로 간다
+    await editorBody(page).locator("p").last().click();
+    await page.keyboard.type("뒤에 쓴 글");
+    await expect(editorBody(page)).toContainText("뒤에 쓴 글");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editorBody(page)).not.toContainText("뒤에 쓴 글");
+    expect(await marks()).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(marks, { timeout: 6000 }).toBe(0);
+
+    await page.keyboard.press("ControlOrMeta+y");
+    await expect.poll(marks, { timeout: 6000 }).toBe(1);
+  });
+
   test("편집기가 열린 채 창을 닫으면 종료할지 묻고, 취소하면 그대로, 종료하면 바꾼 것을 저장하고 닫는다", async ({ app, page, vault }) => {
     await pastedNote(page, "닫기");
     const [folder = ""] = await imageFolders(vault);

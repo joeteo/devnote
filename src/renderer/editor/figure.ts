@@ -132,6 +132,8 @@ export const Figure = Node.create<FigureOptions>({
       },
       width: imageSize("width"),
       height: imageSize("height"),
+      // 이미지 편집의 판(image-edit-undo.ts). 노트 되돌리기에만 쓰고 저장하지 않는다
+      sceneRevision: { default: null, parseHTML: () => null, rendered: false },
       displayWidth: {
         default: null,
         parseHTML: (element: HTMLElement) => displayWidthOf(element.getAttribute("data-width")),
