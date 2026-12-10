@@ -1,4 +1,4 @@
-import { joinCategoryPath, splitCategoryPath } from "@shared/vault-model/index.js";
+import { joinCategoryPath, splitCategoryPath, stripFolderTag } from "@shared/vault-model/index.js";
 import type { TreeCategory, TreeNote, VaultSession } from "@main/vault/index.js";
 import { ToolError } from "./protocol.js";
 
@@ -51,7 +51,7 @@ export function noteNotFound(tree: VaultTree, id: string): string {
 
 /** 폴더 경로를 정리한다. 앞뒤 "/" 와 "\\" 는 무시한다 */
 export function normalizeFolderPath(path: string): string {
-  return joinCategoryPath(splitCategoryPath(path.replace(/\\/g, "/")));
+  return joinCategoryPath(splitCategoryPath(stripFolderTag(path).replace(/\\/g, "/")));
 }
 
 export function requireFolder(tree: VaultTree, path: string): TreeCategory {

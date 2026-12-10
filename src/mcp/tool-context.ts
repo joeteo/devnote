@@ -17,4 +17,4 @@ export async function writing<T>(context: ToolContext, work: (vault: OpenedVault
 }
 
 export const NOTE_ID_SCHEMA = { type: "string", description: "Note ID (starts with n_)" } as const;
-export const FOLDER_SCHEMA = { type: "string", description: "Folder path as shown by get_tree. The top level is an empty string." } as const;
+export const FOLDER_SCHEMA = { type: "string", description: "Folder path as shown by get_tree (a pasted \"… (DevNote folder)\" works too). The top level is an empty string." } as const;

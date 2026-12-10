@@ -52,6 +52,8 @@ import { dropNotesAt } from "../editor/note-drop.js";
 import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
 import { treeText } from "./messages/index.js";
+import { activeLocale } from "@shared/i18n/index.js";
+import { folderReference } from "@shared/vault-model/index.js";
 
 const ROOT_DROP_ID = "tree-root";
 /** 끌고 있는 채로 접힌 카테고리 위에 머물면 펼친다. */
@@ -332,7 +334,7 @@ export function CategoryTree() {
       items.push(
         target.kind === "note"
           ? { label: text.copyId, run: () => copyReference(labeledId(target.title, target.id)) }
-          : { label: text.copyPath, run: () => copyReference(target.path) },
+          : { label: text.copyPath, run: () => copyReference(folderReference(target.path, activeLocale())) },
         {
           label: revealLabel(),
           run: () => (target.kind === "note" ? actions.revealInFileManager(target.categoryPath, target.fileName) : actions.revealInFileManager(target.path, null)),

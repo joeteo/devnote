@@ -9,6 +9,7 @@ export {
   type NoteId,
 } from "./ids.js";
 export { placeInOrder, type ChildPlacement } from "./child-order.js";
+export { folderReference, stripFolderTag } from "./folder-reference.js";
 export {
   imageSourceOf,
   isContainedPath,

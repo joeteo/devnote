@@ -291,7 +291,7 @@ test.describe("MCP", () => {
 });
 
 test.describe("ID 복사", () => {
-  test("트리 노트와 본문 다이어그램은 \"이름 (ID)\" 를, 폴더는 경로를 복사한다. 메뉴에는 값을 보이지 않는다", async ({ page }) => {
+  test("트리 노트와 본문 다이어그램은 \"이름 (ID)\" 를, 폴더는 \"경로 (DevNote 폴더)\" 를 복사한다. 메뉴에는 값을 보이지 않는다", async ({ page }) => {
     await seedDiagramNote(page, "부팅 순서");
     await seed(page, "await v.createCategory('', '펌웨어');");
     const noteId = (await page.evaluate("window.devnote.vault.tree().then((root) => root.children.find((child) => child.kind === 'note').id)")) as string;
@@ -311,7 +311,7 @@ test.describe("ID 복사", () => {
     await expect(page.getByRole("menuitem", { name: REVEAL_LABEL })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /ID 복사/ })).toHaveCount(0);
     await folderItem.click();
-    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe("펌웨어");
+    await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe("펌웨어 (DevNote 폴더)");
 
     await openNote(page, "부팅 순서");
     await page.locator(".diagram-frame svg").waitFor();

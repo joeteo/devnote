@@ -318,7 +318,10 @@ describe("MCP 도구(Vault)", () => {
 
   it("지운 노트를 휴지통에서 보고 되살린다", async () => {
     await call("create_folder", { parent: "", title: "보관" });
-    const created = await call("create_note", { folder: "보관", title: "지울 노트" });
+    // 앱의 "경로 복사" 는 꼬리표를 붙인다. 떼지 않고 넘겨도 그 폴더다
+    await call("create_folder", { parent: "보관 (DevNote 폴더)", title: "깊은곳" });
+    expect(await call("get_tree", { folder: "보관/깊은곳 (DevNote folder)" })).toContain("깊은곳");
+    const created = await call("create_note", { folder: "보관 (DevNote 폴더)", title: "지울 노트" });
     const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
     expect(await call("list_trash", {})).toContain("The trash is empty");
     await call("delete_note", { id });

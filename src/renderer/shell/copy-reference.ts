@@ -12,7 +12,7 @@ function shortened(text: string): string {
 
 /**
  * AI 에게 "이것" 을 가리킬 글을 복사한다(설계서 11.1절).
- * 노트·그림·다이어그램은 사람이 알아보게 이름을 붙인 "이름 (ID)", 폴더는 경로다. 알림에 복사한 글을 보인다.
+ * 노트·그림·다이어그램은 사람이 알아보게 이름을 붙인 "이름 (ID)", 폴더는 "경로 (DevNote 폴더)" 다. 알림에 복사한 글을 보인다.
  */
 export function copyReference(reference: string): void {
   const text = shellText();
