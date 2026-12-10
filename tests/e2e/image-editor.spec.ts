@@ -268,6 +268,32 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     expect(kept?.y).toBeCloseTo(20, -1);
   });
 
+  test("선·화살표는 그린 뒤 끝 손잡이로 고칠 수 있고, 선에서 떨어진 곳을 끌면 새로 그린다. 형광펜은 그린 뒤 고르지 않아 이어 긋는다", async ({ page, vault }) => {
+    await pastedNote(page, "선 고르기");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await chooseTool(page, "a");
+    await drag(page, box, [0.1, 0.1], [0.5, 0.9]);
+    // 첫 화살표의 상자 안이지만 선에서 먼 곳: 새로 그린다
+    await drag(page, box, [0.45, 0.2], [0.9, 0.5]);
+    // 새 화살표의 끝 손잡이를 끌면 끝이 옮겨진다
+    await drag(page, box, [0.9, 0.5], [0.95, 0.9]);
+    await chooseTool(page, "h");
+    await drag(page, box, [0.1, 0.5], [0.4, 0.5]);
+    // 앞 형광펜에 겹쳐 시작해도 옮기지 않고 새로 긋는다
+    await drag(page, box, [0.15, 0.52], [0.4, 0.6]);
+    await leave(page);
+    type Saved = { type: string; x: number; y: number; width: number; height: number; customData?: { devnote?: string } };
+    const elements = async () => (await savedScene(vault, folder)).elements as unknown as Saved[];
+    await expect.poll(async () => (await elements()).length, { timeout: 6000 }).toBe(4);
+    const [first, second] = (await elements()).filter((element) => element.type === "arrow");
+    expect([first?.x, first?.y, first?.width, first?.height].map((value) => Math.round((value ?? 0) / 10))).toEqual([4, 2, 16, 16]);
+    expect([second?.x, second?.y, second?.width, second?.height].map((value) => Math.round((value ?? 0) / 10))).toEqual([18, 4, 20, 14]);
+    const highlights = (await elements()).filter((element) => element.customData?.devnote === "highlight");
+    expect(highlights.map((element) => Math.round(element.x / 10))).toEqual([4, 6]);
+  });
+
   test("그린 것의 모서리 손잡이를 끌면 그리던 도구 그대로 크기가 바뀐다. 번호도 찍은 뒤 골라져 옮길 수 있다", async ({ page, vault }) => {
     await pastedNote(page, "손잡이");
     const [folder = ""] = await imageFolders(vault);

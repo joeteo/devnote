@@ -1,4 +1,4 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, newElementWith, restoreElements, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, isLinearElement, newElementWith, restoreElements, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
@@ -420,13 +420,35 @@ export function selectedElements(api: Api): Element[] {
 }
 
 /** 이 개체들을 고른다. 묶음(번호)은 묶음째 고른다 */
+/**
+ * 엔진의 선 고르기 상태(LinearElementEditor 의 초기값). 엔진은 이 상태가 있어야 점 둘인 선·화살표의 양 끝 손잡이를 그리고 끌게 한다.
+ * 엔진이 이 클래스를 내보내지 않아 같은 값을 만든다(필드만 있는 클래스다). 엔진 판을 올리면 생성자와 맞는지 확인한다
+ */
+function linearSelection(element: Element): AppState["selectedLinearElement"] {
+  return {
+    elementId: element.id,
+    selectedPointsIndices: null,
+    pointerDownState: { prevSelectedPointsIndices: null, lastClickedPoint: -1, lastClickedIsEndPoint: false, origin: null, segmentMidpoint: { value: null, index: null, added: false } },
+    isDragging: false,
+    lastUncommittedPoint: null,
+    pointerOffset: { x: 0, y: 0 },
+    startBindingElement: "keep",
+    endBindingElement: "keep",
+    hoverPointIndex: -1,
+    segmentMidPointHoveredCoords: null,
+    elbowed: false,
+  } as unknown as AppState["selectedLinearElement"];
+}
+
 export function selectElements(api: Api, ids: readonly string[]): void {
   const elements = liveElements(api).filter((element) => ids.includes(element.id));
   const groups = elements.map((element) => element.groupIds.at(-1)).filter((group): group is string => group !== undefined);
+  const [single] = elements;
   api.updateScene({
     appState: {
       selectedElementIds: Object.fromEntries(elements.map((element) => [element.id, true])),
       selectedGroupIds: Object.fromEntries(groups.map((group) => [group, true])),
+      selectedLinearElement: elements.length === 1 && single !== undefined && isLinearElement(single) ? linearSelection(single) : null,
     } as AppState,
     captureUpdate: CaptureUpdateAction.NEVER,
   });
@@ -436,12 +458,30 @@ export function selectElements(api: Api, ids: readonly string[]): void {
 const HANDLE_REACH = 16;
 
 /** 화면의 이 자리가 고른 개체의 테두리 안(손잡이 포함)인가 */
+function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
 export function hitsSelection(api: Api, clientX: number, clientY: number): boolean {
   const picked = selectedElements(api);
   if (picked.length === 0) return false;
   const appState = api.getAppState();
   const { x, y } = viewportCoordsToSceneCoords({ clientX, clientY }, appState);
   const reach = HANDLE_REACH / appState.zoom.value;
+  const [single] = picked;
+  // 선·화살표 하나는 상자가 아니라 선 가까이만 친다. 긴 대각선의 상자 안 빈 곳은 새로 그리는 자리다
+  if (picked.length === 1 && single !== undefined && isLinearElement(single) && single.angle === 0) {
+    const near = reach + single.strokeWidth / 2;
+    return single.points.some((point, index) => {
+      const next = single.points[index + 1];
+      if (next === undefined) return false;
+      return distanceToSegment(x, y, single.x + point[0], single.y + point[1], single.x + next[0], single.y + next[1]) <= near;
+    });
+  }
   const [minX, minY, maxX, maxY] = getCommonBounds(picked);
   return x >= minX - reach && x <= maxX + reach && y >= minY - reach && y <= maxY + reach;
 }
