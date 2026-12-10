@@ -1,12 +1,17 @@
+import { Maximize, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 import { compositeUrl } from "./asset-versions.js";
 import type { FigureTarget } from "./ImageHoverActions.js";
+import { editorText } from "./messages/index.js";
 import { ViewerOverlay } from "./ViewerOverlay.js";
 
 /** 확대 상한(원본 크기 대비) */
 const MAX_SCALE = 8;
-/** Ctrl+휠 한 칸의 배율 */
+/** 휠 한 칸(deltaY 100)의 배율. 터치패드처럼 잘게 오는 휠은 그만큼 조금씩 바뀐다 */
 const WHEEL_STEP = 1.15;
+/** 확대·축소 단추와 Ctrl+= · Ctrl+- 한 번의 배율 */
+const BUTTON_STEP = 1.25;
 /** 이보다 덜 움직이고 떼면 클릭이다 */
 const DRAG_SLOP = 3;
 
@@ -18,8 +23,8 @@ interface ZoomView {
 }
 
 /**
- * 확대 뷰(설계서 5.6). 창에 맞춰 보이고, Ctrl+휠로 포인터 자리를 중심으로 확대·축소하며, 확대한 동안 끌어서 옮긴다.
- * 움직이지 않고 누르면 맞춤 ↔ 원본 크기를 오가고(원본이 더 클 때), Ctrl+0 은 맞춤으로 돌아간다.
+ * 확대 뷰(설계서 5.6). 창에 맞춰 보이고, 휠로 포인터 자리를 중심으로 확대·축소하며, 확대한 동안 끌어서 옮긴다.
+ * 움직이지 않고 누르면 맞춤 ↔ 원본 크기를 오가고(원본이 더 클 때), 오른쪽 아래 배율 막대와 Ctrl+0 · Ctrl+= · Ctrl+- 로도 바꾼다.
  */
 export function ImageViewer({
   target,
@@ -32,6 +37,8 @@ export function ImageViewer({
 }) {
   const [view, setView] = useState<ZoomView | null>(null);
   const [larger, setLarger] = useState(false);
+  /** 맞춤 상태의 배율(원본 대비). 배율 막대에 보인다 */
+  const [fitted, setFitted] = useState(1);
   const [panning, setPanning] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const viewRef = useRef<ZoomView | null>(null);
@@ -40,8 +47,12 @@ export function ImageViewer({
   /** 맞춤 크기로 줄어들었는지. 줄어든 경우에만 누르기로 원본 크기를 본다 */
   const measure = (): void => {
     const image = imageRef.current;
-    if (image !== null && viewRef.current === null) setLarger(image.naturalWidth > image.clientWidth || image.naturalHeight > image.clientHeight);
+    if (image === null || viewRef.current !== null || image.naturalWidth === 0) return;
+    setLarger(image.naturalWidth > image.clientWidth || image.naturalHeight > image.clientHeight);
+    setFitted(image.clientWidth / image.naturalWidth);
   };
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
 
   /** 지금 보이는 배율과 자리(확대 보기 기준). 맞춤 상태면 레이아웃이 정한 자리를 읽는다 */
   const currentView = useCallback((): ZoomView | null => {
@@ -81,33 +92,49 @@ export function ImageViewer({
     [currentView, fitScale],
   );
 
+  /** 확대 보기 가운데를 중심으로 factor 배 한다(배율 막대·단축키) */
+  const zoomCenter = useCallback(
+    (factor: number): void => {
+      const stage = imageRef.current?.closest(".viewer-overlay")?.getBoundingClientRect();
+      const now = currentView();
+      if (stage !== undefined && now !== null) zoomAt(now.scale * factor, stage.width / 2, stage.height / 2);
+    },
+    [currentView, zoomAt],
+  );
+
   useEffect(() => {
+    // 뒤의 본문은 스크롤하지 않으므로 휠은 늘 확대·축소다(터치패드 두 손가락 벌리기는 Ctrl+휠로 온다)
     const onWheel = (event: WheelEvent): void => {
-      // 확대한 동안 그냥 휠은 옮긴다
-      const zoomed = viewRef.current;
-      if (!event.ctrlKey && !event.metaKey) {
-        if (zoomed !== null) setView({ ...zoomed, x: zoomed.x - event.deltaX, y: zoomed.y - event.deltaY });
-        return;
-      }
       event.preventDefault();
+      if (event.deltaY === 0) return;
       const stage = imageRef.current?.closest(".viewer-overlay")?.getBoundingClientRect();
       const now = currentView();
       if (stage === undefined || now === null) return;
-      zoomAt(now.scale * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP), event.clientX - stage.left, event.clientY - stage.top);
+      zoomAt(now.scale * WHEEL_STEP ** (-event.deltaY / 100), event.clientX - stage.left, event.clientY - stage.top);
     };
     const onKey = (event: KeyboardEvent): void => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "0") {
-        event.preventDefault();
-        setView(null);
-      }
+      if (!event.ctrlKey && !event.metaKey) return;
+      const factor = event.key === "=" || event.key === "+" ? BUTTON_STEP : event.key === "-" ? 1 / BUTTON_STEP : null;
+      if (event.key !== "0" && factor === null) return;
+      event.preventDefault();
+      if (factor === null) setView(null);
+      else zoomCenter(factor);
     };
+    const onResize = (): void => measureRef.current();
     window.addEventListener("wheel", onWheel, { passive: false, capture: true });
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onResize);
     };
-  }, [currentView, zoomAt]);
+  }, [currentView, zoomAt, zoomCenter]);
+
+  // 맞춤으로 돌아오면 그 크기를 다시 잰다
+  useEffect(() => {
+    if (view === null) measureRef.current();
+  }, [view]);
 
   /** 누르면 끌기인지 클릭인지 뗄 때 가린다. 끌었으면 이어지는 클릭(확대 보기 닫기 포함)을 먹는다 */
   const onPointerDown = (event: ReactPointerEvent<HTMLImageElement>): void => {
@@ -147,6 +174,7 @@ export function ImageViewer({
       ? undefined
       : { left: view.x, top: view.y, width: image.naturalWidth * view.scale, height: image.naturalHeight * view.scale };
   const imageClass = view !== null ? (panning ? "panning" : "pannable") : larger ? "zoomable" : undefined;
+  const text = editorText();
 
   return (
     <ViewerOverlay onClose={onClose} onEdit={() => onEdit(target.pos)}>
@@ -163,6 +191,18 @@ export function ImageViewer({
           onClick={(event) => event.stopPropagation()}
         />
         {target.caption !== "" && view === null && <p className="viewer-caption">{target.caption}</p>}
+      </div>
+      <div className="viewer-zoom" role="group" aria-label={text.zoom} onClick={(event) => event.stopPropagation()}>
+        <button type="button" title={text.zoomToFit(shortcutLabel("Ctrl+0"))} aria-label={text.zoomToFitLabel} onClick={() => setView(null)}>
+          <Maximize size={13} aria-hidden />
+        </button>
+        <button type="button" title={text.zoomOut(shortcutLabel("Ctrl+-"))} aria-label={text.zoomOutLabel} onClick={() => zoomCenter(1 / BUTTON_STEP)}>
+          <Minus size={13} aria-hidden />
+        </button>
+        <span>{Math.round((view?.scale ?? fitted) * 100)}%</span>
+        <button type="button" title={text.zoomIn(shortcutLabel("Ctrl+="))} aria-label={text.zoomInLabel} onClick={() => zoomCenter(BUTTON_STEP)}>
+          <Plus size={13} aria-hidden />
+        </button>
       </div>
     </ViewerOverlay>
   );

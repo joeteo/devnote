@@ -1575,6 +1575,47 @@ body.table-column-dragging {
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* 배율 막대: 오른쪽 아래. 이미지 편집 화면의 배율과 같은 모양이다(image-editor.css .image-zoom) */
+.viewer-zoom {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 51;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: rgba(24, 24, 27, 0.92);
+}
+
+.viewer-zoom button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+}
+
+.viewer-zoom button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.viewer-zoom span {
+  min-width: 44px;
+  color: #d4d4d8;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .viewer-close:hover {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;

@@ -219,7 +219,7 @@ test.describe("이미지", () => {
     await expect(editorBody(page)).not.toContainText("x");
   });
 
-  test("확대 뷰: Ctrl+휠로 포인터 자리를 중심으로 키우고(800% 까지), 끌어서 옮기며, Ctrl+0 으로 맞춤에 돌아간다", async ({ page }) => {
+  test("확대 뷰: 휠로 포인터 자리를 중심으로 키우고(800% 까지), 끌어서 옮기며, 배율 막대와 Ctrl+0 으로 맞춤에 돌아간다", async ({ page }) => {
     await seed(page, "await v.createNote('', '확대 이동');");
     await openNote(page, "확대 이동");
     await editorBody(page).click();
@@ -233,16 +233,17 @@ test.describe("이미지", () => {
     const rect = async () => image.evaluate((element) => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
     // 창보다 작은 그림은 원래 크기로 열린다
     expect((await rect()).width).toBe(400);
+    const zoomBar = viewer.getByRole("group", { name: "배율" });
+    await expect(zoomBar).toContainText("100%");
 
     // 그림의 오른쪽 1/4 자리에서 키우면 그 자리가 포인터 아래에 남는다
     const start = await rect();
     const point = { x: start.x + start.width * 0.75, y: start.y + start.height * 0.5 };
     await page.mouse.move(point.x, point.y);
-    await page.keyboard.down("Control");
     await page.mouse.wheel(0, -100);
     await page.mouse.wheel(0, -100);
-    await page.keyboard.up("Control");
     await expect.poll(async () => (await rect()).width).toBeGreaterThan(500);
+    await expect(zoomBar).toContainText(`${Math.round(((await rect()).width / 400) * 100)}%`);
     const zoomed = await rect();
     expect(Math.abs((point.x - zoomed.x) / zoomed.width - 0.75)).toBeLessThan(0.01);
     expect(Math.abs((point.y - zoomed.y) / zoomed.height - 0.5)).toBeLessThan(0.01);
@@ -255,11 +256,18 @@ test.describe("이미지", () => {
     await expect(viewer).toBeVisible();
 
     // 아무리 키워도 원본의 8배까지다
-    await page.keyboard.down("Control");
     for (let tick = 0; tick < 30; tick += 1) await page.mouse.wheel(0, -100);
-    await page.keyboard.up("Control");
     await expect.poll(async () => Math.round((await rect()).width)).toBe(3200);
+    await expect(zoomBar).toContainText("800%");
 
+    // 배율 막대의 축소·맞춤, Ctrl+0
+    await zoomBar.getByRole("button", { name: "축소" }).click();
+    await expect.poll(async () => Math.round((await rect()).width)).toBe(2560);
+    await zoomBar.getByRole("button", { name: "화면에 맞춤" }).click();
+    await expect.poll(async () => (await rect()).width).toBe(400);
+    await zoomBar.getByRole("button", { name: "확대" }).click();
+    await expect.poll(async () => Math.round((await rect()).width)).toBe(500);
+    await expect(viewer).toBeVisible();
     await page.keyboard.press("ControlOrMeta+0");
     await expect.poll(async () => (await rect()).width).toBe(400);
     await page.keyboard.press("Escape");
