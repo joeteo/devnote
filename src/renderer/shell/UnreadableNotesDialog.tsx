@@ -7,6 +7,7 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { copyFixRequest, useUnreadableStore } from "./unreadable-store.js";
 import { shellText } from "./messages/index.js";
 import "../history/history.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 읽지 못하는 노트 목록. 상태바의 "읽지 못하는 노트 n개" 를 누르면 뜬다 */
 export function UnreadableNotesDialog() {
@@ -15,6 +16,7 @@ export function UnreadableNotesDialog() {
 }
 
 function UnreadableList() {
+  useRestoreFocus();
   const text = shellText();
   const notes = useUnreadableStore((state) => state.notes);
   const close = useUnreadableStore((state) => state.closeList);

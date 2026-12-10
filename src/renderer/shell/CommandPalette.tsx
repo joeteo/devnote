@@ -7,6 +7,7 @@ import { COMMAND_PREFIX, usePaletteStore } from "./palette-store.js";
 import { compareText } from "@shared/i18n/index.js";
 import { shortcutKeys } from "../ui/shortcut-label.js";
 import { shellText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 const NOTE_LIMIT = 30;
 
@@ -41,6 +42,7 @@ function Shortcut({ value }: { readonly value: string }) {
 
 /** Ctrl+P(노트만)·Ctrl+Shift+P(명령만). 노트와 명령을 한 목록에 섞지 않는다. */
 export function CommandPalette() {
+  useRestoreFocus();
   const text = shellText();
   const { input } = usePaletteStore();
   const store = usePaletteStore.getState;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { editorText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 export type CloseConflictChoice = "keepMine" | "discardMine" | "cancel";
 
@@ -10,6 +11,7 @@ interface CloseConflictDialogProps {
 
 /** 바깥 변경과 부딪힌 노트가 있는 채로 창을 닫을 때 묻는다. */
 export function CloseConflictDialog({ title, onChoose }: CloseConflictDialogProps) {
+  useRestoreFocus();
   const text = editorText();
   const primary = useRef<HTMLButtonElement>(null);
   useEffect(() => primary.current?.focus(), []);

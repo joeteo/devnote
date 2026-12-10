@@ -21,6 +21,7 @@ import "./diagram-editor.css";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /**
  * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
@@ -78,6 +79,7 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
+  useRestoreFocus();
   const [mermaid, setMermaid] = useState<Mermaid | null>(null);
   const [code, setCode] = useState(source);
   const [tool, setTool] = useState<Tool>("select");

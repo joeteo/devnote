@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { uiText } from "./messages/index.js";
+import { useRestoreFocus } from "./use-restore-focus.js";
 
 export type QuitEditorChoice = "quit" | "cancel";
 
@@ -8,6 +9,7 @@ export type QuitEditorChoice = "quit" | "cancel";
  * 편집 화면은 나갈 때 넣는 방식이라, 종료하면 바꾼 것을 넣고 닫는다. message 는 편집 화면마다 다르다
  */
 export function QuitEditorDialog({ message, onChoose }: { readonly message: string; readonly onChoose: (choice: QuitEditorChoice) => void }) {
+  useRestoreFocus();
   const text = uiText();
   const primary = useRef<HTMLButtonElement>(null);
   useEffect(() => primary.current?.focus(), []);

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { allCommands, type AppCommand } from "./commands.js";
 import { shortcutKeys } from "../ui/shortcut-label.js";
 import { shellText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 명령 id 의 앞부분으로 묶는다. 묶음 순서가 곧 보이는 순서다 */
 type GroupName = "navigationGroup" | "notesAndSidebarGroup" | "formattingGroup" | "insertAndEditGroup";
@@ -21,6 +22,7 @@ function groupOf(command: AppCommand): number {
 
 /** Ctrl+/ 단축키 목록. 명령 목록에서 단축키가 있는 것만 보인다(새 기능은 저절로 들어온다). */
 export function ShortcutSheet({ onClose }: { readonly onClose: () => void }) {
+  useRestoreFocus();
   const text = shellText();
   const dialogRef = useRef<HTMLDivElement>(null);
   const commands = allCommands().filter((command) => command.shortcut !== undefined);

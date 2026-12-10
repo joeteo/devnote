@@ -12,6 +12,7 @@ import { AboutSection } from "./AboutSection.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
 import { shellText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 설정 분류 */
 type Section = "general" | "appearance" | "mcp" | "about";
@@ -152,6 +153,7 @@ function AppearanceSection() {
 
 /** 설정 창. 왼쪽에 분류, 오른쪽에 그 분류의 항목. */
 export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
+  useRestoreFocus();
   const text = shellText();
   const [section, setSection] = useState<Section>("general");
   const dialogRef = useRef<HTMLDivElement>(null);

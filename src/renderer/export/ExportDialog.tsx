@@ -12,6 +12,7 @@ import { notesToMarkdown } from "./markdown-file.js";
 import { runExport } from "./export-run.js";
 import { exportText } from "./messages/index.js";
 import "./export.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 const FORMATS: readonly ExportFormat[] = ["html", "pdf", "markdown"];
 
@@ -79,6 +80,7 @@ export function ExportDialog() {
 }
 
 function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
+  useRestoreFocus();
   const close = useExportStore((state) => state.close);
   const root = useTreeStore((state) => state.root);
   const index = useTreeStore((state) => state.index);

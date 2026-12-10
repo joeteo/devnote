@@ -10,6 +10,7 @@ import { versionName } from "./history-labels.js";
 import { useHistoryDialogs } from "./history-store.js";
 import { historyText } from "./messages/index.js";
 import "./history.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 휴지통 창(설계서 7.3절). 지운 노트·폴더를 원래 위치·지운 때와 함께 보이고 줄마다 복원·완전히 삭제 */
 export function TrashDialog() {
@@ -36,6 +37,7 @@ function useLocationOf(): (parentPath: string) => string {
 }
 
 function Trash() {
+  useRestoreFocus();
   const text = historyText();
   const close = useHistoryDialogs((state) => state.close);
   const [entries, setEntries] = useState<readonly TrashEntrySummary[] | null>(null);

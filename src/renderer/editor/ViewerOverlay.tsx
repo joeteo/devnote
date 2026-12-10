@@ -1,6 +1,7 @@
 import { PenLine, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { editorText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /**
  * 크게 보기 화면의 틀. 이미지와 다이어그램이 같이 쓴다.
@@ -15,6 +16,7 @@ export function ViewerOverlay({
   readonly onEdit: () => void;
   readonly children: ReactNode;
 }) {
+  useRestoreFocus();
   const text = editorText();
   const dialogRef = useRef<HTMLDivElement>(null);
 

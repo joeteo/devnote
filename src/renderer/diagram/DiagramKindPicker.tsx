@@ -3,9 +3,11 @@ import { diagramKinds, type DiagramKind } from "@shared/diagram/diagram-kinds.js
 import { renderDiagram } from "./mermaid-render.js";
 import { diagramEditorText } from "./messages/index.js";
 import "./diagram-editor.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 넣을 다이어그램 종류를 고른다. 카드마다 그 종류의 예시 그림을 작게 보인다. */
 export function DiagramKindPicker({ onPick, onClose }: { readonly onPick: (kind: DiagramKind) => void; readonly onClose: () => void }) {
+  useRestoreFocus();
   const [previews, setPreviews] = useState<Readonly<Record<string, string>>>({});
   const firstRef = useRef<HTMLButtonElement>(null);
   const [kinds] = useState(diagramKinds);

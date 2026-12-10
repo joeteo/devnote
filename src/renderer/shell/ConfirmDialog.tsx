@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 import { useConfirmStore } from "./confirm-store.js";
 import { shellText } from "./messages/index.js";
 
@@ -8,6 +9,7 @@ export function ConfirmDialog() {
   const answer = useConfirmStore((state) => state.answer);
   const text = shellText();
   const primary = useRef<HTMLButtonElement>(null);
+  useRestoreFocus(request !== null);
   useEffect(() => primary.current?.focus(), [request]);
   if (request === null || answer === null) return null;
 

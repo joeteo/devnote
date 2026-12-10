@@ -7,6 +7,7 @@ import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { HIGHLIGHT_CHOICES } from "./text-format.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 interface TableContextMenuProps {
   readonly editor: Editor;
@@ -33,6 +34,7 @@ const VERTICAL_ALIGNS: readonly {
 
 /** 표 칸 우클릭 메뉴. 고른 칸(여럿이면 모두)에 적용한다. */
 export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProps) {
+  useRestoreFocus();
   const text = editorText();
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });

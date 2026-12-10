@@ -14,6 +14,7 @@ import { authorLabel, dayLabel, timeLabel, versionName } from "./history-labels.
 import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
 import "./history.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 버전 기록 창(설계서 7.1절). 왼쪽은 날짜별 버전, 오른쪽은 고른 버전을 노트처럼 그린 읽기 전용 화면 */
 export function VersionHistoryDialog() {
@@ -41,6 +42,7 @@ function groupByDay(versions: readonly NoteVersionSummary[]): readonly DayGroup[
 const CURRENT = "current";
 
 function VersionHistory({ noteId }: { readonly noteId: string }) {
+  useRestoreFocus();
   const text = historyText();
   const close = useHistoryDialogs((state) => state.close);
   const note = useTreeStore((state) => findNoteById(state.index, noteId));

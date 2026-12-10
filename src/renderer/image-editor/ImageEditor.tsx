@@ -50,6 +50,7 @@ import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } f
 import { ToolRail } from "./ToolRail.js";
 import { SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
+import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 export interface ImageEditorProps {
   readonly imageId: string;
@@ -91,6 +92,7 @@ const MOUSE_PEN_PRESSURE = 0.5001;
  * 캔버스는 Excalidraw 이고, 도구 막대·설정 패널·상단 바는 앱 것이다.
  */
 export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
+  useRestoreFocus();
   const base = initial.base;
   const scale = imageScale(base);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
