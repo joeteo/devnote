@@ -445,7 +445,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // 글상자를 두 번 누르면 글을 고친다. 그 밖(도형 안 글 넣기, 빈 곳 글 넣기, 번호 숫자 고치기)은 엔진에 넘기지 않는다.
     // 글은 텍스트 도구로만 넣는다. 앱이 글쓰기를 열 때 보내는 두 번 누르기(isTrusted 아님)는 그대로 둔다
     const pointEdit = (event: MouseEvent): void => {
-      if (host === null || !event.isTrusted || toolRef.current !== "select") return;
+      if (host === null || !event.isTrusted) return;
+      // 화살표·선 도구로 고른 개체 밖을 두 번 누르면 넘기지 않는다. 엔진이 방금 지운 짧은 선의 점 편집으로 들어갈 수 있다
+      const drawingLine = toolRef.current === "arrow" || toolRef.current === "line";
+      if (drawingLine && !hitsSelection(api, event.clientX, event.clientY)) {
+        event.stopPropagation();
+        return;
+      }
+      if (!drawingLine && toolRef.current !== "select") return;
       if (api.getAppState().editingLinearElement !== null) {
         event.stopPropagation();
         return;

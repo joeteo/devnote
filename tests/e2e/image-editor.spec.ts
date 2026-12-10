@@ -105,6 +105,23 @@ test.describe("이미지 편집", () => {
     expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-30);
   });
 
+test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 걸리지 않고, 그다음 끌기로 새 화살표가 그려진다", async ({ page, vault }) => {
+    await pastedNote(page, "두 번 누르기");
+    const [folder = ""] = await imageFolders(vault);
+    await openImageEditor(page);
+    await chooseTool(page, "a");
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
+    await click(page, box, [0.5, 0.6]);
+    await drag(page, box, [0.5, 0.6], [0.5, 0.3]);
+    await page.mouse.dblclick(box.x + box.width * 0.3, box.y + box.height * 0.9);
+    await drag(page, box, [0.3, 0.9], [0.7, 0.9]);
+    await leave(page);
+    // 휜 화살표(점 셋) 하나와 새로 그린 곧은 화살표(점 둘) 하나
+    const arrowPoints = async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "arrow").map((element) => (element as unknown as { points: number[][] }).points.length).sort();
+    await expect.poll(arrowPoints, { timeout: 6000 }).toEqual([2, 3]);
+  });
+
   test("편집기가 열린 채 창을 닫으면 종료할지 묻고, 취소하면 그대로, 종료하면 바꾼 것을 저장하고 닫는다", async ({ app, page, vault }) => {
     await pastedNote(page, "닫기");
     const [folder = ""] = await imageFolders(vault);
