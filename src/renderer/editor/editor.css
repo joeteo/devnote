@@ -1490,10 +1490,23 @@ body.table-column-dragging {
   cursor: zoom-in;
 }
 
-.viewer-stage.actual img {
+/* 확대한 이미지는 자리·크기를 직접 정하고 끌어서 옮긴다 */
+.viewer-overlay:has(.viewer-stage.zoomed) {
+  overflow: hidden;
+}
+
+.viewer-stage.zoomed img {
+  position: absolute;
   max-width: none;
   max-height: none;
-  cursor: zoom-out;
+}
+
+.viewer-stage img.pannable {
+  cursor: grab;
+}
+
+.viewer-stage img.panning {
+  cursor: grabbing;
 }
 
 /* 다이어그램은 노트와 같은 흰 카드에 */
