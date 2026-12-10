@@ -6,7 +6,7 @@ import { reportError } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { bumpImageVersion } from "./asset-versions.js";
-import { followImageRevisions, ImageEditUndo } from "./image-edit-undo.js";
+import { followImageRevisions, ImageEditUndo, readComposite, type ImageRevision } from "./image-edit-undo.js";
 import { editorText } from "./messages/index.js";
 
 export interface ImageEditSession {
@@ -49,8 +49,8 @@ function markEdited(editor: Editor, imageId: string, attrs: { readonly width: nu
 export function useImageEditing(editor: Editor, noteId: string) {
   const [session, setSession] = useState<ImageEditSession | null>(null);
   const undo = useRef(new ImageEditUndo());
-  /** 이번 편집에서 마지막으로 저장한 장면. 한 번 열어 두 번 저장해도 판이 이어지게 한다 */
-  const lastSaved = useRef<Scene | null>(null);
+  /** 이번 편집에서 마지막으로 저장한 판. 한 번 열어 두 번 저장해도 판이 이어지게 한다 */
+  const lastSaved = useRef<ImageRevision | null>(null);
 
   useEffect(() => followImageRevisions(editor, undo.current), [editor]);
 
@@ -84,9 +84,12 @@ export function useImageEditing(editor: Editor, noteId: string) {
   const save = useCallback(
     async (scene: Scene, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }): Promise<void> => {
       if (session === null) return;
+      // 처음 편집하는 이미지면 덮어쓰기 전에 편집 전 합성 그림을 읽어 둔다(되돌릴 때 다시 그리지 않게)
+      const before = lastSaved.current ?? { scene: session.scene, png: undo.current.tracks(session.imageId) ? null : await readComposite(session.imageId) };
       await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png);
-      const sceneRevision = undo.current.record(session.imageId, lastSaved.current ?? session.scene, scene);
-      lastSaved.current = scene;
+      const after = { scene, png: composite.png };
+      const sceneRevision = undo.current.record(session.imageId, before, after);
+      lastSaved.current = after;
       markEdited(editor, session.imageId, { width: composite.width, height: composite.height, sceneRevision });
       bumpImageVersion(session.imageId);
     },

@@ -126,12 +126,16 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     await pastedNote(page, "이미지 되돌리기");
     const [folder = ""] = await imageFolders(vault);
     const marks = async () => (await savedScene(vault, folder)).elements.length;
+    const composite = () => readFile(join(vault, "assets", folder, "composite.png"));
+    const beforeEdit = await composite();
     await openImageEditor(page);
     await chooseTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
     await leave(page);
     await expect.poll(marks, { timeout: 6000 }).toBe(1);
+    await expect.poll(async () => (await composite()).equals(beforeEdit)).toBe(false);
+    const afterEdit = await composite();
 
     // 그림 아래에 글을 쓰고, 되돌리기는 글 → 이미지 편집 순서로 간다
     await editorBody(page).locator("p").last().click();
@@ -142,9 +146,12 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     expect(await marks()).toBe(1);
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(marks, { timeout: 6000 }).toBe(0);
+    // 합성 그림도 편집 전·후 그대로 돌아간다
+    await expect.poll(async () => (await composite()).equals(beforeEdit)).toBe(true);
 
     await page.keyboard.press("ControlOrMeta+y");
     await expect.poll(marks, { timeout: 6000 }).toBe(1);
+    await expect.poll(async () => (await composite()).equals(afterEdit)).toBe(true);
   });
 
   test("편집기가 열린 채 창을 닫으면 종료할지 묻고, 취소하면 그대로, 종료하면 바꾼 것을 저장하고 닫는다", async ({ app, page, vault }) => {
