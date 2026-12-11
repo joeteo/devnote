@@ -18,6 +18,7 @@ export function updateText(state: UpdateState, automatic: boolean): string {
       return text.downloadingUpdate(state.version, state.percent);
     case "ready":
       if (state.installer !== null) return text.updateReadyInstaller(state.version);
+      if (state.deferred) return text.updateReadyDeferred(state.version);
       return state.needsPassword ? text.updateReadyPassword(state.version) : text.updateReadyRestart(state.version);
     case "available":
       return text.updateDownloadFailed(state.version);

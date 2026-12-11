@@ -27,13 +27,18 @@ export const useUpdateStore = create<UpdateStore>()(() => ({
   },
 }));
 
-/** 앱을 띄울 때 한 번. 새 판을 다 받으면 상태바에 한 번 알린다 — 그냥 두어도 다음에 끌 때 설치된다 */
+/**
+ * 앱을 띄울 때 한 번. 새 판을 다 받으면 상태바에 한 번 알린다 — 그냥 두어도 다음에 끌 때 설치된다.
+ * 지난번에 끌 때 AI 도구 때문에 설치를 미뤘으면 그 까닭을 알린다
+ */
 export function watchUpdates(): () => void {
   const apply = (state: UpdateState): void => {
     const text = shellText();
     const previous = useUpdateStore.getState().state;
     useUpdateStore.setState({ state });
-    if (state.kind === "ready" && previous.kind !== "ready") {
+    if (state.kind === "ready" && previous.kind !== "ready" && state.deferred) {
+      reportNotice({ level: "info", text: text.updateDeferredNotice, action: { label: text.install, run: () => void useUpdateStore.getState().install() } });
+    } else if (state.kind === "ready" && previous.kind !== "ready") {
       reportNotice({
         level: "info",
         text:

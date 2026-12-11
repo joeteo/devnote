@@ -51,6 +51,8 @@ function createMainWindow(): BrowserWindow {
 }
 
 const host = new VaultHost(trashItem, () => mainWindow);
+/** 끄기 직전에 끌 때 업데이트를 설치할지 정한다. 정보 채널을 등록하면 채운다 */
+let prepareUpdateOnQuit: (() => Promise<void>) | null = null;
 
 /** 앱으로 띄운다(창·Vault·IPC). */
 export function startApp(): void {
@@ -96,7 +98,7 @@ export function startApp(): void {
     registerExternalLinkChannel();
     registerSettingsChannel();
     registerClaudeCodeChannel();
-    registerAboutChannel();
+    prepareUpdateOnQuit = registerAboutChannel().prepareQuit;
     registerWhatsNewChannel();
     registerClipboardChannel();
 
@@ -107,15 +109,22 @@ export function startApp(): void {
   app.on("window-all-closed", () => app.quit());
 
   // 끝낼 때는 창을 먼저 닫아 편집 중인 내용을 저장하게 하고(창 닫기 확인), 창이 닫힌 뒤 Vault 를 닫는다.
-  // Vault 를 닫을 때 대기 중인 자동 커밋을 흘려보내고 워처를 닫는다.
+  // Vault 를 닫을 때 대기 중인 자동 커밋을 흘려보내고 워처를 닫는다. 마지막으로 끌 때 업데이트를 설치할지 정한다(한 번만)
   app.on("before-quit", (event) => {
     if (mainWindow !== null && !mainWindow.isDestroyed()) {
       event.preventDefault();
       mainWindow.close();
       return;
     }
-    if (host.current === null) return;
+    if (host.current !== null) {
+      event.preventDefault();
+      void host.close().finally(() => app.quit());
+      return;
+    }
+    const prepare = prepareUpdateOnQuit;
+    if (prepare === null) return;
+    prepareUpdateOnQuit = null;
     event.preventDefault();
-    void host.close().finally(() => app.quit());
+    void prepare().finally(() => app.quit());
   });
 }

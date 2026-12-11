@@ -184,6 +184,10 @@ export const en = {
   updateReadyRestartNotice: (version: string) => `DevNote ${version} downloaded. Restart to apply it.`,
   updateDownloadFailedNotice: (version: string) => `Couldn't download DevNote ${version}.`,
   updateHandoffNotice: "In the window that opened, drag DevNote to the Applications folder and click Replace.",
+  updateReadyDeferred: (version: string) =>
+    `${version} downloaded but wasn't installed because an AI tool is using DevNote. Close all AI tools that use DevNote and click Restart.`,
+  updateDeferredNotice: "Couldn't install the update because an AI tool is using DevNote.",
+  installUpdate: "Install update",
 
   // 첫 화면
   chooseVault: "Choose a vault",

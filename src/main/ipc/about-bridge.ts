@@ -21,8 +21,14 @@ async function readLicenses(): Promise<LicenseBundle | null> {
   }
 }
 
+export interface AboutChannel {
+  /** 앱을 끄기 직전에 부른다. 끌 때 업데이트를 설치할지 정한다(UpdateService.prepareQuit) */
+  readonly prepareQuit: () => Promise<void>;
+  readonly dispose: () => void;
+}
+
 /** 설정 "정보": 앱 버전, 라이선스, 업데이트 */
-export function registerAboutChannel(): () => void {
+export function registerAboutChannel(): AboutChannel {
   const updates = new UpdateService((state) => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(UPDATE_EVENT.changed, state);
   });
@@ -39,9 +45,12 @@ export function registerAboutChannel(): () => void {
   ipcMain.handle(UPDATE_CHANNEL.state, () => updates.current());
   ipcMain.handle(UPDATE_CHANNEL.check, () => updates.check());
   ipcMain.handle(UPDATE_CHANNEL.install, () => updates.install());
-  return () => {
-    stopWatching();
-    updates.dispose();
-    for (const channel of [APP_CHANNEL.about, APP_CHANNEL.licenses, UPDATE_CHANNEL.state, UPDATE_CHANNEL.check, UPDATE_CHANNEL.install]) ipcMain.removeHandler(channel);
+  return {
+    prepareQuit: () => updates.prepareQuit(),
+    dispose: () => {
+      stopWatching();
+      updates.dispose();
+      for (const channel of [APP_CHANNEL.about, APP_CHANNEL.licenses, UPDATE_CHANNEL.state, UPDATE_CHANNEL.check, UPDATE_CHANNEL.install]) ipcMain.removeHandler(channel);
+    },
   };
 }

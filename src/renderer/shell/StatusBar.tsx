@@ -1,9 +1,10 @@
 import { useSaveStatusStore, type SaveStatus } from "../editor/save-status-store.js";
-import { TriangleAlert, X } from "lucide-react";
+import { CircleArrowDown, TriangleAlert, X } from "lucide-react";
 import { formatTime } from "@shared/i18n/index.js";
 import { shellText } from "./messages/index.js";
 import { useNoticeStore } from "./notice-store.js";
 import { useUnreadableStore } from "./unreadable-store.js";
+import { useUpdateStore } from "./update-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -31,8 +32,9 @@ export function StatusBar() {
   const hold = useNoticeStore((state) => state.hold);
   const saveStatus = useSaveStatusStore((state) => state.status);
   const unreadable = useUnreadableStore((state) => state.notes.length);
+  const updateDeferred = useUpdateStore((store) => store.state.kind === "ready" && store.state.deferred);
 
-  if (saveStatus.kind === "idle" && notice === null && unreadable === 0) return null;
+  if (saveStatus.kind === "idle" && notice === null && unreadable === 0 && !updateDeferred) return null;
   return (
     <footer className="status-bar" role="status">
       {/* 고칠 때까지 남는다(VS Code 의 문제 수처럼) */}
@@ -40,6 +42,13 @@ export function StatusBar() {
         <button type="button" className="status-problem" onClick={showUnreadable}>
           <TriangleAlert size={12} aria-hidden />
           {text.unreadableNoteCount(unreadable)}
+        </button>
+      )}
+      {/* 끌 때 설치를 미룬 판. 설치될 때까지 남는다 */}
+      {updateDeferred && (
+        <button type="button" className="status-update" onClick={() => void useUpdateStore.getState().install()}>
+          <CircleArrowDown size={13} aria-hidden />
+          {text.installUpdate}
         </button>
       )}
       <SaveStatusText status={saveStatus} />

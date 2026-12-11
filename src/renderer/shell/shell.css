@@ -214,6 +214,23 @@
   text-decoration: underline;
 }
 
+.status-update {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.status-update:hover {
+  text-decoration: underline;
+}
+
 .status-notice-group {
   min-width: 0;
   display: flex;

@@ -26,6 +26,8 @@ export interface AppSettings {
   readonly lastRunVersion: string | null;
   /** 업데이트 뒤 첫 실행에 오른쪽 패널에 새 기능을 보인다 */
   readonly showWhatsNew: boolean;
+  /** AI 도구가 DevNote 를 써서 끌 때 설치를 미룬 판(Windows, 설계서 13절). 그 판 이상이 깔리면 지운다 */
+  readonly updateDeferredVersion: string | null;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -38,7 +40,7 @@ export interface VaultAppearance {
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null };
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -61,6 +63,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     .slice(-LAST_NOTE_VAULTS);
   const exportFolder = record["exportFolder"];
   const lastRunVersion = record["lastRunVersion"];
+  const deferred = record["updateDeferredVersion"];
   return {
     theme,
     vaultPath: typeof path === "string" && path.trim() !== "" ? path : null,
@@ -71,6 +74,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     language: isLocale(record["language"]) ? record["language"] : null,
     lastRunVersion: typeof lastRunVersion === "string" && /^\d+\.\d+\.\d+/.test(lastRunVersion) ? lastRunVersion : null,
     showWhatsNew: record["showWhatsNew"] !== false,
+    updateDeferredVersion: typeof deferred === "string" && /^\d+\.\d+\.\d+/.test(deferred) ? deferred : null,
   };
 }
 

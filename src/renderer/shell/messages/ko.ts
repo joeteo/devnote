@@ -186,6 +186,10 @@ export const ko: Translation<typeof en> = {
   updateReadyRestartNotice: (version) => `DevNote ${withObjectParticle(version)} 받았습니다. 다시 시작하면 적용됩니다.`,
   updateDownloadFailedNotice: (version) => `DevNote 새 버전 ${withObjectParticle(version)} 받지 못했습니다.`,
   updateHandoffNotice: "열린 창에서 DevNote를 응용 프로그램 폴더로 끌어다 놓고 '대치'를 누르세요.",
+  updateReadyDeferred: (version) =>
+    `${withObjectParticle(version)} 받았지만 AI 도구가 DevNote를 쓰고 있어 설치를 미뤘습니다. DevNote를 쓰는 AI 도구를 모두 닫고 [다시 시작]을 누르세요.`,
+  updateDeferredNotice: "AI 도구가 DevNote를 쓰고 있어 업데이트를 설치하지 못했습니다.",
+  installUpdate: "업데이트 설치",
 
   // 첫 화면
   chooseVault: "Vault 정하기",
