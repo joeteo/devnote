@@ -12,6 +12,7 @@ import { noteLaunch, registerWhatsNewChannel } from "@main/whats-new.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { registerStartupChannel, vaultToOpen } from "@main/vault-choice.js";
 import { trashItem } from "@main/system-trash.js";
+import { deferToRunningInstall } from "@main/update/install-wait.js";
 import { VaultHost } from "@main/vault-host.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
@@ -76,6 +77,11 @@ export function startApp(): void {
   receiveOpenNoteRequest(openNote, null);
 
   void app.whenReady().then(async () => {
+    // 끌 때 시작한 업데이트 설치가 아직 돌면 창을 띄우지 않는다. 설치가 끝나면 새 판이 열린다
+    if (await deferToRunningInstall()) {
+      app.quit();
+      return;
+    }
     await loadAppSettings();
     // 처음 실행: 정한 언어(설치 창에서 고른 언어·OS 언어)를 설정에 적어 둔다. 뒤에 업데이트가 설치 폴더의 표시를 바꿔도 언어가 그대로다
     if (appSettings().language === null) await updateAppSettings({ language: activeLocale() });
