@@ -42,8 +42,8 @@ export const Subscript = Mark.create({
 });
 
 /**
- * Word 와 같은 단축키: Ctrl+Shift+= 위첨자, Ctrl+= 아래첨자. 키는 자리(event.code)로 받는다.
- * 한글 입력기가 key 를 바꾸고, Shift 를 누르면 key 가 "+" 가 되기 때문이다.
+ * 단축키: Ctrl+Shift+. 위첨자, Ctrl+. 아래첨자(Ctrl+= 는 화면 확대다). 키는 자리(event.code)로 받는다.
+ * 한글 입력기가 key 를 바꾸고, Shift 를 누르면 key 가 ">" 가 되기 때문이다.
  */
 export const ScriptShortcuts = Extension.create({
   name: "scriptShortcuts",
@@ -53,7 +53,7 @@ export const ScriptShortcuts = Extension.create({
       new Plugin({
         props: {
           handleKeyDown(_view, event) {
-            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.code !== "Equal") return false;
+            if (!(event.ctrlKey || event.metaKey) || event.altKey || event.code !== "Period") return false;
             if (event.shiftKey) editor.commands.toggleSuperscript();
             else editor.commands.toggleSubscript();
             return true;

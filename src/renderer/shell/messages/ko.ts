@@ -112,6 +112,14 @@ export const ko: Translation<typeof en> = {
   fontSize: "본문 글자 크기",
   fontSizeDescription: "제목 1·2·3도 같은 비율로 바뀝니다.",
   lineSpacing: "줄 간격",
+  zoomIn: "화면 확대",
+  zoomOut: "화면 축소",
+  resetZoom: "화면·본문 배율 100%로",
+  bodyZoomIn: "본문 확대",
+  bodyZoomOut: "본문 축소",
+  appZoomStatus: (percent) => `화면 ${percent}%`,
+  bodyZoomStatus: (percent) => `본문 ${percent}%`,
+  resetToHundred: "누르면 100%로 돌아갑니다",
   lineSpacingDescription: "본문 줄 높이와 블록 사이 간격입니다. 100%가 기본입니다.",
 
   // 설정 > MCP

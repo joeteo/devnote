@@ -21,12 +21,16 @@ function quoteFamily(name: string): string {
   return `"${name.replace(/["\\]/g, "")}"`;
 }
 
-/** 본문 글꼴·크기·줄 간격을 문서 전체 CSS 변수로. 고른 글꼴이 없는 PC 에서는 뒤의 Pretendard 가 받는다. */
-function applyAppearance(appearance: VaultAppearance): void {
+/**
+ * 본문 글꼴·크기·줄 간격과 본문 확대를 문서 전체 CSS 변수로. 고른 글꼴이 없는 PC 에서는 뒤의 Pretendard 가 받는다.
+ * 본문 확대는 글자 크기(--body-size)와 노트 폭(--body-zoom)을 함께 키운다. CSS zoom 은 편집기 좌표를 어긋나게 해서 쓰지 않는다
+ */
+function applyReading(appearance: VaultAppearance, bodyZoom: number): void {
   const root = document.documentElement.style;
   if (appearance.bodyFont === null) root.removeProperty("--font-reading");
   else root.setProperty("--font-reading", `${quoteFamily(appearance.bodyFont)}, var(--font-body)`);
-  root.setProperty("--body-size", `${appearance.bodyFontSize}px`);
+  root.setProperty("--body-size", `${(appearance.bodyFontSize * bodyZoom) / 100}px`);
+  root.setProperty("--body-zoom", String(bodyZoom / 100));
   root.setProperty("--line-spacing", String(appearance.lineSpacing / 100));
   setDrawingFont(appearance.bodyFont);
 }
@@ -38,15 +42,20 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   loaded: false,
   async load() {
     const [app, appearance] = await Promise.all([window.devnote.app.settings(), window.devnote.vault.appearance()]);
-    applyAppearance(appearance);
+    applyReading(appearance, app.bodyZoom);
     set({ app, appearance, loaded: true });
   },
   async updateApp(patch) {
     const previous = get().app;
-    set({ app: { ...previous, ...patch } });
+    const optimistic = { ...previous, ...patch };
+    applyReading(get().appearance, optimistic.bodyZoom);
+    set({ app: optimistic });
     try {
-      set({ app: await window.devnote.app.updateSettings(patch) });
+      const saved = await window.devnote.app.updateSettings(patch);
+      applyReading(get().appearance, saved.bodyZoom);
+      set({ app: saved });
     } catch (cause) {
+      applyReading(get().appearance, previous.bodyZoom);
       set({ app: previous });
       reportError(shellText().couldNotSaveSettings, cause);
     }
@@ -54,14 +63,14 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   async updateAppearance(patch) {
     const previous = get().appearance;
     const optimistic = { ...previous, ...patch };
-    applyAppearance(optimistic);
+    applyReading(optimistic, get().app.bodyZoom);
     set({ appearance: optimistic });
     try {
       const saved = await window.devnote.vault.updateAppearance(patch);
-      applyAppearance(saved);
+      applyReading(saved, get().app.bodyZoom);
       set({ appearance: saved });
     } catch (cause) {
-      applyAppearance(previous);
+      applyReading(previous, get().app.bodyZoom);
       set({ appearance: previous });
       reportError(shellText().couldNotSaveSettings, cause);
     }

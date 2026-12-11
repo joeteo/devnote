@@ -35,6 +35,7 @@ import { useOutline } from "./useOutline.js";
 import { useEditorCommands } from "./editor-commands.js";
 import { FindBar } from "./FindBar.js";
 import { registerCommand } from "../shell/commands.js";
+import { useBodyZoomWheel } from "../shell/zoom.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import "katex/dist/katex.min.css";
 import { LinkPreview } from "./LinkPreview.js";
@@ -161,6 +162,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   /** 고치고 있는 수식의 위치 */
   const [mathAt, setMathAt] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useBodyZoomWheel(scrollRef);
   const sheetRef = useRef<HTMLElement>(null);
   const untitled = useWorkspaceStore((state) => state.untitledNoteId === note.id);
   /** 확대 뷰로 보고 있는 이미지 */

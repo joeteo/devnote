@@ -137,10 +137,10 @@ export function EditorToolbar({ editor, onEditLink, numberingOpen, onNumberingOp
       <ToolbarButton label={text.inlineCode} shortcut="Ctrl+E" active={state.code} onRun={() => chain().toggleCode().run()}>
         <Code size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label={text.superscript} shortcut="Ctrl+Shift+=" active={state.superscript} onRun={() => chain().toggleSuperscript().run()}>
+      <ToolbarButton label={text.superscript} shortcut="Ctrl+Shift+." active={state.superscript} onRun={() => chain().toggleSuperscript().run()}>
         <Superscript size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label={text.subscript} shortcut="Ctrl+=" active={state.subscript} onRun={() => chain().toggleSubscript().run()}>
+      <ToolbarButton label={text.subscript} shortcut="Ctrl+." active={state.subscript} onRun={() => chain().toggleSubscript().run()}>
         <Subscript size={15} aria-hidden />
       </ToolbarButton>
       <Divider />

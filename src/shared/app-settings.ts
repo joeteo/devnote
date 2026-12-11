@@ -28,6 +28,10 @@ export interface AppSettings {
   readonly showWhatsNew: boolean;
   /** AI 도구가 DevNote 를 써서 끌 때 설치를 미룬 판(Windows, 설계서 13절). 그 판 이상이 깔리면 지운다 */
   readonly updateDeferredVersion: string | null;
+  /** 앱 전체 확대 배율(%). Ctrl+= / Ctrl+- */
+  readonly appZoom: number;
+  /** 노트 본문 확대 배율(%). 본문 위 Ctrl+휠 */
+  readonly bodyZoom: number;
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -44,7 +48,20 @@ export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
 export const LINE_SPACINGS = [70, 80, 90, 100, 110, 120] as const;
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100 };
+
+/** 확대 배율(%) 범위와 단계. 앱 전체와 노트 본문이 같이 쓴다 */
+export const ZOOM_RANGE = { min: 50, max: 200, step: 10 } as const;
+
+/** 한 단계 키우거나 줄인 배율. 범위 끝에서 멈춘다 */
+export function steppedZoom(current: number, direction: 1 | -1): number {
+  return Math.min(ZOOM_RANGE.max, Math.max(ZOOM_RANGE.min, current + direction * ZOOM_RANGE.step));
+}
+
+function normalizeZoom(value: unknown): number {
+  const valid = typeof value === "number" && Number.isInteger(value) && value % ZOOM_RANGE.step === 0 && value >= ZOOM_RANGE.min && value <= ZOOM_RANGE.max;
+  return valid ? value : 100;
+}
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
@@ -79,6 +96,8 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     lastRunVersion: typeof lastRunVersion === "string" && /^\d+\.\d+\.\d+/.test(lastRunVersion) ? lastRunVersion : null,
     showWhatsNew: record["showWhatsNew"] !== false,
     updateDeferredVersion: typeof deferred === "string" && /^\d+\.\d+\.\d+/.test(deferred) ? deferred : null,
+    appZoom: normalizeZoom(record["appZoom"]),
+    bodyZoom: normalizeZoom(record["bodyZoom"]),
   };
 }
 

@@ -374,6 +374,9 @@
 
 /* 스크롤바 자리를 늘 비워 둔다. 좁은 창에서 글이 길어져 스크롤바가 생길 때 본문 폭이 바뀌지 않는다 */
 .editor-scroll {
+  /* 노트 폭(100% 일 때)과 본문 확대를 곱한 폭 */
+  --note-width: 720px;
+  --sheet-width: calc(var(--note-width) * var(--body-zoom));
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -382,13 +385,13 @@
 
 .note-sheet {
   position: relative;
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 0 auto;
 }
 
 /* 폴더 노트 글 끝의 "이 폴더의 노트". 문서 밖이라 저장하지 않는다 */
 .folder-contents {
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 36px auto 0;
   padding-top: 12px;
   border-top: 1px solid var(--border);
@@ -449,7 +452,7 @@
 }
 
 .backlinks-inner {
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 0 auto;
 }
 

@@ -70,6 +70,8 @@
   --body-size: 15px;
   /* 설정의 줄 간격(100% = 1). 본문 줄 높이와 블록 사이 간격에 곱한다 */
   --line-spacing: 1;
+  /* 노트 본문 확대(앱 화면만). 노트 폭에 곱한다. 글자는 --body-size 에 이미 곱해 둔다 */
+  --body-zoom: 1;
 }
 
 @media (prefers-color-scheme: dark) {

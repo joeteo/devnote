@@ -3,6 +3,7 @@ import { NoteEditor } from "../editor/NoteEditor.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { registerCommand, useCommandShortcuts } from "./commands.js";
+import { useZoomCommands } from "./zoom.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { ShortcutSheet } from "./ShortcutSheet.js";
 import { reportError, reportNotice } from "./notice-store.js";
@@ -51,6 +52,7 @@ export function App() {
   useCommandShortcuts();
   useNoteNavigation();
   useExportCommands();
+  useZoomCommands();
   const paletteOpen = usePaletteStore((state) => state.open);
   const whatsNewShown = useWhatsNewStore((state) => state.notes !== null);
   // 새 기능 안내가 잠깐 펼친 것은 넣지 않는다. 사용자가 접고 편 것만 남긴다
