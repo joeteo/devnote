@@ -865,6 +865,28 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--link) 18%, transparent);
 }
 
+/* 페이지 구분 표시. 본문 위에 겹쳐 그려 편집에 끼지 않는다. 페이지 나누기(이중선)와 달리 옅은 점선 */
+.page-boundary {
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  height: 0;
+  border-top: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.page-boundary-number {
+  position: absolute;
+  right: 0;
+  top: -0.75em;
+  padding-left: 6px;
+  background: var(--surface);
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
 .rule-actions {
   position: absolute;
   z-index: 6;

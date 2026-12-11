@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight, FileText, Folder, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ExportFormat, PdfMargin } from "@shared/export.js";
+import type { ExportFormat } from "@shared/export.js";
+import { useSettingsStore } from "../shell/settings-store.js";
+import { marginChoices } from "./margin-choices.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
@@ -32,14 +34,6 @@ function formatChoices(): readonly FormatChoice[] {
   ];
 }
 
-function marginChoices(): readonly SelectOption<PdfMargin>[] {
-  const text = exportText();
-  return [
-    { value: "normal", label: text.marginNormal },
-    { value: "narrow", label: text.marginNarrow },
-    { value: "wide", label: text.marginWide },
-  ];
-}
 
 /** 마지막으로 고른 형식·옵션은 이 PC 에 기억한다 */
 const CHOICE_KEY = "devnote.export";
@@ -48,11 +42,10 @@ interface ExportChoice {
   readonly format: ExportFormat;
   /** 목차는 형식마다 따로 기억한다 */
   readonly toc: Readonly<Record<ExportFormat, boolean>>;
-  readonly pdfMargin: PdfMargin;
   readonly includeSubfolders: boolean;
 }
 
-const DEFAULT_CHOICE: ExportChoice = { format: "html", toc: { html: false, pdf: false, markdown: false }, pdfMargin: "normal", includeSubfolders: true };
+const DEFAULT_CHOICE: ExportChoice = { format: "html", toc: { html: false, pdf: false, markdown: false }, includeSubfolders: true };
 
 function loadChoice(): ExportChoice {
   try {
@@ -60,7 +53,6 @@ function loadChoice(): ExportChoice {
     return {
       format: FORMATS.some((format) => format === saved.format) ? (saved.format as ExportFormat) : DEFAULT_CHOICE.format,
       toc: { html: saved.toc?.html === true, pdf: saved.toc?.pdf === true, markdown: saved.toc?.markdown === true },
-      pdfMargin: saved.pdfMargin === "narrow" || saved.pdfMargin === "wide" ? saved.pdfMargin : "normal",
       includeSubfolders: saved.includeSubfolders !== false,
     };
   } catch {
@@ -85,6 +77,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
   const root = useTreeStore((state) => state.root);
   const index = useTreeStore((state) => state.index);
   const [choice, setChoice] = useState(loadChoice);
+  const pdfMargin = useSettingsStore((state) => state.app.pdfMargin);
   const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [losses, setLosses] = useState<readonly string[] | null>(null);
@@ -138,7 +131,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
       await flushAllPendingSaves();
       const path = await window.devnote.export.pickTarget(choice.format, scope.title);
       if (path === null) return;
-      const { warnings } = await runExport({ scope, format: choice.format, includeToc: choice.toc[choice.format], pdfMargin: choice.pdfMargin, path });
+      const { warnings } = await runExport({ scope, format: choice.format, includeToc: choice.toc[choice.format], pdfMargin, path });
       close();
       reportNotice({
         level: warnings.length > 0 ? "warn" : "info",
@@ -236,7 +229,7 @@ function ExportDialogBody({ keys }: { readonly keys: readonly string[] }) {
           {choice.format === "pdf" && (
             <div className="export-option">
               <span>{text.margins}</span>
-              <SelectMenu triggerClassName="settings-select" label={text.margins} value={choice.pdfMargin} options={marginChoices()} onChange={(pdfMargin) => update({ pdfMargin })} width={160} />
+              <SelectMenu triggerClassName="settings-select" label={text.margins} value={pdfMargin} options={marginChoices()} onChange={(margin) => void useSettingsStore.getState().updateApp({ pdfMargin: margin })} width={160} />
             </div>
           )}
           {choice.format === "markdown" && (

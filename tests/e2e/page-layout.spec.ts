@@ -70,3 +70,56 @@ test.describe("가로 페이지 노트와 페이지 나누기", () => {
     for (const box of boxes) expect(box).toEqual([842, 595]);
   });
 });
+
+test.describe("페이지 구분 표시", () => {
+  test("설정 > 보기에서 켜면 PDF 쪽이 시작되는 자리에 점선과 쪽 번호가 보인다. 여백은 내보내기 창과 같은 값이다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '긴 글');");
+    await openNote(page, "긴 글");
+    await editorBody(page).click();
+    for (let line = 1; line <= 60; line += 1) {
+      await page.keyboard.insertText(`줄 ${line}`);
+      await page.keyboard.press("Enter");
+    }
+    const boundaries = page.locator(".page-boundary");
+    await expect(boundaries).toHaveCount(0);
+
+    await page.getByRole("button", { name: "설정" }).click();
+    const dialog = page.getByRole("dialog", { name: "설정" });
+    await dialog.getByRole("button", { name: "보기", exact: true }).click();
+    await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
+    await expect(dialog.getByRole("button", { name: "페이지 여백" })).toHaveText("보통");
+    await expect(boundaries.first()).toHaveText("— 2 —");
+    const normalTop = await boundaries.first().evaluate((element) => element.getBoundingClientRect().top);
+
+    // 여백을 넓히면 한 쪽에 들어가는 줄이 줄어 경계가 위로 온다
+    await dialog.getByRole("button", { name: "페이지 여백" }).click();
+    await page.getByRole("listbox", { name: "페이지 여백" }).getByRole("option", { name: "넓게" }).click();
+    await expect.poll(() => boundaries.first().evaluate((element) => element.getBoundingClientRect().top)).toBeLessThan(normalTop);
+    await page.keyboard.press("Escape");
+
+    // 페이지 나누기 뒤는 새 쪽이다
+    const count = await boundaries.count();
+    await editorBody(page).locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(boundaries).toHaveCount(count + 1);
+    const breakBottom = await editorBody(page).locator(".page-break").evaluate((element) => element.getBoundingClientRect().bottom);
+    const firstTop = await boundaries.first().evaluate((element) => element.getBoundingClientRect().top);
+    expect(firstTop).toBeGreaterThan(breakBottom);
+    expect(firstTop - breakBottom).toBeLessThan(40);
+
+    // 내보내기 창의 PDF 여백도 넓게다
+    await treeRow(page, "긴 글").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "내보내기…" }).click();
+    const exportDialog = page.getByRole("dialog", { name: "내보내기" });
+    await exportDialog.getByRole("radio", { name: /PDF/ }).check();
+    await expect(exportDialog.getByRole("button", { name: "여백" })).toHaveText("넓게");
+    await page.keyboard.press("Escape");
+
+    // 끄면 사라진다
+    await page.getByRole("button", { name: "설정" }).click();
+    await dialog.getByRole("button", { name: "보기", exact: true }).click();
+    await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
+    await expect(boundaries).toHaveCount(0);
+  });
+});

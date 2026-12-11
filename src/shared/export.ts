@@ -10,6 +10,18 @@ export const RESAMPLE_MAX_WIDTH = 1600;
 
 export type PdfMargin = "normal" | "narrow" | "wide";
 
+export const PDF_MARGINS_LIST: readonly PdfMargin[] = ["normal", "narrow", "wide"];
+
+/** PDF 여백(인치). 위·아래는 머리말·꼬리말 자리를 둔다. 페이지 구분 표시도 이 값으로 쪽을 나눈다 */
+export const PDF_MARGINS: Readonly<Record<PdfMargin, { readonly side: number; readonly edge: number }>> = {
+  narrow: { side: 0.4, edge: 0.6 },
+  normal: { side: 0.75, edge: 0.8 },
+  wide: { side: 1, edge: 1 },
+};
+
+/** A4(인치). 가로 페이지는 폭과 높이를 바꾼다 */
+export const A4_INCHES = { width: 210 / 25.4, height: 297 / 25.4 } as const;
+
 export interface ExportNoteRef {
   readonly id: string;
   readonly categoryPath: string;

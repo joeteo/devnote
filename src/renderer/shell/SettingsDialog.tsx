@@ -8,6 +8,7 @@ import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { McpSection } from "./McpSection.js";
+import { marginChoices } from "../export/margin-choices.js";
 import { AboutSection } from "./AboutSection.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
@@ -15,12 +16,13 @@ import { shellText } from "./messages/index.js";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 설정 분류 */
-type Section = "general" | "appearance" | "mcp" | "about";
+type Section = "general" | "appearance" | "view" | "mcp" | "about";
 
 /** 분류와 그 이름의 메시지 항목. 이 순서로 보인다 */
-const SECTIONS: readonly (readonly [Section, "generalSection" | "appearanceSection" | "mcpSection" | "aboutSection"])[] = [
+const SECTIONS: readonly (readonly [Section, "generalSection" | "appearanceSection" | "viewSection" | "mcpSection" | "aboutSection"])[] = [
   ["general", "generalSection"],
   ["appearance", "appearanceSection"],
+  ["view", "viewSection"],
   ["mcp", "mcpSection"],
   ["about", "aboutSection"],
 ];
@@ -155,6 +157,33 @@ function AppearanceSection() {
   );
 }
 
+/** 보기. 이 PC 의 앱 설정이다(AppSettings.pageView·pdfMargin) */
+function ViewSection() {
+  const text = shellText();
+  const pageView = useSettingsStore((state) => state.app.pageView);
+  const pdfMargin = useSettingsStore((state) => state.app.pdfMargin);
+  const { updateApp } = useSettingsStore.getState();
+  return (
+    <>
+      <SettingsRow name={text.pageView} description={text.pageViewDescription}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={pageView}
+          aria-label={text.pageView}
+          className={pageView ? "settings-switch on" : "settings-switch"}
+          onClick={() => void updateApp({ pageView: !pageView })}
+        >
+          <span className="settings-switch-knob" />
+        </button>
+      </SettingsRow>
+      <SettingsRow name={text.pageMargin} description={text.pageMarginDescription}>
+        <SelectMenu triggerClassName="settings-select" label={text.pageMargin} value={pdfMargin} options={marginChoices()} onChange={(margin) => void updateApp({ pdfMargin: margin })} width={160} />
+      </SettingsRow>
+    </>
+  );
+}
+
 /** 설정 창. 왼쪽에 분류, 오른쪽에 그 분류의 항목. */
 export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
   useRestoreFocus();
@@ -193,7 +222,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
           </nav>
           <main className="settings-content">
             <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection onClose={onClose} />}
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "view" ? <ViewSection /> : section === "mcp" ? <McpSection /> : <AboutSection onClose={onClose} />}
           </main>
         </div>
       </div>
