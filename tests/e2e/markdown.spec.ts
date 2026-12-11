@@ -77,4 +77,36 @@ test.describe("마크다운", () => {
     await expect(editorBody(page).locator("ul > li")).toHaveText(["ID : admin", "PW : 1234"]);
     await expect(editorBody(page).locator(".code-block")).toHaveCount(0);
   });
+
+  test("VS Code 에서 복사한 코드는 마크다운처럼 보여도 언어가 붙은 코드블록 하나로 들어간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', 'VS Code');");
+    await openNote(page, "VS Code");
+    await editorBody(page).click();
+    await editorBody(page).evaluate((target) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "@@ -1 +1 @@\n- 1\n+ 2");
+      data.setData("vscode-editor-data", JSON.stringify({ mode: "c" }));
+      target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+
+    await expect(editorBody(page).locator(".code-block")).toHaveCount(1);
+    await expect(editorBody(page).locator(".code-block").getByRole("button", { name: "코드 언어" })).toHaveText("C");
+    await expect(editorBody(page).locator("ul")).toHaveCount(0);
+  });
+
+  test("VS Code 에서 연 .md 파일의 글은 마크다운 서식으로 들어간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', 'README');");
+    await openNote(page, "README");
+    await editorBody(page).click();
+    await editorBody(page).evaluate((target) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "## 설치\n\n- 하나\n- 둘");
+      data.setData("vscode-editor-data", JSON.stringify({ mode: "markdown" }));
+      target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+
+    await expect(editorBody(page).locator("h3")).toHaveText("설치");
+    await expect(editorBody(page).locator("ul > li")).toHaveCount(2);
+    await expect(editorBody(page).locator(".code-block")).toHaveCount(0);
+  });
 });

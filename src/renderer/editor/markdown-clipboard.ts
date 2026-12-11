@@ -18,6 +18,16 @@ export function withoutCommonIndent(text: string): string {
   return common === "" ? text : lines.map((line) => (line.startsWith(common) ? line.slice(common.length) : line.trimStart())).join("\n");
 }
 
+/** VS Code 가 클립보드에 적은 언어. 없거나 읽지 못하면 null */
+function vscodeLanguage(data: DataTransfer): string | null {
+  try {
+    const mode: unknown = JSON.parse(data.getData("vscode-editor-data")).mode;
+    return typeof mode === "string" ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface MarkdownClipboardOptions {
   /** Ctrl+Shift+C. 변환 결과를 클립보드에 쓰고 손실을 알린다. 화면이 없는 편집기에서는 null. */
   readonly onCopy: ((result: MarkdownResult) => void) | null;
@@ -71,6 +81,8 @@ export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
             const data = event.clipboardData;
             if (data === null) return false;
             if (view.state.selection.$from.parent.type.spec.code === true) return false;
+            // VS Code(Cursor·VSCodium)에서 복사한 코드는 코드블록 확장이 언어를 붙여 받는다. .md 파일에서 복사한 글은 마크다운이다
+            if (data.types.includes("vscode-editor-data") && vscodeLanguage(data) !== "markdown") return false;
             const text = data.getData("text/plain");
             const html = data.getData("text/html");
             if (text === "" || (html !== "" && htmlHasStructure(html)) || !looksLikeMarkdown(text)) return false;
