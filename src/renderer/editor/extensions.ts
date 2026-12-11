@@ -39,6 +39,7 @@ import Underline from "@tiptap/extension-underline";
 import { Dropcursor, Gapcursor, Placeholder, UndoRedo } from "@tiptap/extensions";
 import { BoxBlocks } from "./box-blocks.js";
 import { TaskShortcut } from "./task-shortcut.js";
+import { ListJoinForward } from "./list-join.js";
 import { MarginDragSelection } from "./margin-drag-selection.js";
 import { FindInNote } from "./find-in-note.js";
 import { ScriptShortcuts, Subscript, Superscript } from "./script-marks.js";
@@ -340,6 +341,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       nested: true,
       a11y: { checkboxLabel: (node, checked) => editorText().taskItemLabel(checked, node.textContent) },
     }),
+    ListJoinForward,
     ListKeymap,
     TaskShortcut,
     BlockAlign,

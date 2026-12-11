@@ -188,3 +188,26 @@ test.describe("툴바", () => {
     expect(button.y + button.height).toBeLessThanOrEqual(scroll.y);
   });
 });
+
+test.describe("목록", () => {
+  test("빈 상위 항목 끝에서 Delete 를 누르면 하위 항목 글이 올라오고, 그 하위 항목은 한 단계씩 따라 올라온다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '목록잇기');");
+    await openNote(page, "목록잇기");
+    await editorBody(page).click();
+    await page.keyboard.type("- x");
+    for (const [key, text] of [["Tab", "B"], ["Tab", "C"], ["Shift+Tab", "D"], ["Shift+Tab", "E"]] as const) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.press(key);
+      await page.keyboard.type(text);
+    }
+    await page.keyboard.press("ControlOrMeta+Home");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Delete");
+    await expect.poll(() => readText(noteFile(vault, "목록잇기.html")), { timeout: 6000 }).toContain(
+      "<ul>\n    <li>B\n      <ul>\n        <li>C</li>\n        <li>D</li>\n      </ul>\n    </li>\n    <li>E</li>\n  </ul>",
+    );
+    // 이은 자리에서 이어 친다
+    await page.keyboard.type("앞");
+    await expect(editorBody(page).locator("li").first().locator("p").first()).toHaveText("앞B");
+  });
+});
