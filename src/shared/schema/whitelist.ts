@@ -69,7 +69,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   h3: { attributes: ["data-align"], children: inline, block: true },
   h4: { attributes: ["data-align"], children: inline, block: true },
   p: { attributes: ["data-align"], children: inline, block: true },
-  hr: { attributes: [], children: empty, block: true },
+  hr: { attributes: ["data-color"], children: empty, block: true },
 
   ul: { attributes: [], children: { kind: "elements", allowed: ["li"] }, block: true },
   ol: { attributes: ["start"], children: { kind: "elements", allowed: ["li"] }, block: true },

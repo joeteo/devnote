@@ -23,6 +23,7 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { pageOf, registerOpenNotePage, withPage } from "./page-orientation.js";
+import { RuleColorActions } from "./rule-color.js";
 import { NoteTitle } from "./NoteTitle.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { refreshNoteLinks } from "./link.js";
@@ -147,6 +148,8 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
   const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId } | null>(null);
   const [listMenu, setListMenu] = useState<{ readonly x: number; readonly y: number; readonly continued: number | null } | null>(null);
+  const [ruleMenu, setRuleMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const [ruleColorRequest, setRuleColorRequest] = useState(0);
   const [numberingOpen, setNumberingOpen] = useState(false);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
@@ -474,6 +477,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
+          <RuleColorActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
           <Breadcrumb trail={trail} />
           <NoteTitle
             title={note.title}
@@ -490,6 +494,14 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
               if (anchor !== null) {
                 event.preventDefault();
                 setTableMenu(anchor);
+                return;
+              }
+              // 구분선: 고르고 "선 색" 메뉴
+              const rule = event.target instanceof HTMLElement && event.target.tagName === "HR" ? editor.view.posAtDOM(event.target, 0) : null;
+              if (rule !== null && !readOnly) {
+                event.preventDefault();
+                editor.chain().focus().setNodeSelection(rule).run();
+                setRuleMenu({ x: event.clientX, y: event.clientY });
                 return;
               }
               const figure = figureIdAt(editor, event.target);
@@ -541,6 +553,14 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
             { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
           ]}
           onClose={() => setFigureMenu(null)}
+        />
+      )}
+      {ruleMenu !== null && (
+        <ContextMenu
+          x={ruleMenu.x}
+          y={ruleMenu.y}
+          items={[{ label: text.lineColorMenu, run: () => setRuleColorRequest((count) => count + 1) }]}
+          onClose={() => setRuleMenu(null)}
         />
       )}
       {listMenu !== null && (

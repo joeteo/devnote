@@ -94,6 +94,8 @@ export const en = {
   dividerDescription: "Separate sections with a line",
   dividerKeywords: "divider, hr, line, separator, rule",
   pageBreak: "Page break",
+  lineColor: "Line color",
+  lineColorMenu: "Line color…",
   toLandscapePage: "Change this note to landscape pages",
   toPortraitPage: "Change this note to portrait pages",
   pageBreakDescription: "Start what follows on a new page in PDF and print",

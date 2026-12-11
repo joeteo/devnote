@@ -856,8 +856,51 @@
   font-size: 11px;
 }
 
-.note-body hr.ProseMirror-selectednode {
+.note-body hr.ProseMirror-selectednode:not([data-color]) {
   border-top-color: var(--text-soft);
+}
+
+/* 고른 구분선: 색을 가리지 않게 둘레에 옅은 띠 */
+.note-body hr.ProseMirror-selectednode {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--link) 18%, transparent);
+}
+
+.rule-actions {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-100%, calc(-100% - 6px));
+}
+
+.rule-color-button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.rule-color-button:hover,
+.rule-color-button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.rule-color-panel {
+  top: 30px;
+  right: 0;
+  left: auto;
+}
+
+.rule-chip {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
 }
 
 /* 통째로 고른 상자(콜아웃·코드블록). 한 번 더 Backspace·Delete 하면 지워진다 */

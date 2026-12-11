@@ -95,6 +95,8 @@ export const ko: Translation<typeof en> = {
   dividerDescription: "가로줄로 단락을 나눕니다",
   dividerKeywords: "divider, hr, line, 선, 가로줄",
   pageBreak: "페이지 나누기",
+  lineColor: "선 색",
+  lineColorMenu: "선 색…",
   toLandscapePage: "이 노트를 가로 페이지로 바꾸기",
   toPortraitPage: "이 노트를 세로 페이지로 바꾸기",
   pageBreakDescription: "PDF·인쇄에서 다음 내용을 새 페이지에서 시작합니다",

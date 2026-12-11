@@ -477,3 +477,35 @@ test.describe("코드블록 언어", () => {
     await expect.poll(() => readText(noteFile(vault, "언어-단축키.html")), { timeout: 6000 }).toContain('<code data-lang="python">print(1)</code>');
   });
 });
+
+test.describe("구분선 색", () => {
+  test("구분선을 누르면 위에 색 단추가 뜨고, 고른 색이 data-color 로 저장된다. 우클릭 '선 색…' 으로 기본색에 돌린다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '선');");
+    await openNote(page, "선");
+    await editorBody(page).click();
+    await page.keyboard.type("위");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("---");
+    const rule = editorBody(page).locator("hr");
+    await expect(rule).toHaveCount(1);
+    const button = page.getByRole("button", { name: "선 색", exact: true });
+    await expect(button).toHaveCount(0);
+
+    await rule.click();
+    await button.click();
+    await page.getByRole("button", { name: "파랑" }).click();
+    await expect(rule).toHaveAttribute("data-color", "blue");
+    await expect(rule).toHaveCSS("border-top-color", "rgb(28, 126, 214)");
+    await expect.poll(() => readText(noteFile(vault, "선.html")), { timeout: 6000 }).toContain('<hr data-color="blue">');
+
+    // 다른 곳을 누르면 단추가 사라진다
+    await editorBody(page).locator("p").first().click();
+    await expect(button).toHaveCount(0);
+
+    await rule.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "선 색…" }).click();
+    await page.getByRole("button", { name: "기본색" }).click();
+    await expect(rule).not.toHaveAttribute("data-color");
+    await expect.poll(() => readText(noteFile(vault, "선.html")), { timeout: 6000 }).not.toContain("data-color");
+  });
+});

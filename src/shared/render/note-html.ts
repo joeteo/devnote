@@ -144,7 +144,7 @@ class NoteRenderer {
         return `<${tag}${attributes([["id", id], ["data-align", attributeValueOf(element, "data-align")]])}>${this.inline(element)}</${tag}>`;
       }
       case "hr":
-        return "<hr>";
+        return `<hr${attributes([["data-color", attributeValueOf(element, "data-color")]])}>`;
       case "blockquote":
         return `<blockquote>${this.blocks(element)}</blockquote>`;
       case "ul":

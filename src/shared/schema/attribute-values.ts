@@ -152,6 +152,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
   "a.href": validateLinkHref,
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
+  "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "span[style].style": validateStyle,
   "sup[data-fn].data-fn": (value) =>
     matching(value, FOOTNOTE_NUMBER_PATTERN, schemaText().footnoteNumberFormat),

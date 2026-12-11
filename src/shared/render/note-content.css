@@ -193,6 +193,51 @@ mark {
   border-top: 1px solid var(--border-strong);
 }
 
+/* 구분선 색. 글자색 팔레트(renderer/editor/text-format.ts TEXT_COLORS)와 같은 값 */
+.note-body hr[data-color="gray"] {
+  border-top-color: #868e96;
+}
+
+.note-body hr[data-color="brown"] {
+  border-top-color: #a0714f;
+}
+
+.note-body hr[data-color="red"] {
+  border-top-color: #f03e3e;
+}
+
+.note-body hr[data-color="orange"] {
+  border-top-color: #f76707;
+}
+
+.note-body hr[data-color="yellow"] {
+  border-top-color: #f08c00;
+}
+
+.note-body hr[data-color="lime"] {
+  border-top-color: #74b816;
+}
+
+.note-body hr[data-color="green"] {
+  border-top-color: #37b24d;
+}
+
+.note-body hr[data-color="teal"] {
+  border-top-color: #0ca678;
+}
+
+.note-body hr[data-color="blue"] {
+  border-top-color: #1c7ed6;
+}
+
+.note-body hr[data-color="purple"] {
+  border-top-color: #7048e8;
+}
+
+.note-body hr[data-color="pink"] {
+  border-top-color: #e64980;
+}
+
 /* 나란히 놓은 이미지 — 높이를 맞추고 폭은 가로세로 비율(--figure-ratio)대로 나눈다. 그러면 줄을 꽉 채우며 높이가 같아진다 */
 .note-body div[data-figgroup] {
   display: flex;
