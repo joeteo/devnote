@@ -31,6 +31,27 @@ function useFloating(open: boolean, anchor: HTMLElement | null, menu: HTMLElemen
 }
 
 /**
+ * 글꼴 고르기 목록은 보이는 줄에만 그 글꼴을 입힌다(한 번 입힌 줄은 그대로). 설치된 글꼴 수백 개를 한꺼번에 불러오면
+ * 처음 열 때 1초 넘게 멈춘다. 돌려주는 것은 글꼴을 입힐 항목 이름
+ */
+function useVisibleFaces(list: HTMLElement | null, enabled: boolean, shownKey: string): ReadonlySet<string> {
+  const [faced, setFaced] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!enabled || list === null) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.filter((entry) => entry.isIntersecting).map((entry) => (entry.target as HTMLElement).dataset["face"] ?? "");
+        if (seen.length > 0) setFaced((current) => (seen.every((label) => current.has(label)) ? current : new Set([...current, ...seen])));
+      },
+      { root: list },
+    );
+    for (const option of list.querySelectorAll<HTMLElement>("[data-face]")) observer.observe(option);
+    return () => observer.disconnect();
+  }, [list, enabled, shownKey]);
+  return faced;
+}
+
+/**
  * 고르기 목록. VS Code 메뉴처럼 4px 모서리·옅은 그림자, 왼쪽 체크 칸.
  * searchable 이면 위에 찾기 칸을 둔다(글꼴·코드 언어처럼 긴 목록). 위아래 화살표로 옮기고 Enter 로 고른다.
  * 설정 창·코드블록 언어·콜아웃 종류가 함께 쓴다.
@@ -88,6 +109,9 @@ export function SelectMenu<T>({
   const selected = options.find((option) => option.value === value);
   const needle = query.trim().toLowerCase();
   const shown = needle === "" ? options : options.filter((option) => option.label.toLowerCase().includes(needle));
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const hasFaces = options.some((option) => option.fontFamily !== undefined);
+  const faced = useVisibleFaces(open ? list : null, hasFaces, `${needle}|${shown.length}`);
 
   useEffect(() => {
     if (!open) return;
@@ -179,6 +203,7 @@ export function SelectMenu<T>({
               />
             )}
             <div
+              ref={setList}
               className="select-menu-list"
               role="listbox"
               aria-label={label}
@@ -199,7 +224,8 @@ export function SelectMenu<T>({
                   type="button"
                   role="option"
                   aria-selected={option.value === value}
-                  style={{ fontFamily: option.fontFamily }}
+                  data-face={option.fontFamily === undefined ? undefined : option.label}
+                  style={{ fontFamily: faced.has(option.label) ? option.fontFamily : undefined }}
                   onClick={() => pick(option)}
                 >
                   <span className="select-menu-check">{option.value === value && <Check size={12} aria-hidden />}</span>
