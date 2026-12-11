@@ -21,12 +21,13 @@ function quoteFamily(name: string): string {
   return `"${name.replace(/["\\]/g, "")}"`;
 }
 
-/** 본문 글꼴·크기를 문서 전체 CSS 변수로. 고른 글꼴이 없는 PC 에서는 뒤의 Pretendard 가 받는다. */
+/** 본문 글꼴·크기·줄 간격을 문서 전체 CSS 변수로. 고른 글꼴이 없는 PC 에서는 뒤의 Pretendard 가 받는다. */
 function applyAppearance(appearance: VaultAppearance): void {
   const root = document.documentElement.style;
   if (appearance.bodyFont === null) root.removeProperty("--font-reading");
   else root.setProperty("--font-reading", `${quoteFamily(appearance.bodyFont)}, var(--font-body)`);
   root.setProperty("--body-size", `${appearance.bodyFontSize}px`);
+  root.setProperty("--line-spacing", String(appearance.lineSpacing / 100));
   setDrawingFont(appearance.bodyFont);
 }
 
