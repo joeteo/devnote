@@ -5,7 +5,7 @@
 ;   지운다(설계서 11.7절). 파일을 지우기 전에 앱 실행 파일을 Node 모드로 띄워 앱의 정리 코드(out/main/uninstall.js)를 부른다
 ; - 자동 업데이트가 받아 둔 설치 파일(devnote-updater)은 캐시라 묻지 않고 지운다
 ; - 이 PC 의 앱 설정(settings.json)에 언어가 있으면 그 언어로 설치 창을 띄우고 언어 선택 창을 건너뛴다. 없으면(처음 설치,
-;   0.1 판) 영어를 미리 고른 언어 선택 창을 띄운다
+;   0.1 판) OS 언어를 미리 고른 언어 선택 창을 띄운다(영어·한국어가 아니면 영어)
 ; - 설치 폴더의 DevNote.exe 로 떠 있는 프로세스(앱 창, AI 도구가 띄운 MCP 서버)가 있으면 파일을 건드리지 않고 닫아 달라고 한다.
 ;   강제로 끝내지 않는다(설계서 13절 "설치·제거와 실행 중인 DevNote"). 설치 뒤 DevNote.exe 버전을, 제거 뒤 남은 파일을 확인한다
 ; - 설치 창의 언어(영어 1033 · 한국어 1042)를 설치 폴더의 installer-language 에 적는다. 앱은 설정에 언어가 없을 때
@@ -125,9 +125,8 @@
   ${endIf}
 !macroend
 
-; 언어 선택 창을 띄우기 직전에 불린다. 기본은 OS 언어가 아니라 영어다
+; 언어 선택 창을 띄우기 직전에 불린다. $LANGUAGE 는 NSIS 가 OS 언어로 잡아 두었다(목록에 없는 언어면 영어)
 !macro preInit
-  StrCpy $LANGUAGE 1033
   !ifndef BUILD_UNINSTALLER
     DeleteRegValue HKCU "${DEVNOTE_LANGUAGE_KEY}" "${DEVNOTE_LANGUAGE_VALUE}"
     ClearErrors
