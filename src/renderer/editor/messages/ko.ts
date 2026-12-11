@@ -53,6 +53,7 @@ export const ko: Translation<typeof en> = {
   numbering: "번호 매기기",
   numberingOutsideList: "번호 목록 안에서 쓸 수 있습니다",
   continueNumbering: "앞 목록에 이어 번호 매기기",
+  continueNumberingShort: "이어 매기기",
   continueNumberingFrom: (start: number) => `${start}부터`,
   listStartNumber: "시작 번호",
   applyListStart: "적용",

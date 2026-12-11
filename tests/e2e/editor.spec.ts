@@ -230,7 +230,11 @@ test.describe("목록", () => {
     await page.keyboard.type("1. 셋");
 
     await numbering.click();
-    const continueButton = page.getByRole("button", { name: /앞 목록에 이어 번호 매기기/ });
+    // 선택판은 번호 목록 단추 왼쪽 끝 아래에서 열린다
+    const panelBox = await page.locator(".numbering-panel").boundingBox();
+    const listButtonBox = await page.getByRole("button", { name: "번호 목록" }).boundingBox();
+    expect(Math.abs((panelBox?.x ?? 0) - (listButtonBox?.x ?? 0))).toBeLessThan(8);
+    const continueButton = page.getByRole("button", { name: /이어 매기기/ });
     await expect(continueButton).toContainText("3부터");
     await continueButton.click();
     await expect.poll(() => readText(noteFile(vault, "번호.html")), { timeout: 6000 }).toContain('<ol start="3">\n    <li>셋</li>');

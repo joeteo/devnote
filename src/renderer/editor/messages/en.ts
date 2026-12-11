@@ -51,6 +51,7 @@ export const en = {
   numbering: "Numbering",
   numberingOutsideList: "Available inside a numbered list.",
   continueNumbering: "Continue from previous list",
+  continueNumberingShort: "Continue numbering",
   continueNumberingFrom: (start: number) => `From ${start}`,
   listStartNumber: "Start at",
   applyListStart: "Apply",

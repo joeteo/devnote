@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LIST_START_MAX } from "./list-start.js";
 import { editorText } from "./messages/index.js";
@@ -11,7 +12,7 @@ interface NumberingPanelProps {
   readonly close: () => void;
 }
 
-/** 툴바 번호 매기기 선택판: 위에 "앞 목록에 이어 번호 매기기", 아래에 시작 번호 칸 */
+/** 툴바 번호 매기기 선택판: 위에 "이어 매기기", 아래에 시작 번호 칸 */
 export function NumberingPanel({ editor, start, continued, close }: NumberingPanelProps) {
   const text = editorText();
   const [value, setValue] = useState(String(start));
@@ -41,7 +42,7 @@ export function NumberingPanel({ editor, start, continued, close }: NumberingPan
           editor.chain().focus().continuePreviousList().run();
         }}
       >
-        <span>{text.continueNumbering}</span>
+        <span>{text.continueNumberingShort}</span>
         {continued !== null && <span className="numbering-hint">{text.continueNumberingFrom(continued)}</span>}
       </button>
       <div className="numbering-separator" role="separator" />
@@ -62,8 +63,8 @@ export function NumberingPanel({ editor, start, continued, close }: NumberingPan
             apply();
           }}
         />
-        <button type="button" className="numbering-apply" disabled={!valid} onClick={apply}>
-          {text.applyListStart}
+        <button type="button" className="numbering-apply" aria-label={text.applyListStart} title={text.applyListStart} disabled={!valid} onClick={apply}>
+          <Check size={13} aria-hidden />
         </button>
       </div>
     </div>
