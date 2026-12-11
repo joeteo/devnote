@@ -8,8 +8,8 @@ import { detectCodeLanguage } from "@shared/render/code-language-detect.js";
  * 접기 <details><summary> 를 읽는다. 그 밖의 마크다운 안 HTML 은 글자로 둔다.
  */
 
-/** 코드블록은 펜스로 쓴 것만 만든다. 들여 쓴 줄은 글이다 */
-const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false }).disable("code");
+/** 코드블록은 펜스로 쓴 것만 만든다(들여 쓴 줄은 글이다). 줄 하나 바꿈도 줄바꿈으로 둔다 */
+const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true }).disable("code");
 
 /** 마크다운 처리에서 지킬 조각의 자리표시. 사용자 글에 나올 일 없는 사용자 정의 영역 글자를 쓴다. */
 const OPEN = String.fromCharCode(0xe000);
@@ -258,7 +258,11 @@ function markCallouts(root: DocumentFragment): void {
     const kind = match === null ? undefined : CALLOUT_KINDS[(match[1] ?? "").toUpperCase()];
     if (match === null || kind === undefined) continue;
     const text = first.firstChild;
-    if (text instanceof Text) text.data = text.data.slice(match[0].length);
+    if (text instanceof Text) {
+      text.data = text.data.slice(match[0].length);
+      // 표시 줄 끝의 줄바꿈은 표시와 함께 지운다
+      if (text.data.trim() === "" && text.nextSibling?.nodeName === "BR") text.nextSibling.remove();
+    }
     if (first.textContent?.trim() === "" && first.children.length === 0) first.remove();
     const callout = document.createElement("div");
     callout.setAttribute("data-callout", kind);

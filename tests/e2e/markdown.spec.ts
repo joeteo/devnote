@@ -52,6 +52,21 @@ test.describe("마크다운", () => {
     await expect(statusBar(page)).not.toContainText("밑줄");
   });
 
+  test("하위 목록이 있는 목록과 줄 하나 바꿈을 붙여 넣으면 빈 줄 없이 그대로 들어간다", async ({ app, page, vault }) => {
+    await seed(page, "await v.createNote('', '목록');");
+    await openNote(page, "목록");
+    await editorBody(page).click();
+    await app.evaluate(({ clipboard }) => clipboard.writeText("- 서버 접속 정보\n    - ID : admin\n    - PW : 1234\n\n첫 줄\n**둘째** 줄"));
+    await page.keyboard.press("ControlOrMeta+v");
+
+    await expect(editorBody(page).locator("li li")).toHaveCount(2);
+    expect(await editorBody(page).locator("ul > li > p").first().evaluate((p) => p.textContent)).toBe("서버 접속 정보");
+    // 저장 파일은 들여 써서 줄을 나눈다. 구조만 본다
+    const stored = () => readText(noteFile(vault, "목록.html"));
+    await expect.poll(stored, { timeout: 6000 }).toMatch(/<li>서버 접속 정보\s*<ul>\s*<li>ID : admin<\/li>\s*<li>PW : 1234<\/li>\s*<\/ul>\s*<\/li>/);
+    expect(await stored()).toContain("<p>첫 줄<br><strong>둘째</strong> 줄</p>");
+  });
+
   test("목록 일부를 들여쓰기째 복사해 붙여도 글머리 목록이 된다", async ({ app, page }) => {
     await seed(page, "await v.createNote('', '들여쓰기');");
     await openNote(page, "들여쓰기");

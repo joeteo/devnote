@@ -166,3 +166,10 @@ describe("공통 들여쓰기", () => {
     expect(imported(withoutCommonIndent("    - ID : admin\n    - PW : 1234"))).toBe("<ul><li>ID : admin</li><li>PW : 1234</li></ul>");
   });
 });
+
+describe("줄바꿈 붙여넣기", () => {
+  it("줄 하나 바꿈은 줄바꿈으로 남는다. 코드블록 안 줄바꿈은 그대로다", () => {
+    expect(imported("첫 줄\n**둘째** 줄")).toBe("<p>첫 줄<br><strong>둘째</strong> 줄</p>");
+    expect(imported("```c\nint x;\nint y;\n```")).toContain("int x;\nint y;");
+  });
+});

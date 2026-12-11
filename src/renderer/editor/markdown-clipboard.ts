@@ -74,7 +74,8 @@ export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
             const text = data.getData("text/plain");
             const html = data.getData("text/html");
             if (text === "" || (html !== "" && htmlHasStructure(html)) || !looksLikeMarkdown(text)) return false;
-            editor.commands.insertContent(markdownToEditorHtml(withoutCommonIndent(text)));
+            // HTML 규칙대로 읽는다. 태그 사이·글 끝의 서식용 줄바꿈은 내용이 아니다
+            editor.commands.insertContent(markdownToEditorHtml(withoutCommonIndent(text)), { parseOptions: { preserveWhitespace: false } });
             return true;
           },
         },
