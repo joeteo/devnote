@@ -106,6 +106,8 @@ function childElementAllowed(rule: ElementRule, childKey: string): boolean {
       return rule.children.allowed.includes(childKey);
     case "mixed":
       return isInlineKey(childKey) || rule.children.blocks.includes(childKey);
+    case "titledBlocks":
+      return childKey === rule.children.title || isBlockKey(childKey);
   }
 }
 
@@ -124,6 +126,8 @@ function describeChildPolicy(rule: ElementRule): string {
       return text.policyElements(rule.children.allowed.join(", "));
     case "mixed":
       return text.policyMixed(rule.children.blocks.join(", "));
+    case "titledBlocks":
+      return text.policyTitledBlocks(rule.children.title);
   }
 }
 
@@ -146,6 +150,20 @@ function checkStructure(
         kind: "invalidStructure",
         path,
         detail: schemaText().figureStructure,
+      });
+    }
+    return;
+  }
+
+  const policy = ELEMENT_RULES[key]?.children;
+  if (policy?.kind === "titledBlocks") {
+    const title = policy.title;
+    const valid = present.length >= 2 && present[0] === title && present.filter((childKey) => childKey === title).length === 1;
+    if (!valid) {
+      violations.push({
+        kind: "invalidStructure",
+        path,
+        detail: schemaText().titledBlocksStructure(key, title),
       });
     }
     return;

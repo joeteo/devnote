@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { revealDetails } from "./details.js";
 
 /** 노트 안 찾기(Ctrl+F). 문서를 바꾸지 않고 장식(decoration)으로만 칠한다. */
 export interface FindState {
@@ -183,6 +184,15 @@ export const FindInNote = Extension.create({
     return [
       new Plugin<FindState>({
         key: findInNoteKey,
+        // 가리키는 결과가 접힌 접기 글 안이면 펼쳐 보이게 한다
+        view: () => ({
+          update(view, previous) {
+            const find = findInNoteKey.getState(view.state);
+            if (find === undefined || find === findInNoteKey.getState(previous)) return;
+            const match = find.matches[find.current];
+            if (match !== undefined) revealDetails(view, match.from);
+          },
+        }),
         state: {
           init: () => EMPTY,
           apply(tr, value, _old, state) {

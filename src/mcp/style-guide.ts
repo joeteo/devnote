@@ -41,6 +41,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Diagram: <figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD
   A[Start] --> B[End]</code></pre><figcaption>caption</figcaption></figure>. Don't put data-id on new diagrams (the app assigns dg_…). Write > inside code as &gt;.
 - Callout: <div data-callout="info"><p>content</p></div>. Kinds: info, summary, tip, important, warn (caution), danger (warning).
+- Toggle (collapsed until opened): <details><summary>title</summary><p>content</p></details>. The summary is plain text, followed by one or more blocks. Don't add an open attribute.
 - Block equation: <div data-math="E = mc^2"></div> (LaTeX, leave the element empty).
 - Divider: <hr>
 - Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them.
@@ -54,6 +55,7 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 - Prefer bullet points. Organize with lists and tables rather than long prose.
 - Heading levels: Heading 1 (h2) for major topics, then Heading 2 (h3) and Heading 3 (h4).
 - Use callouts only for what really needs to stand out: caution and warning for things that prevent accidents, tip for shortcuts, summary as a single box at the top.
+- Put long raw material that readers only sometimes need (build logs, register dumps, full listings) in a toggle.
 - Highlight at most one or two spots per paragraph. Don't highlight whole sentences.
 - Always give the language of code blocks. Use inline <code> for commands, register names, and paths.
 - Give every image a caption (one line on what it shows).

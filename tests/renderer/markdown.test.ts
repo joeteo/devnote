@@ -62,6 +62,20 @@ describe("마크다운 붙여넣기", () => {
     }
   });
 
+  it("<details><summary> 는 접기 글이 된다", () => {
+    const nextLine = imported("<details>\n<summary>빌드 <b>로그</b></summary>\n\n- 하나\n- 둘\n\n</details>\n\n뒤");
+    expect(nextLine).toContain("<details><summary>빌드 로그</summary><ul><li>하나</li><li>둘</li></ul></details><p>뒤</p>");
+    const sameLine = imported("<details><summary>바깥</summary>\n\na\n\n<details><summary>안쪽</summary>\n\nb\n\n</details>\n</details>");
+    expect(sameLine).toContain("<details><summary>바깥</summary><p>a</p><details><summary>안쪽</summary><p>b</p></details></details>");
+    expect(looksLikeMarkdown("<details>\n<summary>로그</summary>\n긴 로그\n</details>")).toBe(true);
+  });
+
+  it("코드 펜스 안의 <details> 는 글자로 둔다", () => {
+    const html = imported("```html\n<details>\n<summary>x</summary>\n</details>\n```");
+    expect(html).toContain("&lt;details&gt;\n&lt;summary&gt;x&lt;/summary&gt;\n&lt;/details&gt;</code></pre>");
+    expect(html).not.toContain("<details>");
+  });
+
   it("```mermaid 코드블록은 다이어그램이 된다", () => {
     expect(imported("```mermaid\nflowchart TD\n  A --> B\n```")).toBe('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre></figure>');
   });
@@ -107,6 +121,10 @@ describe("마크다운으로 복사", () => {
     const result = exported('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  M-&gt;&gt;S: 요청</code></pre><figcaption>통신 순서</figcaption></figure>');
     expect(result.markdown).toBe("```mermaid\nsequenceDiagram\n  M->>S: 요청\n```\n\n통신 순서");
     expect(result.losses).toEqual([]);
+  });
+
+  it("접기 글은 <details> 로, 안쪽은 마크다운으로", () => {
+    expect(exported("<details><summary>a < b</summary><p><strong>굵게</strong></p></details>").markdown).toBe("<details>\n<summary>a &lt; b</summary>\n\n**굵게**\n\n</details>");
   });
 
   it("콜아웃·수식·각주", () => {

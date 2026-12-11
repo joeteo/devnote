@@ -10,6 +10,7 @@ import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Callout } from "./callout.js";
+import { DetailsBlocks } from "./details.js";
 import { CalloutView } from "./CalloutView.js";
 import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
@@ -358,6 +359,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
       : StoredCodeBlock
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: DEFAULT_CODE_LANGUAGE }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
+    ...DetailsBlocks,
     StoredLink,
     Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),
     FigureGroup,

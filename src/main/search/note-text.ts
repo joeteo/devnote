@@ -15,7 +15,7 @@ import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 export interface NoteText {
   readonly id: string | null;
   readonly title: string;
-  /** 문단·목록·표·인용·콜아웃·각주·수식(LaTeX). 코드블록과 캡션은 뺀다. */
+  /** 문단·목록·표·인용·콜아웃·접기 글·각주·수식(LaTeX). 코드블록과 캡션은 뺀다. */
   readonly body: string;
   readonly code: string;
   /** 이미지·다이어그램 캡션과 다이어그램 글자(Mermaid 문법 낱말은 뺀다) */
@@ -27,7 +27,7 @@ export interface NoteText {
 /** 이 요소가 끝나면 줄을 바꾼다. 앞뒤 블록의 글자가 붙어 없는 낱말이 생기지 않게 한다. */
 const BLOCK_TAGS = new Set([
   "p", "h1", "h2", "h3", "h4", "li", "blockquote", "pre", "table", "tr", "td", "th",
-  "figure", "figcaption", "div", "section", "ol", "ul", "hr",
+  "figure", "figcaption", "div", "section", "ol", "ul", "hr", "details", "summary",
 ]);
 
 interface Collected {

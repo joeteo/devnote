@@ -3,8 +3,8 @@ import { resolveCodeLanguage } from "@shared/render/code-languages.js";
 
 /**
  * 마크다운 → 편집기 HTML. AI 출력·README·블로그 스크랩을 붙여 넣을 때 쓴다.
- * GFM(표·취소선·체크박스) 위에 각주 [^1], 수식 $…$ · $$…$$, 콜아웃 > [!NOTE], 형광 ==…==, ```mermaid 다이어그램을 읽는다.
- * 마크다운 안의 HTML 은 글자로 둔다.
+ * GFM(표·취소선·체크박스) 위에 각주 [^1], 수식 $…$ · $$…$$, 콜아웃 > [!NOTE], 형광 ==…==, ```mermaid 다이어그램,
+ * 접기 <details><summary> 를 읽는다. 그 밖의 마크다운 안 HTML 은 글자로 둔다.
  */
 
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false });
@@ -12,6 +12,9 @@ const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false });
 /** 마크다운 처리에서 지킬 조각의 자리표시. 사용자 글에 나올 일 없는 사용자 정의 영역 글자를 쓴다. */
 const OPEN = String.fromCharCode(0xe000);
 const CLOSE = String.fromCharCode(0xe001);
+/** 접기 글의 시작(뒤에 제목 번호)·끝 줄 자리표시 */
+const DETAILS_START = String.fromCharCode(0xe002);
+const DETAILS_END = String.fromCharCode(0xe003);
 
 type Protected =
   | { readonly kind: "mathInline" | "mathBlock"; readonly latex: string }
@@ -33,9 +36,83 @@ const CALLOUT_KINDS: Readonly<Record<string, string>> = {
 /** 붙여 넣은 글이 마크다운처럼 보이는가. 줄 머리 문법이나 굵게·코드·링크 문법이 있으면 그렇다. */
 export function looksLikeMarkdown(text: string): boolean {
   const lines = text.split(/\r?\n/);
-  const blockSyntax = lines.some((line) => /^(#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|>\s?|```|\|.*\|\s*$|\$\$)/.test(line));
+  const blockSyntax = lines.some((line) => /^(#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|>\s?|```|\|.*\|\s*$|\$\$|\s*<details[\s>])/i.test(line));
   const inlineSyntax = /\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\[\^[^\]]+\]/.test(text);
   return blockSyntax || inlineSyntax;
+}
+
+/** HTML 태그를 뺀 글자. 접기 제목은 글자만 담는다 */
+function tagFreeText(html: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return (template.content.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * <details>·<summary>·</details> 줄을 자리표시 문단으로 바꾼다. 코드 펜스 안은 그대로 둔다.
+ * 제목은 titles 에 모으고 자리표시에는 그 번호를 적는다.
+ */
+function markDetailsLines(source: string, titles: string[]): string {
+  let fence: string | null = null;
+  let awaitingTitle = false;
+  const lines = source.split("\n").map((line) => {
+    const fenceMark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fenceMark !== undefined) {
+      if (fence === null) fence = fenceMark[0]!;
+      else if (fenceMark[0] === fence) fence = null;
+      return line;
+    }
+    if (fence !== null) return line;
+    const open = /^\s*<details(?:\s[^>]*)?>\s*(?:<summary>(.*?)<\/summary>)?\s*$/i.exec(line);
+    if (open !== null) {
+      titles.push(open[1] === undefined ? "" : tagFreeText(open[1]));
+      awaitingTitle = open[1] === undefined;
+      return `\n${DETAILS_START}${titles.length - 1}\n`;
+    }
+    const summary = /^\s*<summary>(.*?)<\/summary>\s*$/i.exec(line);
+    if (summary !== null && awaitingTitle) {
+      titles[titles.length - 1] = tagFreeText(summary[1] ?? "");
+      awaitingTitle = false;
+      return "";
+    }
+    if (line.trim() !== "") awaitingTitle = false;
+    if (/^\s*<\/details>\s*$/i.test(line)) return `\n${DETAILS_END}\n`;
+    return line;
+  });
+  return lines.join("\n");
+}
+
+/** 자리표시 문단 사이의 블록을 접기 글로 묶는다. 짝이 없는 끝은 버리고, 닫히지 않은 시작은 글 끝에서 닫는다 */
+function liftDetails(root: DocumentFragment, titles: readonly string[]): void {
+  const stack: Element[] = [];
+  for (const child of Array.from(root.childNodes)) {
+    const marker = child instanceof HTMLParagraphElement ? (child.textContent ?? "") : "";
+    const start = new RegExp(`^${DETAILS_START}(\\d+)$`).exec(marker);
+    if (start !== null) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = titles[Number(start[1])] ?? "";
+      details.appendChild(summary);
+      child.replaceWith(details);
+      stack.at(-1)?.appendChild(details);
+      stack.push(details);
+      continue;
+    }
+    if (marker === DETAILS_END) {
+      child.remove();
+      stack.pop();
+      continue;
+    }
+    stack.at(-1)?.appendChild(child);
+  }
+  for (const details of Array.from(root.querySelectorAll("details"))) {
+    if (details.children.length === 1) details.appendChild(document.createElement("p"));
+  }
+  // 목록 안처럼 맨 바깥이 아닌 곳의 자리표시는 묶지 않고 지운다
+  for (const paragraph of Array.from(root.querySelectorAll("p"))) {
+    const text = paragraph.textContent ?? "";
+    if (text.startsWith(DETAILS_START) || text === DETAILS_END) paragraph.remove();
+  }
 }
 
 /** 수식·각주를 자리표시로 바꿔 마크다운 처리에서 지킨다. */
@@ -191,8 +268,10 @@ function markCallouts(root: DocumentFragment): void {
 export function markdownToEditorHtml(source: string): string {
   const kept: Protected[] = [];
   const template = document.createElement("template");
-  template.innerHTML = markdown.render(protect(source.replace(/\r\n/g, "\n"), kept));
+  const titles: string[] = [];
+  template.innerHTML = markdown.render(protect(markDetailsLines(source.replace(/\r\n/g, "\n"), titles), kept));
   const root = template.content;
+  liftDetails(root, titles);
   restoreInline(root, kept);
   liftMathBlocks(root);
   shiftHeadings(root);

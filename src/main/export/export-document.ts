@@ -126,6 +126,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
       diagramSvg: (source) => request.diagrams[source] ?? null,
       noteHref: (noteId) => (included.has(noteId) ? `#${noteId}` : null),
       noteExists: (noteId) => sources.noteExists(noteId),
+      openDetails: request.forPrint,
     }),
   );
 

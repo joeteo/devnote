@@ -16,6 +16,11 @@ export interface MarkdownResult {
   readonly imageIds: readonly string[];
 }
 
+/** HTML 태그 안에 넣는 글자. 마크다운 이스케이프는 태그 안에서 풀리지 않는다 */
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 /** GitHub 경고 문법. 요약은 GitHub 에 없어 Obsidian 의 ABSTRACT 로 쓴다. */
 const GITHUB_ALERT: Readonly<Record<string, string>> = {
   info: "NOTE",
@@ -125,6 +130,12 @@ class Writer {
       case "callout": {
         const kind = node.attrs["kind"] as string;
         return quote(`[!${GITHUB_ALERT[kind] ?? "NOTE"}]\n${this.blocks(node)}`);
+      }
+      // GitHub·Obsidian 이 접어서 보인다. 빈 줄이 있어야 안쪽 마크다운을 읽는다
+      case "details": {
+        const summary = node.firstChild?.textContent ?? "";
+        const content = node.lastChild;
+        return `<details>\n<summary>${escapeHtmlText(summary)}</summary>\n\n${content === null ? "" : this.blocks(content)}\n\n</details>`;
       }
       case "codeBlock": {
         const language = node.attrs["language"] as string;

@@ -31,6 +31,7 @@ export type NormalizeResult =
  * - blocks: 블록 요소만
  * - elements: 명시한 요소만
  * - mixed: 인라인과 텍스트에 더해 명시한 블록 요소
+ * - titledBlocks: 맨 앞에 제목 요소 하나, 그 뒤에 블록 요소
  */
 export type ChildPolicy =
   | { readonly kind: "empty" }
@@ -38,7 +39,8 @@ export type ChildPolicy =
   | { readonly kind: "inline" }
   | { readonly kind: "blocks" }
   | { readonly kind: "elements"; readonly allowed: readonly string[] }
-  | { readonly kind: "mixed"; readonly blocks: readonly string[] };
+  | { readonly kind: "mixed"; readonly blocks: readonly string[] }
+  | { readonly kind: "titledBlocks"; readonly title: string };
 
 export interface ElementRule {
   /** 허용 속성. 이 순서가 정규 직렬화의 속성 순서가 된다. */

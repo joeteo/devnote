@@ -195,6 +195,9 @@ export function editorToStoredHtml(editorHtml: string): string {
     }
   }
 
+  // 접기 글의 내용 칸은 편집기에만 있다. 저장 형식은 summary 뒤에 블록을 바로 둔다
+  for (const content of Array.from(root.querySelectorAll('details > div[data-type="detailsContent"]'))) content.replaceWith(...Array.from(content.childNodes));
+
   for (const item of Array.from(root.querySelectorAll("li"))) unwrapParagraphs(item);
   for (const table of Array.from(root.querySelectorAll("table"))) restoreStoredTable(table);
   moveFootnotesToSection(root);

@@ -3,11 +3,11 @@ import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 
 /**
- * 콜아웃·이미지·표·코드블록·수식처럼 상자로 보이는 블록의 앞뒤 지우기.
+ * 콜아웃·접기 글·이미지·표·코드블록·수식처럼 상자로 보이는 블록의 앞뒤 지우기.
  * 바로 뒤 줄 맨 앞에서 Backspace, 바로 앞 줄 끝에서 Delete 를 누르면 상자를 통째로 고르고, 한 번 더 누르면 지운다.
  * 글이 상자 안으로 빨려 들어가거나 상자가 풀리지 않는다.
  */
-const BOX_TYPES = new Set(["callout", "figure", "figureGroup", "table", "codeBlock", "mathBlock"]);
+const BOX_TYPES = new Set(["callout", "details", "figure", "figureGroup", "table", "codeBlock", "mathBlock"]);
 
 const isBox = (node: ProseMirrorNode | null | undefined): node is ProseMirrorNode => node != null && BOX_TYPES.has(node.type.name);
 
@@ -23,12 +23,12 @@ function sibling($from: ResolvedPos, direction: -1 | 1): { readonly node: ProseM
   return { node, pos };
 }
 
-/** 커서가 상자의 첫 글 블록 맨 앞에 있으면 그 상자. */
+/** 커서가 상자의 첫 글 블록 맨 앞에 있으면 그 상자. 표와 접기 글은 제 키가 맡는다 */
 function enclosingBoxAtStart($from: ResolvedPos): { readonly node: ProseMirrorNode; readonly pos: number } | null {
   for (let depth = $from.depth - 1; depth > 0; depth -= 1) {
     if ($from.index(depth) !== 0) return null;
     const node = $from.node(depth);
-    if (isBox(node) && node.type.name !== "table") return { node, pos: $from.before(depth) };
+    if (isBox(node) && node.type.name !== "table" && node.type.name !== "details") return { node, pos: $from.before(depth) };
   }
   return null;
 }

@@ -175,6 +175,10 @@ button {
   }
 }
 
+.note-body details.details > .details-summary {
+  cursor: pointer;
+}
+
 @media print {
   .export-toc,
   .code-block-copy {

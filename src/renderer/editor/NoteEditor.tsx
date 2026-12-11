@@ -45,6 +45,7 @@ import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/i
 import { registerPendingSave } from "./pending-saves.js";
 import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
+import { keepOpenDetails, restoreOpenDetails } from "./details.js";
 import type { ImportedImage } from "./figure.js";
 import { toPngBytes } from "./image-file.js";
 import { ImageHoverActions, type FigureTarget } from "./ImageHoverActions.js";
@@ -192,6 +193,9 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     onUpdate: () => scheduler.markDirty(),
   });
 
+  // 앱이 켜져 있는 동안 이 노트에서 펼쳐 두었던 접기 글을 다시 펼친다
+  useEffect(() => keepOpenDetails(editor.view, noteId), [editor, noteId]);
+
   // 바꿀 때 update 를 내지 않는다(내면 고친 것으로 보고 자동 저장한다)
   useEffect(() => {
     if (editor.isEditable === readOnly) editor.setEditable(!readOnly, false);
@@ -321,6 +325,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
     editor.commands.setContent(storedToEditorHtml(next.bodyHtml), { emitUpdate: false });
+    restoreOpenDetails(editor.view);
   };
 
   /** 밖에서 바뀐 내용을 보인다. 저장 형식에 맞지 않으면 읽기 전용으로 바꾼다 */

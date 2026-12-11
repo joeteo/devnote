@@ -11,7 +11,7 @@ import {
 } from "../schema/index.js";
 import { parseNoteLink } from "../vault-model/index.js";
 import { codeLanguageName } from "./code-languages.js";
-import { COPY_ICON, calloutIconSvg, calloutName, iconSvg, type CalloutKind } from "./icons.js";
+import { COPY_ICON, DETAILS_TOGGLE_ICON, calloutIconSvg, calloutName, iconSvg, type CalloutKind } from "./icons.js";
 import { renderText } from "./messages/index.js";
 import { mathToHtml } from "./math.js";
 import { figureRatio } from "./figure-ratio.js";
@@ -36,6 +36,8 @@ export interface RenderServices {
   readonly noteHref: (noteId: string) => string | null;
   /** 가리키는 노트가 Vault 에 있는가. 없으면 깨진 링크다 */
   readonly noteExists: (noteId: string) => boolean;
+  /** 접기 글을 펼쳐 그린다. 종이에서는 펼칠 수 없어 인쇄(PDF)가 켠다 */
+  readonly openDetails?: boolean;
 }
 
 export interface RenderedHeading {
@@ -156,11 +158,22 @@ class NoteRenderer {
         return attributeValueOf(element, "data-diagram") === undefined ? this.figure(element) : this.diagram(element);
       case "div":
         return this.division(element);
+      case "details":
+        return this.details(element);
       case "section":
         return "";
       default:
         return this.blocks(element);
     }
+  }
+
+  private details(element: ParsedElement): string {
+    const children = childNodesOf(element).filter(isElement);
+    const summary = children.find((child) => child.tagName === "summary");
+    const title = summary === undefined ? "" : textOf(summary).trim();
+    const body = children.filter((child) => child !== summary).map((child) => this.block(child)).join("\n");
+    const open = this.services.openDetails === true ? " open" : "";
+    return `<details class="details"${open}><summary class="details-summary"><span class="details-toggle">${iconSvg(DETAILS_TOGGLE_ICON, 16)}</span>${escapeHtml(title)}</summary><div class="details-content">${body}</div></details>`;
   }
 
   private division(element: ParsedElement): string {

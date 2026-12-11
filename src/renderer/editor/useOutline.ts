@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, type RefObject } from "react";
+import { revealDetails } from "./details.js";
 import { useOutlineStore, type OutlineHeading } from "./outline-store.js";
 
 /** 제목이 화면 위에서 이만큼 안에 들어오면 그 구간에 있다고 본다. */
@@ -32,7 +33,8 @@ export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement |
       const heading = useOutlineStore.getState().headings?.[index];
       if (heading === undefined || editor.isDestroyed) return null;
       const dom = editor.view.nodeDOM(heading.pos);
-      return dom instanceof HTMLElement ? dom : null;
+      // 접힌 접기 글 안의 제목은 화면에 없다
+      return dom instanceof HTMLElement && dom.offsetParent !== null ? dom : null;
     };
 
     const trackActive = (): void => {
@@ -52,6 +54,8 @@ export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement |
     };
 
     const jump = (index: number): void => {
+      const heading = useOutlineStore.getState().headings?.[index];
+      if (heading !== undefined && !editor.isDestroyed) revealDetails(editor.view, heading.pos);
       const container = scrollRef.current;
       const element = headingElement(index);
       if (container === null || element === null) return;

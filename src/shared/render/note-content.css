@@ -419,6 +419,68 @@ mark {
   margin-bottom: 0;
 }
 
+/* 접기 글: 제목 줄 앞 ▸ 로 펼친다. 내용은 제목 글자와 같은 자리에서 시작한다.
+   편집기는 div.details(단추 + 제목·내용), 내보낸 문서는 <details>(제목 안에 단추 모양) 로 그린다 */
+.note-body .details {
+  position: relative;
+  margin: 1em 0;
+}
+
+.note-body .details-summary {
+  display: block;
+  padding-left: 24px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.note-body .details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.note-body .details-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 1.75em;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.note-body .details-toggle svg {
+  transition: transform 0.12s ease;
+}
+
+.note-body .details.is-open > .details-toggle svg,
+.note-body details.details[open] > .details-summary .details-toggle svg {
+  transform: rotate(90deg);
+}
+
+/* 펼친 내용 왼쪽 옅은 세로선이 내용 범위를 보인다. 선은 ▸ 가운데, 글은 제목 글자 자리 */
+.note-body .details-content {
+  margin-top: 0.4em;
+  margin-left: 9px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.note-body .details:not(.is-open) > .details-body > .details-content {
+  display: none;
+}
+
+.note-body .details-content > :first-child {
+  margin-top: 0;
+}
+
+.note-body .details-content > :last-child {
+  margin-bottom: 0;
+}
+
 /* 표: 얇은 테두리, 머리글은 옅은 바탕. 기본은 본문 폭에 맞추고 열 너비를 끌면 그 값으로 고정한다 */
 .note-body .table-block {
   position: relative;

@@ -70,6 +70,9 @@ export const en = {
   callout: "Callout",
   calloutDescription: "Info, summary, tip, important, warning, or caution box",
   calloutKeywords: "callout, note, info, summary, tip, important, warning, caution, admonition, alert",
+  details: "Toggle",
+  detailsDescription: "Hide long content such as logs or dumps under a title",
+  detailsKeywords: "toggle, details, summary, collapse, collapsible, fold, expand, spoiler",
   table: "Table",
   tableDescription: "Add rows and columns, merge cells, and add colors",
   tableKeywords: "table, grid, spreadsheet",
@@ -119,6 +122,9 @@ export const en = {
 
   // 블록 안 단추·팝오버
   calloutType: "Callout type",
+  expandDetails: "Expand",
+  collapseDetails: "Collapse",
+  detailsTitlePlaceholder: "Title",
   changeCalloutType: (type: string) => `${type} — Change type`,
   codeLanguage: "Code language",
   changeLanguage: "Change language",

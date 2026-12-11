@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Image, Info, Link2, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
+import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -46,6 +46,14 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       keywords: keywordList(text.calloutKeywords),
       icon: Info,
       insert: (chain) => chain.setCallout().run(),
+    },
+    {
+      id: "details",
+      name: text.details,
+      description: text.detailsDescription,
+      keywords: keywordList(text.detailsKeywords),
+      icon: ListCollapse,
+      insert: (chain) => chain.wrapInDetails().run(),
     },
     {
       id: "table",

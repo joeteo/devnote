@@ -24,6 +24,7 @@ export type MaterialBlock =
   | { readonly type: "image"; readonly id: string; readonly caption: string; readonly path: string | null; readonly width: number | null; readonly height: number | null }
   | { readonly type: "diagram"; readonly id: string | null; readonly caption: string; readonly mermaid: string }
   | { readonly type: "callout"; readonly kind: string; readonly text: string }
+  | { readonly type: "details"; readonly summary: string; readonly text: string }
   | { readonly type: "math"; readonly latex: string }
   | { readonly type: "footnotes"; readonly items: readonly string[] }
   | { readonly type: "divider" };
@@ -120,6 +121,10 @@ export function noteMaterial(html: string, imagePath: (imageId: string) => strin
       for (const figure of elementsOf(element)) blocks.push(imageBlock(figure, imagePath));
     } else if (tag === "div" && attributeValueOf(element, "data-callout") !== undefined) {
       blocks.push({ type: "callout", kind: attributeValueOf(element, "data-callout") ?? "info", text: collapse(plainText(element)) });
+    } else if (tag === "details") {
+      const summary = elementsOf(element).find((child) => child.tagName === "summary");
+      const content = elementsOf(element).filter((child) => child !== summary);
+      blocks.push({ type: "details", summary: summary === undefined ? "" : collapse(plainText(summary)), text: collapse(content.map(plainText).join("\n")) });
     } else if (tag === "div" && attributeValueOf(element, "data-math") !== undefined) {
       blocks.push({ type: "math", latex: attributeValueOf(element, "data-math") ?? "" });
     } else if (tag === "section") {

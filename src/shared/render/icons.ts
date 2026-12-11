@@ -1,4 +1,4 @@
-import { Check, Copy, Flag, Info, Lightbulb, OctagonAlert, ScrollText, TriangleAlert, type IconNode } from "lucide";
+import { Check, ChevronRight, Copy, Flag, Info, Lightbulb, OctagonAlert, ScrollText, TriangleAlert, type IconNode } from "lucide";
 import type { CALLOUT_KINDS } from "../schema/index.js";
 import { renderText } from "./messages/index.js";
 
@@ -38,6 +38,8 @@ const CALLOUT_ICONS: Readonly<Record<CalloutKind, IconNode>> = {
 
 export const COPY_ICON = Copy;
 export const CHECK_ICON = Check;
+/** 접기 글의 펼침 단추. 펼치면 CSS 가 90° 돌린다 */
+export const DETAILS_TOGGLE_ICON = ChevronRight;
 
 function escapeAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");

@@ -126,6 +126,9 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
     children: blocks,
     block: true,
   },
+  /** 접기 글. 제목(summary) 하나 뒤에 블록. 펼침 상태는 저장하지 않는다 */
+  details: { attributes: [], children: { kind: "titledBlocks", title: "summary" }, block: true },
+  summary: { attributes: [], children: text, block: true },
   /** 저장 시 내용은 비어 있다. LaTeX 원문이 진실이고 렌더는 표시 시점에 한다. */
   "div[data-math]": {
     attributes: ["data-math"],
@@ -206,6 +209,7 @@ export const BLOCK_KEYS = [
   "figure[data-diagram]",
   "div[data-figgroup]",
   "div[data-callout]",
+  "details",
   "div[data-math]",
   "section[data-footnotes]",
   "hr",

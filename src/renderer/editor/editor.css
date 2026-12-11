@@ -1026,6 +1026,24 @@
   position: relative;
 }
 
+.note-body .details-toggle {
+  cursor: pointer;
+}
+
+.note-body .details-toggle:hover {
+  background: var(--hover);
+}
+
+/* 빈 제목 줄의 흐린 "제목" */
+.note-body .details-summary.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  font-weight: 400;
+  pointer-events: none;
+}
+
 .callout-picker {
   position: relative;
   flex: 0 0 auto;
