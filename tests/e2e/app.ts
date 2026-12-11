@@ -212,6 +212,7 @@ const MAC = process.platform === "darwin";
  * Ctrl(macOS 는 Cmd) 단축키는 Playwright 의 "ControlOrMeta+…" 로 누른다.
  */
 export const caretKeys = {
+  documentStart: MAC ? "Meta+ArrowUp" : "Control+Home",
   documentEnd: MAC ? "Meta+ArrowDown" : "Control+End",
   selectToDocumentEnd: MAC ? "Meta+Shift+ArrowDown" : "Control+Shift+End",
   selectToLineStart: MAC ? "Meta+Shift+ArrowLeft" : "Shift+Home",

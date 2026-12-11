@@ -200,7 +200,7 @@ test.describe("목록", () => {
       await page.keyboard.press(key);
       await page.keyboard.type(text);
     }
-    await page.keyboard.press("ControlOrMeta+Home");
+    await page.keyboard.press(caretKeys.documentStart);
     await page.keyboard.press("Delete");
     await page.keyboard.press("Delete");
     await expect.poll(() => readText(noteFile(vault, "목록잇기.html")), { timeout: 6000 }).toContain(
