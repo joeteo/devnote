@@ -3,8 +3,10 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excal
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
-import { isFrameElement } from "./excalidraw-scene.js";
+import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
+import { connectorOf, curveRatio, isBindable, layoutConnectors, withConnector } from "./connectors.js";
+import type { ConnectorKind } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
@@ -52,13 +54,15 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
   switch (tool) {
     case "rect":
     case "ellipse":
-      return { ...common, currentItemBackgroundColor: fillOf(style) };
+    case "diamond":
+      return { ...common, currentItemBackgroundColor: fillOf(style), currentItemRoundness: style.rounded ? "round" : "sharp", currentItemTextAlign: "center" };
     case "highlight":
       return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: HIGHLIGHT_OPACITY, currentItemStrokeStyle: "solid" };
     case "arrow":
-      return { ...common, currentItemStrokeWidth: levelValue("width", style.arrowWidth, scale) };
+      return { ...common, currentItemArrowType: engineArrowType(style.arrowKind), currentItemTextAlign: "center", currentItemStrokeWidth: levelValue("width", style.arrowWidth, scale) };
     case "line":
-      return { ...common, currentItemRoundness: "round", currentItemStrokeWidth: levelValue("width", style.lineWidth, scale) };
+      // 선도 머리 없는 화살표로 그린다. 엔진은 화살표만 도형에 묶는다
+      return { ...common, currentItemArrowType: engineArrowType(style.lineKind), currentItemTextAlign: "center", currentItemStartArrowhead: null, currentItemEndArrowhead: null, currentItemStrokeWidth: levelValue("width", style.lineWidth, scale) };
     case "pen":
       return { ...common, currentItemStrokeWidth: levelValue("width", style.penWidth, scale) / PEN_WIDTH_FACTOR, currentItemStrokeStyle: "solid" };
     case "text":
@@ -75,6 +79,11 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
     default:
       return common;
   }
+}
+
+/** 연결선 종류 → 엔진 화살표 방식. 곡선은 엔진의 휘는 화살표로 그린 뒤 앱이 길을 다시 계산한다 */
+function engineArrowType(kind: ConnectorKind): AppState["currentItemArrowType"] {
+  return kind === "elbow" ? "elbow" : kind === "curved" ? "round" : "sharp";
 }
 
 /** 앱의 도구를 엔진 도구로 켠다. 그린 뒤에도 같은 도구가 남는다(locked) */
@@ -94,11 +103,12 @@ export function activateTool(api: Api, tool: ToolId, style: EditorStyle, scale: 
     case "ellipse":
       api.setActiveTool({ type: "ellipse", locked: true });
       return;
-    case "arrow":
-      api.setActiveTool({ type: "arrow", locked: true });
+    case "diamond":
+      api.setActiveTool({ type: "diamond", locked: true });
       return;
+    case "arrow":
     case "line":
-      api.setActiveTool({ type: "line", locked: true });
+      api.setActiveTool({ type: "arrow", locked: true });
       return;
     case "pen":
     case "highlight":
@@ -289,6 +299,7 @@ function asTextBox(element: Element, style: EditorStyle, scale: number): Element
     strokeStyle: "solid",
     strokeWidth: Math.max(1, scale * 1.5),
     backgroundColor: style.textBackground ?? "transparent",
+    roundness: style.rounded ? { type: 3 } : null,
     customData: { devnote: "textbox" },
   } as never);
 }
@@ -313,10 +324,141 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
       changed.push(textBox);
-    }
+    } else if ((tool === "arrow" || tool === "line") && element.type === "arrow") changed.push(asConnector(element, tool === "arrow" ? style.arrowKind : style.lineKind, tool === "line"));
   }
   if (changed.length > 0) replaceElements(api, changed, false);
+  const curves = changed.filter((element) => connectorOf(element)?.kind === "curved");
+  if (curves.length > 0) relayoutConnectors(api, new Set(curves.map((element) => element.id)));
   return textBox;
+}
+
+/** 화살표·선 도구로 그린 선에 연결선 종류를 입힌다. 선은 머리 없는 화살표에 "line" 역할이다 */
+function asConnector(element: Element, kind: ConnectorKind, line: boolean): Element {
+  const customData = withConnector(line ? { ...(element.customData ?? {}), devnote: "line" } : element.customData, { kind, sides: [null, null], curve: [] });
+  return newElementWith(element, { customData, roundness: kind === "curved" ? { type: 2 } : null } as never);
+}
+
+/** 고른 선의 연결선 종류를 바꾼다. 곡선은 휜 점을 비우고 앱이 다시 그린다 */
+function withKind(element: Element, kind: ConnectorKind): Element {
+  const data = connectorOf(element) ?? { kind, sides: [null, null] as const, curve: [] };
+  const points = (element as Element & { points: readonly Point[] }).points;
+  const ends = points.length > 2 ? [points[0] as Point, points.at(-1) as Point] : points;
+  return newElementWith(element, {
+    customData: withConnector(element.customData, { ...data, kind, curve: [] }),
+    roundness: kind === "curved" ? { type: 2 } : null,
+    elbowed: kind === "elbow",
+    points: ends,
+    ...(kind === "elbow" ? { fixedSegments: null, startIsSpecial: null, endIsSpecial: null } : {}),
+  } as never);
+}
+
+/**
+ * 곡선·변을 정한 직선은 묶인 도형에 맞춰 앱이 길을 다시 그린다(꺾인 선은 엔진이 그린다). ids 를 주면 그 선만.
+ * 직선이 가운데 점 끌기로 꺾였으면 두 끝만 남긴다(직선은 직선으로 남는다). 바뀐 것이 있으면 true
+ */
+export function relayoutConnectors(api: Api, ids?: ReadonlySet<string>, capture = false): boolean {
+  const live = liveElements(api);
+  const straightened = live.flatMap((element) => {
+    const data = connectorOf(element);
+    const points = (element as Element & { points?: readonly Point[] }).points ?? [];
+    if (data?.kind !== "straight" || points.length <= 2 || (ids !== undefined && !ids.has(element.id))) return [];
+    return [refreshLinear(newElementWith(element, { points: [points[0] as Point, points.at(-1) as Point] } as never))];
+  });
+  const merged = live.map((element) => straightened.find((next) => next.id === element.id) ?? element);
+  const laid = layoutConnectors(merged, connectorGapOf(api), new Set<ConnectorKind>(["curved", "straight"]), ids);
+  const changed = [...straightened.filter((element) => !laid.some((next) => next.id === element.id)), ...laid];
+  if (changed.length === 0) return false;
+  replaceElements(api, changed, capture);
+  return true;
+}
+
+/** 곡선 점(사용자가 정한 굽이)을 고친다. 점 목록을 받아 비율로 저장하고 길을 다시 그린다 */
+function setCurve(api: Api, id: string, next: (start: Point, end: Point, curve: readonly Point[]) => Point[], capture: boolean): void {
+  const element = liveElements(api).find((candidate) => candidate.id === id);
+  const data = element === undefined ? null : connectorOf(element);
+  if (element === undefined || data === null || data.kind !== "curved") return;
+  const points = (element as Element & { points: readonly Point[] }).points.map(([px, py]): Point => [element.x + px, element.y + py]);
+  const start = points[0];
+  const end = points.at(-1);
+  if (start === undefined || end === undefined) return;
+  const curve = next(start, end, data.curve as Point[]);
+  const updated = newElementWith(element, { customData: withConnector(element.customData, { ...data, curve }) } as never);
+  const live = liveElements(api).map((candidate) => (candidate.id === id ? updated : candidate));
+  const laid = layoutConnectors(live, connectorGapOf(api), new Set<ConnectorKind>(["curved"]), new Set([id]));
+  replaceElements(api, laid.some((candidate) => candidate.id === id) ? laid : [updated, ...laid], capture);
+}
+
+/** 곡선 손잡이 하나를 장면 좌표 at 으로 옮긴다. 아직 정한 점이 없으면 가운데 손잡이가 첫 점이 된다 */
+export function moveCurvePoint(api: Api, id: string, index: number, at: Point, capture: boolean): void {
+  setCurve(api, id, (start, end, curve) => {
+    const ratio = curveRatio(start, end, at) as Point;
+    if (curve.length === 0) return [ratio];
+    return curve.map((point, position) => (position === index ? ratio : point));
+  }, capture);
+}
+
+/** 곡선에 점을 더한다(시작에서 가까운 순서로 둔다) */
+export function addCurvePoint(api: Api, id: string, at: Point): void {
+  setCurve(api, id, (start, end, curve) => {
+    const ratio = curveRatio(start, end, at) as Point;
+    const handles = curve.length === 0 ? [] : [...curve];
+    return [...handles, ratio].sort((a, b) => a[0] - b[0]);
+  }, true);
+}
+
+/** 곡선 점 하나를 지운다. 다 지우면 자동 휨으로 돌아간다 */
+export function removeCurvePoint(api: Api, id: string, index: number): void {
+  setCurve(api, id, (_start, _end, curve) => curve.filter((_point, position) => position !== index), true);
+}
+
+/** 두 번 누르기·Enter 로 안에 글자를 쓰는 개체: 표시용 도형(사각형·동그라미·마름모)과 연결선 */
+export function takesLabel(element: Element): boolean {
+  if (connectorOf(element) !== null) return true;
+  return (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond") && roleOf(element) === null && !isFrameElement(element);
+}
+
+/**
+ * 곡선의 한쪽 끝을 장면 좌표 at 으로 옮긴다. 끄는 동안은 도형에서 떼고, 놓을 때(capture) 그 자리의 도형에 붙인다.
+ * 붙는 변은 자동이다
+ */
+export function moveConnectorEnd(api: Api, id: string, end: 0 | 1, at: Point, capture: boolean): void {
+  const live = liveElements(api);
+  const element = live.find((candidate) => candidate.id === id);
+  const data = element === undefined ? null : connectorOf(element);
+  if (element === undefined || data === null) return;
+  const points = (element as Element & { points: readonly Point[] }).points.map(([px, py]): Point => [element.x + px, element.y + py]);
+  const start = end === 0 ? at : (points[0] ?? at);
+  const finish = end === 1 ? at : (points.at(-1) ?? at);
+  const gap = connectorGapOf(api);
+  const target = capture ? shapeAt(live, at, id, gap * 2) : null;
+  const binding = target === null ? null : { elementId: target.id, focus: 0, gap };
+  const sides: [typeof data.sides[0], typeof data.sides[1]] = [...data.sides];
+  sides[end] = null;
+  const moved = newElementWith(element, {
+    x: start[0],
+    y: start[1],
+    points: [[0, 0], [finish[0] - start[0], finish[1] - start[1]]],
+    customData: withConnector(element.customData, { ...data, sides }),
+    ...(end === 0 ? { startBinding: binding } : { endBinding: binding }),
+  } as never);
+  const next = live.map((candidate) => (candidate.id === id ? moved : candidate));
+  const laid = layoutConnectors(next, gap, undefined, new Set([id]));
+  replaceElements(api, laid.some((candidate) => candidate.id === id) ? laid : [moved, ...laid], capture);
+}
+
+/** at 에 있는 맨 위 도형(연결선을 붙일 수 있는 것). reach 만큼 바깥도 친다 */
+function shapeAt(elements: readonly Element[], [x, y]: Point, except: string, reach: number): Element | null {
+  for (const element of [...elements].reverse()) {
+    if (element.id === except || isFrameElement(element) || !isBindable(element)) continue;
+    if (x >= element.x - reach && x <= element.x + element.width + reach && y >= element.y - reach && y <= element.y + element.height + reach) return element;
+  }
+  return null;
+}
+
+/** 연결선 끝과 도형 사이 틈. 엔진이 묶을 때 쓰는 틈과 맞춘다 */
+function connectorGapOf(api: Api): number {
+  const base = api.getSceneElements().find((element) => element.id === BASE_ID);
+  return 4 * Math.max(1, (base?.width ?? 720) / 720);
 }
 
 function pointsOf(element: Element): Point[] {
@@ -387,6 +529,7 @@ export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text
 export function kindOf(element: Element, elements: readonly Element[]): PanelKind | null {
   const role = roleOf(element);
   if (role === "counter") return "counter";
+  if (role === "line") return "line";
   if (role === "mosaic" || role === "blur") return role;
   if (role === "textbox") return "text";
   if (role === "highlight") return "highlight";
@@ -498,17 +641,24 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         lineStyle: element.strokeStyle,
         fill: element.backgroundColor === "transparent" ? "none" : isTranslucent(element.backgroundColor) ? "translucent" : "solid",
         ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
+        ...(element.type === "ellipse" ? {} : { rounded: element.roundness !== null }),
+        ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
       };
-    case "line":
-      return { color: element.strokeColor, lineWidth: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle };
+    case "line": {
+      const kind = connectorOf(element)?.kind;
+      return { color: element.strokeColor, lineWidth: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle, ...(kind === undefined ? {} : { lineKind: kind }), ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale) }) };
+    }
     case "pen":
       return { color: element.strokeColor, penWidth: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
     case "arrow": {
       const arrow = element as Element & { startArrowhead: string | null; endArrowhead: string | null };
+      const kind = connectorOf(element)?.kind;
       return {
         color: element.strokeColor,
         arrowWidth: levelOf("width", element.strokeWidth, scale),
         lineStyle: element.strokeStyle,
+        ...(kind === undefined ? {} : { arrowKind: kind }),
+        ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale) }),
         arrowEnds: arrow.startArrowhead === null ? "end" : "both",
         arrowHead: arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
       };
@@ -519,7 +669,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
     case "text":
       return {
         ...(text === undefined ? {} : { color: text.strokeColor, textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
-        ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor }),
+        ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor, rounded: element.roundness !== null }),
       };
     case "counter": {
       const circle = element.type === "ellipse" ? element : elements.find((candidate) => candidate.type === "ellipse" && roleOf(candidate) === "counter" && candidate.groupIds.some((group) => element.groupIds.includes(group)));
@@ -552,34 +702,52 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
     const kind = kindOf(element, elements);
     const text = boundTextOf(elements, element);
     switch (kind) {
-      case "shape":
-        changed.push(newElementWith(element, {
+      case "shape": {
+        const shape = newElementWith(element, {
           strokeColor: style.color,
           strokeWidth: levelValue("width", style.width, scale),
           strokeStyle: style.lineStyle,
           backgroundColor: fillOf(style),
-        } as never));
+          ...("rounded" in patch && element.type !== "ellipse" ? { roundness: style.rounded ? { type: element.type === "diamond" ? 2 : 3 } : null } : {}),
+        } as never);
+        // 도형 안 글자: 색은 선 색을 따르고, 크기·정렬은 글자 칸에서 바꾼다
+        if (text !== undefined && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
+          const updated = newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
+          const fitted = fitBoundText(shape, updated);
+          changed.push(fitted.container);
+          texts.push(fitted.text);
+        } else changed.push(shape);
         break;
-      case "line":
-        changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.lineWidth, scale), strokeStyle: style.lineStyle } as never));
+      }
+      case "line": {
+        const line = newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.lineWidth, scale), strokeStyle: style.lineStyle } as never);
+        changed.push("lineKind" in patch && element.type === "arrow" ? withKind(line, style.lineKind) : line);
+        if (text !== undefined && ("color" in patch || "textSize" in patch)) texts.push(newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale) } as never));
         break;
+      }
       case "pen":
         changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.penWidth, scale) / PEN_WIDTH_FACTOR } as never));
         break;
-      case "arrow":
-        changed.push(newElementWith(element, {
+      case "arrow": {
+        const arrow = newElementWith(element, {
           strokeColor: style.color,
           strokeWidth: levelValue("width", style.arrowWidth, scale),
           strokeStyle: style.lineStyle,
           startArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
           endArrowhead: style.arrowHead,
-        } as never));
+        } as never);
+        changed.push("arrowKind" in patch ? withKind(arrow, style.arrowKind) : arrow);
+        if (text !== undefined && ("color" in patch || "textSize" in patch)) texts.push(newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale) } as never));
         break;
+      }
       case "highlight":
         changed.push(newElementWith(element, { strokeColor: style.highlightColor, strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1) } as never));
         break;
       case "text": {
-        const container = element.type === "text" ? undefined : newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid" } as never);
+        const container =
+          element.type === "text"
+            ? undefined
+            : newElementWith(element, { backgroundColor: style.textBackground ?? "transparent", strokeColor: style.textBorder ?? "transparent", strokeStyle: "solid", ...("rounded" in patch ? { roundness: style.rounded ? { type: 3 } : null } : {}) } as never);
         const target = text ?? element;
         if (target.type === "text" && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
           const updated = newElementWith(target, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
@@ -623,6 +791,12 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
     return needed > element.height ? newElementWith(element, { height: needed }) : element;
   });
   replaceElements(api, [...grown, ...measured], true);
+  // 종류·글자 크기가 바뀐 연결선은 길과 글자 자리를 다시 잡는다(꺾인 선도 엔진이 다시 그리기 전까지 앱이 잡아 둔다)
+  const ids = new Set(grown.filter((element) => connectorOf(element) !== null).map((element) => element.id));
+  if (ids.size > 0 && ("arrowKind" in patch || "lineKind" in patch || "textSize" in patch)) {
+    const laid = layoutConnectors(liveElements(api), connectorGapOf(api), undefined, ids);
+    if (laid.length > 0) replaceElements(api, laid, false);
+  }
 }
 
 /** 엔진에 키를 보낸다(되돌리기·확대처럼 엔진만 가진 동작) */

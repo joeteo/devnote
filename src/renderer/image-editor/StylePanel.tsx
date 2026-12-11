@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
 import { imageEditorText } from "./messages/index.js";
 import { toolInfo, type ToolId } from "./tools.js";
 import { MOD_KEY_LABEL, shortcutHint } from "../ui/shortcut-label.js";
@@ -44,6 +44,25 @@ function Stepper({ label, value, min, max, onStep, onPick }: { readonly label: s
         <Plus size={13} aria-hidden />
       </button>
     </div>
+  );
+}
+
+/** 연결선 종류 그림(28×14) */
+function KindIcon({ kind }: { readonly kind: ConnectorKind }) {
+  const path = kind === "straight" ? "M3 11 L25 3" : kind === "elbow" ? "M3 11 H14 V3 H25" : "M3 11 C13 11 15 3 25 3";
+  return (
+    <svg width="28" height="14" viewBox="0 0 28 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** 모서리 그림(14×14) */
+function CornerIcon({ rounded }: { readonly rounded: boolean }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
+      <rect x="1.5" y="2.5" width="11" height="9" rx={rounded ? 3 : 0} />
+    </svg>
   );
 }
 
@@ -88,12 +107,14 @@ interface StylePanelProps {
   readonly onChange: (patch: Partial<EditorStyle>) => void;
   /** 번호 도구의 다음 번호 */
   readonly counter: { readonly next: number; readonly onNext: (value: number) => void };
+  /** 고른 도형·연결선 안에 글자가 있는가, 모서리를 고를 수 있는가 */
+  readonly traits: { readonly labeled: boolean; readonly roundable: boolean };
   /** 자르는 중이면 */
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
@@ -115,6 +136,68 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         <span aria-hidden />
       </button>
     </div>
+  );
+  const corners = (
+    <Section label={text.corners}>
+      <Segmented<"sharp" | "round">
+        label={text.corners}
+        value={style.rounded ? "round" : "sharp"}
+        options={[
+          ["sharp", <CornerIcon rounded={false} />, text.cornerSharp],
+          ["round", <CornerIcon rounded />, text.cornerRound],
+        ]}
+        onPick={(corner) => onChange({ rounded: corner === "round" })}
+      />
+    </Section>
+  );
+  const kindKey = kind === "line" ? "lineKind" : "arrowKind";
+  const connectorKind = (
+    <Section label={text.connectorKind}>
+      <Segmented<ConnectorKind>
+        label={text.connectorKind}
+        value={style[kindKey]}
+        options={[
+          ["straight", <KindIcon kind="straight" />, text.kindStraight],
+          ["elbow", <KindIcon kind="elbow" />, text.kindElbow],
+          ["curved", <KindIcon kind="curved" />, text.kindCurved],
+        ]}
+        onPick={(picked) => onChange({ [kindKey]: picked })}
+      />
+    </Section>
+  );
+  // 도형·연결선 안 글자. 새로 그릴 때나 글자가 있는 것을 골랐을 때 보인다
+  const labelText = (
+    <>
+      <Section label={text.size}>
+        <Stepper label={text.fontSize} value={style.textSize} min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} onStep={(direction) => onChange({ textSize: stepTextSize(style.textSize, direction) })} onPick={(textSize) => onChange({ textSize })} />
+      </Section>
+      {kind === "shape" && traits.labeled && (
+        <Section label={text.alignment}>
+          <Segmented<TextAlign>
+            label={text.textAlignment}
+            value={style.textAlign}
+            options={[
+              ["left", <AlignLeft size={15} aria-hidden />, text.alignLeft],
+              ["center", <AlignCenter size={15} aria-hidden />, text.alignCenter],
+              ["right", <AlignRight size={15} aria-hidden />, text.alignRight],
+            ]}
+            onPick={(textAlign) => onChange({ textAlign })}
+          />
+          <div className="image-panel-subsection">
+            <Segmented<TextVerticalAlign>
+              label={text.textVerticalAlignment}
+              value={style.textVerticalAlign}
+              options={[
+                ["top", <VerticalAlignIcon at="top" />, text.alignTop],
+                ["middle", <VerticalAlignIcon at="middle" />, text.alignMiddle],
+                ["bottom", <VerticalAlignIcon at="bottom" />, text.alignBottom],
+              ]}
+              onPick={(textVerticalAlign) => onChange({ textVerticalAlign })}
+            />
+          </div>
+        </Section>
+      )}
+    </>
   );
   const lineStyle = (
     <Section label={text.lineStyle}>
@@ -176,6 +259,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
               )}
             </Section>
           )}
+          {kind === "shape" && traits.roundable && corners}
+          {(kind === "line" || kind === "arrow") && connectorKind}
           <Level label={text.thickness} value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
           {kind === "pen" && smoothing}
@@ -205,6 +290,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
               </Section>
             </>
           )}
+          {(kind === "shape" || kind === "line" || kind === "arrow") && (selectedCount === 0 || traits.labeled) && labelText}
         </>
       )}
 
@@ -255,6 +341,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
           <Section label={text.border}>
             <ColorPicker label={text.border} value={style.textBorder} recent={recent} allowNone onPick={(textBorder) => onChange({ textBorder })} />
           </Section>
+          {(style.textBackground !== null || style.textBorder !== null) && corners}
         </>
       )}
 

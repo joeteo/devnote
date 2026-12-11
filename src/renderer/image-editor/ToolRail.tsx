@@ -1,4 +1,4 @@
-import { Circle, Crop, Droplets, Grid3x3, Highlighter, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { Circle, Crop, Diamond, Droplets, Grid3x3, Highlighter, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { imageEditorText } from "./messages/index.js";
 import { TOOL_RAIL, type ToolId } from "./tools.js";
 
@@ -6,6 +6,7 @@ const ICONS: Readonly<Record<Exclude<ToolId, "counter">, LucideIcon>> = {
   select: MousePointer2,
   rect: Square,
   ellipse: Circle,
+  diamond: Diamond,
   arrow: MoveUpRight,
   line: Minus,
   pen: PenLine,

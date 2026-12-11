@@ -1,5 +1,5 @@
 import { NOTE_WIDTH } from "@shared/render/note-width.js";
-import { CaptureUpdateAction, Excalidraw, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, Excalidraw, getCommonBounds, newElementWith, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
@@ -12,6 +12,10 @@ import { pastScenes, rememberEdit } from "./edit-history.js";
 import {
   activateTool,
   addCounter,
+  addCurvePoint,
+  relayoutConnectors,
+  removeCurvePoint,
+  takesLabel,
   applyStyle,
   createTextBox,
   finishNewElements,
@@ -40,13 +44,23 @@ import {
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
-import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isFrameElement, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { drawingFontReady } from "../styles/fonts.js";
 import { imageEditorText } from "./messages/index.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
+import { CurveHandles } from "./CurveHandles.js";
+import { CanvasSizeMenu } from "./CanvasSizeMenu.js";
+import { connectorOf, curveHandles } from "./connectors.js";
+import { ContextMenu } from "../ui/ContextMenu.js";
+import { CANVAS_MAX } from "@shared/scene/index.js";
+
+/** 우클릭이 조절점을 가리킨다고 볼 거리(화면 픽셀) */
+const CURVE_HANDLE_REACH = 8;
+/** 내용에 맞출 때 둘레 여백(원본 720px 기준) */
+const CANVAS_MARGIN = 40;
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
 import { SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
@@ -74,6 +88,7 @@ interface Loaded {
 const TOOL_KIND: Partial<Record<ToolId, PanelKind>> = {
   rect: "shape",
   ellipse: "shape",
+  diamond: "shape",
   arrow: "arrow",
   line: "line",
   pen: "pen",
@@ -154,6 +169,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const counterPlan = useRef<CounterPlan | null>(null);
   const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
+  /** 고른 곡선 하나(노란 조절점을 보인다) */
+  const [curveElement, setCurveElement] = useState<ExcalidrawElement | null>(null);
+  /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
+  const [curveMenu, setCurveMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null>(null);
+  const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
+  /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
+  const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
 
   // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
   useEffect(() => {
@@ -293,28 +315,63 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const finishCrop = (apply: boolean): void => {
     const mode = cropModeRef.current;
     if (api === null || mode === null) return;
-    if (apply) {
-      const all = api.getSceneElementsIncludingDeleted();
-      const next = sameRect(mode.rect, mode.bounds) ? null : mode.rect;
-      const before = cropOf(all);
-      const unchanged = next === null ? before === null : before !== null && sameRect(before, next);
-      if (!unchanged) {
-        const existing = all.find((element) => element.id === CROP_ID);
-        const elements =
-          existing === undefined
-            ? next === null
-              ? all
-              : all.flatMap((element) => (element.id === BASE_ID ? [element, cropElement(next)] : [element]))
-            : all.map((element) =>
-                element.id === CROP_ID ? newElementWith(element, next === null ? { isDeleted: true } : { x: next.x, y: next.y, width: next.w, height: next.h, isDeleted: false }) : element,
-              );
-        api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-      }
-    }
+    if (apply) setCrop(sameRect(mode.rect, mode.bounds) ? null : mode.rect);
     cropModeRef.current = null;
     setCropMode(null);
     activateTool(api, "select", styleRef.current, scale);
     setTool("select");
+  };
+
+  /** 결과 범위를 장면에 남긴다(되돌리기 기록에 남는다). null 이면 자르기를 없앤다 */
+  const setCrop = (next: SceneRect | null): void => {
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    const before = cropOf(all);
+    const unchanged = next === null ? before === null : before !== null && sameRect(before, next);
+    if (unchanged) return;
+    const existing = all.find((element) => element.id === CROP_ID);
+    const elements =
+      existing === undefined
+        ? next === null
+          ? all
+          : all.flatMap((element) => (element.id === BASE_ID ? [element, cropElement(next)] : [element]))
+        : all.map((element) =>
+            element.id === CROP_ID ? newElementWith(element, next === null ? { isDeleted: true } : { x: next.x, y: next.y, width: next.w, height: next.h, isDeleted: false }) : element,
+          );
+    api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    syncCanvas();
+  };
+
+  /** 고른 곡선 위를 우클릭하면 점 추가·삭제 메뉴를 연다. 조절점 위면 그 점을 지울 수 있다 */
+  const openCurveMenu = (clientX: number, clientY: number): void => {
+    if (api === null || curveElement === null || !hitsSelection(api, clientX, clientY)) return;
+    const appState = api.getAppState();
+    const scenePoint = viewportCoordsToSceneCoords({ clientX, clientY }, appState);
+    const data = connectorOf(curveElement);
+    const reach = CURVE_HANDLE_REACH / appState.zoom.value;
+    const handles = data === null || data.curve.length === 0 ? [] : curveHandles(curveElement);
+    const index = handles.findIndex(([x, y]) => Math.hypot(x - scenePoint.x, y - scenePoint.y) <= reach);
+    setCurveMenu({ x: clientX, y: clientY, id: curveElement.id, at: [scenePoint.x, scenePoint.y], remove: index < 0 ? null : index });
+  };
+
+  /** 캔버스 크기를 정한다. 왼쪽 위는 그대로다 */
+  const resizeCanvas = (width: number, height: number): void => {
+    if (api === null) return;
+    const current = cropOf(api.getSceneElementsIncludingDeleted()) ?? { x: 0, y: 0, w: base.w, h: base.h };
+    const next = { x: current.x, y: current.y, w: width, h: height };
+    setCrop(current.x === 0 && current.y === 0 && width === base.w && height === base.h ? null : next);
+  };
+
+  /** 캔버스를 그린 것에 맞춘다(둘레에 여백을 둔다) */
+  const fitCanvasToContent = (): void => {
+    if (api === null) return;
+    const marks = liveElements(api).filter((element) => !isFrameElement(element) && element.id !== BASE_ID);
+    if (marks.length === 0) return;
+    const [minX, minY, maxX, maxY] = getCommonBounds(marks);
+    const margin = Math.round(CANVAS_MARGIN * scale);
+    const x = Math.floor(minX - margin);
+    const y = Math.floor(minY - margin);
+    setCrop({ x, y, w: Math.min(CANVAS_MAX, Math.ceil(maxX + margin) - x), h: Math.min(CANVAS_MAX, Math.ceil(maxY + margin) - y) });
   };
 
   /** 휠은 엔진(확대·화면 이동)에 넘긴다. 자르기 틀이 캔버스를 덮고 있어서다 */
@@ -380,6 +437,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const live = liveElements(api);
         const first = picked[0];
         setSelection({ kind: first === undefined ? null : kindOf(first, live), count: picked.length });
+        setShapeTraits({
+          labeled: first !== undefined && live.some((element) => element.type === "text" && element.containerId === first.id),
+          roundable: first === undefined ? toolRef.current !== "ellipse" : picked.every((element) => element.type !== "ellipse"),
+        });
         if (first !== undefined) setStyle((current) => ({ ...current, ...styleOf(first, live, scale) }));
       }
       // 글쓰기를 마치면 빈 상자를 지우고 텍스트 도구로 돌아간다
@@ -415,10 +476,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       wasEditingText.current = editing;
       const nextView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom.value };
       setView((current) => (current.scrollX === nextView.scrollX && current.scrollY === nextView.scrollY && current.zoom === nextView.zoom ? current : nextView));
-      // 엔진은 화살표 끝을 도형 가까이 가져가면 도형에 붙이고 연회색으로 표시한다. 캡처 표시에는 맞지 않아 늘 끈다
-      if (appState.isBindingEnabled || appState.suggestedBindings.length > 0) {
-        api.updateScene({ appState: { isBindingEnabled: false, suggestedBindings: [] }, captureUpdate: CaptureUpdateAction.NEVER });
-      }
+      // 곡선·직선 연결선을 묶인 도형에 맞춰 다시 그린다. 누르고 끄는 동안과 새로 그리는 동안은 엔진에 맡긴다
+      if (appState.cursorButton !== "down" && appState.newElement === null) relayoutConnectors(api);
+      const pickedNow = selectedElements(api);
+      const single = pickedNow.length === 1 ? pickedNow[0] : undefined;
+      const curve = single !== undefined && connectorOf(single)?.kind === "curved" ? single : null;
+      setCurveElement((current) => (current?.id === curve?.id && current?.version === curve?.version ? current : curve));
+      // 곡선은 그린 점이 많다. 엔진의 점 손잡이 대신 앱의 끝 손잡이·조절점을 보인다
+      if (curve !== null && appState.selectedLinearElement !== null) api.updateScene({ appState: { selectedLinearElement: null }, captureUpdate: CaptureUpdateAction.NEVER });
       setAutoCounterNext(nextCounterNumber(liveElements(api)));
       if (counterPlan.current !== null) setCounterNext(plannedCounterNext(counterPlan.current, new Set(liveElements(api).map((element) => element.id))));
       syncCanvas();
@@ -446,9 +511,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
     };
     host?.addEventListener("pointerdown", snapshot, true);
-    // 화살표·선을 두 번 누르면 점 편집(엔진은 글자 넣기를 연다). 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다
-    // 글상자를 두 번 누르면 글을 고친다. 그 밖(도형 안 글 넣기, 빈 곳 글 넣기, 번호 숫자 고치기)은 엔진에 넘기지 않는다.
-    // 글은 텍스트 도구로만 넣는다. 앱이 글쓰기를 열 때 보내는 두 번 누르기(isTrusted 아님)는 그대로 둔다
+    // 도형·연결선을 두 번 누르면 엔진이 안에 글 넣기를 연다. 연결선이 아닌 지난 화살표·선은 점 편집이다.
+    // 글상자를 두 번 누르면 글을 고친다. 그 밖(빈 곳 글 넣기, 번호 숫자 고치기)과 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다.
+    // 앱이 글쓰기를 열 때 보내는 두 번 누르기(isTrusted 아님)는 그대로 둔다
     const pointEdit = (event: MouseEvent): void => {
       if (host === null || !event.isTrusted) return;
       // 화살표·선 도구로 고른 개체 밖을 두 번 누르면 넘기지 않는다. 엔진이 방금 지운 짧은 선의 점 편집으로 들어갈 수 있다
@@ -464,6 +529,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
       const picked = selectedElements(api);
       const target = picked[0];
+      if (picked.length === 1 && target !== undefined && takesLabel(target)) return;
       if (picked.length === 1 && target !== undefined && (target.type === "arrow" || target.type === "line") && roleOf(target) !== "highlight") {
         event.stopPropagation();
         sendModKey(host, { key: "Enter", code: "Enter" });
@@ -663,11 +729,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
     const appNow = api.getAppState();
     if ((appNow.editingLinearElement !== null || appNow.multiElement !== null) && (event.key === "Escape" || event.key === "Enter")) return;
-    // 고른 도형에서 Enter 는 엔진이 도형 안 글 넣기를 연다. 글상자만 Enter 로 고친다
+    // 고른 도형·연결선·글상자 하나에서 Enter 는 엔진이 안에 글 넣기를 연다. 그 밖은 막는다
     if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
       const selected = selectedElements(api);
       const only = selected[0];
-      if (selected.length > 0 && !(only !== undefined && isTextBoxPart(only, liveElements(api)))) {
+      if (selected.length > 0 && !(selected.length === 1 && only !== undefined && (isTextBoxPart(only, liveElements(api)) || takesLabel(only)))) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -737,7 +803,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         <div
           ref={hostRef}
           className="image-stage"
-          onContextMenuCapture={(event) => event.preventDefault()}
+          onContextMenuCapture={(event) => {
+            event.preventDefault();
+            openCurveMenu(event.clientX, event.clientY);
+          }}
           onDragOverCapture={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -780,10 +849,25 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               onWheel={forwardWheel}
             />
           )}
+          {api !== null && curveElement !== null && cropMode === null && <CurveHandles api={api} element={curveElement} view={view} />}
           <div className="image-zoom" role="group" aria-label={text.zoom}>
-            <span className="image-zoom-size" title={text.resultSizeTitle}>
-              {resultSize}
-            </span>
+            {isCanvas ? (
+              <button type="button" className="image-zoom-size" title={text.canvasSizeTitle} aria-label={text.canvasSize} aria-expanded={sizeMenuOpen} onClick={() => setSizeMenuOpen((open) => !open)}>
+                {resultSize}
+              </button>
+            ) : (
+              <span className="image-zoom-size" title={text.resultSizeTitle}>
+                {resultSize}
+              </span>
+            )}
+            {sizeMenuOpen && (
+              <CanvasSizeMenu
+                size={resultSize}
+                onApply={(width, height) => resizeCanvas(width, height)}
+                onFit={fitCanvasToContent}
+                onClose={() => setSizeMenuOpen(false)}
+              />
+            )}
             <button
               type="button"
               title={text.zoomToFit}
@@ -807,6 +891,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           tool={tool}
           selectedCount={selection.count}
           style={style}
+          traits={shapeTraits}
           onChange={changeStyle}
           counter={{
             next: counterNext ?? autoCounterNext,
@@ -827,6 +912,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           }
         />
       </div>
+      {/* 엔진 층 위에 띄운다 */}
+      {curveMenu !== null && api !== null && (
+        <ContextMenu
+          x={curveMenu.x}
+          y={curveMenu.y}
+          items={[
+            { label: text.addCurvePoint, run: () => addCurvePoint(api, curveMenu.id, curveMenu.at) },
+            ...(curveMenu.remove === null ? [] : [{ label: text.removeCurvePoint, run: () => removeCurvePoint(api, curveMenu.id, curveMenu.remove ?? 0) }]),
+          ]}
+          onClose={() => setCurveMenu(null)}
+        />
+      )}
     </div>
   );
 }

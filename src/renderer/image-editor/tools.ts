@@ -1,5 +1,5 @@
 /** 이미지 편집 도구(설계서 5.2). 단축키는 한 글자다. 이름·쓰는 법은 imageEditorText 의 toolName·toolHint */
-export type ToolId = "select" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "crop";
+export type ToolId = "select" | "rect" | "ellipse" | "diamond" | "arrow" | "line" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "crop";
 
 export interface ToolInfo {
   readonly id: ToolId;
@@ -12,6 +12,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   null,
   { id: "rect", key: "R" },
   { id: "ellipse", key: "O" },
+  { id: "diamond", key: "D" },
   { id: "arrow", key: "A" },
   { id: "line", key: "L" },
   { id: "pen", key: "P" },
@@ -26,7 +27,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
 ];
 
 /** 그린 뒤 그린 것을 고른 채 두는 도구(그림판처럼). 펜·형광펜은 이어 긋고, 텍스트는 바로 글쓰기로 들어간다 */
-export const SELECTS_DRAWN: ReadonlySet<ToolId> = new Set<ToolId>(["rect", "ellipse", "arrow", "line", "counter", "mosaic", "blur"]);
+export const SELECTS_DRAWN: ReadonlySet<ToolId> = new Set<ToolId>(["rect", "ellipse", "diamond", "arrow", "line", "counter", "mosaic", "blur"]);
 
 export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null);
 

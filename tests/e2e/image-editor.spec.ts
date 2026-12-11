@@ -87,25 +87,54 @@ test.describe("이미지 편집", () => {
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(0);
   });
 
-  test("화살표는 곧게 그려지고, 고른 뒤 가운데 점을 끌면 휜다", async ({ page, vault }) => {
+  test("직선 화살표는 가운데 점을 끌어도 곧게 남는다. 패널에서 곡선으로 바꾸면 노란 조절점을 끌어 휘고, 우클릭으로 점을 지운다", async ({ page, vault }) => {
     await pastedNote(page, "곡선");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
+    const editor = page.getByRole("dialog", { name: "이미지 편집" });
     await chooseTool(page, "a");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
     await chooseTool(page, "v");
     await click(page, box, [0.5, 0.6]);
     await drag(page, box, [0.5, 0.6], [0.5, 0.25]);
+    type SavedArrow = { points: number[][]; customData?: { connector?: string; curve?: number[][] } };
+    const arrow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow") as unknown as SavedArrow | undefined;
+
+    await click(page, box, [0.5, 0.6]);
+    await editor.getByRole("radio", { name: "곡선" }).click();
+    const handle = editor.getByRole("slider", { name: "곡선 조절점" });
+    await expect(handle).toHaveCount(1);
+    const at = await handle.boundingBox();
+    if (at === null) throw new Error("조절점이 없다");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    // 붙지 않은 곡선은 처음에 살짝 휘어 있다. 그보다 충분히 위로 끈다
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 - 120, { steps: 8 });
+    await page.mouse.up();
+    await settled(page);
     await leave(page);
-    const arrow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow") as unknown as { points: number[][]; roundness: unknown } | undefined;
-    await expect.poll(async () => (await arrow())?.points.length, { timeout: 6000 }).toBe(3);
+    await expect.poll(async () => (await arrow())?.customData?.curve?.length, { timeout: 6000 }).toBe(1);
     const curved = await arrow();
-    expect(curved?.roundness).not.toBeNull();
-    expect(curved?.points[1]?.[1] ?? 0).toBeLessThan(-30);
+    expect(curved?.customData?.connector).toBe("curved");
+    // 곡선은 홀수 개 점으로 그리고, 가운데 점이 끈 쪽(위)으로 올라간다
+    const points = curved?.points ?? [];
+    expect(points.length % 2).toBe(1);
+    expect(points[(points.length - 1) / 2]?.[1] ?? 0).toBeLessThan(-40);
+
+    await openImageEditor(page);
+    // 곡선은 끈 점을 지난다
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2 - 120);
+    await settled(page);
+    const moved = await handle.boundingBox();
+    if (moved === null) throw new Error("조절점이 없다");
+    await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2, { button: "right" });
+    await page.getByRole("menuitem", { name: "점 삭제" }).click();
+    await leave(page);
+    await expect.poll(async () => (await arrow())?.customData?.curve?.length, { timeout: 6000 }).toBe(0);
   });
 
-test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 걸리지 않고, 그다음 끌기로 새 화살표가 그려진다", async ({ page, vault }) => {
+test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 점 편집에 걸리지 않고, 그다음 끌기로 새 화살표가 그려진다", async ({ page, vault }) => {
     await pastedNote(page, "두 번 누르기");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
@@ -117,9 +146,9 @@ test("화살표를 그리고 휜 뒤 빈 곳을 두 번 눌러도 점 편집에 
     await page.mouse.dblclick(box.x + box.width * 0.3, box.y + box.height * 0.9);
     await drag(page, box, [0.3, 0.9], [0.7, 0.9]);
     await leave(page);
-    // 휜 화살표(점 셋) 하나와 새로 그린 곧은 화살표(점 둘) 하나
+    // 직선은 가운데를 끌어도 곧게 남고, 새로 그린 화살표가 하나 더 있다
     const arrowPoints = async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "arrow").map((element) => (element as unknown as { points: number[][] }).points.length).sort();
-    await expect.poll(arrowPoints, { timeout: 6000 }).toEqual([2, 3]);
+    await expect.poll(arrowPoints, { timeout: 6000 }).toEqual([2, 2]);
   });
 
   test("편집을 마친 뒤 노트에서 Ctrl+Z 를 누르면 글자 편집과 같은 순서로 이미지 편집이 되돌아가고, Ctrl+Y 로 다시 된다", async ({ page, vault }) => {

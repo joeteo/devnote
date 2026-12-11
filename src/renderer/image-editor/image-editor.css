@@ -795,3 +795,158 @@
   background: #3d7cf0;
   opacity: 1;
 }
+
+/* 캔버스 크기 메뉴: 크기 글자 위에 뜬다 */
+button.image-zoom-size {
+  width: auto;
+  height: 24px;
+  display: block;
+  border-radius: 3px 0 0 3px;
+  color: #b4b7bf;
+}
+
+button.image-zoom-size:hover,
+button.image-zoom-size[aria-expanded="true"] {
+  background: var(--image-control);
+  color: #ffffff;
+}
+
+.image-size-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 6px;
+  width: 232px;
+  padding: 12px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 4px;
+  background: var(--image-bar);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.image-size-menu label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--image-soft);
+  font-size: 12px;
+}
+
+.image-size-menu input {
+  width: 88px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 4px;
+  background: var(--image-control);
+  color: var(--image-text);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-zoom .image-size-menu label span {
+  min-width: 0;
+  color: var(--image-soft);
+  font-size: 12px;
+  text-align: left;
+}
+
+.image-size-menu input::-webkit-inner-spin-button,
+.image-size-menu input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.image-size-menu input:focus {
+  border-color: #2b5fd9;
+  outline: none;
+}
+
+.image-size-menu input[aria-invalid="true"] {
+  border-color: #d9534f;
+}
+
+.image-zoom .image-size-menu .image-size-menu-times {
+  min-width: 0;
+  height: 28px;
+  line-height: 28px;
+  color: var(--image-soft);
+}
+
+.image-size-menu-actions {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.image-zoom .image-size-menu-actions button {
+  width: auto;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 4px;
+  background: var(--image-control);
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.image-zoom .image-size-menu-actions button.primary {
+  border-color: #2b5fd9;
+  background: #2b5fd9;
+  color: #ffffff;
+}
+
+.image-zoom .image-size-menu-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 곡선 끝 손잡이: 엔진의 선 끝 손잡이와 같은 모양 */
+.image-curve-end {
+  position: absolute;
+  z-index: 6;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1px solid #4a90e2;
+  border-radius: 50%;
+  background: #ffffff;
+  cursor: move;
+  touch-action: none;
+}
+
+/* 곡선 노란 조절점(PPT 곡선 연결선처럼) */
+.image-curve-handle {
+  position: absolute;
+  z-index: 6;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1px solid #8a6d00;
+  border-radius: 50%;
+  background: #ffd43b;
+  cursor: move;
+  touch-action: none;
+}
+
+/* 우클릭 메뉴는 편집 화면처럼 어둡게 */
+.image-editor .context-menu {
+  border-color: var(--image-control-line);
+  background: var(--image-bar);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.image-editor .context-menu-item {
+  color: var(--image-text);
+}
+
+.image-editor .context-menu-item:hover,
+.image-editor .context-menu-item:focus-visible {
+  background: var(--image-control);
+}

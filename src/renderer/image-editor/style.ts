@@ -1,5 +1,7 @@
 import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { PALETTE_ROWS } from "@shared/scene/index.js";
+import type { ConnectorKind } from "@shared/scene/marks.js";
+export type { ConnectorKind } from "@shared/scene/marks.js";
 
 /**
  * 이미지 편집의 "지금 스타일"(설계서 5.3). 그리기 도구가 모두 같은 색·굵기를 쓰고, 형광펜만 따로 기억한다.
@@ -29,6 +31,11 @@ export interface EditorStyle {
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
+  /** 연결선 종류. 화살표·선이 따로 기억한다 */
+  readonly arrowKind: ConnectorKind;
+  readonly lineKind: ConnectorKind;
+  /** 사각형·마름모 모서리 */
+  readonly rounded: boolean;
   /** 글자 크기(px, 노트에 보이는 크기). 노트 폭보다 넓은 그림에서는 비례해 커진다 */
   readonly textSize: number;
   /** 텍스트 상자 배경·테두리. null 이면 없음 */
@@ -80,6 +87,9 @@ export const DEFAULT_STYLE: EditorStyle = {
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
+  arrowKind: "straight",
+  lineKind: "straight",
+  rounded: false,
   textSize: 18,
   textBackground: null,
   textBorder: null,

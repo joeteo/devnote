@@ -322,7 +322,7 @@ export function nearestSide(element: Element, point: Pt): Side {
  * 연결선을 묶인 도형에 맞춰 다시 그린다. 바뀐 요소(선·선 글자·도형의 묶음 목록)만 돌려준다.
  * only 를 주면 그 종류만 다룬다(편집기에서 꺾인 선은 엔진이 다시 그린다)
  */
-export function layoutConnectors(elements: readonly Element[], gap: number, only?: ReadonlySet<ConnectorKind>): Element[] {
+export function layoutConnectors(elements: readonly Element[], gap: number, only?: ReadonlySet<ConnectorKind>, ids?: ReadonlySet<string>): Element[] {
   const byId = new Map(elements.filter((element) => !element.isDeleted).map((element) => [element.id, element]));
   const changed = new Map<string, Element>();
   const bump = (element: Element, patch: Record<string, unknown>): Element => {
@@ -333,7 +333,7 @@ export function layoutConnectors(elements: readonly Element[], gap: number, only
   };
   for (const element of elements) {
     const data = connectorOf(element);
-    if (data === null || (only !== undefined && !only.has(data.kind))) continue;
+    if (data === null || (only !== undefined && !only.has(data.kind)) || (ids !== undefined && !ids.has(element.id))) continue;
     const fromId = boundIdOf(element, "start");
     const toId = boundIdOf(element, "end");
     const from = fromId === null ? null : (byId.get(fromId) ?? null);

@@ -1,0 +1,143 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { editorBody, expect, openNote, seed, test } from "./app.js";
+import { chooseTool, click, drag, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "./image-editor-kit.js";
+
+interface SavedElement {
+  readonly id: string;
+  readonly type: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly text?: string;
+  readonly containerId?: string | null;
+  readonly points?: number[][];
+  readonly startBinding?: { elementId: string } | null;
+  readonly endBinding?: { elementId: string } | null;
+}
+
+const canvasFolder = async (vault: string): Promise<string> => {
+  const [folder] = (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
+  if (folder === undefined) throw new Error("이미지 폴더가 없다");
+  return folder;
+};
+
+async function savedScene(vault: string, folder: string): Promise<{ canvas?: boolean; crop: { x: number; y: number; w: number; h: number } | null; elements: SavedElement[] }> {
+  return JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8"));
+}
+
+/** 새 노트에서 / 메뉴로 캔버스를 넣는다. 편집기가 바로 열린다 */
+async function insertCanvas(page: Page, title: string): Promise<void> {
+  await seed(page, `await v.createNote('', '${title}');`);
+  await openNote(page, title);
+  await editorBody(page).click();
+  await page.keyboard.type("/캔버스");
+  await page.keyboard.press("Enter");
+  await page.locator(".image-stage .excalidraw canvas").first().waitFor();
+  await expect(await imageEditorDialog(page)).toBeFocused();
+}
+
+test.describe("캔버스", () => {
+  test("/ 메뉴의 캔버스는 1600×900 흰 캔버스를 넣고 편집기를 연다. 크기 메뉴로 크기를 정하고 내용에 맞춘다", async ({ page, vault }) => {
+    await insertCanvas(page, "빈 캔버스");
+    const editor = await imageEditorDialog(page);
+    const size = editor.getByRole("button", { name: "캔버스 크기" });
+    await expect(size).toHaveText("1600 × 900");
+    const box = await imageBox(page, [1600, 900]);
+
+    await size.click();
+    const menu = editor.getByRole("form", { name: "캔버스 크기" });
+    await menu.getByLabel("가로").fill("1200");
+    await menu.getByLabel("세로").fill("600");
+    await page.keyboard.press("Enter");
+    await expect(size).toHaveText("1200 × 600");
+
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.3, 0.3]);
+    await size.click();
+    await menu.getByRole("button", { name: "내용에 맞추기" }).click();
+    const fitted = (await size.textContent()) ?? "";
+    const [width = 0, height = 0] = fitted.split("×").map((part) => Number(part.trim()));
+    // 사각형(320×180) 둘레에 여백이 붙는다
+    expect(width).toBeGreaterThan(320);
+    expect(width).toBeLessThan(600);
+    expect(height).toBeGreaterThan(180);
+    expect(height).toBeLessThan(450);
+    await page.keyboard.press("Escape");
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).canvas, { timeout: 6000 }).toBe(true);
+    const pngSize = async (): Promise<number[]> => {
+      const png = await readFile(join(vault, "assets", folder, "composite.png"));
+      return [png.readUInt32BE(16), png.readUInt32BE(20)];
+    };
+    await expect.poll(pngSize, { timeout: 6000 }).toEqual([width, height]);
+  });
+
+  test("도형에 붙여 그린 화살표는 도형을 옮기면 따라온다. 마름모를 그리고 두 번 눌러 안에 글자를 쓴다", async ({ page, vault }) => {
+    await insertCanvas(page, "연결선");
+    const box = await imageBox(page, [1600, 900]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.4], [0.25, 0.6]);
+    await chooseTool(page, "d");
+    await drag(page, box, [0.6, 0.4], [0.75, 0.6]);
+    await chooseTool(page, "a");
+    await drag(page, box, [0.245, 0.5], [0.605, 0.5]);
+
+    await chooseTool(page, "v");
+    // 채우지 않은 도형은 테두리를 잡아야 끌린다. 마름모 위 꼭짓점을 잡아 아래로 옮긴다
+    await drag(page, box, [0.675, 0.4], [0.675, 0.7]);
+    await click(page, box, [0.175, 0.4]);
+    await page.mouse.dblclick(box.x + box.width * 0.175, box.y + box.height * 0.4);
+    await settled(page);
+    await page.keyboard.type("Decoder");
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const elements = async (): Promise<SavedElement[]> => (await savedScene(vault, folder)).elements;
+    await expect.poll(async () => (await elements()).some((element) => element.text === "Decoder"), { timeout: 6000 }).toBe(true);
+    const all = await elements();
+    const rect = all.find((element) => element.type === "rectangle");
+    const diamond = all.find((element) => element.type === "diamond");
+    const arrow = all.find((element) => element.type === "arrow");
+    expect(all.find((element) => element.text === "Decoder")?.containerId).toBe(rect?.id);
+    expect(arrow?.startBinding?.elementId).toBe(rect?.id);
+    expect(arrow?.endBinding?.elementId).toBe(diamond?.id);
+    // 화살표 끝이 옮긴 마름모 높이에 있다
+    const last = arrow?.points?.at(-1) ?? [0, 0];
+    const endY = (arrow?.y ?? 0) + (last[1] ?? 0);
+    expect(endY).toBeGreaterThan(diamond?.y ?? 0);
+    expect(endY).toBeLessThan((diamond?.y ?? 0) + (diamond?.height ?? 0));
+  });
+
+  test("곡선 끝 손잡이를 다른 도형으로 끌어 놓으면 그 도형에 붙는다", async ({ page, vault }) => {
+    await insertCanvas(page, "곡선 끝");
+    const editor = await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.2], [0.25, 0.4]);
+    await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
+    await drag(page, box, [0.6, 0.1], [0.75, 0.3]);
+    await chooseTool(page, "a");
+    await editor.getByRole("radio", { name: "곡선" }).click();
+    await drag(page, box, [0.245, 0.3], [0.605, 0.7]);
+    const end = page.locator(".image-curve-end").nth(1);
+    const at = await end.boundingBox();
+    if (at === null) throw new Error("끝 손잡이가 없다");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.675, box.y + box.height * 0.2, { steps: 8 });
+    await page.mouse.up();
+    await settled(page);
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const arrow = async (): Promise<SavedElement | undefined> => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow");
+    const rects = async (): Promise<SavedElement[]> => (await savedScene(vault, folder)).elements.filter((element) => element.type === "rectangle");
+    await expect.poll(async () => (await arrow())?.endBinding?.elementId, { timeout: 6000 }).toBe((await rects())[2]?.id);
+    expect((await arrow())?.startBinding?.elementId).toBe((await rects())[0]?.id);
+  });
+});
