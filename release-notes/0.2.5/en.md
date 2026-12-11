@@ -1,0 +1,12 @@
+- **Zoom in the image viewer.** Scroll to zoom in and out around the pointer (up to 800%), drag to pan while zoomed, and use the zoom bar in the bottom-right corner (Fit, −, zoom level, +) or `Ctrl+0`, `Ctrl+=` and `Ctrl+-`.
+- **Undo image edits from the note.** `Ctrl+Z` and `Ctrl+Y` in a note now undo and redo image edits in the same order as text edits while the note is open. Each step keeps its rendered image, so undo is instant even on 4K captures.
+- **Marks sized for the note.** Line widths and text sizes of image marks follow the size the image is shown at in the note, so marks on large captures no longer look thin and faded. The image editor opens at the same scale, and marks drawn by an AI over MCP use the same rule.
+- **Editable lines and arrows.** A selected line or arrow shows handles at both ends; drag an end to adjust it. Dragging away from the line starts a new one, even inside a box. The highlighter draws like a pen and is not selected afterwards.
+- **Start number for numbered lists.** The ▾ next to the numbered list button sets "Continue numbering" or a start number. The same items are in the right-click menu and the command palette, and HTML, PDF and Markdown exports keep the number.
+- **Installing while an AI tool uses DevNote (Windows).** When an AI tool such as Claude Code is running DevNote's MCP server, the installer and uninstaller ask you to close it and wait, instead of finishing with old files left in place. An update that can't be installed when you quit is postponed: DevNote tells you on the next start and shows **Install update** in the status bar until it is installed.
+- **Smaller fixes**
+  - Pressing `Delete` at the end of a list item joins the first sub-item's text to that line and moves its sub-items up one level, like Google Docs.
+  - Opening DevNote while an update is installing no longer opens the old version; DevNote opens when the installation finishes (Windows).
+  - The body font list in Settings opens right away instead of pausing for a second.
+  - On a first install, the language dialog preselects your Windows language (English for languages other than English and Korean).
+  - Double-clicking an empty area with the line or arrow tool no longer gets stuck in point editing.
