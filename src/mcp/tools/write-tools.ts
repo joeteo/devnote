@@ -60,7 +60,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       description: `Creates a new note in a folder. If body is given, the body is filled in too. Returns the new note's ID and any new diagram IDs. For "create it below this note", pass that note's ID as after. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in (an empty string for the top level). Required unless before or after is given, including when you use at." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
+        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in (an empty string for the top level). Required unless before or after is given, including when you use at." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, landscape: { type: "boolean", description: "Make it a landscape note: a wider body and A4 landscape pages in PDF, for wide tables, block diagrams and slide-like pages (default false)" }, ...POSITION_PROPERTIES },
         required: ["title"],
       },
       readOnly: false,
@@ -80,6 +80,10 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
           const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
+          if (optionalBoolean(args, "landscape", false)) {
+            const current = await vault.session.readNote(note.categoryPath, note.fileName);
+            await saveNoteFile(vault, note, current, current.replace(/<article\b/, '<article data-page="landscape"'));
+          }
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
           return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}${placedFiguresLines(figures.placed)}`;
         }),

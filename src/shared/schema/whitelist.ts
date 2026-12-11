@@ -24,6 +24,8 @@ export const DIAGRAM_ENGINES = ["mermaid"] as const;
 
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
+/** 노트 페이지 방향(article data-page). 세로가 기본이라 값을 쓰지 않는다 */
+export const PAGE_ORIENTATIONS = ["landscape"] as const;
 
 /** 표 칸 세로 맞춤. 위가 기본이라 저장하지 않는다. */
 export const CELL_VERTICAL_ALIGNMENTS = ["middle", "bottom"] as const;
@@ -56,7 +58,7 @@ const text: ChildPolicy = { kind: "text" };
 /** 본문 요소 규칙. 속성 배열의 순서가 직렬화 순서다. */
 export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   article: {
-    attributes: ["data-id", "data-created", "data-updated"],
+    attributes: ["data-id", "data-created", "data-updated", "data-page"],
     requiredAttributes: ["data-id"],
     children: blocks,
     block: true,
@@ -129,6 +131,13 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   /** 접기 글. 제목(summary) 하나 뒤에 블록. 펼침 상태는 저장하지 않는다 */
   details: { attributes: [], children: { kind: "titledBlocks", title: "summary" }, block: true },
   summary: { attributes: [], children: text, block: true },
+  /** 페이지 나누기. 그 아래 내용은 PDF·인쇄에서 다음 페이지부터 시작한다 */
+  "div[data-page-break]": {
+    attributes: ["data-page-break"],
+    requiredAttributes: ["data-page-break"],
+    children: empty,
+    block: true,
+  },
   /** 저장 시 내용은 비어 있다. LaTeX 원문이 진실이고 렌더는 표시 시점에 한다. */
   "div[data-math]": {
     attributes: ["data-math"],
@@ -211,6 +220,7 @@ export const BLOCK_KEYS = [
   "div[data-callout]",
   "details",
   "div[data-math]",
+  "div[data-page-break]",
   "section[data-footnotes]",
   "hr",
 ] as const;
@@ -248,6 +258,7 @@ export function resolveElementKey(
     if (attributeNames.includes("data-figgroup")) return "div[data-figgroup]";
     if (attributeNames.includes("data-callout")) return "div[data-callout]";
     if (attributeNames.includes("data-math")) return "div[data-math]";
+    if (attributeNames.includes("data-page-break")) return "div[data-page-break]";
     return null;
   }
   if (tagName === "span") {

@@ -187,6 +187,7 @@ class NoteRenderer {
       if (math.trim() === "") return "";
       return `<div class="math-block">${this.math(math, true)}</div>`;
     }
+    if (attributeValueOf(element, "data-page-break") !== undefined) return `<div data-page-break></div>`;
     const group = attributeValueOf(element, "data-figgroup");
     if (group !== undefined) {
       const figures = childNodesOf(element).filter(isElement).map((figure) => this.figure(figure, true));

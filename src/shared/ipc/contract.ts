@@ -201,6 +201,8 @@ export interface TreeNoteNode extends NoteSummary {
   readonly kind: "note";
   /** 만든 시각(ISO). 폴더 정렬에 쓴다. 메타에 없으면 null */
   readonly created: string | null;
+  /** 가로 페이지 노트만 있다(세로가 기본) */
+  readonly page?: "landscape";
 }
 
 export interface TreeCategoryNode {

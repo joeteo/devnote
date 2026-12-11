@@ -75,6 +75,7 @@ function toTreeNode(entry: TreeEntry): TreeNode {
       fileName: entry.fileName,
       created: entry.created,
       updated: entry.updated,
+      ...(entry.page === undefined ? {} : { page: entry.page }),
     };
   }
   return toTreeCategoryNode(entry);

@@ -22,6 +22,7 @@ import { useNoteReload } from "./note-reload.js";
 import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
+import { pageOf, registerOpenNotePage, withPage } from "./page-orientation.js";
 import { NoteTitle } from "./NoteTitle.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { refreshNoteLinks } from "./link.js";
@@ -136,6 +137,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   const renaming = useRef(false);
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
   const baseDocument = useRef(document);
+  const [page, setPage] = useState(() => pageOf(document));
   const knownHtml = useRef(fileHtml);
   const [conflict, setConflict] = useState<{ readonly document: NoteDocument; readonly html: string } | null>(null);
   const conflicted = useRef(false);
@@ -284,6 +286,28 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     };
   }, [editor, noteId]);
 
+  // 페이지 방향(트리 우클릭·명령 팔레트). 열린 노트는 여기서 바꿔 자동 저장으로 쓴다
+  useEffect(() => {
+    const apply = (next: "portrait" | "landscape"): void => {
+      if (pageOf(baseDocument.current) === next) return;
+      baseDocument.current = withPage(baseDocument.current, next);
+      setPage(next);
+      scheduler.markDirty();
+      // 저장한 뒤 트리를 다시 읽어 우클릭 메뉴가 바뀐 방향을 보게 한다
+      void scheduler.flush().then(() => useTreeStore.getState().reload());
+    };
+    const stopHandler = registerOpenNotePage(noteId, apply);
+    const stopCommand = registerCommand(
+      page === "landscape"
+        ? { id: "note.page", title: text.toPortraitPage, run: () => apply("portrait") }
+        : { id: "note.page", title: text.toLandscapePage, run: () => apply("landscape") },
+    );
+    return () => {
+      stopHandler();
+      stopCommand();
+    };
+  }, [noteId, page, scheduler]);
+
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
   const overlayOpen = imageEditing.session !== null || diagramEditing.session !== null;
@@ -326,6 +350,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
+    setPage(pageOf(next));
     editor.commands.setContent(storedToEditorHtml(next.bodyHtml), { emitUpdate: false });
     restoreOpenDetails(editor.view);
   };
@@ -445,7 +470,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
       {conflict !== null && (
         <ExternalChangeBar onLoadExternal={() => resolveConflict("external")} onKeepMine={() => resolveConflict("mine")} />
       )}
-      <div className="editor-scroll" ref={scrollRef}>
+      <div className="editor-scroll" ref={scrollRef} data-page={page === "landscape" ? "landscape" : undefined}>
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />

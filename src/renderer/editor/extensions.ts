@@ -27,6 +27,7 @@ import { Diagram } from "./diagram.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
+import { PageBreak } from "./page-break.js";
 import { MarkdownClipboard } from "./markdown-clipboard.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import { BLOCK_STYLES } from "./text-format.js";
@@ -337,6 +338,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Code,
     Blockquote,
     HorizontalRule,
+    PageBreak,
     NamedHighlight,
     TextStyle,
     TextFormat,

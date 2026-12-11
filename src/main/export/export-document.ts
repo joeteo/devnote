@@ -6,6 +6,7 @@ import { escapeAttribute, escapeHtml, renderNote, type RenderedHeading, type Ren
 import { visibleText } from "@shared/render/visible-text.js";
 import { RESAMPLE_MAX_WIDTH, type ExportEntry, type ExportNoteRef } from "@shared/export.js";
 import { activeLocale } from "@shared/i18n/index.js";
+import { readDocumentMeta } from "@shared/schema/index.js";
 import { embeddedFontCss, embeddedKatexCss } from "./export-fonts.js";
 import { imageDataUrls, type EncodeImage, type ReadImage } from "./export-images.js";
 import pageCss from "./export-page.css?raw";
@@ -139,6 +140,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
       continue;
     }
     const note = rendered[noteIndex];
+    const landscape = readDocumentMeta(files[noteIndex] ?? "")?.page === "landscape";
     noteIndex += 1;
     if (note === null || note === undefined) continue;
     const title = note.title === "" ? exportDocumentText().untitled : note.title;
@@ -146,7 +148,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
     toc.push(...headingLines(note.headings, bundle ? entry.depth + 1 : 0, bundle));
     const trail = entry.trail.length === 0 ? "" : `<div class="export-trail">${entry.trail.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}</div>`;
     articles.push(
-      `<article class="note-sheet export-note" id="${escapeAttribute(entry.note.id)}">${trail}<h1 class="note-title">${escapeHtml(title)}</h1><div class="note-body">${note.bodyHtml}</div></article>`,
+      `<article class="note-sheet export-note" id="${escapeAttribute(entry.note.id)}"${landscape ? ' data-page="landscape"' : ""}>${trail}<h1 class="note-title">${escapeHtml(title)}</h1><div class="note-body">${note.bodyHtml}</div></article>`,
     );
   }
 

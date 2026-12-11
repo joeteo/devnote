@@ -44,6 +44,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Toggle (collapsed until opened): <details><summary>title</summary><p>content</p></details>. The summary is plain text, followed by one or more blocks. Don't add an open attribute.
 - Block equation: <div data-math="E = mc^2"></div> (LaTeX, leave the element empty).
 - Divider: <hr>
+- Page break: <div data-page-break></div>. What follows starts on a new page in PDF and print. Use it to give each topic its own page, like slides; for wide content and slide-like pages, create the note with landscape.
 - Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them.
 
 ### Inline (inside paragraphs, headings, cells, and captions)

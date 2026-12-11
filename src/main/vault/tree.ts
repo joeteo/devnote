@@ -13,6 +13,8 @@ export interface TreeNote {
   readonly fileName: string;
   readonly created: string | null;
   readonly updated: string | null;
+  /** 가로 페이지 노트만 있다(세로가 기본) */
+  readonly page?: "landscape";
 }
 
 export interface TreeCategory {
@@ -101,6 +103,7 @@ async function buildNote(
     fileName,
     created: meta.created,
     updated: meta.updated,
+    ...(meta.page === "landscape" ? { page: "landscape" as const } : {}),
   };
 }
 

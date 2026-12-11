@@ -45,6 +45,7 @@ const CASES: Record<string, string> = {
   "인라인 코드": "<p>먼저 <code>wsl --install</code> 을 실행합니다</p>",
   "인용": "<blockquote><p>첫 문단</p><p>둘째 문단</p></blockquote>",
   "구분선": "<p>위</p><hr><p>아래</p>",
+  "페이지 나누기": '<p>앞 페이지</p><div data-page-break=""></div><p>다음 페이지</p>',
   "코드블록": '<pre><code data-lang="c">int main(void)\n{\n    return a &lt; b;\n}</code></pre><pre><code data-lang="text">plain</code></pre>',
   "콜아웃 6종": '<div data-callout="info"><p>정보</p></div><div data-callout="warn"><p>주의</p><ul><li>목록</li></ul></div><div data-callout="danger"><h3>경고</h3><pre><code data-lang="c">x</code></pre></div><div data-callout="tip"><p>팁</p></div>' +
     '<div data-callout="summary"><p>요약</p></div><div data-callout="important"><p>중요</p></div>',

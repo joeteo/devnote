@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
+import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, SeparatorHorizontal, Sigma, Superscript, Table, Workflow } from "lucide-react";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -116,6 +116,15 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       hint: "---",
       icon: Minus,
       insert: (chain) => chain.setHorizontalRule().run(),
+    },
+    {
+      id: "pageBreak",
+      name: text.pageBreak,
+      description: text.pageBreakDescription,
+      keywords: keywordList(text.pageBreakKeywords),
+      hint: "Ctrl+Enter",
+      icon: SeparatorHorizontal,
+      insert: (chain) => chain.insertPageBreak().run(),
     },
     {
       id: "image",
