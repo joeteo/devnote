@@ -15,6 +15,7 @@ import { CalloutView } from "./CalloutView.js";
 import { CodeBlockView } from "./CodeBlockView.js";
 import { CodeHighlight } from "./code-highlight.js";
 import { DEFAULT_CODE_LANGUAGE, PLAIN_TEXT, resolveCodeLanguage } from "@shared/render/code-languages.js";
+import { codePasteLanguage } from "./code-paste-language.js";
 import { SlashCommand } from "./slash-command.js";
 import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
@@ -261,6 +262,10 @@ const StoredCodeBlock = CodeBlock.extend({
         getAttributes: (match) => ({ language: match[1] ? resolveCodeLanguage(match[1]) : DEFAULT_CODE_LANGUAGE }),
       }),
     ];
+  },
+  /** TipTap 의 VS Code 붙여넣기를 대신한다(언어 이름 바꾸기·빈 블록 감지) */
+  addProseMirrorPlugins() {
+    return [codePasteLanguage(this.type)];
   },
 });
 

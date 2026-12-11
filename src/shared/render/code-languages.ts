@@ -52,10 +52,11 @@ export const CODE_LANGUAGES: readonly CodeLanguage[] = [
   { id: PLAIN_TEXT },
 ];
 
-/** 마크다운 펜스에 흔히 쓰는 다른 이름. 예: sh, js */
+/** 마크다운 펜스·VS Code 클립보드에 흔히 쓰는 다른 이름. 예: sh, js, shellscript */
 const ALIASES: Readonly<Record<string, string>> = {
   sh: "bash",
   shell: "bash",
+  shellscript: "bash",
   zsh: "bash",
   ps1: "powershell",
   cmd: "bat",
@@ -64,6 +65,7 @@ const ALIASES: Readonly<Record<string, string>> = {
   py: "python",
   js: "javascript",
   ts: "typescript",
+  jsonc: "json",
   yml: "yaml",
   docker: "dockerfile",
   make: "makefile",

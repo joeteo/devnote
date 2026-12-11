@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import { resolveCodeLanguage } from "@shared/render/code-languages.js";
+import { detectCodeLanguage } from "@shared/render/code-language-detect.js";
 
 /**
  * 마크다운 → 편집기 HTML. AI 출력·README·블로그 스크랩을 붙여 넣을 때 쓴다.
@@ -203,9 +204,10 @@ function markCodeLanguages(root: DocumentFragment): void {
   for (const code of Array.from(root.querySelectorAll("pre > code:not([data-lang])"))) {
     const language = /language-(\S+)/.exec(code.className)?.[1];
     code.removeAttribute("class");
-    code.setAttribute("data-lang", resolveCodeLanguage(language));
     // 마크다운 코드블록은 끝에 줄바꿈이 붙는다
     if (code.textContent?.endsWith("\n")) code.textContent = code.textContent.slice(0, -1);
+    // 언어 없는 펜스는 감지하고, 못 하면 일반 텍스트
+    code.setAttribute("data-lang", resolveCodeLanguage(language ?? detectCodeLanguage(code.textContent ?? "")));
   }
 }
 
