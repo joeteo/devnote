@@ -106,6 +106,8 @@ export interface SceneV2 {
   readonly base: SceneSize;
   readonly crop: SceneRect | null;
   readonly elements: readonly SceneElement[];
+  /** 빈 캔버스로 만든 그림(원본은 흰 바탕). 편집기가 캔버스 크기 메뉴를 보인다 */
+  readonly canvas?: true;
 }
 
 export type Scene = SceneV1 | SceneV2;
@@ -116,9 +118,13 @@ export const SCENE_ELEMENT_TYPES = ["rectangle", "ellipse", "diamond", "arrow", 
 /** 앱이 요소에 붙이는 의미(customData.devnote) */
 export type DevnoteRole = "counter" | "mosaic" | "blur" | "textbox" | "highlight";
 
-export function emptyScene(width: number, height: number): SceneV2 {
-  return { version: SCENE_VERSION, base: { w: width, h: height }, crop: null, elements: [] };
+export function emptyScene(width: number, height: number, canvas = false): SceneV2 {
+  return { version: SCENE_VERSION, base: { w: width, h: height }, crop: null, elements: [], ...(canvas ? { canvas: true as const } : {}) };
 }
+
+/** 캔버스 기본 크기와 한도(px) */
+export const CANVAS_DEFAULT = { w: 1600, h: 900 } as const;
+export const CANVAS_MAX = 8000;
 
 /** 같은 장면이면 늘 같은 바이트. git diff 로 읽을 수 있게 들여쓴다. */
 export function serializeScene(scene: Scene): string {

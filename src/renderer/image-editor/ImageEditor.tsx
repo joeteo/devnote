@@ -95,6 +95,7 @@ const MOUSE_PEN_PRESSURE = 0.5001;
 export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
   useRestoreFocus();
   const base = initial.base;
+  const isCanvas = initial.version === 2 && initial.canvas === true;
   const scale = imageScale(base);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [api, setApi] = useState<Api | null>(null);
@@ -251,7 +252,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
       fitCanvas(true);
       activateTool(api, toolRef.current, styleRef.current, scale);
-      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted()));
+      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas));
       rootRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
@@ -594,7 +595,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       return;
     }
     removeEmptyTextBoxes(api);
-    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
+    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
     if (JSON.stringify(scene) === initialJson.current) {
       onClose();
       return;
@@ -614,7 +615,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   useEffect(() => {
     if (api === null || loaded === null) return;
     return window.devnote.app.onBeforeClose(async () => {
-      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted());
+      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
       const changed = JSON.stringify(scene) !== initialJson.current;
       askingClose.current = true;
       const choice = await new Promise<QuitEditorChoice>((resolve) => setAskClose({ changed, answer: resolve }));

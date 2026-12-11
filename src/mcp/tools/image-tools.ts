@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { assetFile, COMPOSITE_FILE, ORIGINAL_FILE, pngSize } from "@main/vault/index.js";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
-import type { Scene } from "@shared/scene/index.js";
+import { CANVAS_MAX, type Scene } from "@shared/scene/index.js";
 import { markViews, markViewsOfV1 } from "@shared/scene/mark-views.js";
 import { MarkProblems, readCrop, readMarks, readPatch, readTarget, type MarkEdits } from "@shared/scene/marks.js";
 import type { ImageId } from "@shared/vault-model/index.js";
@@ -40,9 +40,13 @@ async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene): 
   const layout = vault.session.layout;
   const composite = assetFile(layout, imageId, COMPOSITE_FILE);
   const crop = scene.crop === null ? "none" : `[${scene.crop.x}, ${scene.crop.y}, ${scene.crop.w}, ${scene.crop.h}]`;
+  const canvas = scene.version === 2 && scene.canvas === true;
+  const area = scene.crop ?? { w: scene.base.w, h: scene.base.h };
   return [
-    `Original: ${scene.base.w}×${scene.base.h} px (mark coordinates are in this space) — ${assetFile(layout, imageId, ORIGINAL_FILE)}`,
-    `Crop: ${crop}`,
+    canvas
+      ? `Blank canvas: ${area.w}×${area.h} px (mark coordinates are in this space; change the size with canvas)`
+      : `Original: ${scene.base.w}×${scene.base.h} px (mark coordinates are in this space) — ${assetFile(layout, imageId, ORIGINAL_FILE)}`,
+    ...(canvas ? [] : [`Crop: ${crop}`]),
     `Shown in notes: ${composite}${await imageSize(composite)}`,
     ...marksLines(scene),
   ];
@@ -68,13 +72,20 @@ function editsOfArgs(args: Readonly<Record<string, unknown>>): MarkEdits {
   };
   const clear = args["clear"];
   if (clear !== undefined && typeof clear !== "boolean") problems.add("clear", "must be true or false");
-  const edits: MarkEdits = {
+  let edits: MarkEdits = {
     clear: clear === true,
     remove: list("remove").flatMap((target, index) => readTarget(target, `remove[${index}]`, problems) ?? []),
     update: list("update").flatMap((patch, index) => readPatch(patch, `update[${index}]`, problems) ?? []),
     add: args["add"] === undefined ? [] : readMarks(args["add"], "add", problems),
     crop: readCrop(args["crop"], "crop", problems),
   };
+  const canvas = args["canvas"];
+  if (canvas !== undefined) {
+    const size = Array.isArray(canvas) && canvas.length === 2 && canvas.every((value) => Number.isInteger(value) && (value as number) >= 16 && (value as number) <= CANVAS_MAX) ? (canvas as [number, number]) : null;
+    if (size === null) problems.add("canvas", `must be [width, height] in pixels, each 16-${CANVAS_MAX}`);
+    else if (edits.crop !== undefined) problems.add("canvas", "give canvas or crop, not both");
+    else edits = { ...edits, crop: { x: 0, y: 0, w: size[0], h: size[1] } };
+  }
   if (problems.items.length > 0) throw new ToolError(["Nothing was saved. Fix these and send again:", ...problems.items.map((item) => `- ${item}`)].join("\n"));
   const nothing = !edits.clear && edits.remove.length === 0 && edits.update.length === 0 && edits.add.length === 0 && edits.crop === undefined;
   if (nothing) throw new ToolError("Nothing to change. Pass add, update, remove, clear, or crop.");
@@ -86,7 +97,7 @@ export function imageTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "read_image_marks",
       title: "Read image marks",
-      description: "Reads the marks drawn on an image (boxes, arrows, text, numbered circles, highlights, mosaic/blur) with their IDs, the original image size, the crop, and the image files. Use it before changing an existing image with edit_image_marks.",
+      description: "Reads the marks drawn on an image or blank canvas (shapes, connectors, text, numbered circles, highlights, mosaic/blur) with their IDs, the size, the crop, and the image files. Use it before changing an existing image with edit_image_marks.",
       inputSchema: { type: "object", properties: { image: IMAGE_SCHEMA }, required: ["image"] },
       readOnly: true,
       run: async (args) => {
@@ -114,6 +125,7 @@ ${MARKS_GUIDE}`,
           remove: { type: "array", items: { type: ["string", "integer"] }, description: "Mark IDs or counter numbers to remove" },
           clear: { type: "boolean", description: "Remove every existing mark first (default false)" },
           crop: { type: ["array", "null"], items: { type: "number" }, description: "[x, y, w, h] of the original to show, or null to show it all" },
+          canvas: { type: "array", items: { type: "integer" }, description: "Blank canvas only: new [width, height] in pixels. The top-left stays put; marks outside are cut" },
         },
         required: ["note", "image"],
       },
@@ -135,6 +147,7 @@ ${MARKS_GUIDE}`,
             throw new ToolError(`Nothing was saved. ${cause instanceof Error ? cause.message : String(cause)}`);
           }
           if (drawn === undefined) throw new ToolError("Nothing was saved. DevNote didn't return the drawing.");
+          if (args["canvas"] !== undefined && !(scene.version === 2 && scene.canvas === true)) throw new ToolError("Nothing was saved. canvas only works on a blank canvas; use crop on an image.");
           // 다른 노트도 쓰는 그림이면 이 노트 것만 사본으로 떼어 고친다(앱 이미지 편집과 같다)
           const begun = await vault.session.beginImageEdit(imageId, { categoryPath: note.categoryPath, fileName: note.fileName }, 1);
           const target = begun.imageId as ImageId;
@@ -142,7 +155,8 @@ ${MARKS_GUIDE}`,
           const after = withFigureImage(html, imageId, target, drawn.width, drawn.height);
           if (after !== html) await saveNoteFile(vault, note, html, after);
           const copied = target === imageId ? "" : ` Other notes use ${imageId}, so this note now has its own copy, ${target}.`;
-          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene))].join("\n");
+          const checks = drawn.warnings.length === 0 ? [] : ["Check these (look at the image file and fix what isn't intended):", ...drawn.warnings.map((warning) => `- ${warning}`)];
+          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene)), ...checks].join("\n");
         }),
     },
   ];

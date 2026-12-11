@@ -1,5 +1,5 @@
 import type { SceneElement, SceneV1 } from "./index.js";
-import type { ArrowHead, FillMode, LineStyle, Mark, MarkPoint, MarkTarget, TextAlign } from "./marks.js";
+import type { ArrowHead, ConnectorKind, FillMode, LineStyle, Mark, MarkAnchor, MarkPoint, MarkTarget, Side, TextAlign, TextVerticalAlign } from "./marks.js";
 
 /**
  * scene.json 의 표시 요소를 AI 가 읽는 표시 목록(marks.ts)으로 옮긴다. 순수 변환이라 MCP(Node)와 화면이 같이 쓴다.
@@ -107,6 +107,48 @@ function isOwner(elements: readonly Element[], element: Element): boolean {
   return ownerOf(elements, element) === element;
 }
 
+/** 도형·선 안 글자 칸 */
+function labelView(elements: readonly Element[], element: Element, withAlign: boolean): Record<string, unknown> {
+  const text = boundText(elements, element);
+  if (text === undefined) return {};
+  const label = str(text, "originalText") ?? str(text, "text") ?? "";
+  if (label === "") return {};
+  return {
+    label,
+    size: round(num(text, "fontSize")),
+    ...(hex(str(text, "strokeColor")) === undefined ? {} : { text_color: hex(str(text, "strokeColor")) as string }),
+    ...(withAlign ? { align: (str(text, "textAlign") ?? "center") as TextAlign, valign: (str(text, "verticalAlign") ?? "middle") as TextVerticalAlign } : {}),
+  };
+}
+
+const isRounded = (element: Element): boolean => element["roundness"] !== null && element["roundness"] !== undefined;
+
+interface ConnectorInfo {
+  readonly connector?: unknown;
+  readonly sides?: unknown;
+  readonly curve?: unknown;
+}
+
+/** 연결선 칸: 종류, 묶인 끝, 곡선 휨 */
+function connectorView(element: Element): Record<string, unknown> | null {
+  const data = element["customData"] as ConnectorInfo | undefined;
+  const kind = data?.connector;
+  if (kind !== "straight" && kind !== "elbow" && kind !== "curved") return null;
+  const sides = Array.isArray(data?.sides) ? (data.sides as unknown[]) : [];
+  const anchor = (key: string, index: number): MarkAnchor | undefined => {
+    const binding = element[key] as { readonly elementId?: unknown } | null | undefined;
+    if (typeof binding?.elementId !== "string") return undefined;
+    const side = sides[index];
+    return typeof side === "string" ? { id: binding.elementId, side: side as Side } : { id: binding.elementId };
+  };
+  const from = anchor("startBinding", 0);
+  const to = anchor("endBinding", 1);
+  const curve = Array.isArray(data?.curve) ? (data.curve as unknown[]) : [];
+  const single = curve.length === 1 && Array.isArray(curve[0]) ? (curve[0] as unknown[]) : null;
+  const bend = single !== null && single[0] === 0.5 && typeof single[1] === "number" ? Math.round(single[1] * 1000) / 1000 : undefined;
+  return { kind: kind as ConnectorKind, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }), ...(bend === undefined ? {} : { bend }) };
+}
+
 function viewOf(elements: readonly Element[], element: Element): MarkView {
   const id = element.id;
   const role = roleOfElement(element);
@@ -139,7 +181,8 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
       ...(text === undefined || hex(str(text, "strokeColor")) === undefined ? {} : { color: hex(str(text, "strokeColor")) as string }),
       background: nullableHex(str(element, "backgroundColor")),
       border: nullableHex(str(element, "strokeColor")),
-      ...(text === undefined ? {} : { align: (str(text, "textAlign") ?? "left") as TextAlign }),
+      ...(text === undefined ? {} : { align: (str(text, "textAlign") ?? "left") as TextAlign, valign: (str(text, "verticalAlign") ?? "middle") as TextVerticalAlign }),
+      ...(isRounded(element) ? { rounded: true } : {}),
     };
   }
   if (role === "highlight") {
@@ -159,12 +202,26 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
   switch (element.type) {
     case "rectangle":
     case "ellipse":
-      return { id, type: element.type === "rectangle" ? "rect" : "ellipse", ...box, ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element), ...fillOf(element) };
+    case "diamond":
+      return {
+        id,
+        type: element.type === "rectangle" ? "rect" : element.type,
+        ...box,
+        ...(color === undefined ? {} : { color }),
+        width: round(width * 10) / 10,
+        line: lineStyleOf(element),
+        ...fillOf(element),
+        ...(element.type !== "ellipse" && isRounded(element) ? { rounded: true } : {}),
+        ...labelView(elements, element, true),
+      } as MarkView;
     case "arrow": {
+      const connector = connectorView(element);
+      const common = { id, points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element), ...(connector ?? {}), ...labelView(elements, element, false) };
+      if (role === "line") return { ...common, type: "line" } as MarkView;
       const start = str(element, "startArrowhead");
       const end = str(element, "endArrowhead");
       const head: ArrowHead = end === "triangle" || start === "triangle" ? "triangle" : "arrow";
-      return { id, type: "arrow", points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element), both_ends: start !== null, head };
+      return { ...common, type: "arrow", both_ends: start !== null, head } as MarkView;
     }
     case "line":
       return { id, type: "line", points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element) };

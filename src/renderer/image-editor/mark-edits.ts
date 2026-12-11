@@ -6,7 +6,9 @@ import { MarkProblems, readMark, type Mark, type MarkEdits, type MarkPatch } fro
 import { centerCounterLabels } from "./counter-labels.js";
 import { fitBoundText, placeBoundText } from "./engine.js";
 import { sceneElements } from "./excalidraw-scene.js";
-import { BOUND_TEXT_PADDING, markSkeletons } from "./mark-skeletons.js";
+import { BOUND_TEXT_PADDING, isConnectorMark, markSkeletons } from "./mark-skeletons.js";
+import { connectorOf, isBindable, layoutConnectors, boundIdOf } from "./connectors.js";
+import { imageScale } from "./style.js";
 
 /**
  * AI 의 표시 고치기(지우기·고치기·더하기·자르기)를 장면에 입힌다(설계서 11.4절). 숨은 창에서 엔진으로 글자를 잰다.
@@ -28,8 +30,34 @@ function fittedWidth(text: ExcalidrawTextElement): number {
   return Math.ceil((measured?.width ?? text.width) + BOUND_TEXT_PADDING * 2 + 2);
 }
 
-/** 표시 하나를 요소로 만든다. 번호는 숫자를 가운데로, 텍스트 상자는 글을 재어 상자를 맞춘다 */
+/** 주 요소의 ID 를 바꾼다(딸린 글의 상자 ID 도) */
+function renamed(elements: readonly Element[], id: string): Element[] {
+  const old = elements[0]?.id;
+  if (old === undefined || old === id) return [...elements];
+  return elements.map((element) => {
+    const next = { ...element } as Record<string, unknown>;
+    if (element.id === old) next["id"] = id;
+    if (element.type === "text" && (element as ExcalidrawTextElement).containerId === old) next["containerId"] = id;
+    return next as unknown as Element;
+  });
+}
+
+/** 연결선 끝을 표시 이름의 도형에 묶어 둔다. 경로는 모든 표시를 만든 뒤 layoutConnectors 가 그린다 */
+function anchored(elements: Element[], mark: Mark): Element[] {
+  if (!isConnectorMark(mark) || (mark.type !== "arrow" && mark.type !== "line")) return elements;
+  const [arrow, ...rest] = elements;
+  if (arrow === undefined) return elements;
+  const binding = (id: string | undefined) => (id === undefined ? null : { elementId: id, focus: 0, gap: 0 });
+  return [{ ...arrow, startBinding: binding(mark.start?.id), endBinding: binding(mark.end?.id) } as Element, ...rest];
+}
+
+/** 표시 하나를 요소로 만든다. 번호는 숫자를 가운데로, 텍스트 상자는 글을 재어 상자를 맞춘다. 이름(id)을 주면 주 요소의 ID 가 된다 */
 export function markElements(mark: Mark, base: SceneSize, counterValue: number): Element[] {
+  const elements = madeElements(mark, base, counterValue);
+  return anchored(mark.id === undefined ? elements : renamed(elements, mark.id), mark);
+}
+
+function madeElements(mark: Mark, base: SceneSize, counterValue: number): Element[] {
   const made = convertToExcalidrawElements(markSkeletons(mark, base, counterValue, randomGroup()) as never, { regenerateIds: true }) as Element[];
   if (mark.type === "counter") return centerCounterLabels(made);
   if (mark.type !== "text") return made;
@@ -87,8 +115,30 @@ class Editing {
     this.elements = this.elements.filter((element) => !gone.has(element.id));
   }
 
-  add(mark: Mark): void {
+  add(mark: Mark, path: string): void {
+    if (mark.id !== undefined && this.elements.some((element) => element.id === mark.id)) {
+      this.problems.add(`${path}.id`, `"${mark.id}" is already used by another mark`);
+      return;
+    }
     this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never)));
+  }
+
+  /** 연결선이 가리키는 도형을 확인하고 경로를 다시 그린다 */
+  connect(): void {
+    const live = new Map(this.elements.map((element) => [element.id, element]));
+    for (const element of this.elements) {
+      if (connectorOf(element) === null) continue;
+      for (const end of ["start", "end"] as const) {
+        const id = boundIdOf(element, end);
+        if (id === null) continue;
+        const target = live.get(id);
+        if (target === undefined) this.problems.add(`connector ${element.id}`, `${end === "start" ? "from" : "to"} points to "${id}", but no mark has that id`);
+        else if (!isBindable(target)) this.problems.add(`connector ${element.id}`, `${end === "start" ? "from" : "to"} points to "${id}", which isn't a rect, ellipse, diamond or text box`);
+      }
+    }
+    if (this.problems.items.length > 0) return;
+    const changed = new Map(layoutConnectors(this.elements, connectorGap(this.base)).map((element) => [element.id, element]));
+    this.elements = this.elements.map((element) => changed.get(element.id) ?? element);
   }
 
   update(id: string, patch: MarkPatch, path: string): void {
@@ -124,12 +174,17 @@ class Editing {
       return;
     }
     const start: Record<string, unknown> = { ...withoutId(view) };
-    if ("from" in fields || "to" in fields) {
+    // 묶인 선은 점 대신 끝(from·to)으로 다시 만든다. 점을 새로 주면 묶음을 푼다
+    if ("points" in fields) {
+      delete start["from"];
+      delete start["to"];
+    } else if ("from" in start || "to" in start || "from" in fields || "to" in fields) {
       const points = (view as { readonly points?: readonly (readonly [number, number])[] }).points ?? [];
       delete start["points"];
-      start["from"] = points[0];
-      start["to"] = points.at(-1);
+      start["from"] = start["from"] ?? points[0];
+      start["to"] = start["to"] ?? points.at(-1);
     }
+    if ("kind" in fields && fields["kind"] !== "curved") delete start["bend"];
     if ("text" in view && view.text === "") delete start["text"];
     // 글이나 글자 크기를 바꾸면서 상자 크기를 주지 않으면 새 글에 상자를 다시 맞춘다
     if (view.type === "text" && ("text" in fields || "size" in fields)) {
@@ -156,6 +211,11 @@ class Editing {
   }
 }
 
+/** 연결선 끝과 도형 사이 틈(노트에 보이는 4px) */
+export function connectorGap(base: SceneSize): number {
+  return 4 * imageScale(base);
+}
+
 function withoutId(view: MarkView): Record<string, unknown> {
   const { id: _id, ...rest } = view;
   return rest;
@@ -179,7 +239,8 @@ export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
   const editing = new Editing(edits.clear ? [] : original, scene.base, problems);
   for (const id of removals) if (id !== null) editing.remove(id);
   for (const { id, patch, path } of updates) if (id !== null) editing.update(id, patch, path);
-  for (const mark of edits.add) editing.add(mark);
+  edits.add.forEach((mark, index) => editing.add(mark, `add[${index}]`));
+  if (problems.items.length === 0) editing.connect();
   if (problems.items.length > 0) throw new Error(problems.items.join("\n"));
   const elements = restoreElements(editing.elements as never, null, { repairBindings: true }).filter((element) => !element.isDeleted);
   return {
@@ -187,5 +248,6 @@ export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
     base: scene.base,
     crop: edits.crop === undefined ? scene.crop : edits.crop,
     elements: elements as unknown as SceneElement[],
+    ...(scene.version === 2 && scene.canvas === true ? { canvas: true as const } : {}),
   };
 }

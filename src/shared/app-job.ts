@@ -48,6 +48,8 @@ export interface MarksJobOutcome {
   readonly scene: SceneV2;
   readonly width: number;
   readonly height: number;
+  /** 그린 뒤 살펴본 것(글자 넘침·겹침·캔버스 밖). 저장은 막지 않는다 */
+  readonly warnings: readonly string[];
 }
 
 /** 숨은 창이 받는 일: 원본은 바이트로 */

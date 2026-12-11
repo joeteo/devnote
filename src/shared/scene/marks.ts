@@ -10,7 +10,17 @@ export type LineStyle = "solid" | "dashed" | "dotted";
 export type FillMode = "none" | "translucent" | "solid";
 export type TextAlign = "left" | "center" | "right";
 export type ArrowHead = "triangle" | "arrow";
+export type TextVerticalAlign = "top" | "middle" | "bottom";
 export type MarkPoint = readonly [number, number];
+/** 연결선 종류: 직선 · 꺾인 선 · 곡선 */
+export type ConnectorKind = "straight" | "elbow" | "curved";
+/** 선 끝이 붙는 도형의 변 */
+export type Side = "top" | "right" | "bottom" | "left";
+/** 선 끝을 도형에 묶는다. side 를 빼면 앱이 두 도형의 자리로 정한다 */
+export interface MarkAnchor {
+  readonly id: string;
+  readonly side?: Side;
+}
 
 interface Box {
   readonly x: number;
@@ -19,19 +29,39 @@ interface Box {
   readonly h: number;
 }
 
-export interface ShapeMark extends Box {
-  readonly type: "rect" | "ellipse";
+/** 표시에 붙이는 이름. 연결선이 도형을 가리킬 때 쓴다 */
+interface Named {
+  readonly id?: string;
+}
+
+/** 도형·선 안 글자 */
+interface Labeled {
+  readonly label?: string;
+  readonly size?: number;
+  readonly text_color?: string;
+}
+
+export interface ShapeMark extends Box, Named, Labeled {
+  readonly type: "rect" | "ellipse" | "diamond";
   readonly color?: string;
   readonly width?: number;
   readonly line?: LineStyle;
   readonly fill?: FillMode;
   readonly fill_color?: string;
+  readonly align?: TextAlign;
+  readonly valign?: TextVerticalAlign;
+  readonly rounded?: boolean;
 }
 
-export interface PathMark {
+export interface PathMark extends Named, Labeled {
   readonly type: "arrow" | "line";
-  /** 지나는 점들(2개 이상). from·to 로 주면 두 점이다 */
+  /** 지나는 점들(2개 이상). 끝이 도형에 묶였으면 그 끝 점은 앱이 다시 계산한다 */
   readonly points: readonly MarkPoint[];
+  readonly start?: MarkAnchor;
+  readonly end?: MarkAnchor;
+  readonly kind?: ConnectorKind;
+  /** 곡선의 가운데 휨(두 끝 거리에 대한 비율, + 는 진행 방향의 오른쪽) */
+  readonly bend?: number;
   readonly color?: string;
   readonly width?: number;
   readonly line?: LineStyle;
@@ -39,7 +69,7 @@ export interface PathMark {
   readonly head?: ArrowHead;
 }
 
-export interface TextMark {
+export interface TextMark extends Named {
   readonly type: "text";
   readonly x: number;
   readonly y: number;
@@ -52,9 +82,11 @@ export interface TextMark {
   readonly background?: string | null;
   readonly border?: string | null;
   readonly align?: TextAlign;
+  readonly valign?: TextVerticalAlign;
+  readonly rounded?: boolean;
 }
 
-export interface CounterMark {
+export interface CounterMark extends Named {
   readonly type: "counter";
   /** 동그라미 가운데 */
   readonly x: number;
@@ -67,12 +99,12 @@ export interface CounterMark {
   readonly text_color?: string;
 }
 
-export interface HighlightMark extends Box {
+export interface HighlightMark extends Box, Named {
   readonly type: "highlight";
   readonly color?: string;
 }
 
-export interface EffectMark extends Box {
+export interface EffectMark extends Box, Named {
   readonly type: "mosaic" | "blur";
   /** 모자이크 칸 크기·흐림 반지름(px) */
   readonly strength?: number;
@@ -80,7 +112,7 @@ export interface EffectMark extends Box {
 
 export type Mark = ShapeMark | PathMark | TextMark | CounterMark | HighlightMark | EffectMark;
 export type MarkType = Mark["type"];
-export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur"];
+export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "diamond", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur"];
 
 /** 이미 있는 표시를 가리키는 값: 표시 ID 나 그림에 찍힌 번호 */
 export type MarkTarget = string | number;
@@ -146,18 +178,24 @@ export class MarkProblems {
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-const COMMON_KEYS = ["type", "color"];
+const COMMON_KEYS = ["type", "id", "color"];
+const SHAPE_KEYS = [...COMMON_KEYS, "x", "y", "w", "h", "width", "line", "fill", "fill_color", "label", "size", "text_color", "align", "valign"];
+const PATH_KEYS = [...COMMON_KEYS, "from", "to", "points", "kind", "bend", "width", "line", "label", "size", "text_color"];
 const KEYS: Readonly<Record<MarkType, readonly string[]>> = {
-  rect: [...COMMON_KEYS, "x", "y", "w", "h", "width", "line", "fill", "fill_color"],
-  ellipse: [...COMMON_KEYS, "x", "y", "w", "h", "width", "line", "fill", "fill_color"],
-  arrow: [...COMMON_KEYS, "from", "to", "points", "width", "line", "both_ends", "head"],
-  line: [...COMMON_KEYS, "from", "to", "points", "width", "line"],
-  text: [...COMMON_KEYS, "x", "y", "w", "h", "text", "size", "background", "border", "align"],
+  rect: [...SHAPE_KEYS, "rounded"],
+  ellipse: SHAPE_KEYS,
+  diamond: [...SHAPE_KEYS, "rounded"],
+  arrow: [...PATH_KEYS, "both_ends", "head"],
+  line: PATH_KEYS,
+  text: [...COMMON_KEYS, "x", "y", "w", "h", "text", "size", "background", "border", "align", "valign", "rounded"],
   counter: [...COMMON_KEYS, "x", "y", "number", "size", "text_color"],
   highlight: [...COMMON_KEYS, "x", "y", "w", "h"],
-  mosaic: ["type", "x", "y", "w", "h", "strength"],
-  blur: ["type", "x", "y", "w", "h", "strength"],
+  mosaic: ["type", "id", "x", "y", "w", "h", "strength"],
+  blur: ["type", "id", "x", "y", "w", "h", "strength"],
 };
+
+/** 표시 이름(id)에 쓸 수 있는 글자 */
+export const MARK_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 /** 종류마다 받는 칸(도구 설명에 쓴다) */
 export function markKeysOf(type: MarkType): readonly string[] {
@@ -230,27 +268,71 @@ function compact<T extends Mark>(value: object): T {
 }
 
 const LINE_STYLES: readonly LineStyle[] = ["solid", "dashed", "dotted"];
+const VALIGNS: readonly TextVerticalAlign[] = ["top", "middle", "bottom"];
+const KINDS: readonly ConnectorKind[] = ["straight", "elbow", "curved"];
+const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 const FILL_MODES: readonly FillMode[] = ["none", "translucent", "solid"];
 const ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
 const HEADS: readonly ArrowHead[] = ["triangle", "arrow"];
 
-function pointsOf(reader: Reader, value: Json, path: string, problems: MarkProblems): MarkPoint[] | undefined {
+/** 선 끝 하나: [x, y], 표시 이름, {"id": 이름, "side": 변} */
+function endOf(value: unknown, path: string, problems: MarkProblems): MarkPoint | MarkAnchor | undefined {
+  if (Array.isArray(value) && value.length === 2 && isNumber(value[0]) && isNumber(value[1])) return [value[0], value[1]];
+  if (typeof value === "string") {
+    if (MARK_ID_PATTERN.test(value.trim())) return { id: value.trim() };
+    problems.add(path, "must be [x, y] or the id of a shape");
+    return undefined;
+  }
+  if (isObject(value) && typeof value["id"] === "string" && MARK_ID_PATTERN.test(value["id"])) {
+    const extra = Object.keys(value).filter((key) => key !== "id" && key !== "side");
+    if (extra.length > 0) problems.add(path, `takes only id and side, not ${extra.join(", ")}`);
+    const side = value["side"];
+    if (side === undefined) return { id: value["id"] };
+    if (typeof side === "string" && (SIDES as readonly string[]).includes(side)) return { id: value["id"], side: side as Side };
+    problems.add(`${path}.side`, `must be one of ${SIDES.join(", ")}`);
+    return undefined;
+  }
+  problems.add(path, "must be [x, y], the id of a shape, or {\"id\": ..., \"side\": ...}");
+  return undefined;
+}
+
+const isAnchor = (end: MarkPoint | MarkAnchor): end is MarkAnchor => !Array.isArray(end);
+
+/** 선의 점과 묶인 끝. 묶인 끝의 점은 자리만 잡아 두고 그릴 때 다시 계산한다 */
+function pathOf(reader: Reader, value: Json, path: string, problems: MarkProblems): { points: MarkPoint[]; start?: MarkAnchor; end?: MarkAnchor } | undefined {
   if (value["points"] !== undefined) {
+    if (value["from"] !== undefined || value["to"] !== undefined) {
+      problems.add(path, "give either points or from and to, not both");
+      return undefined;
+    }
     const raw = value["points"];
     if (!Array.isArray(raw) || raw.length < 2) {
       problems.add(`${path}.points`, "must be a list of at least two [x, y] points");
       return undefined;
     }
     const points = raw.map((point, index) => reader.point(`points[${index}]`, point));
-    return points.every((point): point is MarkPoint => point !== undefined) ? points : undefined;
+    return points.every((point): point is MarkPoint => point !== undefined) ? { points } : undefined;
   }
   if (value["from"] === undefined || value["to"] === undefined) {
-    problems.add(path, "give from and to ([x, y]), or points");
+    problems.add(path, "give from and to, or points");
     return undefined;
   }
-  const from = reader.point("from");
-  const to = reader.point("to");
-  return from === undefined || to === undefined ? undefined : [from, to];
+  const from = endOf(value["from"], `${path}.from`, problems);
+  const to = endOf(value["to"], `${path}.to`, problems);
+  if (from === undefined || to === undefined) return undefined;
+  return {
+    points: [isAnchor(from) ? [0, 0] : from, isAnchor(to) ? [0, 0] : to],
+    ...(isAnchor(from) ? { start: from } : {}),
+    ...(isAnchor(to) ? { end: to } : {}),
+  };
+}
+
+function idOf(value: Json, path: string, problems: MarkProblems): string | undefined {
+  const id = value["id"];
+  if (id === undefined) return undefined;
+  if (typeof id === "string" && MARK_ID_PATTERN.test(id)) return id;
+  problems.add(`${path}.id`, "must be 1-64 letters, digits, _ . : or -");
+  return undefined;
 }
 
 /** 표시 하나를 읽는다. 틀린 곳은 problems 에 모으고 undefined */
@@ -269,6 +351,12 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
   if (unknown.length > 0) problems.add(path, `${markType} doesn't take ${unknown.join(", ")} (it takes ${KEYS[markType].join(", ")})`);
   const before = problems.items.length;
   const reader = new Reader(value, path, problems);
+  const id = idOf(value, path, problems);
+  const labeled = () => ({
+    label: reader.text("label", false),
+    size: reader.number("size", { positive: true }),
+    text_color: reader.color("text_color") ?? undefined,
+  });
   const box = (): Box | undefined => {
     const x = reader.number("x", { required: true });
     const y = reader.number("y", { required: true });
@@ -279,7 +367,8 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
   let mark: Mark | undefined;
   switch (markType) {
     case "rect":
-    case "ellipse": {
+    case "ellipse":
+    case "diamond": {
       const area = box();
       const style = {
         color: reader.color("color") ?? undefined,
@@ -287,20 +376,31 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
         line: reader.oneOf("line", LINE_STYLES),
         fill: reader.oneOf("fill", FILL_MODES),
         fill_color: reader.color("fill_color") ?? undefined,
+        ...labeled(),
+        align: reader.oneOf("align", ALIGNS),
+        valign: reader.oneOf("valign", VALIGNS),
+        rounded: reader.boolean("rounded"),
       };
-      if (area !== undefined) mark = compact<ShapeMark>({ type: markType, ...area, ...style });
+      if (area !== undefined) mark = compact<ShapeMark>({ type: markType, id, ...area, ...style });
       break;
     }
     case "arrow":
     case "line": {
-      const points = pointsOf(reader, value, path, problems);
+      const shape = pathOf(reader, value, path, problems);
+      const kind = reader.oneOf("kind", KINDS);
+      const bend = reader.number("bend");
+      if (bend !== undefined && kind !== "curved") problems.add(`${path}.bend`, "only works with \"kind\": \"curved\"");
+      if (shape !== undefined && kind === "elbow" && shape.points.length > 2) problems.add(`${path}.points`, "an elbow line is routed by the app; give from and to");
       const style = {
+        kind,
+        bend,
         color: reader.color("color") ?? undefined,
         width: reader.number("width", { positive: true }),
         line: reader.oneOf("line", LINE_STYLES),
+        ...labeled(),
         ...(markType === "arrow" ? { both_ends: reader.boolean("both_ends"), head: reader.oneOf("head", HEADS) } : {}),
       };
-      if (points !== undefined) mark = compact<PathMark>({ type: markType, points, ...style });
+      if (shape !== undefined) mark = compact<PathMark>({ type: markType, id, ...shape, ...style });
       break;
     }
     case "text": {
@@ -315,8 +415,10 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
         background: reader.color("background", { nullable: true }),
         border: reader.color("border", { nullable: true }),
         align: reader.oneOf("align", ALIGNS),
+        valign: reader.oneOf("valign", VALIGNS),
+        rounded: reader.boolean("rounded"),
       };
-      if (x !== undefined && y !== undefined && text !== undefined) mark = compact<TextMark>({ type: "text", x, y, text, ...rest });
+      if (x !== undefined && y !== undefined && text !== undefined) mark = compact<TextMark>({ type: "text", id, x, y, text, ...rest });
       break;
     }
     case "counter": {
@@ -325,20 +427,20 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
       const number = reader.number("number", { positive: true });
       if (number !== undefined && !Number.isInteger(number)) problems.add(`${path}.number`, "must be a whole number");
       const rest = { number, size: reader.number("size", { positive: true }), color: reader.color("color") ?? undefined, text_color: reader.color("text_color") ?? undefined };
-      if (x !== undefined && y !== undefined) mark = compact<CounterMark>({ type: "counter", x, y, ...rest });
+      if (x !== undefined && y !== undefined) mark = compact<CounterMark>({ type: "counter", id, x, y, ...rest });
       break;
     }
     case "highlight": {
       const area = box();
       const color = reader.color("color", { highlight: true }) ?? undefined;
-      if (area !== undefined) mark = compact<HighlightMark>({ type: "highlight", ...area, color });
+      if (area !== undefined) mark = compact<HighlightMark>({ type: "highlight", id, ...area, color });
       break;
     }
     case "mosaic":
     case "blur": {
       const area = box();
       const strength = reader.number("strength", { positive: true });
-      if (area !== undefined) mark = compact<EffectMark>({ type: markType, ...area, strength });
+      if (area !== undefined) mark = compact<EffectMark>({ type: markType, id, ...area, strength });
       break;
     }
   }

@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { pngSize } from "@main/vault/index.js";
-import { emptyScene } from "@shared/scene/index.js";
+import { pngSize, whitePng } from "@main/vault/index.js";
+import { CANVAS_MAX, emptyScene } from "@shared/scene/index.js";
 import { MarkProblems, NO_EDITS, readCrop, readMarks, type MarkEdits } from "@shared/scene/marks.js";
 import type { AppJobs, DrawnMarks } from "./app-jobs.js";
 import { ToolError } from "./protocol.js";
@@ -27,10 +27,11 @@ interface PlacedImage {
   readonly height: number;
 }
 
-/** 본문에 쓴 그림 하나. 같은 파일·표시·자르기면 같은 그림이다 */
+/** 본문에 쓴 그림 하나. 같은 파일·표시·자르기면 같은 그림이다. 빈 캔버스(data-canvas)는 path 대신 canvas */
 export interface FigureSource {
   readonly key: string;
   readonly path: string;
+  readonly canvas: { readonly w: number; readonly h: number } | null;
   /** data-marks 값(JSON 글). 없으면 null */
   readonly marks: string | null;
   /** data-crop 값. 없으면 null */
@@ -43,6 +44,7 @@ export interface PlacedFigure extends PlacedImage {
   readonly marked: boolean;
   /** 노트에 보이는 그림 파일 */
   readonly file: string | null;
+  readonly warnings: readonly string[];
 }
 
 function decodeAttribute(value: string): string {
@@ -54,6 +56,7 @@ function attributePattern(name: string): RegExp {
 }
 
 const SOURCE_ATTRIBUTE = attributePattern("data-src");
+const CANVAS_ATTRIBUTE = attributePattern("data-canvas");
 const MARKS_ATTRIBUTE = attributePattern("data-marks");
 const CROP_ATTRIBUTE = attributePattern("data-crop");
 
@@ -62,13 +65,22 @@ function attributeOf(attributes: string, pattern: RegExp): string | null {
   return match === null ? null : decodeAttribute(match[1] ?? match[2] ?? "");
 }
 
+/** "1600x900" → 크기. 틀리면 크기 0(검사에서 알린다) */
+function canvasSizeOf(value: string): { w: number; h: number } {
+  const match = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/i.exec(value);
+  return match === null ? { w: 0, h: 0 } : { w: Number(match[1]), h: Number(match[2]) };
+}
+
 function sourceOf(attributes: string): FigureSource | null {
   const path = attributeOf(attributes, SOURCE_ATTRIBUTE);
-  if (path === null) return null;
+  const canvasValue = path === null ? attributeOf(attributes, CANVAS_ATTRIBUTE) : null;
+  if (path === null && canvasValue === null) return null;
   const marks = attributeOf(attributes, MARKS_ATTRIBUTE);
   const crop = attributeOf(attributes, CROP_ATTRIBUTE);
-  // 경로에는 줄바꿈이 없으니 줄바꿈으로 이어 열쇠를 만든다
-  return { key: [path, marks ?? "", crop ?? ""].join("\n"), path, marks, crop };
+  const canvas = canvasValue === null ? null : canvasSizeOf(canvasValue);
+  const where = path ?? `canvas:${canvasValue ?? ""}`;
+  // 경로에는 줄바꿈이 없으니 줄바꿈으로 이어 열쇠를 만든다. 캔버스는 같은 글이어도 따로 만든다
+  return { key: [where, marks ?? "", crop ?? ""].join("\n"), path: where, canvas, marks, crop };
 }
 
 /** 본문에 쓴 그림들(처음 나온 순서, 겹치지 않게) */
@@ -88,9 +100,15 @@ export function withPlacedImages(body: string, placed: ReadonlyMap<string, Place
     if (source === null) return whole;
     const image = placed.get(source.key);
     if (image === undefined) return whole;
-    const rest = attributes.replace(SOURCE_ATTRIBUTE, "").replace(MARKS_ATTRIBUTE, "").replace(CROP_ATTRIBUTE, "");
+    const rest = attributes.replace(SOURCE_ATTRIBUTE, "").replace(CANVAS_ATTRIBUTE, "").replace(MARKS_ATTRIBUTE, "").replace(CROP_ATTRIBUTE, "");
     return `<figure data-img="${image.imageId}"${rest}><img src="" width="${image.width}" height="${image.height}">`;
   });
+}
+
+async function checkedSource(source: FigureSource): Promise<void> {
+  if (source.canvas === null) return checkedFile(source.path);
+  const { w, h } = source.canvas;
+  if (w < 16 || h < 16 || w > CANVAS_MAX || h > CANVAS_MAX) throw new ToolError(`data-canvas must be "<width>x<height>" in pixels, each 16-${CANVAS_MAX}: ${source.path.slice("canvas:".length)}`);
 }
 
 async function checkedFile(path: string): Promise<void> {
@@ -105,7 +123,7 @@ function editsOf(sources: readonly FigureSource[]): Map<string, MarkEdits> {
   const problems = new MarkProblems();
   const edits = new Map<string, MarkEdits>();
   sources.forEach((source, index) => {
-    if (source.marks === null && source.crop === null) return;
+    if (source.marks === null && source.crop === null && source.canvas === null) return;
     const name = `figure ${index + 1} (${source.path})`;
     let parsed: unknown = [];
     if (source.marks !== null) {
@@ -137,7 +155,7 @@ async function drawAll(vault: OpenedVault, jobs: AppJobs, marked: readonly Figur
         if (size === null) throw new ToolError(`Couldn't read the image size: ${source.path}`);
         const original = join(folder, `${index}.png`);
         await writeFile(original, png);
-        return { original, scene: emptyScene(size.width, size.height), edits: edits.get(source.key) ?? NO_EDITS };
+        return { original, scene: emptyScene(size.width, size.height, source.canvas !== null), edits: edits.get(source.key) ?? NO_EDITS };
       }),
     );
     let outcomes: DrawnMarks[];
@@ -168,7 +186,7 @@ export async function placeFigureSources(
 ): Promise<{ readonly body: string; readonly placed: readonly PlacedFigure[] }> {
   const sources = figureSourcesOf(body);
   if (sources.length === 0) return { body, placed: [] };
-  for (const source of sources) await checkedFile(source.path);
+  for (const source of sources) await checkedSource(source);
   const edits = editsOf(sources);
   const placeholders = new Map(sources.map((source, index) => [source.key, { imageId: `img_${index.toString(16).padStart(12, "0")}`, width: 1, height: 1 }]));
   await check(withPlacedImages(body, placeholders));
@@ -176,6 +194,10 @@ export async function placeFigureSources(
   const pngs = new Map<string, Uint8Array>();
   for (const source of sources) {
     if (pngs.has(source.path)) continue;
+    if (source.canvas !== null) {
+      pngs.set(source.path, whitePng(source.canvas.w, source.canvas.h));
+      continue;
+    }
     const bytes = await readFile(source.path);
     const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
     pngs.set(source.path, isPng ? bytes : await jobs.convertImage(source.path));
@@ -190,7 +212,7 @@ export async function placeFigureSources(
     if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, "ai");
     const image = { imageId: imported.imageId, width: outcome?.width ?? imported.width, height: outcome?.height ?? imported.height };
     placed.set(source.key, image);
-    report.push({ ...image, source: source.path, marked: outcome !== undefined, file: imageFileOf(vault, imported.imageId) });
+    report.push({ ...image, source: source.canvas === null ? source.path : `a blank ${source.canvas.w}×${source.canvas.h} canvas`, marked: outcome !== undefined, file: imageFileOf(vault, imported.imageId), warnings: outcome?.warnings ?? [] });
   }
   return { body: withPlacedImages(body, placed), placed: report };
 }
@@ -198,6 +220,9 @@ export async function placeFigureSources(
 /** 넣은 그림 줄(쓰기 도구 결과). 표시를 그린 그림은 합성 그림을 열어 보라고 적는다. 없으면 빈 글 */
 export function placedFiguresLines(placed: readonly PlacedFigure[]): string {
   if (placed.length === 0) return "";
-  const lines = placed.map((image) => `- ${image.imageId} (${image.width}×${image.height}) from ${image.source}${image.marked ? ` — marks drawn; open ${image.file ?? "(missing)"} to check their positions, fix with edit_image_marks` : ""}`);
+  const lines = placed.flatMap((image) => [
+    `- ${image.imageId} (${image.width}×${image.height}) from ${image.source}${image.marked ? ` — marks drawn; open ${image.file ?? "(missing)"} to check their positions, fix with edit_image_marks` : ""}`,
+    ...image.warnings.map((warning) => `  - check: ${warning}`),
+  ]);
   return `\nImages:\n${lines.join("\n")}`;
 }

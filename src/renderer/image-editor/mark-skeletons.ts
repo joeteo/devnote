@@ -1,5 +1,5 @@
 import type { SceneSize } from "@shared/scene/index.js";
-import type { Mark, MarkPoint } from "@shared/scene/marks.js";
+import type { Mark, MarkPoint, PathMark } from "@shared/scene/marks.js";
 import { counterSkeletons } from "./counter-shape.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { DEFAULT_STYLE, imageScale, levelValue, textPx, translucent } from "./style.js";
@@ -20,6 +20,50 @@ export const HIGHLIGHT_OPACITY = 40;
 const ROUND = { type: 2 } as const;
 /** 상자 안 글의 여백(엔진과 같다) */
 export const BOUND_TEXT_PADDING = 5;
+/** 둥근 모서리(엔진: 사각형은 크기에 맞춘 반지름, 마름모는 비례 반지름) */
+const ROUNDED_RECT = { type: 3 } as const;
+const ROUNDED_DIAMOND = { type: 2 } as const;
+
+/** 도형·선 안 글자 뼈대. 색을 빼면 선 색을 쓴다 */
+function labelOf(mark: { readonly label?: string; readonly size?: number; readonly text_color?: string; readonly color?: string; readonly align?: string; readonly valign?: string }, scale: number): Record<string, unknown> | undefined {
+  if (mark.label === undefined) return undefined;
+  return {
+    text: mark.label,
+    fontSize: mark.size ?? textPx(DEFAULT_STYLE, scale),
+    fontFamily: SANS,
+    strokeColor: mark.text_color ?? mark.color ?? DEFAULT_STYLE.color,
+    textAlign: mark.align ?? DEFAULT_STYLE.textAlign,
+    verticalAlign: mark.valign ?? DEFAULT_STYLE.textVerticalAlign,
+  };
+}
+
+/** 연결선으로 그릴 선인가(종류·묶인 끝·글자 중 하나라도 있으면). 아니면 예전처럼 휘게 할 수 있는 선이다 */
+export function isConnectorMark(mark: Mark): boolean {
+  return (mark.type === "arrow" || mark.type === "line") && (mark.kind !== undefined || mark.start !== undefined || mark.end !== undefined || mark.label !== undefined);
+}
+
+/** 연결선 뼈대. 묶인 끝(startBinding·endBinding)과 경로는 mark-edits 가 모든 표시를 만든 뒤 넣는다 */
+function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
+  const kind = mark.kind ?? "straight";
+  const head = mark.head ?? DEFAULT_STYLE.arrowHead;
+  const isArrow = mark.type === "arrow";
+  const label = labelOf({ ...mark, align: "center", valign: "middle" }, scale);
+  const curve = kind === "curved" && mark.bend !== undefined ? [[0.5, mark.bend]] : [];
+  return {
+    ...COMMON,
+    type: "arrow",
+    ...linear("arrow", mark.points),
+    strokeColor: mark.color ?? DEFAULT_STYLE.color,
+    strokeWidth: mark.width ?? levelValue("width", isArrow ? DEFAULT_STYLE.arrowWidth : DEFAULT_STYLE.lineWidth, scale),
+    strokeStyle: mark.line ?? DEFAULT_STYLE.lineStyle,
+    roundness: kind === "curved" ? ROUND : null,
+    elbowed: kind === "elbow",
+    startArrowhead: isArrow && mark.both_ends === true ? head : null,
+    endArrowhead: isArrow ? head : null,
+    customData: { ...(isArrow ? {} : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], curve },
+    ...(label === undefined ? {} : { label }),
+  };
+}
 
 function fillColorOf(mark: { readonly fill?: string; readonly fill_color?: string; readonly color?: string }): string {
   const color = mark.fill_color ?? mark.color ?? DEFAULT_STYLE.fillColor;
@@ -53,9 +97,11 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
   switch (mark.type) {
     case "rect":
     case "ellipse":
+    case "diamond": {
+      const label = labelOf(mark, scale);
       return [{
         ...COMMON,
-        type: mark.type === "rect" ? "rectangle" : "ellipse",
+        type: mark.type === "rect" ? "rectangle" : mark.type,
         x: mark.x,
         y: mark.y,
         width: mark.w,
@@ -64,9 +110,12 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         strokeWidth: mark.width ?? levelValue("width", DEFAULT_STYLE.width, scale),
         strokeStyle: mark.line ?? DEFAULT_STYLE.lineStyle,
         backgroundColor: fillColorOf(mark),
-        roundness: null,
+        roundness: mark.rounded === true && mark.type !== "ellipse" ? (mark.type === "rect" ? ROUNDED_RECT : ROUNDED_DIAMOND) : null,
+        ...(label === undefined ? {} : { label }),
       }];
+    }
     case "arrow": {
+      if (isConnectorMark(mark)) return [connectorSkeleton(mark, scale)];
       const head = mark.head ?? DEFAULT_STYLE.arrowHead;
       return [{
         ...COMMON,
@@ -81,6 +130,7 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
       }];
     }
     case "line":
+      if (isConnectorMark(mark)) return [connectorSkeleton(mark, scale)];
       return [{
         ...COMMON,
         type: "line",
@@ -123,9 +173,9 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         strokeWidth: Math.max(1, scale * 1.5),
         strokeStyle: "solid",
         backgroundColor: mark.background ?? "transparent",
-        roundness: null,
+        roundness: mark.rounded === true ? ROUNDED_RECT : null,
         customData: { devnote: "textbox" },
-        label: { text: mark.text, fontSize, fontFamily: SANS, strokeColor: mark.color ?? DEFAULT_STYLE.color, textAlign: mark.align ?? DEFAULT_STYLE.textAlign, verticalAlign: DEFAULT_STYLE.textVerticalAlign },
+        label: { text: mark.text, fontSize, fontFamily: SANS, strokeColor: mark.color ?? DEFAULT_STYLE.color, textAlign: mark.align ?? DEFAULT_STYLE.textAlign, verticalAlign: mark.valign ?? DEFAULT_STYLE.textVerticalAlign },
       }];
     }
     case "counter": {

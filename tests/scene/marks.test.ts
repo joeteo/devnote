@@ -45,7 +45,7 @@ describe("AI 표시 형식 읽기", () => {
       expect.stringMatching(/^add\[6\]\.type: must be one of rect, ellipse/),
       "add[7].number: must be a whole number",
       "add[8].text: must be non-empty text",
-      "add[9]: give from and to ([x, y]), or points",
+      "add[9]: give from and to, or points",
       expect.stringMatching(/^add\[10\]\.color: unknown color "zzz"/),
     ]);
   });
@@ -93,7 +93,7 @@ describe("장면 요소 → AI 표시", () => {
       { id: "box", type: "rect", x: 10, y: 20, w: 100, h: 40, color: "#f03e3e", width: 3, line: "dashed", fill: "translucent", fill_color: "#f03e3e" },
       { id: "c1", type: "counter", x: 13, y: 13, number: 1, size: 13, color: "#f03e3e", text_color: "#ffffff" },
       { id: "c2", type: "counter", x: 113, y: 113, number: 2, size: 13, color: "#1c7ed6", text_color: "#ffffff" },
-      { id: "tb", type: "text", x: 200, y: 50, w: 120, h: 33, text: "줄 바꿈된 글", size: 18, color: "#212529", background: "#ffffff", border: null, align: "center" },
+      { id: "tb", type: "text", x: 200, y: 50, w: 120, h: 33, text: "줄 바꿈된 글", size: 18, color: "#212529", background: "#ffffff", border: null, align: "center", valign: "middle" },
       { id: "hl", type: "highlight", x: 300, y: 200, w: 300, h: 24, color: "#ffe600" },
       { id: "ar", type: "arrow", points: [[50, 60], [80, 40]], color: "#1c7ed6", width: 3, line: "solid", both_ends: false, head: "triangle" },
       { id: "pen", type: "other", kind: "pen", x: 5, y: 5, w: 20, h: 4 },

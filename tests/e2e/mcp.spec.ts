@@ -133,7 +133,7 @@ async function sceneOf(vault: string, imageId: string): Promise<SceneFile> {
 }
 
 /** read_image_marks·edit_image_marks 결과의 표시 줄(JSON) */
-function marksIn(answer: string): { id: string; type: string; number?: number; x?: number; y?: number; text?: string; color?: string }[] {
+function marksIn(answer: string): { id: string; type: string; number?: number; x?: number; y?: number; text?: string; color?: string; kind?: string; points?: unknown; [key: string]: unknown }[] {
   return answer.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as { id: string; type: string });
 }
 
@@ -211,6 +211,56 @@ test.describe("MCP", () => {
     } finally {
       await mcp.close();
       await rm(captures, { recursive: true, force: true });
+    }
+  });
+  test("AI 가 빈 캔버스에 도형과 묶인 연결선을 그리면 흰 원본 위에 표시로 남고, 도형을 옮기면 연결선이 따라오고, 겹침을 알린다", async ({ page, vault }) => {
+    test.setTimeout(90_000);
+    const mcp = await McpClient.start(vault);
+    try {
+      const marks = [
+        { type: "rect", id: "hw", x: 40, y: 40, w: 1000, h: 300, label: "HW", valign: "top", line: "dashed", color: "gray" },
+        { type: "rect", id: "mic", x: 80, y: 140, w: 200, h: 90, label: "Mic", rounded: true, color: "blue" },
+        { type: "rect", id: "codec", x: 420, y: 140, w: 200, h: 90, label: "Codec\nADC", rounded: true, color: "blue" },
+        { type: "diamond", id: "vad", x: 760, y: 120, w: 160, h: 130, label: "VAD", color: "purple" },
+        { type: "rect", id: "dsp", x: 420, y: 480, w: 200, h: 90, label: "DSP AEC/NS", color: "green" },
+        { type: "arrow", from: "mic", to: "codec", label: "analog" },
+        { type: "arrow", from: "codec", to: { id: "dsp", side: "top" }, kind: "elbow", label: "I2S 16k" },
+        { type: "arrow", from: "dsp", to: { id: "vad", side: "bottom" }, kind: "curved" },
+        { type: "text", id: "note", x: 900, y: 500, text: "겹치는 글자" },
+        { type: "rect", id: "cover", x: 880, y: 480, w: 60, h: 60 },
+      ];
+      const attribute = JSON.stringify(marks).replace(/'/g, "&#39;");
+      const created = await mcp.tool("create_note", { folder: "", title: "오디오 경로", body: `<figure data-canvas="1200x700" data-marks='${attribute}'><figcaption>통화 경로</figcaption></figure>` });
+      expect(created).toContain("a blank 1200×700 canvas");
+      expect(created).toMatch(/check: .*note.*cover|check: .*cover.*note/);
+      const noteId = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      const imageId = /(img_[0-9a-f]{12}) \(1200×700\)/.exec(created)?.[1] ?? "";
+      expect(imageId).not.toBe("");
+      const scene = await sceneOf(vault, imageId);
+      expect(scene).toMatchObject({ canvas: true, base: { w: 1200, h: 700 } });
+      if (process.env["SHOTS"] !== undefined) await writeFile(join(process.env["SHOTS"], "canvas.png"), await readFile(join(vault, "assets", imageId, "composite.png")));
+
+      const read = marksIn(await mcp.tool("read_image_marks", { image: imageId }));
+      expect(read.find((mark) => mark.id === "codec")).toMatchObject({ type: "rect", label: "Codec\nADC", rounded: true });
+      expect(read.find((mark) => mark.id === "vad")).toMatchObject({ type: "diamond", label: "VAD" });
+      const elbow = read.find((mark) => mark.kind === "elbow");
+      expect(elbow).toMatchObject({ type: "arrow", from: { id: "codec" }, to: { id: "dsp", side: "top" }, label: "I2S 16k" });
+      // 꺾인 선은 직각으로만 간다
+      const points = (elbow?.points ?? []) as [number, number][];
+      expect(points.every((point, index) => index === 0 || point[0] === points[index - 1]?.[0] || point[1] === points[index - 1]?.[1])).toBe(true);
+
+      // 도형을 옮기면 묶인 선 끝이 따라온다
+      const moved = marksIn(await mcp.tool("edit_image_marks", { note: noteId, image: imageId, update: [{ target: "dsp", x: 200, y: 520 }], remove: ["note", "cover"], canvas: [1200, 640] }));
+      const followed = moved.find((mark) => mark.kind === "elbow");
+      const end = ((followed?.points ?? []) as [number, number][]).at(-1) ?? [0, 0];
+      expect(end[0]).toBeCloseTo(300, 0);
+      expect(end[1]).toBeLessThan(520);
+      expect((await sceneOf(vault, imageId)).crop).toEqual({ x: 0, y: 0, w: 1200, h: 640 });
+
+      // 없는 도형을 가리키면 아무것도 저장하지 않는다
+      await expect(mcp.tool("edit_image_marks", { note: noteId, image: imageId, add: [{ type: "arrow", from: "mic", to: "nowhere" }] })).rejects.toThrow(/no mark has that id/);
+    } finally {
+      await mcp.close();
     }
   });
   test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 버전 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {

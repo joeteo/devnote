@@ -1,6 +1,8 @@
 import type { MarksViewOutcome } from "@shared/app-job.js";
 import { renderComposite } from "./composite.js";
 import { applyMarkEdits } from "./mark-edits.js";
+import { checkMarks } from "./mark-checks.js";
+import { sceneElements } from "./excalidraw-scene.js";
 import { drawingFontReady, setDrawingFont } from "../styles/fonts.js";
 
 /**
@@ -20,7 +22,10 @@ export async function runMarksJob(): Promise<void> {
         const scene = applyMarkEdits(item.scene, item.edits);
         const composite = await renderComposite(image, scene);
         image.close();
-        outcomes.push({ scene, png: composite.png, width: composite.width, height: composite.height });
+        // 캔버스는 자르기(정한 크기)나 원본 크기를 벗어난 것을 알린다
+        const area = scene.canvas === true ? (scene.crop ?? { x: 0, y: 0, w: scene.base.w, h: scene.base.h }) : null;
+        const warnings = checkMarks(sceneElements(scene), area);
+        outcomes.push({ scene, png: composite.png, width: composite.width, height: composite.height, warnings });
       } catch (cause) {
         throw new Error(`${prefix}${cause instanceof Error ? cause.message : String(cause)}`);
       }

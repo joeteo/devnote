@@ -16,6 +16,7 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, state, class, and more).
 - To bring another document (docx, pptx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
 - To point things out on an image (boxes, arrows, numbers, text, highlights, mosaic), give data-marks on its figure instead of drawing them into the image file: the original stays and the user can edit the marks in the app (get_style_guide section 5). The save result lists each image file; open it to check the marks, and fix them with edit_image_marks.
+- Draw structure pictures (software architecture, module blocks, data and audio paths, signal chains, hardware blocks) on a blank canvas: <figure data-canvas="WIDTHxHEIGHT" data-marks='…'> with shapes and attached connectors (get_style_guide section 6). Steps, decisions, and message order are Mermaid diagrams.
 - For a long note, read its outline with read_note (outline) and then only the section you need (heading). Put all the changes to one note in a single edit_note call.
 - Export HTML, PDF, and Markdown files with export_notes, which produces the same result as the app. For other formats such as PowerPoint or Word, build them from the material returned by export_note_for_ai (including image file paths).
 - Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash for 30 days; list_trash and restore_from_trash bring them back.
@@ -66,7 +67,7 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 - Flowcharts (flowchart) and sequence diagrams (sequenceDiagram) can be edited visually in the app. Other types also render, and the user edits them in the app's code view.
 - Flowchart direction: TD for top to bottom, LR for left to right. Shape IDs are ASCII (A, init, rx_done), and visible text goes inside [ ] in the same language as the note.
 - For emphasis, add a single style line using one of 6 colors: style A fill:#FEF9C3,stroke:#EAB308 (yellow) / #DCFCE7,#22C55E (green) / #FEE2E2,#EF4444 (red) / #FFEDD5,#F97316 (orange) / #F3E8FF,#A855F7 (purple) / #F1F5F9,#94A3B8 (gray).
-- Draw hardware block diagrams as a flowchart with subgraph groups. Use tables instead of diagrams for memory maps and register bit layouts.
+- Hardware and software block diagrams are canvases (section 6), not flowcharts. Use tables instead of diagrams for memory maps and register bit layouts.
 - State diagrams use stateDiagram-v2. State IDs are ASCII and visible names are written like state "Waiting" as Idle. Default to direction TB (top to bottom); LR gets wide and makes the text small. TD draws the states as boxes.
 - Write sequence loops and conditions (loop, alt/else, opt, par), activation bars, and participant groups (box) in code.
 
@@ -82,8 +83,23 @@ Give a new image marks with data-marks (a JSON list) and, if needed, show only p
 - Don't draw marks or explanations into the image file yourself (with HTML, an image library, etc.). Marks given this way stay editable in the app.
 - Keep marks few and clear: outline or highlight the part that matters, number the steps with counters, and explain in the caption or the body (an ordered list that matches the numbers). Put short labels on the image only when the place itself needs a name. Hide secrets (tokens, passwords, emails, internal IPs) with mosaic or blur.
 - After saving, the result lists each image file. Open it and check that every mark is where it should be; fix misplaced ones with edit_image_marks (read_image_marks lists mark IDs). Coordinates stay in the original's pixels even when the image is cropped.
-- Converting PowerPoint or Word: write slide and page text as note text (headings, lists, tables), not as images. Extract each picture's original file for data-src. Turn shapes drawn over a picture (boxes, arrows, callouts, numbers) into data-marks: convert their position to the picture's pixels (pixel = (shape position − picture position) ÷ picture display size × picture pixel size, after the picture's own crop) and use the closest mark type. Drawings made only of shapes (flows, blocks) become Mermaid diagrams.
+- Converting PowerPoint or Word: write slide and page text as note text (headings, lists, tables), not as images. Extract each picture's original file for data-src. Turn shapes drawn over a picture (boxes, arrows, callouts, numbers) into data-marks: convert their position to the picture's pixels (pixel = (shape position − picture position) ÷ picture display size × picture pixel size, after the picture's own crop) and use the closest mark type. Drawings made only of shapes become a canvas (section 6) that keeps their layout, or a Mermaid diagram when they are a step-by-step flow (section 3 vs 6).
 - Datasheets and web pages: capture at full resolution (a whole PDF page, a full browser window), then crop and mark in DevNote.
+
+## 6. Canvas (structure and path diagrams)
+Choose by what the reader follows:
+- Mermaid (section 3) when the reader follows order in time: steps and decisions of an algorithm, a state machine, calls and messages between parties. The app lays it out.
+- Canvas when the reader follows space: which parts exist, how they nest (layers, chips, processes, threads), and which way data, audio, or signals travel between them (software architecture, module structure, data paths, audio playback and capture paths, signal chains, hardware blocks, buffer pipelines). You place every part.
+- When the user names one, use it. When a drawing has both (a structure plus a sequence of events on it), draw the structure as a canvas and number the events with counters, explained in a list below it. If you still can't tell, ask the user.
+
+Writing a canvas:
+- <figure data-canvas="WIDTHxHEIGHT" data-marks='[…]'><figcaption>caption</figcaption></figure> creates a blank white canvas of that size (each side 16-8000 px) with the marks on it (format below). Pick the size from the layout; the note shows it 720 px wide, so wider canvases make text and lines look smaller unless you scale them (see the scaling rule below).
+- Plan the layout on a grid before writing marks: the main path runs in one direction (left to right or top to bottom); parts of the same layer share a row or column; keep equal gaps (at least the label font size) between shapes and between a shape and the canvas edge.
+- Parts are rect (rounded for software modules, square for hardware is a good default), ellipse, or diamond with a label. Give every part an id and connect parts with arrows whose from and to are those ids, so connectors follow the parts when the user moves them. Use "elbow" for block diagrams and data paths, "straight" for short direct links, "curved" when lines would otherwise cross or run along each other.
+- Group parts by drawing a bigger rect around them, listed before the parts inside it, with fill "none" or a light fill_color, line "dashed" for logical groups, and the group name as label with valign "top".
+- Put what flows on the connector's label (data format, rate, bus, protocol) and keep labels short; put explanations in the note text.
+- Use few colors with a meaning (one color per layer or per path), and say what each color means in the caption or the text.
+- Read the check list in the save result and open the image file. Fix overlaps and text that doesn't fit with edit_image_marks (update the shape size or position; connectors follow), and change the canvas size with its canvas argument.
 
 ${MARKS_GUIDE}
 `;

@@ -89,12 +89,13 @@ export function frameElements(base: SceneSize, crop: SceneRect | null, fileId: s
 }
 
 /** 엔진의 요소 목록 → 저장할 장면 */
-export function sceneFromElements(base: SceneSize, elements: Elements): SceneV2 {
+export function sceneFromElements(base: SceneSize, elements: Elements, canvas = false): SceneV2 {
   return {
     version: SCENE_VERSION,
     base,
     crop: cropOf(elements),
     elements: elements.filter((element) => !isFrameElement(element) && !element.isDeleted) as unknown as SceneElement[],
+    ...(canvas ? { canvas: true as const } : {}),
   };
 }
 

@@ -48,7 +48,7 @@ export async function runMarksJob(request: MarksJobRequest): Promise<MarksJobOut
         const target = request.images[index];
         if (target === undefined) throw new Error(jobText().marksViewCrashed("result count"));
         await writeFile(target.composite, outcome.png);
-        return { scene: outcome.scene, width: outcome.width, height: outcome.height };
+        return { scene: outcome.scene, width: outcome.width, height: outcome.height, warnings: outcome.warnings };
       }),
     );
   } finally {
