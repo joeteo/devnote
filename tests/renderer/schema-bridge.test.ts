@@ -38,6 +38,7 @@ const CASES: Record<string, string> = {
   "글자색·폰트·크기": '<p><span style="color: #f03e3e; font-family: D2Coding, monospace; font-size: 19px">코드</span></p>',
   "불릿 목록 중첩": "<ul><li>하나<ul><li>하나-하나</li></ul></li><li>둘</li></ul>",
   "번호 목록": "<ol><li>첫째</li><li>둘째</li></ol>",
+  "번호 목록 시작 번호": '<ol start="4"><li>넷째</li><li>다섯째</li></ol>',
   "체크박스 목록": '<ul><li data-checked="true">끝남</li><li data-checked="false">남음</li></ul>',
   "줄바꿈": "<p>첫 줄<br>둘째 줄</p>",
   "정렬": '<h2 data-align="center">가운데 제목</h2><p data-align="right">오른쪽</p><p>왼쪽</p>',

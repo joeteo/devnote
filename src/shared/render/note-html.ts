@@ -86,6 +86,12 @@ function textOf(node: ParsedNode): string {
   return childNodesOf(node).map(textOf).join("");
 }
 
+/** 번호 목록의 시작 번호. 저장 관문이 양의 정수만 들이므로 그 밖은 1 로 본다 */
+function listStart(list: ParsedElement): number {
+  const start = Number(attributeValueOf(list, "start") ?? "1");
+  return Number.isInteger(start) && start >= 1 ? start : 1;
+}
+
 function isCalloutKind(value: string | undefined): value is CalloutKind {
   return (CALLOUT_KINDS as readonly string[]).includes(value ?? "");
 }
@@ -187,7 +193,9 @@ class NoteRenderer {
       const checked = attributeValueOf(item, "data-checked") === "true";
       return `<li data-checked="${checked}"><label><input type="checkbox" disabled${checked ? " checked" : ""}></label><div>${content}</div></li>`;
     });
-    return task ? `<ul data-type="taskList">${rendered.join("")}</ul>` : `<${list.tagName}>${rendered.join("")}</${list.tagName}>`;
+    if (task) return `<ul data-type="taskList">${rendered.join("")}</ul>`;
+    const start = list.tagName === "ol" ? listStart(list) : 1;
+    return `<${list.tagName}${start === 1 ? "" : ` start="${start}"`}>${rendered.join("")}</${list.tagName}>`;
   }
 
   private codeBlock(pre: ParsedElement): string {

@@ -70,7 +70,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   hr: { attributes: [], children: empty, block: true },
 
   ul: { attributes: [], children: { kind: "elements", allowed: ["li"] }, block: true },
-  ol: { attributes: [], children: { kind: "elements", allowed: ["li"] }, block: true },
+  ol: { attributes: ["start"], children: { kind: "elements", allowed: ["li"] }, block: true },
   li: {
     attributes: ["data-checked"],
     children: { kind: "mixed", blocks: ["ul", "ol"] },

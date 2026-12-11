@@ -189,7 +189,10 @@ export function editorToStoredHtml(editorHtml: string): string {
   }
 
   for (const list of Array.from(root.querySelectorAll("ul, ol"))) {
-    for (const attribute of Array.from(list.attributes)) list.removeAttribute(attribute.name);
+    for (const attribute of Array.from(list.attributes)) {
+      // 번호 목록의 시작 번호만 남긴다(1 이면 편집기가 쓰지 않는다)
+      if (list.tagName !== "OL" || attribute.name !== "start") list.removeAttribute(attribute.name);
+    }
   }
 
   for (const item of Array.from(root.querySelectorAll("li"))) unwrapParagraphs(item);

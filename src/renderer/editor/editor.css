@@ -605,6 +605,115 @@
   left: auto;
 }
 
+/* 번호 목록 단추 + 번호 매기기 선택판 */
+.toolbar-split {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-split-arrow.toolbar-button {
+  min-width: 14px;
+  padding: 0 2px;
+}
+
+.numbering-panel {
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.numbering-continue {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.numbering-continue:hover:not(:disabled) {
+  background: var(--selected);
+}
+
+.numbering-continue:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.numbering-hint {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.numbering-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+.numbering-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  color: var(--text-soft);
+}
+
+.numbering-start input {
+  width: 72px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.numbering-start input::-webkit-inner-spin-button,
+.numbering-start input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.numbering-start input:focus {
+  border-color: var(--border-strong);
+}
+
+.numbering-start input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.numbering-apply {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.numbering-apply:hover:not(:disabled) {
+  background: var(--selected);
+}
+
+.numbering-apply:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* 툴바 + 삽입 메뉴. 줄 모양은 / 메뉴와 같다 */
 .insert-menu {
   width: 320px;

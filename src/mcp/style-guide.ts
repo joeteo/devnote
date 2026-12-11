@@ -33,7 +33,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 ### Blocks
 - Headings: <h2>Heading 1</h2> <h3>Heading 2</h3> <h4>Heading 3</h4>. Don't use h1 in the body (it is the note title). Don't skip levels.
 - Paragraph: <p>text</p>. Center or right alignment: <p data-align="center"> (same for h2–h4).
-- Lists: <ul><li>item</li></ul>, <ol><li>item</li></ol>. Nest a ul/ol inside an li. To-do list: <ul><li data-checked="false">task</li></ul> ("true" when done).
+- Lists: <ul><li>item</li></ul>, <ol><li>item</li></ol>. A numbered list that continues after other blocks starts at its number: <ol start="4">. Nest a ul/ol inside an li. To-do list: <ul><li data-checked="false">task</li></ul> ("true" when done).
 - Quote: <blockquote><p>quote</p></blockquote>
 - Code: <pre><code data-lang="c">int x;</code></pre>. Always give the language (lowercase: c, cpp, python, bash, powershell, json, yaml, rust, typescript, makefile, plaintext, etc.). Write <, >, & inside code as &lt; &gt; &amp;.
 - Table: <table><thead><tr><th>header</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>. Cell attributes: colspan, rowspan, data-align="center|right", data-valign="middle|bottom", data-bg (one of the 11 highlight colors), data-width (column width in %, an integer on each cell of the first row, summing to 100).

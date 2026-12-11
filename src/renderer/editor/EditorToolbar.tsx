@@ -4,7 +4,7 @@ import { blockCatalog } from "./block-catalog.js";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   BLOCK_STYLES,
   HIGHLIGHT_CHOICES,
@@ -12,12 +12,17 @@ import {
 } from "./text-format.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
+import { NumberingPanel } from "./NumberingPanel.js";
+import { orderedListAt } from "./list-start.js";
 import { editorText } from "./messages/index.js";
 
 interface EditorToolbarProps {
   readonly editor: Editor;
   /** 링크 입력창(Ctrl+K)을 연다 */
   readonly onEditLink: () => void;
+  /** 번호 매기기 선택판. 우클릭 메뉴·명령 팔레트에서도 연다 */
+  readonly numberingOpen: boolean;
+  readonly onNumberingOpenChange: (open: boolean) => void;
 }
 
 interface ToolbarButtonProps {
@@ -52,12 +57,13 @@ const ALIGN_CHOICES: readonly { readonly label: "alignLeft" | "alignCenter" | "a
 
 const Divider = () => <span className="toolbar-divider" aria-hidden />;
 
-export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
+export function EditorToolbar({ editor, onEditLink, numberingOpen, onNumberingOpenChange }: EditorToolbarProps) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => {
       const textStyle = current.getAttributes("textStyle");
       const highlight = current.getAttributes("highlight");
+      const numbered = orderedListAt(current.state);
       return {
         headingLevel: ([2, 3, 4] as const).find((level) => current.isActive("heading", { level })) ?? null,
         bold: current.isActive("bold"),
@@ -75,11 +81,18 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
         color: (textStyle["color"] as string | null | undefined) ?? null,
         bulletList: current.isActive("bulletList"),
         orderedList: current.isActive("orderedList"),
+        listStart: numbered?.start ?? null,
+        listContinued: numbered?.continued ?? null,
         taskList: current.isActive("taskList"),
         link: current.isActive("link"),
       };
     },
   });
+
+  // 번호 목록 밖으로 나가면 열어 달라던 선택판도 접는다(다시 들어갈 때 저절로 열리지 않게)
+  useEffect(() => {
+    if (numberingOpen && state.listStart === null) onNumberingOpenChange(false);
+  }, [numberingOpen, state.listStart, onNumberingOpenChange]);
 
   const text = editorText();
   const chain = () => editor.chain().focus();
@@ -256,9 +269,22 @@ export function EditorToolbar({ editor, onEditLink }: EditorToolbarProps) {
       <ToolbarButton label={text.bulletedList} shortcut="Ctrl+Shift+8" active={state.bulletList} onRun={() => chain().toggleBulletList().run()}>
         <List size={15} aria-hidden />
       </ToolbarButton>
-      <ToolbarButton label={text.numberedList} shortcut="Ctrl+Shift+7" active={state.orderedList} onRun={() => chain().toggleOrderedList().run()}>
-        <ListOrdered size={15} aria-hidden />
-      </ToolbarButton>
+      <span className="toolbar-split">
+        <ToolbarButton label={text.numberedList} shortcut="Ctrl+Shift+7" active={state.orderedList} onRun={() => chain().toggleOrderedList().run()}>
+          <ListOrdered size={15} aria-hidden />
+        </ToolbarButton>
+        <ToolbarPopover
+          label={text.numbering}
+          title={state.listStart === null ? text.numberingOutsideList : text.numbering}
+          buttonClassName="toolbar-button toolbar-split-arrow"
+          disabled={state.listStart === null}
+          open={numberingOpen && state.listStart !== null}
+          onOpenChange={onNumberingOpenChange}
+          face={<ChevronDown size={11} aria-hidden />}
+        >
+          {(close) => <NumberingPanel editor={editor} start={state.listStart ?? 1} continued={state.listContinued} close={close} />}
+        </ToolbarPopover>
+      </span>
       <ToolbarButton label={text.todoList} shortcut="Ctrl+Shift+9" active={state.taskList} onRun={() => chain().toggleTaskList().run()}>
         <ListChecks size={15} aria-hidden />
       </ToolbarButton>

@@ -210,4 +210,64 @@ test.describe("목록", () => {
     await page.keyboard.type("앞");
     await expect(editorBody(page).locator("li").first().locator("p").first()).toHaveText("앞B");
   });
+
+  test("번호 매기기: 앞 목록에 이어 매기고, 시작 번호를 정하고, 우클릭 메뉴로도 연다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '번호');");
+    await openNote(page, "번호");
+    const numbering = page.getByRole("button", { name: "번호 매기기" });
+    await editorBody(page).click();
+    await page.keyboard.type("설명");
+    // 번호 목록 밖에서는 쓸 수 없다
+    await expect(numbering).toBeDisabled();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("1. 하나");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("둘");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("사이 글");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("1. 셋");
+
+    await numbering.click();
+    const continueButton = page.getByRole("button", { name: /앞 목록에 이어 번호 매기기/ });
+    await expect(continueButton).toContainText("3부터");
+    await continueButton.click();
+    await expect.poll(() => readText(noteFile(vault, "번호.html")), { timeout: 6000 }).toContain('<ol start="3">\n    <li>셋</li>');
+    // 고른 뒤 바로 이어 친다
+    await page.keyboard.type("째");
+    await expect(editorBody(page).locator("ol").last()).toHaveText("셋째");
+
+    await numbering.click();
+    const start = page.getByRole("spinbutton", { name: "시작 번호" });
+    await expect(start).toBeFocused();
+    await expect(start).toHaveValue("3");
+    await page.keyboard.type("10");
+    await page.keyboard.press("Enter");
+    await expect(start).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "번호.html")), { timeout: 6000 }).toContain('<ol start="10">');
+
+    // 첫 목록에는 이어 맬 앞 목록이 없다
+    await editorBody(page).locator("ol").first().getByText("하나").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "앞 목록에 이어 번호 매기기" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "시작 번호 설정…" }).click();
+    await expect(start).toBeFocused();
+    await expect(start).toHaveValue("1");
+    await page.keyboard.type("5");
+    await page.getByRole("button", { name: "적용" }).click();
+    await expect.poll(() => readText(noteFile(vault, "번호.html")), { timeout: 6000 }).toContain('<ol start="5">\n    <li>하나</li>');
+    // 목록 밖 우클릭은 메뉴를 띄우지 않는다
+    await editorBody(page).getByText("사이 글").click({ button: "right" });
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+
+  test("줄 맨 앞에 4. 를 치면 4부터 시작하는 번호 목록이 된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '넷부터');");
+    await openNote(page, "넷부터");
+    await editorBody(page).click();
+    await page.keyboard.type("4. 넷");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("다섯");
+    await expect.poll(() => readText(noteFile(vault, "넷부터.html")), { timeout: 6000 }).toContain('<ol start="4">\n    <li>넷</li>\n    <li>다섯</li>');
+  });
 });

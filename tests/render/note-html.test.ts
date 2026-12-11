@@ -96,6 +96,13 @@ describe("renderNote", () => {
     const html = renderNote(referenceNoteHtml(IMAGE), services())!.bodyHtml;
     expect(html).toContain('<ul data-type="taskList"><li data-checked="true"><label><input type="checkbox" disabled checked></label><div>끝낸 일</div></li>');
   });
+  it("번호 목록은 시작 번호를 지킨다", () => {
+    const note = '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>목록</h1><ol start="4"><li>넷</li></ol><ol><li>하나</li></ol></article>';
+    const html = renderNote(note, services())!.bodyHtml;
+    expect(html).toContain('<ol start="4"><li>넷</li></ol>');
+    expect(html).toContain("<ol><li>하나</li></ol>");
+  });
+
   it("다이어그램은 그린 SVG 를 흰 카드에 넣고, 그림이 없으면 코드블록으로 보인다", () => {
     const drawn = renderNote(diagramNote(), services());
     expect(drawn?.bodyHtml).toContain('<figure data-diagram="mermaid" class="has-caption"><div class="diagram-frame"><svg data-source="22"></svg></div><figcaption>캡션</figcaption></figure>');

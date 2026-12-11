@@ -131,6 +131,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
   "code.data-lang": (value) => matching(value, CODE_LANGUAGE_PATTERN, schemaText().languageFormat),
   "li.data-checked": (value) => oneOf(value, ["true", "false"]),
+  "ol.start": (value) => matching(value, POSITIVE_INTEGER_PATTERN, schemaText().positiveIntegerFormat),
 
   "h2.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),
   "h3.data-align": (value) => oneOf(value, BLOCK_ALIGNMENTS),

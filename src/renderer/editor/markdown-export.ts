@@ -167,10 +167,11 @@ class Writer {
     const ordered = list.type.name === "orderedList";
     const task = list.type.name === "taskList";
     const lines: string[] = [];
+    const start = ordered ? (list.attrs["start"] as number) : 1;
     list.forEach((item, _, index) => {
-      const marker = ordered ? `${index + 1}.` : task ? `- [${item.attrs["checked"] === true ? "x" : " "}]` : "-";
+      const marker = ordered ? `${start + index}.` : task ? `- [${item.attrs["checked"] === true ? "x" : " "}]` : "-";
       const body = this.blocks(item, true);
-      const indent = " ".repeat((ordered ? `${index + 1}.` : "-").length + 1);
+      const indent = " ".repeat((ordered ? `${start + index}.` : "-").length + 1);
       lines.push(`${marker} ${body.split("\n").join(`\n${indent}`)}`);
     });
     return lines.join("\n");

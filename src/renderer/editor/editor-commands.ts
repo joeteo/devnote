@@ -8,6 +8,8 @@ import { BLOCK_STYLES } from "./text-format.js";
 interface EditorCommandHooks {
   /** 링크 입력창을 연다(Ctrl+K) */
   readonly editLink: () => void;
+  /** 번호 매기기 선택판을 연다(번호 목록 안에서만) */
+  readonly openNumbering: () => void;
 }
 
 /**
@@ -43,6 +45,8 @@ export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): vo
       { id: "list.bullet", title: text.bulletedList, shortcut: "Ctrl+Shift+8", run: () => chain().toggleBulletList().run() },
       { id: "list.ordered", title: text.numberedList, shortcut: "Ctrl+Shift+7", run: () => chain().toggleOrderedList().run() },
       { id: "list.task", title: text.todoList, shortcut: "Ctrl+Shift+9", run: () => chain().toggleTaskList().run() },
+      { id: "list.continueNumbering", title: text.continueNumbering, run: () => chain().continuePreviousList().run() },
+      { id: "list.setStart", title: text.setListStart, run: hooks.openNumbering },
       { id: "insert.link", title: text.link, shortcut: "Ctrl+K", run: hooks.editLink },
       { id: "edit.copyMarkdown", title: text.copyAsMarkdown, shortcut: "Ctrl+Shift+C", run: () => editor.commands.copyAsMarkdown() },
       // 삽입 메뉴의 단축키 안내를 그대로 보인다. 이미지의 Ctrl+V 는 "캡처 붙여넣기" 라 이 명령(파일 고르기)의 키가 아니다
@@ -57,5 +61,5 @@ export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): vo
     return () => {
       for (const stop of unregister) stop();
     };
-  }, [editor, hooks.editLink]);
+  }, [editor, hooks.editLink, hooks.openNumbering]);
 }

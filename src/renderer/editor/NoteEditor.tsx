@@ -61,6 +61,7 @@ const DiagramEditor = lazy(() => import("../diagram/DiagramEditor.js").then((mod
 import "@shared/render/note-content.css";
 import "./editor.css";
 import { focusEditorNow } from "./focus-now.js";
+import { orderedListAround, orderedListAt } from "./list-start.js";
 import { editorText } from "./messages/index.js";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
@@ -141,6 +142,8 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
   const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId } | null>(null);
+  const [listMenu, setListMenu] = useState<{ readonly x: number; readonly y: number; readonly continued: number | null } | null>(null);
+  const [numberingOpen, setNumberingOpen] = useState(false);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   const index = useTreeStore((state) => state.index);
@@ -241,7 +244,10 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   useOutline(editor, scrollRef);
   const editLink = useCallback(() => setLinkEditing(true), []);
-  useEditorCommands(editor, { editLink });
+  const openNumbering = useCallback(() => {
+    if (orderedListAt(editor.state) !== null) setNumberingOpen(true);
+  }, [editor]);
+  useEditorCommands(editor, { editLink, openNumbering });
 
   /** 노트 안 찾기. 열 때 고른 글자(한 줄)로 채운다 */
   const [find, setFind] = useState<{ readonly initial: string; readonly request: number; readonly replacing: boolean } | null>(null);
@@ -424,7 +430,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
 
   return (
     <div className="editor-pane">
-      <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} />
+      <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} numberingOpen={numberingOpen} onNumberingOpenChange={setNumberingOpen} />
       {find !== null && (
         <FindBar editor={editor} initial={find.initial} focusRequest={find.request} replacing={find.replacing} onClose={() => setFind(null)} />
       )}
@@ -455,9 +461,19 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
                 return;
               }
               const figure = figureIdAt(editor, event.target);
-              if (figure === null) return;
+              if (figure !== null) {
+                event.preventDefault();
+                setFigureMenu({ x: event.clientX, y: event.clientY, figure });
+                return;
+              }
+              // 번호 목록 안: 번호 매기기 메뉴. 누른 자리가 고른 범위 밖이면 커서를 그리로 옮긴다
+              const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+              const place = hit === null ? null : orderedListAround(editor.state.doc.resolve(hit.pos));
+              if (hit === null || place === null || readOnly) return;
               event.preventDefault();
-              setFigureMenu({ x: event.clientX, y: event.clientY, figure });
+              const { from, to } = editor.state.selection;
+              if (hit.pos < from || hit.pos > to) editor.commands.setTextSelection(hit.pos);
+              setListMenu({ x: event.clientX, y: event.clientY, continued: place.continued });
             }}
           />
           <FootnoteList editor={editor} onEdit={setFootnoteAt} />
@@ -493,6 +509,17 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
             { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
           ]}
           onClose={() => setFigureMenu(null)}
+        />
+      )}
+      {listMenu !== null && (
+        <ContextMenu
+          x={listMenu.x}
+          y={listMenu.y}
+          items={[
+            ...(listMenu.continued === null ? [] : [{ label: text.continueNumbering, run: () => editor.chain().focus().continuePreviousList().run() }]),
+            { label: text.setListStart, run: () => setNumberingOpen(true) },
+          ]}
+          onClose={() => setListMenu(null)}
         />
       )}
       {viewing !== null && <ImageViewer target={viewing} onClose={() => setViewing(null)} onEdit={(pos) => editImageRef.current(pos)} />}

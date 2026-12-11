@@ -4,6 +4,8 @@ import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { joinChildItemForward } from "../../src/renderer/editor/list-join.js";
+import { orderedListAt } from "../../src/renderer/editor/list-start.js";
+import { toMarkdown } from "../../src/renderer/editor/markdown-export.js";
 import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
 
 let editor: Editor | null = null;
@@ -73,5 +75,37 @@ describe("목록 항목 끝 Delete", () => {
     const target = open("<ul><li>A</li><li>B</li></ul>");
     caretAtEndOf(target, "A");
     expect(deleteForward(target)).toBe(false);
+  });
+});
+
+describe("번호 목록 시작 번호", () => {
+  it("start 를 저장하고 1 이면 쓰지 않는다", () => {
+    const target = open('<ol start="4"><li>넷</li></ol>');
+    expect(stored(target)).toBe('<ol start="4"><li>넷</li></ol>');
+    caretAtEndOf(target, "넷");
+    expect(target.commands.setListStart(1)).toBe(true);
+    expect(stored(target)).toBe("<ol><li>넷</li></ol>");
+  });
+
+  it("앞 번호 목록에 이어 매긴다. 사이에 다른 블록이 있어도 같은 단계의 앞 번호 목록을 본다", () => {
+    const target = open('<ol start="2"><li>둘</li><li>셋</li></ol><p>설명</p><ul><li>점</li></ul><ol><li>넷</li></ol>');
+    caretAtEndOf(target, "넷");
+    expect(orderedListAt(target.state)).toMatchObject({ start: 1, continued: 4 });
+    expect(target.commands.continuePreviousList()).toBe(true);
+    expect(stored(target)).toContain('<ol start="4"><li>넷</li></ol>');
+  });
+
+  it("앞 번호 목록이 없으면 이어 매기지 않는다. 번호 목록 밖이면 시작 번호를 바꾸지 않는다", () => {
+    const target = open("<p>글</p><ol><li>하나</li></ol>");
+    caretAtEndOf(target, "하나");
+    expect(orderedListAt(target.state)?.continued).toBeNull();
+    expect(target.commands.continuePreviousList()).toBe(false);
+    caretAtEndOf(target, "글");
+    expect(target.commands.setListStart(3)).toBe(false);
+  });
+
+  it("마크다운은 시작 번호부터 센다", () => {
+    const target = open('<ol start="7"><li>일곱</li><li>여덟</li></ol>');
+    expect(toMarkdown(target.state.doc.content).markdown).toBe("7. 일곱\n8. 여덟");
   });
 });
