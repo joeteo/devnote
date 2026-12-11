@@ -18,6 +18,7 @@ import { useNoteNavigation } from "./navigation.js";
 import { useSettingsStore } from "./settings-store.js";
 import { SidePanel } from "./SidePanel.js";
 import { followWhatsNew, showLatestWhatsNew, useWhatsNewStore } from "./whats-new-store.js";
+import { warmUpRenderers } from "./warm-up.js";
 import { ExportDialog } from "../export/ExportDialog.js";
 import { useExportCommands } from "../export/export-commands.js";
 import { StatusBar } from "./StatusBar.js";
@@ -54,6 +55,7 @@ export function App() {
   const whatsNewShown = useWhatsNewStore((state) => state.notes !== null);
   // 새 기능 안내가 잠깐 펼친 것은 넣지 않는다. 사용자가 접고 편 것만 남긴다
   useEffect(() => saveRightPanelOpen(sidePanelOpen), [sidePanelOpen]);
+  useEffect(() => warmUpRenderers(), []);
   const rightShown = sidePanelOpen || whatsNewShown;
   const rightColumn = rightShown ? rightWidth : COLLAPSED_RIGHT_WIDTH;
 
