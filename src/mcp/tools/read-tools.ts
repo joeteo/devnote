@@ -6,7 +6,7 @@ import { ToolError, type ToolSpec } from "../protocol.js";
 import { oneOf, optionalBoolean, optionalNumber, optionalString, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, type ToolContext } from "../tool-context.js";
 import { describeNote, folderTitleOf, loadTree, normalizeFolderPath, requireFolder, requireNote, TOP_LEVEL, type VaultTree } from "../vault-notes.js";
-import { diagramsOf, imagesOf, outlineOf, sectionOf, splitNote } from "../note-parts.js";
+import { diagramsOf, imagesOf, outlineOf, readableBody, sectionOf, splitNote } from "../note-parts.js";
 import type { OpenedVault } from "../vault-access.js";
 import { STYLE_GUIDE } from "../style-guide.js";
 import { countOf } from "../counts.js";
@@ -220,7 +220,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "read_note",
       title: "Read a note",
       description:
-        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. Diagrams appear as Mermaid code inside figure[data-diagram]. For a long note you only need part of, read the outline first, then just that section with heading.",
+        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. To change the body, use edit_note (part of it) or write_note (all of it); to change the title, use rename_note. Diagrams appear as Mermaid code inside figure[data-diagram]. For a long note you only need part of, read the outline first, then just that section with heading.",
       inputSchema: {
         type: "object",
         properties: {
@@ -250,10 +250,9 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
           if (outline.length === 0) return [...head, "No headings. Read the whole body without outline."].join("\n");
           return [...head, "----- Outline (number. heading — characters in the section) -----", ...outline.map((item) => `${"  ".repeat(Math.max(0, item.level - 2))}${item.index}. ${item.text} — ${item.chars}`)].join("\n");
         }
-        const part = heading === undefined ? body : sectionOf(body, heading);
+        const part = heading === undefined ? readableBody(body) : sectionOf(body, heading);
         return [
           ...head,
-          "To change the body, use edit_note (part of it) or write_note (all of it). To change the title, use rename_note.",
           heading === undefined ? "----- Body -----" : "----- Section -----",
           part,
         ].join("\n");

@@ -4,7 +4,7 @@ import { optionalBoolean, optionalString, requiredObjectList, requiredString } f
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
-import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
+import { diagramsOf, readableBody, splitNote, withDiagramCode } from "../note-parts.js";
 import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
 import { placeFigureSources, placedFiguresLines } from "../figure-sources.js";
 import { countOf } from "../counts.js";
@@ -133,7 +133,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const edits = textEditsOf(args);
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const edited = applyTextEdits(splitNote(before).body, edits);
+          const edited = applyTextEdits(readableBody(splitNote(before).body), edits);
           const figures = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat);
           const saved = await saveNoteBody(vault, note, figures.body);
           return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
