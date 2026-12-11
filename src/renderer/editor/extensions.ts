@@ -21,7 +21,7 @@ import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
-import { Figure, type ImportImage } from "./figure.js";
+import { Figure, type ImportImage, type ImportedImage } from "./figure.js";
 import { FigureGroup } from "./figure-group.js";
 import { Diagram } from "./diagram.js";
 import { Footnote } from "./footnote.js";
@@ -155,6 +155,8 @@ export interface EditorExtensionOptions {
   readonly editMath?: (pos: number) => void;
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage?: ImportImage;
+  /** 빈 캔버스를 만든다. 화면이 있는 편집기만 넘긴다. */
+  readonly createCanvas?: () => Promise<ImportedImage | null>;
   /** 이미지를 더블클릭하면 편집을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editImage?: (pos: number) => void;
   /** 다이어그램 편집 화면을 연다. 화면이 있는 편집기만 넘긴다. */
@@ -366,7 +368,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     ...DetailsBlocks,
     StoredLink,
-    Figure.configure({ importImage: options.importImage ?? null, onEdit: options.editImage ?? null }),
+    Figure.configure({ importImage: options.importImage ?? null, createCanvas: options.createCanvas ?? null, onEdit: options.editImage ?? null }),
     FigureGroup,
     // 화면이 있으면 고칠 수 없는 편집기(버전 기록 미리보기)도 그림·수식·각주 번호를 그린다
     Diagram.configure({ onEdit: options.editDiagram ?? null, onPickKind: options.pickDiagramKind ?? null, drawn: options.interactive === true }),

@@ -1,6 +1,6 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
-import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, Sigma, Superscript, Table, Workflow } from "lucide-react";
+import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, Shapes, Sigma, Superscript, Table, Workflow } from "lucide-react";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -71,6 +71,15 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       icon: Workflow,
       picker: true,
       insert: (chain) => chain.pickDiagramKind().run(),
+    },
+    {
+      id: "canvas",
+      name: text.canvas,
+      description: text.canvasDescription,
+      keywords: keywordList(text.canvasKeywords),
+      icon: Shapes,
+      picker: true,
+      insert: (chain) => chain.insertCanvas().run(),
     },
     {
       id: "note-link",

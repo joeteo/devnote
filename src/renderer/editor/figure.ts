@@ -21,6 +21,8 @@ export type ImportImage = (file: File) => Promise<ImportedImage | null>;
 export interface FigureOptions {
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage: ImportImage | null;
+  /** 빈 캔버스를 만든다. 화면이 있는 편집기만 넘긴다. */
+  readonly createCanvas: (() => Promise<ImportedImage | null>) | null;
   /** 더블클릭하면 이미지 편집을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly onEdit: ((pos: number) => void) | null;
 }
@@ -30,6 +32,8 @@ declare module "@tiptap/core" {
     figure: {
       /** 파일 고르기 창을 열어 고른 이미지를 커서 자리에 넣는다. */
       pickImage: () => ReturnType;
+      /** 빈 캔버스를 커서 자리에 넣고 이미지 편집을 연다. */
+      insertCanvas: () => ReturnType;
     };
   }
 }
@@ -53,6 +57,11 @@ async function insertImageFiles(editor: Editor, importImage: ImportImage, files:
     const image = await importImage(file);
     if (image !== null) images.push(image);
   }
+  placeImages(editor, images, pos);
+}
+
+/** 넣은 이미지들을 커서 자리(또는 pos)에 이미지 블록으로 두고 커서를 그 아래로 옮긴다. */
+function placeImages(editor: Editor, images: readonly ImportedImage[], pos?: number): void {
   if (images.length === 0 || editor.isDestroyed) return;
   const content = images.map(figureContent);
   // 캡션 안에서 넣으면 캡션을 쪼개지 않고 그 이미지 아래에 둔다
@@ -112,7 +121,7 @@ export const Figure = Node.create<FigureOptions>({
   defining: true,
 
   addOptions() {
-    return { importImage: null, onEdit: null };
+    return { importImage: null, createCanvas: null, onEdit: null };
   },
 
   addAttributes() {
@@ -248,6 +257,25 @@ export const Figure = Node.create<FigureOptions>({
             void insertImageFiles(editor, importImage, Array.from(input.files ?? []).filter(isImageFile));
           });
           input.click();
+          return true;
+        },
+      insertCanvas:
+        () =>
+        ({ editor }) => {
+          const createCanvas = this.options.createCanvas;
+          if (createCanvas === null) return false;
+          const onEdit = this.options.onEdit;
+          void (async () => {
+            const canvas = await createCanvas();
+            if (canvas === null || editor.isDestroyed) return;
+            placeImages(editor, [canvas]);
+            let at: number | null = null;
+            editor.state.doc.descendants((node, pos) => {
+              if (node.type.name === "figure" && node.attrs["imageId"] === canvas.imageId) at = pos;
+              return at === null;
+            });
+            if (at !== null) onEdit?.(at);
+          })();
           return true;
         },
     };

@@ -60,7 +60,7 @@ async function claimImageDirectory(layout: VaultLayout): Promise<ImageId> {
 /** 앱이 합성 결과를 쓰기 직전에 부른다. 워처가 그 쓰기를 밖에서 바뀐 그림으로 알리지 않게 한다 */
 export type BeforeCompositeWrite = (path: string, compositePng: Uint8Array) => void;
 
-export async function importImage(layout: VaultLayout, png: Uint8Array, beforeCompositeWrite?: BeforeCompositeWrite): Promise<ImportedImage> {
+export async function importImage(layout: VaultLayout, png: Uint8Array, beforeCompositeWrite?: BeforeCompositeWrite, canvas = false): Promise<ImportedImage> {
   const size = pngSize(png);
   if (size === null) throw new Error(vaultText().notPngImage);
 
@@ -71,7 +71,7 @@ export async function importImage(layout: VaultLayout, png: Uint8Array, beforeCo
     assetFile(layout, imageId, COMPOSITE_FILE),
   ] as const;
   await writeFile(toLongPath(files[0]), png);
-  await writeFile(toLongPath(files[1]), serializeScene(emptyScene(size.width, size.height)), "utf8");
+  await writeFile(toLongPath(files[1]), serializeScene(emptyScene(size.width, size.height, canvas)), "utf8");
   beforeCompositeWrite?.(files[2], png);
   await writeFile(toLongPath(files[2]), png);
   return { imageId, ...size, files };

@@ -38,6 +38,7 @@ export const VAULT_CHANNEL = {
   restoreTrash: "vault:restore-trash",
   deleteTrash: "vault:delete-trash",
   importImage: "vault:import-image",
+  createCanvas: "vault:create-canvas",
   beginImageEdit: "vault:begin-image-edit",
   saveImageEdit: "vault:save-image-edit",
   readScene: "vault:read-scene",
@@ -398,6 +399,8 @@ export interface DevNoteApi {
     deleteTrash(id: string): Promise<void>;
     /** PNG 바이트를 새 이미지 폴더에 넣는다. PNG 가 아니면 거부한다. */
     importImage(png: Uint8Array): Promise<ImportImageReply>;
+    /** 빈 캔버스(흰 원본)를 새 이미지 폴더에 만든다 */
+    createCanvas(): Promise<ImportImageReply>;
     /**
      * 이미지 편집을 시작한다. 같은 이미지를 가리키는 블록이 따로 있으면 사본의 ID 를 돌려준다.
      * referencesInNote 는 지금 편집기 문서 안에서 이 이미지를 가리키는 블록 수다(저장 전일 수 있다).

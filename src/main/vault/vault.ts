@@ -15,7 +15,8 @@ import {
   writeImageEdit,
   type ImportedImage,
 } from "./asset-store.js";
-import { parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import { CANVAS_DEFAULT, parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import { whitePng } from "./blank-png.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 import { ensureVaultStructure, writeVaultConfig, type VaultConfig } from "./config.js";
 import { upgradeVaultFormat } from "./format-upgrade.js";
@@ -165,6 +166,8 @@ export interface VaultSession {
 
   /** PNG 를 새 이미지 폴더에 넣는다. */
   importImage(png: Uint8Array, author?: ChangeAuthor): Promise<ImportedImage>;
+  /** 빈 캔버스(흰 원본, 설계서 5.7)를 새 이미지 폴더에 만든다 */
+  createCanvas(): Promise<ImportedImage>;
   /**
    * 이미지 편집을 시작한다. 이 노트 안(referencesInNote)과 다른 노트를 합쳐 이 이미지를 가리키는 블록이
    * 둘 이상이면 폴더를 새 ID 로 복사해 그 사본을 편집한다. 표시는 이미지마다 따로다.
@@ -628,6 +631,13 @@ export async function openVault(
       // 폴더 노트의 제목은 폴더 이름과 한 몸이다
       const intro = await folderNoteOf(categoryPath);
       if (intro !== null && intro.title !== title) await renameNoteAt(categoryPath, intro.fileName, title, "user");
+    },
+
+    async createCanvas() {
+      const imported = await importImageFiles(layout, whitePng(CANVAS_DEFAULT.w, CANVAS_DEFAULT.h), rememberComposite, true);
+      const tracked = imported.files.filter((path) => !path.endsWith(COMPOSITE_FILE));
+      announce(tracked.map((path) => vaultPathOf(layout, path)));
+      return imported;
     },
 
     async importImage(png, author = "user") {

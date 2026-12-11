@@ -109,6 +109,7 @@ const api: DevNoteApi = {
     restoreTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.restoreTrash, id),
     deleteTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.deleteTrash, id),
     importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
+    createCanvas: () => ipcRenderer.invoke(VAULT_CHANNEL.createCanvas),
     beginImageEdit: (imageId, note, referencesInNote) =>
       ipcRenderer.invoke(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
     appearance: () => ipcRenderer.invoke(VAULT_CHANNEL.appearance),

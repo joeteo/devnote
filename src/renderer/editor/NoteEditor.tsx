@@ -182,6 +182,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
       editMath: setMathAt,
       copyMarkdown,
       importImage: importImageFile,
+      createCanvas,
       editImage: (pos) => editImageRef.current(pos),
       editDiagram: (pos) => editDiagramRef.current(pos),
       pickDiagramKind: () => setPickingDiagram(true),
@@ -602,6 +603,16 @@ async function importImageFile(file: File): Promise<ImportedImage | null> {
     return await window.devnote.vault.importImage(await toPngBytes(file));
   } catch (cause) {
     reportError(editorText().insertImageFailed, cause);
+    return null;
+  }
+}
+
+/** 빈 캔버스를 만든다. 실패하면 알린다. */
+async function createCanvas(): Promise<ImportedImage | null> {
+  try {
+    return await window.devnote.vault.createCanvas();
+  } catch (cause) {
+    reportError(editorText().insertCanvasFailed, cause);
     return null;
   }
 }

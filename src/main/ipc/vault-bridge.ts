@@ -263,6 +263,11 @@ export function registerVaultBridge(
     return { imageId, width, height };
   });
 
+  handle(VAULT_CHANNEL.createCanvas, async (): Promise<ImportImageReply> => {
+    const { imageId, width, height } = await vault.createCanvas();
+    return { imageId, width, height };
+  });
+
   handle(
     VAULT_CHANNEL.beginImageEdit,
     (imageId: string, note: { readonly categoryPath: string; readonly fileName: string }, referencesInNote: number) =>
