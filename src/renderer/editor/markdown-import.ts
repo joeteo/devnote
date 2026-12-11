@@ -8,7 +8,8 @@ import { detectCodeLanguage } from "@shared/render/code-language-detect.js";
  * 접기 <details><summary> 를 읽는다. 그 밖의 마크다운 안 HTML 은 글자로 둔다.
  */
 
-const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false });
+/** 코드블록은 펜스로 쓴 것만 만든다. 들여 쓴 줄은 글이다 */
+const markdown = new MarkdownIt({ html: false, linkify: true, breaks: false }).disable("code");
 
 /** 마크다운 처리에서 지킬 조각의 자리표시. 사용자 글에 나올 일 없는 사용자 정의 영역 글자를 쓴다. */
 const OPEN = String.fromCharCode(0xe000);

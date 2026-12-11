@@ -51,4 +51,15 @@ test.describe("마크다운", () => {
     await expect(statusBar(page)).toContainText("마크다운으로 복사했습니다.");
     await expect(statusBar(page)).not.toContainText("밑줄");
   });
+
+  test("목록 일부를 들여쓰기째 복사해 붙여도 글머리 목록이 된다", async ({ app, page }) => {
+    await seed(page, "await v.createNote('', '들여쓰기');");
+    await openNote(page, "들여쓰기");
+    await editorBody(page).click();
+    await app.evaluate(({ clipboard }) => clipboard.writeText("\t- ID : admin\n\t- PW : 1234"));
+    await page.keyboard.press("ControlOrMeta+v");
+
+    await expect(editorBody(page).locator("ul > li")).toHaveText(["ID : admin", "PW : 1234"]);
+    await expect(editorBody(page).locator(".code-block")).toHaveCount(0);
+  });
 });

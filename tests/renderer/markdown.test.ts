@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { toMarkdown } from "../../src/renderer/editor/markdown-export.js";
+import { withoutCommonIndent } from "../../src/renderer/editor/markdown-clipboard.js";
 import { looksLikeMarkdown, markdownToEditorHtml } from "../../src/renderer/editor/markdown-import.js";
 import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
 import { setActiveLocale } from "../../src/shared/i18n/index.js";
@@ -139,5 +140,29 @@ describe("마크다운으로 복사", () => {
     expect(markdown).toContain("$$\nE=mc^2\n$$");
     expect(markdown).toContain("[^1]: 출처");
     expect(losses).toEqual([]);
+  });
+});
+
+describe("들여 쓴 줄 붙여넣기", () => {
+  it("탭·4칸 들여 쓴 줄은 코드블록이 아니라 글이다", () => {
+    for (const source of ["\tID : 1234\n- 항목", "설정\n\n\tID : 1234\n- 항목"]) {
+      const html = imported(source);
+      expect(html).not.toContain("<pre>");
+      expect(html).toContain("<p>ID : 1234</p>");
+    }
+  });
+
+  it("목록 안 둘째 문단은 목록에 남고, 펜스 코드블록은 그대로다", () => {
+    expect(imported("- a\n\n    둘째 문단")).toBe("<ul><li>a<br>둘째 문단</li></ul>");
+    expect(imported("```c\nint x;\n```")).toContain('<pre><code data-lang="c">');
+  });
+});
+
+describe("공통 들여쓰기", () => {
+  it("모든 줄에 붙은 들여쓰기만 걷고, 줄 사이 단계 차이는 남긴다", () => {
+    expect(withoutCommonIndent("    - ID : admin\r\n    - PW : 1234")).toBe("- ID : admin\n- PW : 1234");
+    expect(withoutCommonIndent("\t- 서버\n\n\t\t- ID")).toBe("- 서버\n\n\t- ID");
+    expect(withoutCommonIndent("설정\n\tID : 1234")).toBe("설정\n\tID : 1234");
+    expect(imported(withoutCommonIndent("    - ID : admin\n    - PW : 1234"))).toBe("<ul><li>ID : admin</li><li>PW : 1234</li></ul>");
   });
 });

@@ -8,6 +8,16 @@ function htmlHasStructure(html: string): boolean {
   return /<(p|h[1-6]|ul|ol|li|table|pre|blockquote)[\s>]/i.test(html);
 }
 
+/** 모든 줄에 공통으로 붙은 앞 들여쓰기를 걷는다. 목록 일부를 복사하면 딸려 오는 들여쓰기다 */
+export function withoutCommonIndent(text: string): string {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const indents = lines.filter((line) => line.trim() !== "").map((line) => /^[ \t]*/.exec(line)![0]);
+  if (indents.length === 0) return text;
+  let common = indents[0]!;
+  for (const indent of indents) while (!indent.startsWith(common)) common = common.slice(0, -1);
+  return common === "" ? text : lines.map((line) => (line.startsWith(common) ? line.slice(common.length) : line.trimStart())).join("\n");
+}
+
 export interface MarkdownClipboardOptions {
   /** Ctrl+Shift+C. 변환 결과를 클립보드에 쓰고 손실을 알린다. 화면이 없는 편집기에서는 null. */
   readonly onCopy: ((result: MarkdownResult) => void) | null;
@@ -64,7 +74,7 @@ export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
             const text = data.getData("text/plain");
             const html = data.getData("text/html");
             if (text === "" || (html !== "" && htmlHasStructure(html)) || !looksLikeMarkdown(text)) return false;
-            editor.commands.insertContent(markdownToEditorHtml(text));
+            editor.commands.insertContent(markdownToEditorHtml(withoutCommonIndent(text)));
             return true;
           },
         },
