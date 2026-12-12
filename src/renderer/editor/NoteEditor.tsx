@@ -23,7 +23,7 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { pageOf, registerOpenNotePage, withPage } from "./page-orientation.js";
-import { RuleColorActions } from "./rule-color.js";
+import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
 import { NoteTitle } from "./NoteTitle.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
@@ -478,7 +478,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
         <article className="note-sheet" ref={sheetRef}>
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
-          <RuleColorActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
+          <RuleActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
           <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} />
           <Breadcrumb trail={trail} />
           <NoteTitle

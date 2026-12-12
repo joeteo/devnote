@@ -1,7 +1,7 @@
-import type { Editor } from "@tiptap/core";
+import { InputRule, type Editor } from "@tiptap/core";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { NodeSelection } from "@tiptap/pm/state";
-import { Palette } from "lucide-react";
+import { Palette, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { editorText } from "./messages/index.js";
@@ -21,6 +21,17 @@ export const ColoredRule = HorizontalRule.extend({
         renderHTML: (attributes) => (attributes.color === null ? {} : { "data-color": attributes.color }),
       },
     };
+  },
+  /** 줄에 ---·***·___ 만 두고 Enter 를 치면 메뉴로 넣을 때와 같게 넣는다 */
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /^(?:---|\*\*\*|___)\n$/,
+        handler: ({ range, chain }) => {
+          chain().deleteRange(range).setHorizontalRule().run();
+        },
+      }),
+    ];
   },
 });
 
@@ -43,8 +54,8 @@ function selectedRule(editor: Editor, sheet: HTMLElement): RuleSpot | null {
   return { pos: selection.from, color: ruleColorOf(selection.node.attrs.color as string | null), top: rect.top - sheetRect.top, right: rect.right - sheetRect.left };
 }
 
-/** 구분선을 고르면 그 위 오른쪽에 색 단추가 뜬다. 우클릭 "선 색" 은 openRequest 를 올려 팔레트를 바로 연다 */
-export function RuleColorActions({
+/** 구분선을 고르면 그 위 오른쪽에 색·삭제 단추가 뜬다. 우클릭 "선 색" 은 openRequest 를 올려 팔레트를 바로 연다 */
+export function RuleActions({
   editor,
   sheetRef,
   openRequest,
@@ -107,11 +118,14 @@ export function RuleColorActions({
       .run();
     setOpen(false);
   };
+  const remove = (): void => {
+    editor.chain().focus().deleteRange({ from: spot.pos, to: spot.pos + 1 }).run();
+  };
   return (
     <div ref={rootRef} className="rule-actions" style={{ top: spot.top, left: spot.right }}>
       <button
         type="button"
-        className="rule-color-button"
+        className="rule-action-button"
         aria-label={text.lineColor}
         title={text.lineColor}
         aria-expanded={open}
@@ -119,6 +133,16 @@ export function RuleColorActions({
         onClick={() => setOpen((current) => !current)}
       >
         <Palette size={14} aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="rule-action-button"
+        aria-label={text.deleteDivider}
+        title={text.deleteDivider}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={remove}
+      >
+        <Trash2 size={14} aria-hidden />
       </button>
       {open && (
         <div className="toolbar-panel end rule-color-panel" onMouseDown={(event) => event.preventDefault()}>

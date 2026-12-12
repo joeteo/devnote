@@ -97,6 +97,7 @@ export const ko: Translation<typeof en> = {
   pageBreak: "페이지 나누기",
   lineColor: "선 색",
   lineColorMenu: "선 색…",
+  deleteDivider: "구분선 삭제",
   toLandscapePage: "이 노트를 가로 페이지로 바꾸기",
   toPortraitPage: "이 노트를 세로 페이지로 바꾸기",
   pageBreakDescription: "PDF·인쇄에서 다음 내용을 새 페이지에서 시작합니다",

@@ -74,11 +74,16 @@ test.describe("입력 편의", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await page.keyboard.type("---");
+    // 구분선은 Enter 를 쳐야 바뀌고, 커서는 메뉴로 넣을 때처럼 바로 아랫줄에 간다
+    await expect(editorBody(page).locator("hr")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("뒤");
 
     await expect(editorBody(page).locator("h2")).toHaveText("큰 제목");
     await expect(editorBody(page).locator("h3")).toHaveText("중간 제목");
     await expect(editorBody(page).locator("blockquote")).toHaveText("인용문");
     await expect(editorBody(page).locator("hr")).toHaveCount(1);
+    await expect(editorBody(page).locator("hr + p")).toHaveText("뒤");
   });
 });
 
@@ -479,19 +484,21 @@ test.describe("코드블록 언어", () => {
 });
 
 test.describe("구분선 색", () => {
-  test("구분선을 누르면 위에 색 단추가 뜨고, 고른 색이 data-color 로 저장된다. 우클릭 '선 색…' 으로 기본색에 돌린다", async ({ page, vault }) => {
+  test("구분선 근처를 누르면 위에 색·삭제 단추가 뜨고, 고른 색이 data-color 로 저장된다. 우클릭 '선 색…' 으로 기본색에 돌린다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '선');");
     await openNote(page, "선");
     await editorBody(page).click();
     await page.keyboard.type("위");
     await page.keyboard.press("Enter");
     await page.keyboard.type("---");
+    await page.keyboard.press("Enter");
     const rule = editorBody(page).locator("hr");
     await expect(rule).toHaveCount(1);
     const button = page.getByRole("button", { name: "선 색", exact: true });
     await expect(button).toHaveCount(0);
 
-    await rule.click();
+    // 선은 1px 이지만 조금 위를 눌러도 골라진다
+    await rule.click({ position: { x: 100, y: -7 } });
     await button.click();
     await page.getByRole("button", { name: "파랑" }).click();
     await expect(rule).toHaveAttribute("data-color", "blue");
@@ -507,5 +514,9 @@ test.describe("구분선 색", () => {
     await page.getByRole("button", { name: "기본색" }).click();
     await expect(rule).not.toHaveAttribute("data-color");
     await expect.poll(() => readText(noteFile(vault, "선.html")), { timeout: 6000 }).not.toContain("data-color");
+
+    await rule.click();
+    await page.getByRole("button", { name: "구분선 삭제" }).click();
+    await expect(rule).toHaveCount(0);
   });
 });

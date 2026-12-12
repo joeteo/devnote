@@ -856,6 +856,19 @@
   font-size: 11px;
 }
 
+/* 선은 1px 이라 위아래로 누를 자리를 넓힌다. 여백 안에 들어 옆 블록을 가리지 않는다 */
+.note-body .ProseMirror hr {
+  position: relative;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.note-body .ProseMirror hr::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+
 .note-body hr.ProseMirror-selectednode:not([data-color]) {
   border-top-color: var(--text-soft);
 }
@@ -890,10 +903,12 @@
 .rule-actions {
   position: absolute;
   z-index: 6;
+  display: flex;
+  gap: 4px;
   transform: translate(-100%, calc(-100% - 6px));
 }
 
-.rule-color-button {
+.rule-action-button {
   width: 26px;
   height: 26px;
   display: grid;
@@ -906,8 +921,8 @@
   cursor: pointer;
 }
 
-.rule-color-button:hover,
-.rule-color-button[aria-expanded="true"] {
+.rule-action-button:hover,
+.rule-action-button[aria-expanded="true"] {
   color: var(--text);
   background: var(--hover);
 }

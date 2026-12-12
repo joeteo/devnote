@@ -96,6 +96,7 @@ export const en = {
   pageBreak: "Page break",
   lineColor: "Line color",
   lineColorMenu: "Line color…",
+  deleteDivider: "Delete divider",
   toLandscapePage: "Change this note to landscape pages",
   toPortraitPage: "Change this note to portrait pages",
   pageBreakDescription: "Start what follows on a new page in PDF and print",
