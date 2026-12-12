@@ -59,7 +59,9 @@ import { ConnectionSites, ConnectorHandles } from "./ConnectorHandles.js";
 import type { Side } from "@shared/scene/marks.js";
 import { type ShapeSite, connectorOf, curveHandles } from "./connectors.js";
 import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
-import { reorder, type OrderMove } from "./z-order.js";
+import { placeBeside, reorder, type OrderMove } from "./z-order.js";
+import { objectItems, type ObjectItem } from "./object-list.js";
+import { effectOverlayElement, effectTargetKey, effectTargets, renderEffectOverlay, type EffectTarget } from "./picture-effects.js";
 import { CANVAS_MAX } from "@shared/scene/index.js";
 
 /** 우클릭이 조절점을 가리킨다고 볼 거리(화면 픽셀) */
@@ -114,6 +116,7 @@ const PASTE_OFFSET = 16;
  * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
  * 캔버스는 Excalidraw 이고, 도구 막대·설정 패널·상단 바는 앱 것이다.
  */
+
 export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
   useRestoreFocus();
   const base = initial.base;
@@ -298,10 +301,45 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const fitCanvas = useCallback(
     (asNote = false): void => {
       const area = syncCanvas();
-      if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
+
     },
     [api, syncCanvas],
   );
+
+  // 창 크기가 바뀌면(다른 모니터로 옮기기 등): 맞춘 그대로면 다시 맞추고, 확대·이동한 뒤면 보던 가운데를 그대로 둔다
+  useEffect(() => {
+    const host = hostRef.current;
+    if (api === null || host === null) return;
+    let last = { width: api.getAppState().width, height: api.getAppState().height };
+    let frame = 0;
+    const settle = (tries: number): void => {
+      const view = api.getAppState();
+      const rect = host.getBoundingClientRect();
+      // 엔진이 새 크기를 받을 때까지 몇 프레임 기다린다
+      if (tries > 0 && (Math.abs(view.width - rect.width) > 1 || Math.abs(view.height - rect.height) > 1)) {
+        frame = requestAnimationFrame(() => settle(tries - 1));
+        return;
+      }
+      if (view.width === last.width && view.height === last.height) return;
+      const fitted = fittedView.current;
+      const untouched = fitted !== null && Math.abs(view.zoom.value - fitted.zoom) < 1e-6 && Math.abs(view.scrollX - fitted.scrollX) < 0.5 && Math.abs(view.scrollY - fitted.scrollY) < 0.5;
+      if (untouched) fitCanvas(fitted.asNote);
+      else {
+        const zoom = view.zoom.value;
+        api.updateScene({ appState: { scrollX: view.scrollX + (view.width - last.width) / (2 * zoom), scrollY: view.scrollY + (view.height - last.height) / (2 * zoom) }, captureUpdate: CaptureUpdateAction.NEVER });
+      }
+      last = { width: view.width, height: view.height };
+    };
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => settle(10));
+    });
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [api, fitCanvas]);
 
   // 엔진이 준비되면 지난 편집을 되돌리기 기록으로 쌓고, 화면에 맞추고, 지금 도구를 켠다
   useEffect(() => {
@@ -594,6 +632,34 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   };
 
   /** 고른 개체의 앞뒤 순서를 바꾼다(되돌리기에 남는다) */
+  /** 개체 목록에서 고른다. Ctrl·Shift 는 더하거나 뺀다 */
+  const pickObject = (item: ObjectItem, additive: boolean): void => {
+    if (api === null) return;
+    const own = item.kind === "counter" ? item.memberIds : [item.id];
+    if (!additive) {
+      selectElements(api, own);
+      return;
+    }
+    const current = new Set(Object.keys(api.getAppState().selectedElementIds).filter((id) => api.getAppState().selectedElementIds[id]));
+    const picked = item.memberIds.some((id) => current.has(id));
+    for (const id of item.memberIds) current.delete(id);
+    selectElements(api, picked ? [...current] : [...current, ...own]);
+  };
+
+  /** 개체 목록에서 끌어 놓은 개체(고른 것 중 하나면 고른 것 모두)를 기준 개체 앞이나 뒤로 옮긴다 */
+  const moveObject = (draggedId: string, anchorId: string, side: "front" | "back"): void => {
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted().filter((element) => !isEffectOverlay(element));
+    const items = objectItems(all, isObjectFloor);
+    const dragged = items.find((item) => item.id === draggedId);
+    if (dragged === undefined) return;
+    const current = new Set(Object.keys(api.getAppState().selectedElementIds).filter((id) => api.getAppState().selectedElementIds[id]));
+    const draggedPicked = dragged.memberIds.some((id) => current.has(id));
+    const moving = draggedPicked ? items.filter((item) => item.memberIds.some((id) => current.has(id))) : [dragged];
+    api.updateScene({ elements: placeBeside(all, new Set(moving.flatMap((item) => item.memberIds)), anchorId, side, isObjectFloor), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    if (!draggedPicked) selectElements(api, dragged.kind === "counter" ? dragged.memberIds : [dragged.id]);
+  };
+
   const orderSelection = (move: OrderMove): void => {
     if (api === null) return;
     const selected = new Set(Object.keys(api.getAppState().selectedElementIds));
@@ -1351,6 +1417,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
                   onFinishRemoval: finishRemoval,
                 }
           }
+          objects={{ items: objects, picked: pickedIds, onPick: pickObject, onMove: moveObject }}
           canvas={
             isCanvas
               ? {
