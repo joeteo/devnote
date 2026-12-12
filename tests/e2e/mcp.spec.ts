@@ -179,7 +179,7 @@ test.describe("MCP", () => {
       expect(first.find((mark) => mark.id === "part")).toMatchObject({ type: "picture", x: 100, y: 100, w: 300, h: 180 });
 
       // 그림을 보이는 노트가 하나면 노트 ID 없이 고친다
-      const edited = await mcp.tool("edit_image_marks", { image: imageId, update: [{ target: "part", crop: [0, 0, 100, 120] }], add: [{ type: "blur", x: 100, y: 100, w: 80, h: 80 }] });
+      const edited = await mcp.tool("edit_image_marks", { image: imageId, update: [{ target: "part", crop: [0, 0, 100, 120] }], add: [{ type: "blur", x: 100, y: 100, w: 80, h: 80 }, { type: "arrow", id: "link", from: "part", to: [20, 20] }] });
       const after = marksIn(edited);
       // 자르면 보이는 비율을 따라 높이가 바뀐다(100×120 을 폭 300 으로)
       expect(after.find((mark) => mark.id === "part")).toMatchObject({ type: "picture", w: 300, h: 360, crop: [0, 0, 100, 120] });
@@ -188,6 +188,8 @@ test.describe("MCP", () => {
       const scene = await sceneOf(vault, imageId);
       const element = scene.elements.find((item) => item.id === "part") as unknown as { fileId: string };
       expect(readdirSync(join(vault, "assets", imageId))).toContain(`picture-${element.fileId}.png`);
+      // 연결선 끝은 그림에도 붙는다
+      expect((scene.elements.find((item) => item.id === "link") as unknown as { startBinding?: { elementId: string } }).startBinding?.elementId).toBe("part");
 
       const missing = await mcp.tool("edit_image_marks", { note: noteId, image: imageId, add: [{ type: "picture", x: 0, y: 0, file: join(captures, "none.png") }] }).catch((cause: unknown) => String(cause));
       expect(missing).toContain("no such file");

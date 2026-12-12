@@ -1,5 +1,6 @@
 import type { ExcalidrawElement, ExcalidrawLinearElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { ConnectorKind, Side } from "@shared/scene/marks.js";
+import { isFrameElement } from "./frame-ids.js";
 
 /**
  * 연결선(설계서 5.7): 끝이 도형에 묶인 화살표·선의 경로를 계산한다. 엔진 없이 도는 순수 계산이라 편집기와 표시 그리기가 같이 쓴다.
@@ -47,22 +48,41 @@ export function withConnector(customData: Record<string, unknown> | undefined, d
   return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], spots: [...data.spots], curve: data.curve.map(([t, n]) => [t, n]), bends: data.bends.map((bend) => (bend === null ? null : [bend[0], bend[1]])) };
 }
 
-/** 선 끝을 묶을 수 있는 도형 */
+/** 선 끝을 묶을 수 있는 도형: 사각형·동그라미·마름모와 넣은 그림(원본·가림 그림 같은 바탕은 빼고) */
 export function isBindable(element: Element): boolean {
-  return !element.isDeleted && (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond");
+  if (element.isDeleted) return false;
+  if (element.type === "image") return !isFrameElement(element);
+  return element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond";
 }
 
+/** 도형의 돌리기 전 상자와 돌린 각도(가운데를 축으로, 라디안). 변·연결점은 돌리기 전 상자에서 셈하고 각도만큼 돌린다 */
 interface ShapeBox {
   readonly x: number;
   readonly y: number;
   readonly w: number;
   readonly h: number;
   readonly type: string;
+  readonly angle: number;
 }
 
-const boxOf = (element: Element): ShapeBox => ({ x: Math.min(element.x, element.x + element.width), y: Math.min(element.y, element.y + element.height), w: Math.abs(element.width), h: Math.abs(element.height), type: element.type });
+const boxOf = (element: Element): ShapeBox => ({ x: Math.min(element.x, element.x + element.width), y: Math.min(element.y, element.y + element.height), w: Math.abs(element.width), h: Math.abs(element.height), type: element.type, angle: element.angle ?? 0 });
 const centerOf = (box: ShapeBox): Pt => [box.x + box.w / 2, box.y + box.h / 2];
 const add = (a: Pt, b: Pt, scale = 1): Pt => [a[0] + b[0] * scale, a[1] + b[1] * scale];
+const turn = ([x, y]: Pt, angle: number): Pt => (angle === 0 ? [x, y] : [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)]);
+/** 장면 점 → 돌리기 전 상자의 점 */
+const toLocal = (box: ShapeBox, point: Pt): Pt => {
+  const [cx, cy] = centerOf(box);
+  const [x, y] = turn([point[0] - cx, point[1] - cy], -box.angle);
+  return [cx + x, cy + y];
+};
+/** 돌리기 전 상자의 점 → 장면 점 */
+const toScene = (box: ShapeBox, point: Pt): Pt => {
+  const [cx, cy] = centerOf(box);
+  const [x, y] = turn([point[0] - cx, point[1] - cy], box.angle);
+  return [cx + x, cy + y];
+};
+/** 돌린 도형의 변이 나가는 방향(장면) */
+const sideNormal = (box: ShapeBox, side: Side): Pt => turn(normalOf(side), box.angle);
 const distance = (a: Pt, b: Pt): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 export function normalOf(side: Side): Pt {
@@ -78,8 +98,12 @@ export function normalOf(side: Side): Pt {
   }
 }
 
-/** 변 위 자리 spot(왼쪽·위 끝에서의 비율)의 테두리 점. 동그라미·마름모는 그 자리에서 변 쪽 테두리다 */
+/** 변 위 자리 spot(왼쪽·위 끝에서의 비율)의 테두리 점(장면). 동그라미·마름모는 그 자리에서 변 쪽 테두리다 */
 function sidePoint(box: ShapeBox, side: Side, spot = 0.5): Pt {
+  return toScene(box, localSidePoint(box, side, spot));
+}
+
+function localSidePoint(box: ShapeBox, side: Side, spot: number): Pt {
   const [cx, cy] = centerOf(box);
   const along = side === "top" || side === "bottom" ? box.x + spot * box.w : box.y + spot * box.h;
   const half = side === "top" || side === "bottom" ? box.w / 2 : box.h / 2;
@@ -101,7 +125,8 @@ function sidePoint(box: ShapeBox, side: Side, spot = 0.5): Pt {
 /** 두 도형의 자리로 정한 변: 가로로 더 떨어졌으면 왼쪽·오른쪽 변, 아니면 위·아래 변 */
 export function autoSides(from: ShapeBox, to: Pt, toBox: ShapeBox | null): [Side, Side] {
   const [fx, fy] = centerOf(from);
-  const [tx, ty] = toBox === null ? to : centerOf(toBox);
+  // 돌린 도형은 돌리기 전 상자에서 상대 자리를 본다
+  const [tx, ty] = toLocal(from, toBox === null ? to : centerOf(toBox));
   const halfW = from.w / 2 + (toBox?.w ?? 0) / 2;
   const halfH = from.h / 2 + (toBox?.h ?? 0) / 2;
   const dx = tx - fx;
@@ -111,8 +136,9 @@ export function autoSides(from: ShapeBox, to: Pt, toBox: ShapeBox | null): [Side
 }
 
 /** 도형 가운데에서 target 쪽으로 그은 선이 테두리와 만나는 점 */
-function boundaryToward(box: ShapeBox, target: Pt): Pt {
+function boundaryToward(box: ShapeBox, sceneTarget: Pt): Pt {
   const [cx, cy] = centerOf(box);
+  const target = toLocal(box, sceneTarget);
   const dx = target[0] - cx;
   const dy = target[1] - cy;
   if (dx === 0 && dy === 0) return [cx, cy];
@@ -122,7 +148,7 @@ function boundaryToward(box: ShapeBox, target: Pt): Pt {
   if (box.type === "ellipse") t = 1 / Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2);
   else if (box.type === "diamond") t = 1 / (Math.abs(dx) / rx + Math.abs(dy) / ry);
   else t = Math.min(dx === 0 ? Infinity : rx / Math.abs(dx), dy === 0 ? Infinity : ry / Math.abs(dy));
-  return [cx + dx * t, cy + dy * t];
+  return toScene(box, [cx + dx * t, cy + dy * t]);
 }
 
 /** 묶이지 않은 끝의 방향: 다른 끝을 향하는 주된 축 */
@@ -133,6 +159,8 @@ function freeNormal(at: Pt, other: Pt): Pt {
 }
 
 const horizontal = (normal: Pt): boolean => normal[1] === 0;
+/** 가장 가까운 가로·세로 방향 */
+const axisNormal = ([x, y]: Pt): Pt => (Math.abs(x) >= Math.abs(y) ? [Math.sign(x) || 1, 0] : [0, Math.sign(y) || 1]);
 
 /** 같은 점·한 줄 위 가운데 점을 뺀다 */
 function simplify(points: readonly Pt[]): Pt[] {
@@ -382,13 +410,15 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
   // 다른 끝이 이 도형 안에 있으면(도형 안의 도형) 이 변에 안쪽에서 닿는다
   const holds = (outer: ShapeBox | null, inner: ShapeBox | null, free: Pt): boolean => {
     if (outer === null) return false;
-    const [x, y, w, h] = inner === null ? [free[0], free[1], 0, 0] : [inner.x, inner.y, inner.w, inner.h];
-    return x >= outer.x && y >= outer.y && x + w <= outer.x + outer.w && y + h <= outer.y + outer.h;
+    const [ix, iy] = toLocal(outer, inner === null ? free : centerOf(inner));
+    const [halfW, halfH] = inner === null ? [0, 0] : [inner.w / 2, inner.h / 2];
+    return ix - halfW >= outer.x && iy - halfH >= outer.y && ix + halfW <= outer.x + outer.w && iy + halfH <= outer.y + outer.h;
   };
   const endOf = (box: ShapeBox | null, side: Side | null, spot: number | null, free: Pt, toward: Pt, inward: boolean): { point: Pt; normal: Pt | null } => {
     if (box === null) return { point: free, normal: null };
     if (side !== null) {
-      const normal = inward ? ([-normalOf(side)[0], -normalOf(side)[1]] as Pt) : normalOf(side);
+      const out = sideNormal(box, side);
+      const normal = inward ? ([-out[0], -out[1]] as Pt) : out;
       return { point: add(sidePoint(box, side, spot ?? 0.5), normal, gap), normal };
     }
     const edge = boundaryToward(box, toward);
@@ -405,7 +435,8 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
     case "straight":
       return [start.point, end.point];
     case "elbow":
-      return applyBends(elbowRoute(start.point, start.normal ?? freeNormal(start.point, end.point), end.point, end.normal ?? freeNormal(end.point, start.point), Math.max(12, gap * 4)), data.bends);
+      // 꺾인 선은 가로·세로로만 간다. 돌린 도형의 변에서는 가장 가까운 가로·세로 방향으로 나간다
+      return applyBends(elbowRoute(start.point, start.normal === null ? freeNormal(start.point, end.point) : axisNormal(start.normal), end.point, end.normal === null ? freeNormal(end.point, start.point) : axisNormal(end.normal), Math.max(12, gap * 4)), data.bends);
     case "curved":
       return curveRoute(start.point, start.normal, end.point, end.normal, data.curve);
   }
@@ -458,20 +489,25 @@ export function pickSite(shapes: readonly Element[], point: Pt, reach: number): 
   if (best !== null) return { element: best.element, side: best.side, spot: best.spot, at: best.at, snapped: true };
   const holding = shapes
     .map((element) => ({ element, box: boxOf(element) }))
-    .filter(({ box }) => point[0] >= box.x - reach && point[0] <= box.x + box.w + reach && point[1] >= box.y - reach && point[1] <= box.y + box.h + reach)
+    .filter(({ box }) => {
+      const [x, y] = toLocal(box, point);
+      return x >= box.x - reach && x <= box.x + box.w + reach && y >= box.y - reach && y <= box.y + box.h + reach;
+    })
     .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
   if (holding === undefined) return null;
   const side = nearestSide(holding.element, point);
   const { box } = holding;
-  const ratio = side === "top" || side === "bottom" ? (point[0] - box.x) / Math.max(1, box.w) : (point[1] - box.y) / Math.max(1, box.h);
+  const local = toLocal(box, point);
+  const ratio = side === "top" || side === "bottom" ? (local[0] - box.x) / Math.max(1, box.w) : (local[1] - box.y) / Math.max(1, box.h);
   const spot = Math.min(1, Math.max(0, ratio));
   return { element: holding.element, side, spot, at: sidePoint(box, side, spot), snapped: false };
 }
 
 /** 점에서 가까운 변: 가운데에서 점까지를 도형 크기로 나눠 더 많이 치우친 축의 변 */
-export function nearestSide(element: Element, point: Pt): Side {
+export function nearestSide(element: Element, scenePoint: Pt): Side {
   const box = boxOf(element);
   const [cx, cy] = centerOf(box);
+  const point = toLocal(box, scenePoint);
   const dx = (point[0] - cx) / Math.max(1, box.w / 2);
   const dy = (point[1] - cy) / Math.max(1, box.h / 2);
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";

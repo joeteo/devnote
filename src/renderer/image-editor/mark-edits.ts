@@ -220,7 +220,7 @@ class Editing {
         if (id === null) continue;
         const target = live.get(id);
         if (target === undefined) this.problems.add(`connector ${element.id}`, `${end === "start" ? "from" : "to"} points to "${id}", but no mark has that id`);
-        else if (!isBindable(target)) this.problems.add(`connector ${element.id}`, `${end === "start" ? "from" : "to"} points to "${id}", which isn't a rect, ellipse, diamond or text box`);
+        else if (!isBindable(target)) this.problems.add(`connector ${element.id}`, `${end === "start" ? "from" : "to"} points to "${id}", which isn't a rect, ellipse, diamond, text box or picture`);
       }
     }
     if (this.problems.items.length > 0) return;

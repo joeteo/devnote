@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { END_CLEAR, curvePath, curveRatio, curveRoute, pickSite, sitesOf, type Pt } from "../../src/renderer/image-editor/connectors.js";
+import { END_CLEAR, connectorRoute, curvePath, curveRatio, curveRoute, isBindable, pickSite, sitesOf, type ConnectorData, type Pt } from "../../src/renderer/image-editor/connectors.js";
+import { BASE_ID, EFFECT_OVERLAY_PREFIX } from "../../src/renderer/image-editor/frame-ids.js";
 
 /** 점에서 꺾은선까지 거리 */
 function toPolyline([px, py]: Pt, line: readonly Pt[]): number {
@@ -85,5 +86,42 @@ describe("연결점", () => {
     const [x = 0, y = 0] = free?.at ?? [];
     expect(x).toBeCloseTo(130, 6);
     expect(((x - 100) / 100) ** 2 + ((y - 50) / 50) ** 2).toBeCloseTo(1, 6);
+  });
+});
+
+describe("돌린 도형과 그림", () => {
+  const shape = (type: string, id = type): ExcalidrawElement => ({ id, type, x: 0, y: 0, width: 200, height: 100, angle: 0, isDeleted: false }) as unknown as ExcalidrawElement;
+  const turned = (type: string, angle: number): ExcalidrawElement => ({ ...shape(type), angle }) as unknown as ExcalidrawElement;
+  const near = (a: Pt | undefined, b: Pt): void => {
+    expect(a?.[0] ?? NaN).toBeCloseTo(b[0], 6);
+    expect(a?.[1] ?? NaN).toBeCloseTo(b[1], 6);
+  };
+
+  it("돌린 도형의 연결점은 돌린 변 가운데에 있다", () => {
+    // 200×100 상자를 가운데(100, 50)를 축으로 90° 돌리면 윗변 가운데는 오른쪽에 온다
+    const sites = sitesOf(turned("rectangle", Math.PI / 2));
+    near(sites.find((site) => site.side === "top")?.at, [150, 50]);
+    near(sites.find((site) => site.side === "right")?.at, [100, 150]);
+  });
+
+  it("돌린 도형에 붙은 선은 돌린 변에서 수직으로 나간다", () => {
+    const box = turned("rectangle", Math.PI / 2);
+    const data: ConnectorData = { kind: "straight", sides: ["top", null], spots: [null, null], curve: [], bends: [] };
+    const arrow = { id: "a", type: "arrow", x: 0, y: 0, points: [[0, 0], [400, 50]], angle: 0, isDeleted: false } as unknown as ExcalidrawElement;
+    const [start] = connectorRoute(arrow, data, box, null, 4);
+    near(start, [154, 50]);
+  });
+
+  it("돌린 도형 위 자리도 돌린 변을 따른다", () => {
+    const site = pickSite([turned("rectangle", Math.PI / 2)], [150, 20], 8);
+    expect(site).toMatchObject({ side: "top", snapped: false });
+    near(site?.at, [150, 20]);
+  });
+
+  it("넣은 그림에는 붙고, 원본·가림 그림 같은 바탕에는 붙지 않는다", () => {
+    expect(isBindable(shape("image", "picture-1"))).toBe(true);
+    expect(isBindable(shape("image", BASE_ID))).toBe(false);
+    expect(isBindable(shape("image", `${EFFECT_OVERLAY_PREFIX}picture-1`))).toBe(false);
+    expect(sitesOf(shape("image")).map(({ at }) => at)).toEqual([[100, 0], [200, 50], [100, 100], [0, 50]]);
   });
 });

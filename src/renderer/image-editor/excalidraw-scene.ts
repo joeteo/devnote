@@ -6,34 +6,17 @@ import { centerCounterLabels } from "./counter-labels.js";
 import { isEffect } from "./effects.js";
 import { migrateV1 } from "./migrate-v1.js";
 import { imageScale } from "@shared/scene/mark-units.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, EFFECT_OVERLAY_PREFIX, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement } from "./frame-ids.js";
 
 /**
  * scene.json ↔ Excalidraw 장면(설계서 5절). 원본 이미지는 요소로 저장하지 않고, 열 때 (0,0) 에 잠근 이미지로 깐다.
  * 자르기는 그 이미지의 자르기(엔진의 이미지 자르기)로 옮겨 다룬다.
  */
 
-export const BASE_ID = "devnote-base";
-/** 넓힌 캔버스의 바탕. 표시가 사진 밖으로 나가면 편집 화면에 깔고, 저장하지 않는다 */
-export const CANVAS_ID = "devnote-canvas";
-/** 자르기 범위(장면 좌표). 엔진의 되돌리기 기록에 남도록 보이지 않는 잠근 요소로 둔다 */
-export const CROP_ID = "devnote-crop";
-/** 가리기를 다시 구울 때 새 바탕이 다 읽힐 때까지 아래에 남겨 두는 옛 바탕 */
-export const PREVIOUS_BASE_ID = "devnote-base-previous";
+export { BASE_ID, CANVAS_ID, CROP_ID, EFFECT_OVERLAY_PREFIX, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement } from "./frame-ids.js";
 export const CANVAS_BACKGROUND = "#ffffff";
-/** 넣은 그림 위에 겹치는 가리기(블러·모자이크를 입힌 부분만 있는 그림). 저장하지 않는다 */
-export const EFFECT_OVERLAY_PREFIX = "devnote-effect-";
 /** 넓힐 때 바깥 표시와 가장자리 사이 여백(노트에 보이는 px) */
 const CANVAS_PADDING = 16;
-
-/** 앱이 까는 요소(원본 이미지·넓힌 바탕·그림 위 가리기). 표시가 아니다 */
-export function isFrameElement(element: { readonly id: string }): boolean {
-  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID || element.id === CROP_ID || isEffectOverlay(element);
-}
-
-/** 넣은 그림 위에 앱이 겹친 가리기인가 */
-export function isEffectOverlay(element: { readonly id: string }): boolean {
-  return element.id.startsWith(EFFECT_OVERLAY_PREFIX);
-}
 
 type Elements = readonly ExcalidrawElement[];
 
