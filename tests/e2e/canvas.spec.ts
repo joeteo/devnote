@@ -337,4 +337,54 @@ test.describe("캔버스", () => {
     expect(colors.corner).toEqual([255, 255, 255]);
   });
 
+  test("PPT 처럼 복사한다: Ctrl 끌기는 사본을 놓고, Ctrl+Shift 끌기는 줄을 맞추고, Ctrl+C·V 는 원본 옆에 비껴 붙인다. 그림 파일도 붙여 넣는다", async ({ page, vault }) => {
+    await insertCanvas(page, "복사");
+    const editor = await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.2, 0.2]);
+    await clickTool(page, "v");
+    const from = { x: box.x + box.width * 0.15, y: box.y + box.height * 0.1 };
+    const copyDrag = async (keys: string[], dx: number, dy: number): Promise<void> => {
+      await page.mouse.click(from.x, from.y);
+      for (const key of keys) await page.keyboard.down(key);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      for (let step = 1; step <= 8; step += 1) await page.mouse.move(from.x + (dx * step) / 8, from.y + (dy * step) / 8);
+      await page.mouse.up();
+      for (const key of [...keys].reverse()) await page.keyboard.up(key);
+    };
+    await copyDrag(["Control"], 0, box.height * 0.4);
+    await copyDrag(["Control", "Shift"], box.width * 0.4, box.height * 0.05);
+    await page.mouse.click(from.x, from.y);
+    await page.keyboard.press("ControlOrMeta+c");
+    await page.keyboard.press("ControlOrMeta+v");
+    await page.keyboard.press("ControlOrMeta+v");
+    // 그림 파일 붙여넣기
+    const png = Array.from(await circlePicture(page));
+    await page.evaluate((bytes) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], "circle.png", { type: "image/png" }));
+      (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, png);
+    await expect(editor.getByRole("complementary").getByRole("heading", { name: "그림" })).toBeVisible();
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(6);
+    const elements = (await savedScene(vault, folder)).elements;
+    const rects = elements.filter((element) => element.type === "rectangle").map((element) => [Math.round(element.x), Math.round(element.y)]);
+    const [ox = 0, oy = 0] = rects[0] ?? [];
+    // 원본은 제자리, Ctrl 끌기 사본은 아래, Ctrl+Shift 끌기 사본은 같은 줄 오른쪽
+    expect(rects).toContainEqual([ox, oy]);
+    expect(rects.some(([x = 0, y = 0]) => Math.abs(x - ox) < 2 && y - oy > 300)).toBe(true);
+    expect(rects.some(([x = 0, y = 0]) => y === oy && x - ox > 500)).toBe(true);
+    // 붙인 사본 둘은 원본에서 오른쪽 아래로 한 칸·두 칸 비껴 있다
+    const pasted = rects.filter(([x = 0, y = 0]) => x > ox && x - ox < 200 && y > oy && y - oy < 200).map(([x = 0]) => x - ox).sort((a, b) => a - b);
+    expect(pasted).toHaveLength(2);
+    // 좌표를 반올림해 견주므로 1 픽셀은 봐준다
+    expect(Math.abs((pasted[1] ?? 0) - 2 * (pasted[0] ?? 0))).toBeLessThanOrEqual(2);
+    expect(elements.filter((element) => element.type === "image")).toHaveLength(1);
+  });
+
 });

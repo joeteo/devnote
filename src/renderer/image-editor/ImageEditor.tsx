@@ -106,6 +106,8 @@ const TOOL_KIND: Partial<Record<ToolId, PanelKind>> = {
 const STAGE_BACKGROUND = "#1b1c20";
 /** 마우스로 그은 펜의 고정 필압. 0.5 면 엔진이 필압을 흉내 낸다 */
 const MOUSE_PEN_PRESSURE = 0.5001;
+/** 붙여 넣은 사본을 원본에서 비껴 놓는 거리(노트 기준 픽셀) */
+const PASTE_OFFSET = 16;
 
 /**
  * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
@@ -162,6 +164,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 이미지 폴더에 이미 있는 넣은 그림 ID. 저장할 때 나머지(새 그림)만 쓴다 */
   const storedPictures = useRef<ReadonlySet<string>>(new Set());
   const pictureInput = useRef<HTMLInputElement | null>(null);
+  const insertPicturesRef = useRef<(blobs: readonly Blob[], at: { readonly clientX: number; readonly clientY: number } | null) => Promise<void>>(async () => {});
+  /** 같은 것을 이어 붙인 횟수(붙일 때마다 조금씩 더 비껴 놓는다) */
+  const pasteRun = useRef<{ readonly key: string; count: number } | null>(null);
   /** 그림을 자르기 시작할 때의 그림. Esc 로 자르기를 취소하면 되돌린다 */
   const cropStart = useRef<ExcalidrawElement | null>(null);
   const wasEditingText = useRef(false);
@@ -357,6 +362,29 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     },
     [api, base, chooseTool, onError],
   );
+
+  insertPicturesRef.current = insertPictures;
+
+  /**
+   * 엔진끼리 복사한 개체를 PPT 처럼 원본 옆에 붙인다. 원본이 남아 있으면 붙일 때마다 조금씩 더 비껴 놓고, 없으면(잘라 내기) 그 자리에.
+   * 엔진은 커서 자리에 붙이므로 붙이기 직전에 커서 자리를 그곳으로 알린다
+   */
+  const placePaste = (elements: readonly ExcalidrawElement[]): void => {
+    if (api === null || elements.length === 0) return;
+    // 원본이 그 자리에 남아 있는지는 같은 종류·같은 자리로 본다(클립보드의 개체는 ID 가 바뀌어 올 수 있다)
+    const sameSpot = (a: ExcalidrawElement, b: ExcalidrawElement): boolean => a.type === b.type && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+    const live = liveElements(api);
+    const key = elements.map((element) => `${element.type}:${Math.round(element.x)}:${Math.round(element.y)}`).join(",");
+    const run = pasteRun.current?.key === key ? pasteRun.current : { key, count: 0 };
+    run.count += 1;
+    pasteRun.current = run;
+    const shift = elements.some((element) => live.some((other) => sameSpot(element, other))) ? run.count * PASTE_OFFSET * scale : 0;
+    const [minX, minY, maxX, maxY] = getCommonBounds(elements);
+    const state = api.getAppState();
+    const clientX = ((minX + maxX) / 2 + shift + state.scrollX) * state.zoom.value + state.offsetLeft;
+    const clientY = ((minY + maxY) / 2 + shift + state.scrollY) * state.zoom.value + state.offsetTop;
+    document.dispatchEvent(new PointerEvent("pointermove", { clientX, clientY }));
+  };
 
   /** 고른 그림 자르기를 켠다(엔진의 그림 자르기) */
   const startPictureCrop = (): void => {
@@ -696,6 +724,31 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     };
     window.addEventListener("pointerdown", steadyPen, true);
     window.addEventListener("pointermove", steadyPen, true);
+    // PPT 처럼 Ctrl 을 누른 채 끌면 사본을 끌어 놓는다(Shift 를 더하면 가로·세로로만). 엔진은 Alt 로 사본을 만드니 Alt 로 넘긴다
+    let copyDrag = false;
+    const ctrlToCopy = (event: PointerEvent): void => {
+      if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && (event.ctrlKey || event.metaKey) && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
+      if (!copyDrag) return;
+      if (event.type === "pointerup") copyDrag = false;
+      if (!event.ctrlKey && !event.metaKey) return;
+      Object.defineProperty(event, "altKey", { value: true });
+      Object.defineProperty(event, "ctrlKey", { value: false });
+      Object.defineProperty(event, "metaKey", { value: false });
+    };
+    window.addEventListener("pointerdown", ctrlToCopy, true);
+    window.addEventListener("pointermove", ctrlToCopy, true);
+    window.addEventListener("pointerup", ctrlToCopy, true);
+    // 그림 파일 붙여넣기는 엔진보다 먼저 받는다(엔진은 그림 파일을 앱 처리 전에 거절한다)
+    const pastePicture = (event: ClipboardEvent): void => {
+      const pasted = pictureFilesOf(event.clipboardData);
+      if (pasted.length === 0 || askingClose.current) return;
+      const target = event.target;
+      if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type !== "file")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void insertPicturesRef.current(pasted, null);
+    };
+    window.addEventListener("paste", pastePicture, true);
     const stopDown = api.onPointerDown((_tool, state) => {
       pointerOrigin.current = { x: state.origin.x, y: state.origin.y };
     });
@@ -766,6 +819,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     host?.removeEventListener("pointermove", showSites, true);
     host?.removeEventListener("pointerleave", hideSites);
       host?.removeEventListener("dblclick", pointEdit, true);
+      window.removeEventListener("pointerdown", ctrlToCopy, true);
+      window.removeEventListener("pointermove", ctrlToCopy, true);
+      window.removeEventListener("pointerup", ctrlToCopy, true);
+      window.removeEventListener("paste", pastePicture, true);
       window.removeEventListener("pointerdown", steadyPen, true);
       window.removeEventListener("pointermove", steadyPen, true);
       stopDown();
@@ -892,6 +949,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       event.stopPropagation();
       return;
     }
+    // 붙여넣기는 포인터가 패널 위에 있어도 받는다(엔진은 포인터 아래가 그림판일 때만 받는다). 붙일 자리는 placePaste 가 다시 정한다
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "v" && hostRef.current !== null) {
+      const stage = hostRef.current.getBoundingClientRect();
+      document.dispatchEvent(new PointerEvent("pointermove", { clientX: stage.left + stage.width / 2, clientY: stage.top + stage.height / 2 }));
+      return;
+    }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
@@ -1015,15 +1078,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               langCode={engineLanguageCode()}
               excalidrawAPI={setApi}
               onChange={onChange}
-              // 그림 파일은 앱이 줄여 넣는다. 그 밖에는 엔진끼리 복사한 개체만 붙여 넣는다(글은 받지 않는다)
-              onPaste={(data, event) => {
-                const pasted = pictureFilesOf(event?.clipboardData ?? null);
-                if (pasted.length > 0) {
-                  void insertPictures(pasted, null);
-                  return false;
-                }
+              // 엔진끼리 복사한 개체만 원본 옆에 붙여 넣는다(글은 받지 않는다. 그림 파일은 앞에서 앱이 받는다)
+              onPaste={(data) => {
                 const known = api?.getFiles() ?? {};
-                return data.elements !== undefined && data.elements !== null && Object.keys(data.files ?? {}).every((id) => known[id] !== undefined);
+                const accepted = data.elements !== undefined && data.elements !== null && Object.keys(data.files ?? {}).every((id) => known[id] !== undefined);
+                if (accepted) placePaste(data.elements as readonly ExcalidrawElement[]);
+                return accepted;
               }}
               UIOptions={{
                 canvasActions: { changeViewBackgroundColor: false, clearCanvas: false, export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: false },
