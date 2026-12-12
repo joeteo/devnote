@@ -115,6 +115,7 @@ export const en = {
   cornerSharp: "Sharp",
   cornerRound: "Rounded",
   curveHandle: "Curve handle",
+  elbowHandle: "Elbow segment",
   addCurvePoint: "Add point",
   removeCurvePoint: "Delete point",
   canvasSize: "Canvas size",

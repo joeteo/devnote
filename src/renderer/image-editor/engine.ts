@@ -5,8 +5,8 @@ import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, coun
 import { roleOf } from "./effects.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
-import { connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, withConnector } from "./connectors.js";
-import type { ConnectorKind } from "@shared/scene/marks.js";
+import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector } from "./connectors.js";
+import type { ConnectorKind, Side } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
@@ -50,6 +50,8 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
     currentItemArrowType: "round",
     currentItemStartArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
     currentItemEndArrowhead: style.arrowHead,
+    // 선 끝은 앱이 연결점에 붙인다(엔진이 그리는 동안 끝을 도형에 끌어당기지 않게 한다)
+    isBindingEnabled: false,
   };
   switch (tool) {
     case "rect":
@@ -81,9 +83,9 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
   }
 }
 
-/** 연결선 종류 → 엔진 화살표 방식. 곡선은 엔진의 휘는 화살표로 그린 뒤 앱이 길을 다시 계산한다 */
+/** 연결선 종류 → 엔진 화살표 방식. 꺾인 선·곡선은 곧게 그린 뒤 앱이 길을 계산한다 */
 function engineArrowType(kind: ConnectorKind): AppState["currentItemArrowType"] {
-  return kind === "elbow" ? "elbow" : kind === "curved" ? "round" : "sharp";
+  return kind === "curved" ? "round" : "sharp";
 }
 
 /** 앱의 도구를 엔진 도구로 켠다. 그린 뒤에도 같은 도구가 남는다(locked) */
@@ -324,18 +326,40 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
       changed.push(textBox);
-    } else if ((tool === "arrow" || tool === "line") && element.type === "arrow") changed.push(asConnector(element, tool === "arrow" ? style.arrowKind : style.lineKind, tool === "line"));
+    } else if ((tool === "arrow" || tool === "line") && element.type === "arrow") changed.push(asConnector(api, element, tool === "arrow" ? style.arrowKind : style.lineKind, tool === "line"));
   }
   if (changed.length > 0) replaceElements(api, changed, false);
-  const curves = changed.filter((element) => connectorOf(element)?.kind === "curved");
-  if (curves.length > 0) relayoutConnectors(api, new Set(curves.map((element) => element.id)));
+  const connectors = changed.filter((element) => connectorOf(element) !== null);
+  if (connectors.length > 0) relayoutConnectors(api, new Set(connectors.map((element) => element.id)));
   return textBox;
 }
 
 /** 화살표·선 도구로 그린 선에 연결선 종류를 입힌다. 선은 머리 없는 화살표에 "line" 역할이다 */
-function asConnector(element: Element, kind: ConnectorKind, line: boolean): Element {
-  const customData = withConnector(line ? { ...(element.customData ?? {}), devnote: "line" } : element.customData, { kind, sides: [null, null], curve: [] });
-  return newElementWith(element, { customData, roundness: kind === "curved" ? { type: 2 } : null } as never);
+/** 그린 선을 연결선으로. 두 끝은 누른 자리·뗀 자리의 연결점에 붙는다 */
+function asConnector(api: Api, element: Element, kind: ConnectorKind, line: boolean): Element {
+  const [first, last] = [pointsOf(element)[0], pointsOf(element).at(-1)];
+  const start = first === undefined ? null : siteAt(api, [element.x + first[0], element.y + first[1]], element.id);
+  const endSite = last === undefined ? null : siteAt(api, [element.x + last[0], element.y + last[1]], element.id);
+  // 한 도형의 같은 연결점에서 떼면(짧게 누른 것) 끝은 붙이지 않는다
+  const end = endSite !== null && start !== null && endSite.element.id === start.element.id && endSite.side === start.side ? null : endSite;
+  const gap = connectorGapOf(api);
+  const customData = withConnector(line ? { ...(element.customData ?? {}), devnote: "line" } : element.customData, { kind, sides: [start?.side ?? null, end?.side ?? null], curve: [], bends: [] });
+  return newElementWith(element, {
+    customData,
+    roundness: kind === "curved" ? { type: 2 } : null,
+    elbowed: false,
+    startBinding: start === null ? null : { elementId: start.element.id, focus: 0, gap },
+    endBinding: end === null ? null : { elementId: end.element.id, focus: 0, gap },
+  } as never);
+}
+
+/** 연결점을 찾는 거리(화면 픽셀) */
+const SITE_REACH = 16;
+
+/** 장면 점이 붙을 도형과 연결점(설계서 5.7) */
+export function siteAt(api: Api, point: Point, except: string | null): { readonly element: Element; readonly side: Side } | null {
+  const shapes = liveElements(api).filter((element) => element.id !== except && !isFrameElement(element) && isBindable(element));
+  return pickSite(shapes, point, SITE_REACH / api.getAppState().zoom.value);
 }
 
 /** 고른 선의 연결선 종류를 바꾼다. 곡선은 휜 점을 비우고 앱이 다시 그린다 */
@@ -344,11 +368,10 @@ function withKind(element: Element, kind: ConnectorKind): Element {
   const points = (element as Element & { points: readonly Point[] }).points;
   const ends = points.length > 2 ? [points[0] as Point, points.at(-1) as Point] : points;
   return newElementWith(element, {
-    customData: withConnector(element.customData, { ...data, kind, curve: [] }),
+    customData: withConnector(element.customData, { ...data, kind, curve: [], bends: [] }),
     roundness: kind === "curved" ? { type: 2 } : null,
-    elbowed: kind === "elbow",
+    elbowed: false,
     points: ends,
-    ...(kind === "elbow" ? { fixedSegments: null, startIsSpecial: null, endIsSpecial: null } : {}),
   } as never);
 }
 
@@ -365,7 +388,7 @@ export function relayoutConnectors(api: Api, ids?: ReadonlySet<string>, capture 
     return [refreshLinear(newElementWith(element, { points: [points[0] as Point, points.at(-1) as Point] } as never))];
   });
   const merged = live.map((element) => straightened.find((next) => next.id === element.id) ?? element);
-  const laid = layoutConnectors(merged, connectorGapOf(api), new Set<ConnectorKind>(["curved", "straight"]), ids);
+  const laid = layoutConnectors(merged, connectorGapOf(api), ids);
   const changed = [...straightened.filter((element) => !laid.some((next) => next.id === element.id)), ...laid];
   if (changed.length === 0) return false;
   replaceElements(api, changed, capture);
@@ -384,7 +407,7 @@ function setCurve(api: Api, id: string, next: (start: Point, end: Point, curve: 
   const curve = next(start, end, data.curve as Point[]);
   const updated = newElementWith(element, { customData: withConnector(element.customData, { ...data, curve }) } as never);
   const live = liveElements(api).map((candidate) => (candidate.id === id ? updated : candidate));
-  const laid = layoutConnectors(live, connectorGapOf(api), new Set<ConnectorKind>(["curved"]), new Set([id]));
+  const laid = layoutConnectors(live, connectorGapOf(api), new Set([id]));
   replaceElements(api, laid.some((candidate) => candidate.id === id) ? laid : [updated, ...laid], capture);
 }
 
@@ -430,27 +453,40 @@ export function moveConnectorEnd(api: Api, id: string, end: 0 | 1, at: Point, ca
   const start = end === 0 ? at : (points[0] ?? at);
   const finish = end === 1 ? at : (points.at(-1) ?? at);
   const gap = connectorGapOf(api);
-  const target = capture ? shapeAt(live, at, id, gap * 2) : null;
-  const binding = target === null ? null : { elementId: target.id, focus: 0, gap };
+  const target = capture ? siteAt(api, at, id) : null;
+  const binding = target === null ? null : { elementId: target.element.id, focus: 0, gap };
   const sides: [typeof data.sides[0], typeof data.sides[1]] = [...data.sides];
-  sides[end] = null;
+  sides[end] = target?.side ?? null;
   const moved = newElementWith(element, {
     ...linearGeometry([start, finish]),
-    customData: withConnector(element.customData, { ...data, sides }),
+    customData: withConnector(element.customData, { ...data, sides, bends: [] }),
     ...(end === 0 ? { startBinding: binding } : { endBinding: binding }),
   } as never);
   const next = live.map((candidate) => (candidate.id === id ? moved : candidate));
-  const laid = layoutConnectors(next, gap, undefined, new Set([id]));
+  const laid = layoutConnectors(next, gap, new Set([id]));
   replaceElements(api, laid.some((candidate) => candidate.id === id) ? laid : [moved, ...laid], capture);
 }
 
 /** at 에 있는 맨 위 도형(연결선을 붙일 수 있는 것). reach 만큼 바깥도 친다 */
-function shapeAt(elements: readonly Element[], [x, y]: Point, except: string, reach: number): Element | null {
-  for (const element of [...elements].reverse()) {
-    if (element.id === except || isFrameElement(element) || !isBindable(element)) continue;
-    if (x >= element.x - reach && x <= element.x + element.width + reach && y >= element.y - reach && y <= element.y + element.height + reach) return element;
-  }
-  return null;
+/** 꺾인 선 마디 하나를 끈 자리로 옮긴다(세로 마디는 좌우, 가로 마디는 위아래). 다른 마디는 그대로다 */
+export function moveElbowSegment(api: Api, id: string, index: number, at: Point, capture: boolean): void {
+  const live = liveElements(api);
+  const element = live.find((candidate) => candidate.id === id);
+  const data = element === undefined ? null : connectorOf(element);
+  if (element === undefined || data === null || data.kind !== "elbow") return;
+  const points = pointsOf(element).map(([px, py]): Point => [element.x + px, element.y + py]);
+  const start = points[0];
+  const end = points.at(-1);
+  const a = points[index];
+  const b = points[index + 1];
+  if (start === undefined || end === undefined || a === undefined || b === undefined) return;
+  const axis = segmentAxis(a, b);
+  const bends = data.bends.length === points.length - 1 ? [...data.bends] : points.slice(1).map(() => null);
+  bends[index] = bendOf(start, end, axis, at[axis]);
+  const updated = newElementWith(element, { customData: withConnector(element.customData, { ...data, bends }) } as never);
+  const next = live.map((candidate) => (candidate.id === id ? updated : candidate));
+  const laid = layoutConnectors(next, connectorGapOf(api), new Set([id]));
+  replaceElements(api, laid.some((candidate) => candidate.id === id) ? laid : [updated, ...laid], capture);
 }
 
 /** 연결선 끝과 도형 사이 틈. 엔진이 묶을 때 쓰는 틈과 맞춘다 */
@@ -792,7 +828,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
   // 종류·글자 크기가 바뀐 연결선은 길과 글자 자리를 다시 잡는다(꺾인 선도 엔진이 다시 그리기 전까지 앱이 잡아 둔다)
   const ids = new Set(grown.filter((element) => connectorOf(element) !== null).map((element) => element.id));
   if (ids.size > 0 && ("arrowKind" in patch || "lineKind" in patch || "textSize" in patch)) {
-    const laid = layoutConnectors(liveElements(api), connectorGapOf(api), undefined, ids);
+    const laid = layoutConnectors(liveElements(api), connectorGapOf(api), ids);
     if (laid.length > 0) replaceElements(api, laid, false);
   }
 }

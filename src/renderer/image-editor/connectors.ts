@@ -3,34 +3,44 @@ import type { ConnectorKind, Side } from "@shared/scene/marks.js";
 
 /**
  * 연결선(설계서 5.7): 끝이 도형에 묶인 화살표·선의 경로를 계산한다. 엔진 없이 도는 순수 계산이라 편집기와 표시 그리기가 같이 쓴다.
- * 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다. 사용자가 끈 곡선 점은 두 끝을 잇는 좌표계의 비율로 둔다.
+ * 선 끝은 도형의 연결점(네 변의 가운데, 마름모는 꼭짓점)에 붙는다(PPT 연결선). 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다.
+ * 사용자가 끈 곡선 점과 꺾인 선 마디의 자리는 두 끝에 대한 비율로 둔다(도형을 옮겨도 모양이 따라간다).
  */
 
 type Element = ExcalidrawElement;
 export type Pt = readonly [number, number];
 
-/** 연결선 정보(customData). curve 는 사용자가 정한 곡선 점들 [t, n]: 두 끝을 잇는 선 위 비율 t, 오른쪽으로 떨어진 비율 n */
+/** 꺾인 선 마디 하나의 자리: 두 끝 사이 비율, 두 끝이 한 줄이면 쓰는 시작점에서의 거리 */
+export type Bend = readonly [ratio: number, offset: number];
+
+/**
+ * 연결선 정보(customData). curve 는 사용자가 정한 곡선 점들 [t, n]: 두 끝을 잇는 선 위 비율 t, 오른쪽으로 떨어진 비율 n.
+ * bends 는 꺾인 선 마디마다 사용자가 옮긴 자리(옮기지 않은 마디는 null). 마디 수가 바뀌면(길이 달라지면) 버린다
+ */
 export interface ConnectorData {
   readonly kind: ConnectorKind;
   readonly sides: readonly [Side | null, Side | null];
   readonly curve: readonly Pt[];
+  readonly bends: readonly (Bend | null)[];
 }
 
 const NO_SIDES: readonly [null, null] = [null, null];
 
 export function connectorOf(element: Element): ConnectorData | null {
   if (element.type !== "arrow" || element.isDeleted) return null;
-  const data = element.customData as { connector?: unknown; sides?: unknown; curve?: unknown } | undefined;
+  const data = element.customData as { connector?: unknown; sides?: unknown; curve?: unknown; bends?: unknown } | undefined;
   const kind = data?.connector;
   if (kind !== "straight" && kind !== "elbow" && kind !== "curved") return null;
   const sides = Array.isArray(data?.sides) && data.sides.length === 2 ? (data.sides.map((side) => (typeof side === "string" ? side : null)) as [Side | null, Side | null]) : NO_SIDES;
-  const curve = Array.isArray(data?.curve) ? (data.curve.filter((point): point is Pt => Array.isArray(point) && point.length === 2 && point.every((value) => typeof value === "number" && Number.isFinite(value)))) : [];
-  return { kind, sides, curve };
+  const pair = (value: unknown): value is Pt => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "number" && Number.isFinite(part));
+  const curve = Array.isArray(data?.curve) ? data.curve.filter(pair) : [];
+  const bends = Array.isArray(data?.bends) ? data.bends.map((bend: unknown) => (pair(bend) ? bend : null)) : [];
+  return { kind, sides, curve, bends };
 }
 
 /** customData 에 연결선 정보를 더한다(다른 칸은 그대로) */
 export function withConnector(customData: Record<string, unknown> | undefined, data: ConnectorData): Record<string, unknown> {
-  return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], curve: data.curve.map(([t, n]) => [t, n]) };
+  return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], curve: data.curve.map(([t, n]) => [t, n]), bends: data.bends.map((bend) => (bend === null ? null : [bend[0], bend[1]])) };
 }
 
 /** 선 끝을 묶을 수 있는 도형 */
@@ -152,6 +162,51 @@ export function elbowRoute(start: Pt, startNormal: Pt, end: Pt, endNormal: Pt, r
     middle = facing(start, startNormal, corner) && facing(end, endNormal, corner) ? [corner] : horizontal(startNormal) ? [out, [out[0], into[1]], into] : [out, [into[0], out[1]], into];
   }
   return simplify([start, ...middle, end]);
+}
+
+/** 마디 자리 → 좌표 값(axis 0: x, 1: y) */
+function bendValue(start: Pt, end: Pt, axis: 0 | 1, [ratio, offset]: Bend): number {
+  const span = end[axis] - start[axis];
+  return Math.abs(span) >= 1 ? start[axis] + ratio * span : start[axis] + offset;
+}
+
+/** 좌표 값 → 마디 자리 */
+export function bendOf(start: Pt, end: Pt, axis: 0 | 1, value: number): Bend {
+  const span = end[axis] - start[axis];
+  return [Math.abs(span) >= 1 ? (value - start[axis]) / span : 0, value - start[axis]];
+}
+
+/** 마디 i(점 i → i+1)가 움직이는 축. 세로 마디는 좌우(x), 가로 마디는 위아래(y)로 움직인다 */
+export function segmentAxis(a: Pt, b: Pt): 0 | 1 {
+  return Math.abs(a[0] - b[0]) < 0.01 ? 0 : 1;
+}
+
+/** 꺾인 선 길에 사용자가 옮긴 마디 자리를 입힌다. 첫·끝 마디(도형에 붙은 마디)는 옮기지 않는다 */
+export function applyBends(route: readonly Pt[], bends: readonly (Bend | null)[]): Pt[] {
+  const points = route.map(([x, y]): [number, number] => [x, y]);
+  const start = route[0];
+  const end = route.at(-1);
+  if (start === undefined || end === undefined || bends.length !== route.length - 1) return points;
+  bends.forEach((bend, index) => {
+    const a = points[index];
+    const b = points[index + 1];
+    if (bend === null || index === 0 || index === route.length - 2 || a === undefined || b === undefined) return;
+    const axis = segmentAxis(a, b);
+    const value = bendValue(start, end, axis, bend);
+    a[axis] = value;
+    b[axis] = value;
+  });
+  return points;
+}
+
+/** 꺾인 선에서 끌 수 있는 마디(첫·끝 마디 빼고)의 번호와 가운데 점 */
+export function elbowHandles(element: Element): { readonly index: number; readonly at: Pt; readonly axis: 0 | 1 }[] {
+  if (connectorOf(element)?.kind !== "elbow") return [];
+  const points = absolute(element);
+  return points.slice(1, -2).map((a, offset) => {
+    const b = points[offset + 2] as Pt;
+    return { index: offset + 1, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Pt, axis: segmentAxis(a, b) };
+  });
 }
 
 /** 곡선 점 [t, n] → 장면 좌표. 기준은 시작 → 끝 */
@@ -287,7 +342,7 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
     case "straight":
       return [start.point, end.point];
     case "elbow":
-      return elbowRoute(start.point, start.normal ?? freeNormal(start.point, end.point), end.point, end.normal ?? freeNormal(end.point, start.point), Math.max(12, gap * 4));
+      return applyBends(elbowRoute(start.point, start.normal ?? freeNormal(start.point, end.point), end.point, end.normal ?? freeNormal(end.point, start.point), Math.max(12, gap * 4)), data.bends);
     case "curved":
       return curveRoute(start.point, start.normal, end.point, end.normal, data.curve);
   }
@@ -310,18 +365,32 @@ export function labelCenter(points: readonly Pt[]): Pt {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
-/** 꺾인 선의 묶는 점(도형 안 비율) */
-export function fixedPointOf(side: Side): [number, number] {
-  switch (side) {
-    case "top":
-      return [0.5, 0];
-    case "right":
-      return [1, 0.5];
-    case "bottom":
-      return [0.5, 1];
-    case "left":
-      return [0, 0.5];
+const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+
+/** 도형의 연결점(장면 좌표): 네 변의 가운데. 마름모는 꼭짓점이다 */
+export function sitesOf(element: Element): { readonly side: Side; readonly at: Pt }[] {
+  const box = boxOf(element);
+  return SIDES.map((side) => ({ side, at: sidePoint(box, side) }));
+}
+
+/**
+ * 점이 붙을 도형과 연결점. reach 안의 가장 가까운 연결점이 먼저고, 없으면 점을 품은 가장 작은 도형의 가까운 변이다
+ * (도형 안의 도형도 안쪽·바깥쪽을 가린다). shapes 는 묶을 수 있는 도형만 준다
+ */
+export function pickSite(shapes: readonly Element[], point: Pt, reach: number): { readonly element: Element; readonly side: Side } | null {
+  let best: { element: Element; side: Side; distance: number } | null = null;
+  for (const element of shapes) {
+    for (const site of sitesOf(element)) {
+      const away = distance(site.at, point);
+      if (away <= reach && (best === null || away < best.distance)) best = { element, side: site.side, distance: away };
+    }
   }
+  if (best !== null) return { element: best.element, side: best.side };
+  const holding = shapes
+    .map((element) => ({ element, box: boxOf(element) }))
+    .filter(({ box }) => point[0] >= box.x - reach && point[0] <= box.x + box.w + reach && point[1] >= box.y - reach && point[1] <= box.y + box.h + reach)
+    .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
+  return holding === undefined ? null : { element: holding.element, side: nearestSide(holding.element, point) };
 }
 
 /** 점에서 가장 가까운 변 */
@@ -332,11 +401,8 @@ export function nearestSide(element: Element, point: Pt): Side {
   return (candidates[0] as [Side, number])[0];
 }
 
-/**
- * 연결선을 묶인 도형에 맞춰 다시 그린다. 바뀐 요소(선·선 글자·도형의 묶음 목록)만 돌려준다.
- * only 를 주면 그 종류만 다룬다(편집기에서 꺾인 선은 엔진이 다시 그린다)
- */
-export function layoutConnectors(elements: readonly Element[], gap: number, only?: ReadonlySet<ConnectorKind>, ids?: ReadonlySet<string>): Element[] {
+/** 연결선을 묶인 도형에 맞춰 다시 그린다. 바뀐 요소(선·선 글자·도형의 묶음 목록)만 돌려준다. ids 를 주면 그 선만 다시 그린다 */
+export function layoutConnectors(elements: readonly Element[], gap: number, ids?: ReadonlySet<string>): Element[] {
   const byId = new Map(elements.filter((element) => !element.isDeleted).map((element) => [element.id, element]));
   const changed = new Map<string, Element>();
   const bump = (element: Element, patch: Record<string, unknown>): Element => {
@@ -347,26 +413,19 @@ export function layoutConnectors(elements: readonly Element[], gap: number, only
   };
   for (const element of elements) {
     const data = connectorOf(element);
-    if (data === null || (only !== undefined && !only.has(data.kind)) || (ids !== undefined && !ids.has(element.id))) continue;
+    if (data === null || (ids !== undefined && !ids.has(element.id))) continue;
     const fromId = boundIdOf(element, "start");
     const toId = boundIdOf(element, "end");
     const from = fromId === null ? null : (byId.get(fromId) ?? null);
     const to = toId === null ? null : (byId.get(toId) ?? null);
-    if (from === null && to === null && data.kind !== "curved") continue;
+    // 꺾인 선·곡선은 앱이 길을 그린다(엔진의 꺾인 화살표는 쓰지 않는다). 묶이지 않은 직선은 그린 그대로다
+    const engineElbow = (element as Element & { elbowed?: boolean }).elbowed === true;
+    if (from === null && to === null && data.kind === "straight") continue;
     const route = connectorRoute(element, data, from !== null && isBindable(from) ? from : null, to !== null && isBindable(to) ? to : null, gap);
     const geometry = linearGeometry(route);
     const before = absolute(element);
     const same = before.length === route.length && before.every((point, index) => distance(point, route[index] as Pt) < 0.5);
-    const startSide = data.sides[0] ?? (from === null ? null : nearestSide(from, route[0] as Pt));
-    const endSide = data.sides[1] ?? (to === null ? null : nearestSide(to, route.at(-1) as Pt));
-    const bindings =
-      data.kind === "elbow"
-        ? {
-            startBinding: from === null || startSide === null ? null : { elementId: from.id, focus: 0, gap, fixedPoint: fixedPointOf(startSide) },
-            endBinding: to === null || endSide === null ? null : { elementId: to.id, focus: 0, gap, fixedPoint: fixedPointOf(endSide) },
-          }
-        : {};
-    const arrow = same && data.kind !== "elbow" ? element : bump(element, { ...geometry, ...bindings });
+    const arrow = same && !engineElbow ? element : bump(element, { ...geometry, elbowed: false, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
     const label = arrow.boundElements?.find((bound) => bound.type === "text");
     const text = label === undefined ? undefined : (byId.get(label.id) as ExcalidrawTextElement | undefined);
     if (text !== undefined) {

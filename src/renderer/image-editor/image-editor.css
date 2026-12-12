@@ -908,6 +908,26 @@ button.image-zoom-size[aria-expanded="true"] {
 }
 
 /* 곡선 끝 손잡이: 엔진의 선 끝 손잡이와 같은 모양 */
+.image-curve-handle[data-axis="x"] {
+  cursor: ew-resize;
+}
+.image-curve-handle[data-axis="y"] {
+  cursor: ns-resize;
+}
+.image-connection-site {
+  position: absolute;
+  z-index: 5;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  background: #8a8f98;
+  pointer-events: none;
+}
+.image-connection-site[data-active="true"] {
+  background: #4a90e2;
+}
 .image-curve-end {
   position: absolute;
   z-index: 6;

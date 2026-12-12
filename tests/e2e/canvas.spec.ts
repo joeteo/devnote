@@ -16,7 +16,7 @@ interface SavedElement {
   readonly points?: number[][];
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
-  readonly fixedSegments?: unknown[] | null;
+  readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[] };
 }
 
 const canvasFolder = async (vault: string): Promise<string> => {
@@ -223,39 +223,48 @@ test.describe("캔버스", () => {
     expect(all.find((element) => element.text === "analog")?.containerId).toBe(arrow?.id);
   });
 
-  test("꺾인 선은 그린 바로 뒤에도 가운데 점을 끌어 옮긴다. 직선은 가운데 점 없이 양 끝 손잡이만 있다", async ({ page, vault }) => {
+  test("선은 누른 자리의 연결점에 붙는다. 꺾인 선은 가운데 마디의 노란 점을 끌어 그 마디를 통째로 옮기고, 도형을 옮겨도 그 자리를 지킨다. 직선은 양 끝 손잡이만 있다", async ({ page, vault }) => {
     await insertCanvas(page, "꺾인 선");
     const editor = await imageEditorDialog(page);
     const box = await imageBox(page, [1600, 900]);
     await clickTool(page, "r");
-    await drag(page, box, [0.1, 0.2], [0.25, 0.4]);
-    await page.keyboard.press("Escape");
-    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.25, 0.3]);
+    await clickTool(page, "d");
     await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
-    await page.keyboard.press("Escape");
     await clickTool(page, "a");
     await editor.getByRole("radio", { name: "꺾인 선" }).click();
-    await drag(page, box, [0.245, 0.3], [0.605, 0.7]);
+    // 사각형 오른쪽 → 마름모 왼쪽 꼭짓점: 세로 마디 하나가 가운데에 있다
+    await drag(page, box, [0.25, 0.2], [0.6, 0.7]);
+    const segment = editor.getByRole("slider", { name: "꺾인 선 마디" });
+    await expect(segment).toHaveCount(1);
+    const at = await segment.boundingBox();
+    if (at === null) throw new Error("마디 점이 없다");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.width / 2 - box.width * 0.1, at.y + at.height / 2 + 30, { steps: 6 });
+    await page.mouse.up();
     await settled(page);
-    // 화살표 도구 그대로 세로 마디의 가운데 점을 오른쪽으로 끈다
-    await drag(page, box, [0.425, 0.5], [0.5, 0.5]);
-    await settled(page);
-    await page.keyboard.press("Escape");
+    await clickTool(page, "v");
+    // 마름모를 아래로 옮긴다
+    await drag(page, box, [0.675, 0.6], [0.675, 0.7]);
 
     await clickTool(page, "a");
     await editor.getByRole("radio", { name: "직선" }).click();
     await drag(page, box, [0.1, 0.9], [0.4, 0.9]);
-    await settled(page);
     await expect(editor.locator(".image-curve-end")).toHaveCount(2);
     await expect(editor.locator(".image-curve-handle")).toHaveCount(0);
     await leave(page);
 
     const folder = await canvasFolder(vault);
-    const elbow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow" && (element.points?.length ?? 0) > 2);
-    await expect.poll(async () => (await elbow())?.fixedSegments?.length ?? 0, { timeout: 6000 }).toBe(1);
-    const moved = await elbow();
-    // 세로 마디가 캔버스 가로의 0.425 → 0.5 근처로 옮겨졌다
-    const middleX = (moved?.x ?? 0) + (moved?.points?.[1]?.[0] ?? 0);
-    expect(middleX).toBeGreaterThan(1600 * 0.47);
+    const elbow = async () => (await savedScene(vault, folder)).elements.find((element) => element.customData?.connector === "elbow");
+    await expect.poll(async () => (await elbow())?.customData?.sides, { timeout: 6000 }).toEqual(["right", "left"]);
+    const saved = await elbow();
+    const points = (saved?.points ?? []).map(([x = 0, y = 0]) => [(saved?.x ?? 0) + x, (saved?.y ?? 0) + y]);
+    // 세로 마디는 왼쪽(캔버스 가로 0.425 → 0.325 근처)으로 옮겨졌고 위아래로는 움직이지 않았다
+    expect(points).toHaveLength(4);
+    expect(points[1]?.[0]).toBeLessThan(1600 * 0.36);
+    expect(points[1]?.[0]).toBe(points[2]?.[0]);
+    // 끝은 옮긴 마름모의 왼쪽 꼭짓점(세로 0.75)에 그대로 붙어 있다
+    expect(points[3]?.[1] ?? 0).toBeGreaterThan(900 * 0.72);
   });
 });

@@ -57,7 +57,7 @@ function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
     strokeWidth: mark.width ?? levelValue("width", isArrow ? DEFAULT_STYLE.arrowWidth : DEFAULT_STYLE.lineWidth, scale),
     strokeStyle: mark.line ?? DEFAULT_STYLE.lineStyle,
     roundness: kind === "curved" ? ROUND : null,
-    elbowed: kind === "elbow",
+    elbowed: false,
     startArrowhead: isArrow && mark.both_ends === true ? head : null,
     endArrowhead: isArrow ? head : null,
     customData: { ...(isArrow ? {} : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], curve },

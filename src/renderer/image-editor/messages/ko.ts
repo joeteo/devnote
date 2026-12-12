@@ -112,6 +112,7 @@ export const ko: Translation<typeof en> = {
   cornerSharp: "각지게",
   cornerRound: "둥글게",
   curveHandle: "곡선 조절점",
+  elbowHandle: "꺾인 선 마디",
   addCurvePoint: "점 추가",
   removeCurvePoint: "점 삭제",
   canvasSize: "캔버스 크기",
