@@ -94,6 +94,20 @@ mark {
   margin-top: 1.6em;
 }
 
+/* 제목 바로 밑 구분선은 Notion 처럼 제목 밑줄로 붙는다. 제목 글자·선·본문 글자 사이가 비슷하다 */
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4):has(+ hr) {
+  margin-bottom: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4) + hr {
+  margin-top: calc(var(--body-size) * 0.4);
+  margin-bottom: calc(var(--body-size) * 0.5);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4) + hr + :not(h2, h3, h4) {
+  margin-top: 0;
+}
+
 .note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child),
 .note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child) > :last-child {
   margin-bottom: 0;

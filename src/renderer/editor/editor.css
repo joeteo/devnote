@@ -869,6 +869,11 @@
   inset: -10px 0;
 }
 
+/* 제목 밑줄은 여백이 좁아 그 안에서만 받는다 */
+.note-body .ProseMirror :is(h2, h3, h4) + hr::before {
+  inset: calc(var(--body-size) * -0.4) 0 calc(var(--body-size) * -0.5);
+}
+
 .note-body hr.ProseMirror-selectednode:not([data-color]) {
   border-top-color: var(--text-soft);
 }

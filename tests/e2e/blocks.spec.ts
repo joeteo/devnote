@@ -519,4 +519,24 @@ test.describe("구분선 색", () => {
     await page.getByRole("button", { name: "구분선 삭제" }).click();
     await expect(rule).toHaveCount(0);
   });
+
+  test("제목 바로 밑 구분선은 제목 밑줄처럼 붙는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '밑줄');");
+    await openNote(page, "밑줄");
+    await editorBody(page).click();
+    await page.keyboard.type("# 제목");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("---");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("본문");
+    const top = async (selector: string): Promise<{ top: number; bottom: number }> => {
+      const box = await editorBody(page).locator(selector).boundingBox();
+      if (box === null) throw new Error(`${selector} 가 보이지 않습니다`);
+      return { top: box.y, bottom: box.y + box.height };
+    };
+    const [heading, rule, body] = [await top("h2"), await top("hr"), await top("hr + p")];
+    // 본문 15px 의 0.4·0.5 배
+    expect(rule.top - heading.bottom).toBeCloseTo(6, 0);
+    expect(body.top - rule.bottom).toBeCloseTo(7.5, 0);
+  });
 });
