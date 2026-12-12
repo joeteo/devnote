@@ -59,7 +59,8 @@ import { StylePanel } from "./StylePanel.js";
 import { ConnectionSites, ConnectorHandles } from "./ConnectorHandles.js";
 import type { Side } from "@shared/scene/marks.js";
 import { connectorOf, curveHandles } from "./connectors.js";
-import { ContextMenu } from "../ui/ContextMenu.js";
+import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
+import { reorder, type OrderMove } from "./z-order.js";
 import { CANVAS_MAX } from "@shared/scene/index.js";
 
 /** 우클릭이 조절점을 가리킨다고 볼 거리(화면 픽셀) */
@@ -198,7 +199,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 선 끝이 붙을 도형과 연결점(그리거나 끝을 끄는 동안) */
   const [siteHover, setSiteHover] = useState<{ readonly element: ExcalidrawElement; readonly side: Side } | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
-  const [curveMenu, setCurveMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null>(null);
+  /** 그림판 우클릭 메뉴: 곡선 점 항목(곡선을 눌렀을 때)과 앞뒤 순서 항목(고른 것이 있을 때) */
+  const [stageMenu, setStageMenu] = useState<{ readonly x: number; readonly y: number; readonly curve: { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null; readonly order: boolean } | null>(null);
   /** 캔버스 배경색. 저장·바탕 그리기가 같은 값을 읽도록 ref 에도 둔다 */
   const [background, setBackground] = useState(() => backgroundOf(initial));
   const backgroundRef = useRef(background);
@@ -538,16 +540,57 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   };
 
   /** 고른 곡선 위를 우클릭하면 점 추가·삭제 메뉴를 연다. 조절점 위면 그 점을 지울 수 있다 */
-  const openCurveMenu = (clientX: number, clientY: number): void => {
-    if (api === null || handledLine === null || !hitsSelection(api, clientX, clientY)) return;
+  /** 우클릭한 자리의 곡선 점 항목. 곡선이 아니면 null */
+  const curveMenuAt = (clientX: number, clientY: number): { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null => {
+    if (api === null || handledLine === null || !hitsSelection(api, clientX, clientY)) return null;
     const appState = api.getAppState();
     const scenePoint = viewportCoordsToSceneCoords({ clientX, clientY }, appState);
     const data = connectorOf(handledLine);
-    if (data?.kind !== "curved") return;
+    if (data?.kind !== "curved") return null;
     const reach = CURVE_HANDLE_REACH / appState.zoom.value;
     const handles = data.curve.length === 0 ? [] : curveHandles(handledLine);
     const index = handles.findIndex(([x, y]) => Math.hypot(x - scenePoint.x, y - scenePoint.y) <= reach);
-    setCurveMenu({ x: clientX, y: clientY, id: handledLine.id, at: [scenePoint.x, scenePoint.y], remove: index < 0 ? null : index });
+    return { id: handledLine.id, at: [scenePoint.x, scenePoint.y], remove: index < 0 ? null : index };
+  };
+
+  /** 우클릭 메뉴를 연다. 엔진이 누른 개체를 고른 뒤에 본다 */
+  const openStageMenu = (clientX: number, clientY: number): void => {
+    window.setTimeout(() => {
+      if (api === null) return;
+      const curve = curveMenuAt(clientX, clientY);
+      const order = selectedElements(api).some((element) => !isFrameElement(element));
+      if (curve !== null || order) setStageMenu({ x: clientX, y: clientY, curve, order });
+    }, 0);
+  };
+
+  /** 우클릭 메뉴 항목 */
+  const stageMenuItems = (menu: NonNullable<typeof stageMenu>): ContextMenuEntry[] => {
+    if (api === null) return [];
+    const { curve } = menu;
+    const curveItems: ContextMenuEntry[] =
+      curve === null
+        ? []
+        : [
+            { label: text.addCurvePoint, run: () => addCurvePoint(api, curve.id, curve.at) },
+            ...(curve.remove === null ? [] : [{ label: text.removeCurvePoint, run: () => removeCurvePoint(api, curve.id, curve.remove ?? 0) }]),
+          ];
+    const orderItems: ContextMenuEntry[] = menu.order
+      ? [
+          { label: text.bringToFront, shortcut: "Ctrl+Shift+]", run: () => orderSelection("front") },
+          { label: text.bringForward, shortcut: "Ctrl+]", run: () => orderSelection("forward") },
+          { label: text.sendBackward, shortcut: "Ctrl+[", run: () => orderSelection("backward") },
+          { label: text.sendToBack, shortcut: "Ctrl+Shift+[", run: () => orderSelection("back") },
+        ]
+      : [];
+    return [...curveItems, MENU_SEPARATOR, ...orderItems];
+  };
+
+  /** 고른 개체의 앞뒤 순서를 바꾼다(되돌리기에 남는다) */
+  const orderSelection = (move: OrderMove): void => {
+    if (api === null) return;
+    const selected = new Set(Object.keys(api.getAppState().selectedElementIds));
+    if (selected.size === 0) return;
+    api.updateScene({ elements: reorder(api.getSceneElementsIncludingDeleted(), selected, move, isFrameElement), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
   };
 
   /** 캔버스 크기를 정한다. 왼쪽 위는 그대로다 */
@@ -1037,6 +1080,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
     const appNow = api.getAppState();
     if ((appNow.editingLinearElement !== null || appNow.multiElement !== null) && (event.key === "Escape" || event.key === "Enter")) return;
+    // 앞뒤 순서(PPT 단축키). 엔진 것을 쓰지 않는다(바탕 밑으로 보내면 안 보인다)
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "BracketRight" || event.code === "BracketLeft")) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (picked.length > 0) orderSelection(event.code === "BracketRight" ? (event.shiftKey ? "front" : "forward") : event.shiftKey ? "back" : "backward");
+      return;
+    }
     // 고른 도형·연결선·글상자 하나에서 Enter 는 엔진이 안에 글 넣기를 연다. 그 밖은 막는다
     if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
       const selected = selectedElements(api);
@@ -1136,7 +1186,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           className={removal === null ? "image-stage" : `image-stage marking-${removal.mode}`}
           onContextMenuCapture={(event) => {
             event.preventDefault();
-            openCurveMenu(event.clientX, event.clientY);
+            openStageMenu(event.clientX, event.clientY);
           }}
           onDragOverCapture={(event) => {
             event.preventDefault();
@@ -1264,15 +1314,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         />
       </div>
       {/* 엔진 층 위에 띄운다 */}
-      {curveMenu !== null && api !== null && (
+      {stageMenu !== null && api !== null && (
         <ContextMenu
-          x={curveMenu.x}
-          y={curveMenu.y}
-          items={[
-            { label: text.addCurvePoint, run: () => addCurvePoint(api, curveMenu.id, curveMenu.at) },
-            ...(curveMenu.remove === null ? [] : [{ label: text.removeCurvePoint, run: () => removeCurvePoint(api, curveMenu.id, curveMenu.remove ?? 0) }]),
-          ]}
-          onClose={() => setCurveMenu(null)}
+          x={stageMenu.x}
+          y={stageMenu.y}
+          items={stageMenuItems(stageMenu)}
+          onClose={() => setStageMenu(null)}
         />
       )}
     </div>

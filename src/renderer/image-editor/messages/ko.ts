@@ -127,6 +127,10 @@ export const ko: Translation<typeof en> = {
   elbowHandle: "꺾인 선 마디",
   addCurvePoint: "점 추가",
   removeCurvePoint: "점 삭제",
+  bringToFront: "맨 앞으로 가져오기",
+  bringForward: "앞으로 가져오기",
+  sendBackward: "뒤로 보내기",
+  sendToBack: "맨 뒤로 보내기",
   canvas: "캔버스",
   canvasSize: "크기",
   canvasBackground: "캔버스 배경",
@@ -173,6 +177,7 @@ export const ko: Translation<typeof en> = {
   shortcutDelete: "고른 개체 지우기",
   shortcutDuplicate: "복제",
   shortcutPan: "끌어서 화면 옮기기",
+  shortcutOrder: "앞으로 · 뒤로(Shift 는 맨 앞 · 맨 뒤)",
   zoomWheelKey: (modifierKey) => `${modifierKey} 휠`,
   shortcutZoom: "확대 · 축소",
 

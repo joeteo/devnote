@@ -407,6 +407,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
           <dd>{text.undo}</dd>
           <dt>{shortcutHint("Ctrl+D")}</dt>
           <dd>{text.shortcutDuplicate}</dd>
+          <dt>{shortcutHint("Ctrl+]")} · {shortcutHint("Ctrl+[")}</dt>
+          <dd>{text.shortcutOrder}</dd>
           <dt>Space</dt>
           <dd>{text.shortcutPan}</dd>
           <dt>{text.zoomWheelKey(MOD_KEY_LABEL)}</dt>

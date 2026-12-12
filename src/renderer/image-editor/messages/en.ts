@@ -130,6 +130,10 @@ export const en = {
   elbowHandle: "Elbow segment",
   addCurvePoint: "Add point",
   removeCurvePoint: "Delete point",
+  bringToFront: "Bring to front",
+  bringForward: "Bring forward",
+  sendBackward: "Send backward",
+  sendToBack: "Send to back",
   canvas: "Canvas",
   canvasSize: "Size",
   canvasBackground: "Canvas background",
@@ -177,6 +181,7 @@ export const en = {
   shortcutDelete: "Delete selection",
   shortcutDuplicate: "Duplicate",
   shortcutPan: "Drag to pan",
+  shortcutOrder: "Forward · backward (Shift: front · back)",
   zoomWheelKey: (modifierKey: string) => `${modifierKey} + scroll`,
   shortcutZoom: "Zoom in · out",
 

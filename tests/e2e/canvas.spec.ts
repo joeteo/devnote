@@ -409,4 +409,26 @@ test.describe("캔버스", () => {
     expect(elements.filter((element) => element.type === "image")).toHaveLength(1);
   });
 
+  test("앞뒤 순서: 우클릭 메뉴와 PPT 단축키로 바꾸고, 맨 뒤로 보내도 캔버스 바탕 위에 남는다", async ({ page, vault }) => {
+    await insertCanvas(page, "순서");
+    await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.4, 0.4]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.3, 0.3], [0.6, 0.6]);
+    await clickTool(page, "v");
+    // 뒤에 그린 사각형의 윗변을 우클릭해 맨 뒤로 보낸다
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.3, { button: "right" });
+    await page.getByRole("menuitem", { name: "맨 뒤로 보내기" }).click();
+    const order = async (): Promise<number[]> => (await savedScene(vault, await canvasFolder(vault))).elements.filter((element) => element.type === "rectangle").map((element) => Math.round(element.x));
+    // 단축키: 맨 앞으로, 다시 한 칸 뒤로
+    await page.keyboard.press("ControlOrMeta+Shift+BracketRight");
+    await page.keyboard.press("ControlOrMeta+BracketLeft");
+    await leave(page);
+    await expect.poll(async () => (await order()).length, { timeout: 6000 }).toBe(2);
+    const [first = 0, second = 0] = await order();
+    // 뒤로 보낸 사각형(오른쪽 아래, x 가 큰 것)이 아래(앞 자리)다
+    expect(first).toBeGreaterThan(second);
+  });
 });
