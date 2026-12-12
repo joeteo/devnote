@@ -94,7 +94,7 @@ export const en = {
   objects: "Objects",
   pictureObject: "Picture",
   pictureReadFailed: "Couldn't read the picture.",
-  pictureHint: "Drag a corner to resize. Double-click to crop.",
+  cropPictureTitle: "Crop (or double-click the picture)",
   cropPicture: "Crop",
   rotateLeft: "Rotate left 90°",
   rotateRight: "Rotate right 90°",

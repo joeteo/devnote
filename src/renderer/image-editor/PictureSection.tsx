@@ -75,7 +75,7 @@ export function PictureSection({ picture }: { readonly picture: PictureSettings 
     <>
       <section>
         <div className="image-panel-actions">
-          <button type="button" onClick={picture.onCrop}>
+          <button type="button" title={text.cropPictureTitle} onClick={picture.onCrop}>
             {text.cropPicture}
           </button>
           <button type="button" onClick={picture.onStartRemoval}>
@@ -97,7 +97,6 @@ export function PictureSection({ picture }: { readonly picture: PictureSettings 
           ))}
         </div>
       </section>
-      <p className="image-panel-hint">{text.pictureHint}</p>
     </>
   );
 }

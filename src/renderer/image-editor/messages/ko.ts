@@ -91,7 +91,7 @@ export const ko: Translation<typeof en> = {
   objects: "개체",
   pictureObject: "그림",
   pictureReadFailed: "그림을 읽지 못했습니다.",
-  pictureHint: "모서리를 끌어 크기를 바꿉니다. 두 번 누르면 잘라 냅니다.",
+  cropPictureTitle: "자르기(그림을 두 번 눌러도 됩니다)",
   cropPicture: "자르기",
   rotateLeft: "왼쪽으로 90° 회전",
   rotateRight: "오른쪽으로 90° 회전",

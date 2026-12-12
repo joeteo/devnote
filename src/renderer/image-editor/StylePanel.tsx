@@ -385,7 +385,6 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
 
       {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
       {kind === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
-      {kind === "picture" && selectedCount > 1 && <p className="image-panel-hint">{text.pictureHint}</p>}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
 
