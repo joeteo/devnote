@@ -69,6 +69,8 @@ test.describe("노트 만들기와 저장", () => {
     const html = await readText(noteFile(vault, "개발환경", "WSL2-세팅.html"));
     expect(html).toContain("<h1>WSL2 세팅</h1>");
     expect(html).toContain("<p>본문 첫 줄</p>");
+    // 저장됨은 잠깐 보이고 사라진다
+    await expect(statusBar(page).getByText("저장됨")).toBeHidden({ timeout: 6000 });
   });
 
   test("새 노트 제목을 비워 두고 본문으로 가면 '제목 없음' 으로 남는다", async ({ page, vault }) => {
