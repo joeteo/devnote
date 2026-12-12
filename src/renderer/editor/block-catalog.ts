@@ -73,15 +73,6 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       insert: (chain) => chain.pickDiagramKind().run(),
     },
     {
-      id: "canvas",
-      name: text.canvas,
-      description: text.canvasDescription,
-      keywords: keywordList(text.canvasKeywords),
-      icon: Shapes,
-      picker: true,
-      insert: (chain) => chain.insertCanvas().run(),
-    },
-    {
       id: "note-link",
       name: text.noteLink,
       description: text.noteLinkDescription,
@@ -125,6 +116,15 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       hint: "---",
       icon: Minus,
       insert: (chain) => chain.setHorizontalRule().run(),
+    },
+    {
+      id: "canvas",
+      name: text.canvas,
+      description: text.canvasDescription,
+      keywords: keywordList(text.canvasKeywords),
+      icon: Shapes,
+      picker: true,
+      insert: (chain) => chain.insertCanvas().run(),
     },
     {
       id: "image",
