@@ -17,7 +17,7 @@ import {
 } from "./asset-store.js";
 import { parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
-import { ensureVaultStructure, writeVaultConfig, type VaultConfig } from "./config.js";
+import { ensureVaultStructure, normalizeFavorites, writeVaultConfig, type VaultConfig } from "./config.js";
 import { upgradeVaultFormat } from "./format-upgrade.js";
 import { normalizeAppearance, type VaultAppearance } from "@shared/app-settings.js";
 import {
@@ -106,6 +106,8 @@ export interface VaultSession {
   readonly config: VaultConfig;
   /** 본문 글꼴·크기. 바꾼 항목만 받아 vault.json 에 쓰고 전체를 돌려준다. */
   updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
+  /** 즐겨찾기 목록을 통째로 바꿔 vault.json 에 쓰고 정리된 목록을 돌려준다. */
+  updateFavorites(noteIds: readonly string[]): Promise<readonly string[]>;
 
   tree(): Promise<TreeCategory>;
   readNote(categoryPath: string, fileName: string): Promise<string>;
@@ -445,6 +447,17 @@ export async function openVault(
     return ids;
   }
 
+  // vault.json 쓰기는 하나씩. 정리 작업과 화면의 쓰기가 겹쳐도 마지막 설정이 남는다
+  let configWrite: Promise<void> = Promise.resolve();
+  function saveConfig(next: VaultConfig): Promise<void> {
+    config = next;
+    const write = configWrite.then(async () => {
+      remember(layout.configFile, await writeVaultConfig(layout, config));
+    });
+    configWrite = write.catch(() => undefined);
+    return write;
+  }
+
   /** 보관 기간이 지난 휴지통 항목을 OS 휴지통으로 넘기고, 오래된 버전을 지우고, 어디서도 가리키지 않는 이미지 폴더를 OS 휴지통으로 넘긴다 */
   async function housekeep(): Promise<void> {
     const trashItem = options.trash;
@@ -461,6 +474,8 @@ export async function openVault(
     }
     const keep = new Set<string>([...indexNotesById(await buildTree(layout)).keys(), ...(await listTrash(layout)).flatMap((entry) => entry.noteIds)]);
     await versions.prune(keep);
+    const favorites = config.favorites.filter((id) => keep.has(id));
+    if (favorites.length !== config.favorites.length) await saveConfig({ ...config, favorites });
     if (trashItem !== undefined) await trashUnusedAssets(layout, versions, trashItem, new Date(now()));
   }
   if (options.housekeeping === true) void housekeep().catch(() => undefined);
@@ -472,9 +487,13 @@ export async function openVault(
     },
 
     async updateAppearance(patch) {
-      config = { ...config, appearance: normalizeAppearance({ ...config.appearance, ...patch }) };
-      remember(layout.configFile, await writeVaultConfig(layout, config));
+      await saveConfig({ ...config, appearance: normalizeAppearance({ ...config.appearance, ...patch }) });
       return config.appearance;
+    },
+
+    async updateFavorites(noteIds) {
+      await saveConfig({ ...config, favorites: normalizeFavorites(noteIds) });
+      return config.favorites;
     },
 
     tree: () => buildTree(layout),

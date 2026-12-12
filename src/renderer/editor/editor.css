@@ -533,6 +533,21 @@
   color: var(--faint);
 }
 
+/* 제목 칸과 즐겨찾기 별. 별은 제목 아래 여백(18px)만큼 올려 글줄 가운데에 둔다 */
+.note-title-row {
+  display: flex;
+  align-items: center;
+}
+
+.note-title-row .note-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.note-title-row .favorite-mark {
+  margin-bottom: 18px;
+}
+
 .note-title::placeholder {
   color: var(--faint);
 }

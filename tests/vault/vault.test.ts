@@ -482,6 +482,31 @@ describe("휴지통", () => {
   });
 });
 
+describe("즐겨찾기", () => {
+  it("vault.json 에 순서대로 쓰고 다시 열어도 남는다. 글꼴을 바꿔도 지워지지 않는다", async () => {
+    expect(vault.config.favorites).toEqual([]);
+    expect(await vault.updateFavorites(["n_b", "n_a", "n_b"])).toEqual(["n_b", "n_a"]);
+    await vault.updateAppearance({ bodyFontSize: 17 });
+    expect(JSON.parse(await readFile(join(root, "vault.json"), "utf8")).favorites).toEqual(["n_b", "n_a"]);
+
+    await vault.close();
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
+    expect(vault.config.favorites).toEqual(["n_b", "n_a"]);
+  });
+
+  it("열 때 정리하며 트리에도 휴지통에도 없는 노트를 뺀다. 휴지통의 노트는 남긴다", async () => {
+    const category = (await vault.createCategory("", "즐겨찾기")).path;
+    const kept = await createdNote(category, "남는 노트");
+    const trashed = await createdNote(category, "휴지통 노트");
+    await vault.trashNote(category, trashed.fileName);
+    await vault.updateFavorites(["n_gone", trashed.id, kept.id]);
+
+    await vault.close();
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH, housekeeping: true });
+    await expect.poll(() => vault.config.favorites).toEqual([trashed.id, kept.id]);
+  });
+});
+
 describe("외부 변경 알림", () => {
   it("등록과 해제가 동작한다", async () => {
     const seen: number[] = [];

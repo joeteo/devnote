@@ -27,6 +27,7 @@ import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
 import { NoteTitle } from "./NoteTitle.js";
+import { FavoriteMark } from "../favorites/FavoriteMark.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
@@ -482,13 +483,16 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           <RuleActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
           <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} />
           <Breadcrumb trail={trail} />
-          <NoteTitle
-            title={note.title}
-            untitled={untitled}
-            onRename={(title) => void rename(title)}
-            onEnter={() => focusEditorNow(editor, "start")}
-            onTitled={() => useWorkspaceStore.getState().titled()}
-          />
+          <div className="note-title-row">
+            <NoteTitle
+              title={note.title}
+              untitled={untitled}
+              onRename={(title) => void rename(title)}
+              onEnter={() => focusEditorNow(editor, "start")}
+              onTitled={() => useWorkspaceStore.getState().titled()}
+            />
+            <FavoriteMark noteId={note.id} />
+          </div>
           <EditorContent
             editor={editor}
             className="note-body"

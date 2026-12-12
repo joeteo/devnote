@@ -45,6 +45,8 @@ export const VAULT_CHANNEL = {
   copyImage: "vault:copy-image",
   appearance: "vault:appearance",
   updateAppearance: "vault:update-appearance",
+  favorites: "vault:favorites",
+  updateFavorites: "vault:update-favorites",
   info: "vault:info",
   reveal: "vault:reveal",
 } as const;
@@ -417,6 +419,10 @@ export interface DevNoteApi {
     copyImage(imageId: string): Promise<void>;
     appearance(): Promise<VaultAppearance>;
     updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
+    /** 즐겨찾기 노트 ID, 목록 순서대로 */
+    favorites(): Promise<readonly string[]>;
+    /** 목록을 통째로 바꾸고 정리된 목록을 돌려준다 */
+    updateFavorites(noteIds: readonly string[]): Promise<readonly string[]>;
     /** 등록 해제 함수를 돌려준다. */
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void): () => void;
     /** 밖(AI 등)에서 표시를 고친 그림들. 등록 해제 함수를 돌려준다. */

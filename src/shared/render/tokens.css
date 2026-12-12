@@ -15,6 +15,9 @@
   --drop-target: #e4e4e7;
   --control: #ffffff;
   --warn: #a16207;
+  /* 즐겨찾기 별. 채움과 윤곽 */
+  --favorite: #ffc83d;
+  --favorite-edge: #e9a915;
   --error: #b91c1c;
   --ok: #16a34a;
   --link: #2b5fd9;
@@ -88,6 +91,8 @@
     --drop-target: #3a3a41;
     --control: #27272a;
     --warn: #e8b931;
+    --favorite: #ffc83d;
+    --favorite-edge: #ffc83d;
     --error: #f08b8b;
     --ok: #4ade80;
     --link: #7aa7ff;

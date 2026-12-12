@@ -113,6 +113,8 @@ const api: DevNoteApi = {
       ipcRenderer.invoke(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
     appearance: () => ipcRenderer.invoke(VAULT_CHANNEL.appearance),
     updateAppearance: (patch) => ipcRenderer.invoke(VAULT_CHANNEL.updateAppearance, patch),
+    favorites: () => ipcRenderer.invoke(VAULT_CHANNEL.favorites),
+    updateFavorites: (noteIds) => ipcRenderer.invoke(VAULT_CHANNEL.updateFavorites, noteIds),
     readScene: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.readScene, imageId),
     restoreComposite: (imageId, compositePng) => ipcRenderer.invoke(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
     copyImage: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.copyImage, imageId),

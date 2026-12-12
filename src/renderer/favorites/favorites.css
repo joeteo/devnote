@@ -1,0 +1,114 @@
+/* 즐겨찾기 칸. 줄 모양·들여쓰기는 트리의 맨 위 노트 줄과 같다 */
+.favorites {
+  flex: 0 0 auto;
+  padding: 8px 4px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.favorites-header {
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+  user-select: none;
+}
+
+.favorites-header:hover {
+  color: var(--text);
+}
+
+.favorites-header:focus-visible,
+.favorite-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.favorite-row {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  user-select: none;
+}
+
+.favorite-row:hover {
+  background: var(--hover);
+}
+
+.favorite-row.active,
+.favorite-row.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.favorite-row.dragging {
+  opacity: 0.45;
+}
+
+.favorite-row.drop-before::before,
+.favorite-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--link);
+  pointer-events: none;
+}
+
+.favorite-row.drop-before::before {
+  top: -1px;
+}
+
+.favorite-row.drop-after::after {
+  bottom: -1px;
+}
+
+.favorite-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 노트 제목 오른쪽의 별 */
+.favorite-mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--favorite-edge);
+  cursor: pointer;
+}
+
+.favorite-mark:hover {
+  background: var(--hover);
+}
