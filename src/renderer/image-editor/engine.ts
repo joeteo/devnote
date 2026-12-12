@@ -732,10 +732,22 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
 }
 
 /** 바뀐 스타일을 고른 개체에 입힌다 */
+/** 선 글자의 크기를 바꾸고 글자 상자를 다시 잰다(엔진은 이 상자 크기로 선을 비운다). 가운데는 그대로 */
+function resizedLineLabel(text: ExcalidrawTextElement, color: string, fontSize: number): ExcalidrawTextElement {
+  // 선에 묶인 글은 restoreElements 로는 다시 재지 않아 묶이지 않은 같은 글로 잰다
+  const [measured] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: text.originalText, fontSize, fontFamily: text.fontFamily, lineHeight: text.lineHeight } as never]);
+  const width = measured?.width ?? text.width;
+  const height = measured?.height ?? text.height;
+  const centerX = text.x + text.width / 2;
+  const centerY = text.y + text.height / 2;
+  return newElementWith(text, { strokeColor: color, fontSize, width, height, x: centerX - width / 2, y: centerY - height / 2 } as never);
+}
+
 export function applyStyle(api: Api, targets: readonly Element[], patch: Partial<EditorStyle>, style: EditorStyle, scale: number): void {
   const elements = liveElements(api);
   const changed: Element[] = [];
   const texts: Element[] = [];
+  const lineLabels: Element[] = [];
   for (const element of targets) {
     const kind = kindOf(element, elements);
     const text = boundTextOf(elements, element);
@@ -760,7 +772,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
       case "line": {
         const line = newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.lineWidth, scale), strokeStyle: style.lineStyle } as never);
         changed.push("lineKind" in patch && element.type === "arrow" ? withKind(line, style.lineKind) : line);
-        if (text !== undefined && ("color" in patch || "textSize" in patch)) texts.push(newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale) } as never));
+        if (text !== undefined && ("color" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, style.color, textPx(style, scale)));
         break;
       }
       case "pen":
@@ -775,7 +787,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           endArrowhead: style.arrowHead,
         } as never);
         changed.push("arrowKind" in patch ? withKind(arrow, style.arrowKind) : arrow);
-        if (text !== undefined && ("color" in patch || "textSize" in patch)) texts.push(newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale) } as never));
+        if (text !== undefined && ("color" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, style.color, textPx(style, scale)));
         break;
       }
       case "highlight":
@@ -828,7 +840,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
     const needed = label.height + 10;
     return needed > element.height ? newElementWith(element, { height: needed }) : element;
   });
-  replaceElements(api, [...grown, ...measured], true);
+  replaceElements(api, [...grown, ...measured, ...lineLabels], true);
   // 종류·글자 크기가 바뀐 연결선은 길과 글자 자리를 다시 잡는다(꺾인 선도 엔진이 다시 그리기 전까지 앱이 잡아 둔다)
   const ids = new Set(grown.filter((element) => connectorOf(element) !== null).map((element) => element.id));
   if (ids.size > 0 && ("arrowKind" in patch || "lineKind" in patch || "textSize" in patch)) {
