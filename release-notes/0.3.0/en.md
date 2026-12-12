@@ -1,0 +1,26 @@
+- **Canvas.** Insert a blank canvas from the `/` menu and draw block diagrams and data paths with rectangles, ellipses, diamonds and connectors. Connectors work the PowerPoint way: they attach anywhere on a shape, snap to the blue points in the middle of each side, follow the shape when it moves or rotates, and come in straight, elbow and curved kinds you reshape with the yellow handles. Set the canvas size and background color in the panel. Connectors work on every image, not only on canvases.
+- **Pictures in the image editor.** Paste, drop or insert pictures on a canvas or a capture. Crop, rotate 90° left or right, flip vertically or horizontally, and remove the background with a click. Connectors attach to pictures too, and blur and mosaic also cover the pictures beneath them.
+- **PowerPoint-style editing.** `Ctrl`+drag drops a copy and `Ctrl+Shift`+drag keeps it in line; pasted copies land beside the original. Bring to front and send to back from the right-click menu or with `Ctrl+]`, `Ctrl+[` and `Ctrl+Shift`. Type with a shape or connector selected to write inside it, and pick a separate text color for labels. The collapsible **Objects** section lists marks front to back; drag a row to change the order.
+- **AI draws canvases.** Over MCP, an AI can create a canvas with shapes and attached connectors, place picture files from your PC, change the drawing order and set the background. It gets back a list of places to check, such as text that overflows its shape.
+- **Landscape notes and page breaks.** Switch a note to landscape pages from the tree's right-click menu or the command palette: the body is 1080 px wide and PDF export uses A4 landscape. `Ctrl+Enter` inserts a page break for PDF and print, and **Settings > View** can show where PDF pages start.
+- **Toggle blocks.** The `/` menu's **Toggle** folds content under a title line. HTML exports keep it foldable and PDF shows it expanded.
+- **Favorites.** Pin notes you open often to a **Favorites** section above the tree from the tree's right-click menu or the command palette. A star next to the title shows a favorite; click it to remove.
+- **Table cell bar.** Selecting cells (drag, `Shift`+click, `Ctrl`+click or triple-click) shows a bar with background color, alignment and merge cells. Inserting rows or columns adds as many as are selected.
+- **Zoom.** `Ctrl+=` and `Ctrl+-` zoom the whole app, `Ctrl`+wheel over the body zooms the note text, and `Ctrl+0` resets both. The image viewer zooms with the wheel around the pointer (up to 800%) and pans by dragging.
+- **Undo image edits from the note.** `Ctrl+Z` and `Ctrl+Y` in a note undo and redo image edits in the same order as text edits while the note is open, instantly even on 4K captures.
+- **Marks sized for the note.** Line widths and text sizes of image marks follow the size the image is shown at in the note (1080 px wide in landscape notes), so marks on large captures no longer look thin. The image editor opens at the same scale.
+- **Editable lines and arrows.** A selected line or arrow shows handles at both ends; drag an end to adjust it. The highlighter draws like a pen and is not selected afterwards.
+- **Start number for numbered lists.** The ▾ next to the numbered list button sets **Continue numbering** or a start number, and exports keep it.
+- **Colored dividers.** Click a divider to pick its color or delete it. A divider right under a heading sits close like an underline.
+- **Pasting code and Markdown.** Pasting into an empty code block picks the language copied from VS Code or one that is clearly recognized. Indented lines pasted as Markdown become text instead of a code block, and code copied from VS Code stays a code block.
+- **Installing while an AI tool uses DevNote (Windows).** When an AI tool such as Claude Code is running DevNote's MCP server, the installer and uninstaller ask you to close it instead of leaving old files behind. An update that can't be installed when you quit is postponed and shown as **Install update** in the status bar.
+- **Smaller fixes**
+  - Notes with diagrams open faster right after starting DevNote.
+  - Lines in a paragraph sit together and a blank line separates blocks by one even gap, with heading spacing like Notion.
+  - Pressing `Delete` at the end of a list item joins the first sub-item's text to that line, like Google Docs.
+  - `Enter` in a diagram caption moves below the diagram, as it does for images.
+  - Header row borders of tables show in exported PDFs at normal zoom.
+  - The save time in the status bar fades after a few seconds.
+  - Opening DevNote while an update is installing no longer opens the old version (Windows).
+  - The body font list in Settings opens right away.
+  - On a first install, the language dialog preselects your Windows language.
