@@ -1002,3 +1002,14 @@
   inset: -6px;
   border-radius: 50%;
 }
+
+/* 그림 돌리기·대칭: 아이콘 단추 한 줄 */
+.image-tool-panel .image-picture-turns {
+  margin-top: 6px;
+}
+
+.image-tool-panel .image-picture-turns button {
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+}

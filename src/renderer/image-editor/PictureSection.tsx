@@ -1,5 +1,7 @@
+import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { imageEditorText } from "./messages/index.js";
+import type { PictureTurn } from "./picture-turn.js";
 
 export interface PictureSettings {
   /** 자르는 중 */
@@ -12,6 +14,7 @@ export interface PictureSettings {
   readonly onTolerance: (tolerance: number) => void;
   readonly onResetRemoval: () => void;
   readonly onFinishRemoval: (apply: boolean) => void;
+  readonly onTurn: (turn: PictureTurn) => void;
 }
 
 /** [적용 Enter] [취소 Esc] (뒤에 덧붙일 단추) */
@@ -78,6 +81,20 @@ export function PictureSection({ picture }: { readonly picture: PictureSettings 
           <button type="button" onClick={picture.onStartRemoval}>
             {text.removeBackground}
           </button>
+        </div>
+        <div className="image-panel-actions image-picture-turns">
+          {(
+            [
+              ["left", text.rotateLeft, RotateCcw],
+              ["right", text.rotateRight, RotateCw],
+              ["vertical", text.flipVertical, FlipVertical2],
+              ["horizontal", text.flipHorizontal, FlipHorizontal2],
+            ] as const
+          ).map(([turn, label, Icon]) => (
+            <button key={turn} type="button" aria-label={label} title={label} onClick={() => picture.onTurn(turn)}>
+              <Icon size={15} aria-hidden />
+            </button>
+          ))}
         </div>
       </section>
       <p className="image-panel-hint">{text.pictureHint}</p>

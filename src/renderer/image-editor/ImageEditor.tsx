@@ -52,6 +52,7 @@ import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrame
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { drawingFontReady } from "../styles/fonts.js";
+import { turnedPicture, type PictureTurn } from "./picture-turn.js";
 import { imageEditorText } from "./messages/index.js";
 import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
@@ -447,6 +448,15 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   };
 
   /** 고른 그림 자르기를 켠다(엔진의 그림 자르기) */
+  /** 고른 그림을 돌리거나 뒤집는다(되돌리기 한 단계) */
+  const turnPicture = (turn: PictureTurn): void => {
+    if (api === null || pictureState === null) return;
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === pictureState.id && isPicture(element) ? newElementWith(element, turnedPicture(element, turn) as never) : element)),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
   const startPictureCrop = (): void => {
     if (api === null || pictureState === null) return;
     api.updateScene({ appState: { croppingElementId: pictureState.id } as never, captureUpdate: CaptureUpdateAction.NEVER });
@@ -1430,6 +1440,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
                   onTolerance: (tolerance) => void removePictureBackground(pictureState.id, tolerance),
                   onResetRemoval: resetRemoval,
                   onFinishRemoval: finishRemoval,
+                  onTurn: turnPicture,
                 }
           }
           objects={{ items: objects, picked: pickedIds, onPick: pickObject, onMove: moveObject }}

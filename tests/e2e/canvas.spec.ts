@@ -17,6 +17,8 @@ interface SavedElement {
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
   readonly fileId?: string;
+  readonly angle?: number;
+  readonly scale?: number[];
   readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[]; readonly pictureSource?: string; readonly removalMarks?: number[][] };
 }
 
@@ -356,6 +358,50 @@ test.describe("캔버스", () => {
     expect(colors.center).toEqual([30, 111, 217]);
     // 구석은 남기기로 되살린 그림 바탕(244)
     expect(colors.corner).toEqual([244, 244, 244]);
+  });
+
+  test("그림을 패널 단추로 돌리고 뒤집는다. 돌린 그림의 보이는 변에 연결선이 붙고 그림을 옮기면 따라온다", async ({ page, vault }) => {
+    await insertCanvas(page, "그림 연결");
+    const editor = await imageEditorDialog(page);
+    const panel = editor.getByRole("complementary");
+    await editor.locator('input[type="file"]').setInputFiles({ name: "circle.png", mimeType: "image/png", buffer: await circlePicture(page) });
+    await expect(panel.getByRole("heading", { name: "그림" })).toBeVisible();
+    // 400×300 그림이 가운데(600~1000, 300~600)에 놓인다. 오른쪽으로 두 번, 왼쪽으로 한 번 돌리면 90° 돌아 650~950, 250~650 에 보인다
+    await panel.getByRole("button", { name: "오른쪽으로 90° 회전" }).click();
+    await panel.getByRole("button", { name: "오른쪽으로 90° 회전" }).click();
+    await panel.getByRole("button", { name: "왼쪽으로 90° 회전" }).click();
+    await panel.getByRole("button", { name: "좌우 대칭" }).click();
+    await settled(page);
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.25, 0.3]);
+    await clickTool(page, "a");
+    await editor.getByRole("radio", { name: "직선" }).click();
+    // 사각형 오른쪽 가운데 → 그림의 보이는 왼쪽 변 가운데
+    await drag(page, box, [0.25, 0.2], [650 / 1600, 0.5]);
+    await clickTool(page, "v");
+    // 그림을 아래로 180 옮긴다
+    await drag(page, box, [0.5, 0.45], [0.5, 0.65]);
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const scene = async () => (await savedScene(vault, folder)).elements;
+    await expect.poll(async () => (await scene()).find((element) => element.customData?.connector === "straight")?.endBinding?.elementId, { timeout: 6000 }).toBeTruthy();
+    const elements = await scene();
+    const picture = elements.find((element) => element.type === "image");
+    const arrow = elements.find((element) => element.customData?.connector === "straight");
+    expect(arrow?.endBinding?.elementId).toBe(picture?.id);
+    // 90° 돌린 뒤 좌우 대칭: 화면 기준으로 뒤집혀 각도는 270° 가 된다
+    expect(picture?.angle).toBeCloseTo((Math.PI * 3) / 2, 5);
+    expect(picture?.scale).toEqual([-1, 1]);
+    // 선 끝은 옮긴 그림의 보이는 왼쪽 변 가운데(650, 630) 바로 바깥이다
+    const [endX = 0, endY = 0] = arrow?.points?.at(-1) ?? [];
+    const end = [(arrow?.x ?? 0) + endX, (arrow?.y ?? 0) + endY];
+    const left = (picture?.x ?? 0) + (picture?.width ?? 0) / 2 - (picture?.height ?? 0) / 2;
+    const middle = (picture?.y ?? 0) + (picture?.height ?? 0) / 2;
+    expect(middle).toBeGreaterThan(560);
+    expect(Math.abs((end[0] ?? 0) - left)).toBeLessThan(12);
+    expect(Math.abs((end[1] ?? 0) - middle)).toBeLessThan(2);
   });
 
   test("PPT 처럼 복사한다: Ctrl 끌기는 사본을 놓고, Ctrl+Shift 끌기는 줄을 맞추고, Ctrl+C·V 는 원본 옆에 비껴 붙인다. 그림 파일도 붙여 넣는다", async ({ page, vault }) => {
