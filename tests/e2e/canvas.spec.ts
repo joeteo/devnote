@@ -303,7 +303,7 @@ test.describe("캔버스", () => {
     // 끝은 옮긴 마름모의 왼쪽 꼭짓점(세로 0.75)에 그대로 붙어 있다
     expect(points[3]?.[1] ?? 0).toBeGreaterThan(900 * 0.72);
   });
-  test("그림을 넣고 배경 지우기에서 누른 자리를 지우거나 남기고 Ctrl+Z 로 물린 뒤 적용한다. 자르기는 Esc 로 물린다. 저장하면 그림 파일과 합성 그림에 남는다", async ({ page, vault }) => {
+  test("그림을 넣고 배경 지우기에서 남은 바탕을 누르면 지우고 지운 곳을 누르면 되살리며, Ctrl+Z 로 물린 뒤 적용한다. 자르기는 Esc 로 물린다. 저장하면 그림 파일과 합성 그림에 남는다", async ({ page, vault }) => {
     await insertCanvas(page, "그림 넣기");
     const editor = await imageEditorDialog(page);
     const panel = editor.getByRole("complementary");
@@ -312,7 +312,7 @@ test.describe("캔버스", () => {
     const box = await imageBox(page, [1600, 900]);
     await panel.getByRole("button", { name: "배경 지우기" }).click();
     await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeVisible();
-    // 가운데 원을 지우기로 눌렀다가 Ctrl+Z 로 물리고, 구석을 남기기로 누른다
+    // 가운데 원을 눌러 지웠다가 Ctrl+Z 로 물리고, 이미 지워진 구석을 눌러 되살린다
     const centerBlue = (): Promise<boolean> =>
       page.evaluate(({ x, y }) => {
         const canvas = document.querySelector(".image-stage canvas.static") as HTMLCanvasElement;
@@ -326,7 +326,6 @@ test.describe("캔버스", () => {
     await expect.poll(centerBlue).toBe(false);
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(centerBlue).toBe(true);
-    await panel.getByRole("radio", { name: "남기기" }).click();
     await page.mouse.click(box.x + (box.width * 610) / 1600, box.y + (box.height * 310) / 900);
     await page.keyboard.press("Enter");
     await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeHidden();

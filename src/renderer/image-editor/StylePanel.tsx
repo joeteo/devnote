@@ -132,7 +132,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
   const showCanvas = canvas !== null && selectedCount === 0 && tool === "select" && crop === null;
-  const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : showCanvas ? text.canvas : text.toolName(info.id);
+  // 배경 지우기 중에는 그 모드 이름이 제목이다
+  const title = kind === "picture" && selectedCount === 1 && picture?.removal != null ? text.removeBackground : selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : showCanvas ? text.canvas : text.toolName(info.id);
   const recent = style.recentColors;
   const highlightColors = HIGHLIGHT_COLORS.map((color) => ({ name: text.highlightColorName(color.id), hex: color.hex }));
   // 굵기는 도구마다 따로 기억한다

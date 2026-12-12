@@ -1,25 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { imageEditorText } from "./messages/index.js";
-
-/** 배경 지우기 중 그림을 누르면 할 일 */
-export type PictureMarkMode = "erase" | "keep";
 
 export interface PictureSettings {
   /** 자르는 중 */
   readonly cropping: boolean;
   /** 배경 지우는 중이면 그 상태, 아니면 null */
-  readonly removal: { readonly tolerance: number; readonly mode: PictureMarkMode } | null;
+  readonly removal: { readonly tolerance: number } | null;
   readonly onCrop: () => void;
   readonly onFinishCrop: (apply: boolean) => void;
   readonly onStartRemoval: () => void;
   readonly onTolerance: (tolerance: number) => void;
-  readonly onMarkMode: (mode: PictureMarkMode) => void;
   readonly onResetRemoval: () => void;
   readonly onFinishRemoval: (apply: boolean) => void;
 }
 
-/** [적용 Enter] [취소 Esc] */
-function FinishButtons({ onFinish }: { readonly onFinish: (apply: boolean) => void }) {
+/** [적용 Enter] [취소 Esc] (뒤에 덧붙일 단추) */
+function FinishButtons({ onFinish, children }: { readonly onFinish: (apply: boolean) => void; readonly children?: ReactNode }) {
   const text = imageEditorText();
   return (
     <div className="image-panel-actions">
@@ -29,6 +25,7 @@ function FinishButtons({ onFinish }: { readonly onFinish: (apply: boolean) => vo
       <button type="button" onClick={() => onFinish(false)}>
         {text.cancel} <kbd>Esc</kbd>
       </button>
+      {children}
     </div>
   );
 }
@@ -59,22 +56,14 @@ export function PictureSection({ picture }: { readonly picture: PictureSettings 
         </section>
         <section>
           <span className="image-panel-label">{text.markModeLabel}</span>
-          <div className="image-segmented" role="radiogroup" aria-label={text.markModeLabel}>
-            {(["erase", "keep"] as const).map((mode) => (
-              <button key={mode} type="button" role="radio" aria-checked={removal.mode === mode} onClick={() => picture.onMarkMode(mode)}>
-                {mode === "erase" ? text.markErase : text.markKeep}
-              </button>
-            ))}
-          </div>
           <p className="image-panel-hint">{text.markHint}</p>
         </section>
         <section>
-          <div className="image-panel-actions">
+          <FinishButtons onFinish={picture.onFinishRemoval}>
             <button type="button" onClick={picture.onResetRemoval}>
               {text.resetRemoval}
             </button>
-          </div>
-          <FinishButtons onFinish={picture.onFinishRemoval} />
+          </FinishButtons>
         </section>
       </>
     );
