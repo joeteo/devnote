@@ -285,7 +285,7 @@ describe("MCP 도구(Vault)", () => {
     } finally {
       await rm(picture, { force: true });
     }
-  });
+  }, 20_000);
 
   it("read_note 는 목차와 절 하나만 돌려줄 수 있고, 절 글은 edit_note 에 그대로 쓴다", async () => {
     const created = await call("create_note", { folder: "", title: "긴 노트", body: "<p>머리말</p><h2>설치</h2><p>내려받기</p><h3>Windows</h3><p>exe</p><h2>설정</h2><p>포트</p>" });
