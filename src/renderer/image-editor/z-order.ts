@@ -31,6 +31,19 @@ export function reorder(elements: readonly ExcalidrawElement[], selected: Readon
   return [...floor, ...ordered.flat()];
 }
 
+/** 고른 개체를 기준 개체 바로 앞(front)이나 뒤(back)로 옮긴 장면을 돌려준다(개체 목록에서 끌어 놓기) */
+export function placeBeside(elements: readonly ExcalidrawElement[], selected: ReadonlySet<string>, anchorId: string, side: "front" | "back", isFloor: (element: ExcalidrawElement) => boolean): ExcalidrawElement[] {
+  const floor = elements.filter(isFloor);
+  const units = unitsOf(elements.filter((element) => !isFloor(element)));
+  const picked = (unit: Unit): boolean => unit.some((element) => selected.has(element.id));
+  const moving = units.filter(picked);
+  const rest = units.filter((unit) => !picked(unit));
+  const anchor = rest.findIndex((unit) => unit.some((element) => element.id === anchorId));
+  if (moving.length === 0 || anchor < 0) return [...elements];
+  rest.splice(side === "front" ? anchor + 1 : anchor, 0, ...moving);
+  return [...floor, ...rest.flat()];
+}
+
 type Unit = readonly ExcalidrawElement[];
 
 /** 개체와 그 안 글(containerId 로 묶인 글)을 한 덩이로 */

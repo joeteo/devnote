@@ -133,8 +133,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 하나만 고른 넣은 그림의 상태(패널의 그림 칸) */
   const [pictureState, setPictureState] = useState<{ readonly id: string; readonly cropping: boolean; readonly tolerance: number | null } | null>(null);
   /** 배경 지우기 모드: 그 그림, 들어올 때의 그림(취소하면 돌아간다), 그림을 누르면 할 일 */
-
+  const overlayFiles = useRef(new Map<string, { readonly key: string; readonly fileId: string }>());
+  const overlayTimer = useRef(0);
   const overlayPending = useRef("");
+  const overlaySerial = useRef(0);
+  const [objects, setObjects] = useState<readonly ObjectItem[]>([]);
+  const objectsKey = useRef("");
+  const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(new Set());
   const [removal, setRemoval] = useState<{ readonly id: string; readonly start: { readonly fileId: string; readonly customData: Record<string, unknown> | undefined } } | null>(null);
   const removalRef = useRef(removal);
   removalRef.current = removal;
@@ -301,12 +306,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     syncCanvas();
   }, [cropMode, syncCanvas]);
 
+  /** 마지막으로 화면에 맞춘 보기. 그 뒤 확대·이동하지 않았으면 창 크기가 바뀔 때 다시 맞춘다(PPT 의 창에 맞춤) */
+  const fittedView = useRef<{ readonly asNote: boolean; readonly zoom: number; readonly scrollX: number; readonly scrollY: number } | null>(null);
 
   /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다. asNote 면 노트에 보이는 크기보다 키우지 않는다 */
   const fitCanvas = useCallback(
     (asNote = false): void => {
       const area = syncCanvas();
-
+      if (api === null || area === null) return;
+      fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
+      const view = api.getAppState();
     },
     [api, syncCanvas],
   );

@@ -1,3 +1,4 @@
+import { ObjectList, type ObjectListProps } from "./ObjectList.js";
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
@@ -124,10 +125,11 @@ interface StylePanelProps {
   readonly canvas: CanvasSettings | null;
   /** 넣은 그림 하나를 골랐을 때 그 그림 */
   readonly picture: PictureSettings | null;
+  readonly objects: ObjectListProps | null;
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture, objects }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);

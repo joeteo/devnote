@@ -91,6 +91,8 @@ export const en = {
   // 설정 패널
   panel: "Properties",
   insertPicture: "Insert picture",
+  objects: "Objects",
+  pictureObject: "Picture",
   pictureReadFailed: "Couldn't read the picture.",
   pictureHint: "Drag a corner to resize. Double-click to crop.",
   cropPicture: "Crop",
