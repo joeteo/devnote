@@ -366,7 +366,8 @@ test.describe("캔버스", () => {
     await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.2, 0.2]);
     await clickTool(page, "v");
-    const from = { x: box.x + box.width * 0.15, y: box.y + box.height * 0.1 };
+    // 윗변의 손잡이(모서리·가운데)를 피한 자리를 잡는다. 손잡이를 끌면 크기가 바뀐다
+    const from = { x: box.x + box.width * 0.13, y: box.y + box.height * 0.1 };
     const copyDrag = async (keys: string[], dx: number, dy: number): Promise<void> => {
       await page.mouse.click(from.x, from.y);
       for (const key of keys) await page.keyboard.down(key);
@@ -430,5 +431,35 @@ test.describe("캔버스", () => {
     const [first = 0, second = 0] = await order();
     // 뒤로 보낸 사각형(오른쪽 아래, x 가 큰 것)이 아래(앞 자리)다
     expect(first).toBeGreaterThan(second);
+  });
+  test("PPT 처럼 고른 도형의 테두리를 끌면 옮겨지고, 변 가운데 손잡이를 끌면 그 변만 늘어난다", async ({ page, vault }) => {
+    await insertCanvas(page, "테두리");
+    await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.2, 0.2], [0.5, 0.5]);
+    await clickTool(page, "v");
+    const scale = box.width / 1600;
+    const pull = async (from: { x: number; y: number }, dx: number, dy: number): Promise<void> => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step += 1) await page.mouse.move(from.x + (dx * step) / 6, from.y + (dy * step) / 6);
+      await page.mouse.up();
+    };
+    // 윗변의 1/4 자리를 잡고 끈다: 옮기기
+    await page.mouse.click(box.x + box.width * 0.275, box.y + box.height * 0.2);
+    await pull({ x: box.x + box.width * 0.275, y: box.y + box.height * 0.2 }, 100 * scale, 100 * scale);
+    // 윗변 가운데 손잡이(테두리 조금 위)를 위로 끈다: 높이만 늘어난다
+    await pull({ x: box.x + box.width * 0.4125, y: box.y + box.height * 0.2 + 100 * scale - 5 }, 0, -100 * scale);
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const rect = async (): Promise<SavedElement | undefined> => (await savedScene(vault, folder)).elements.find((element) => element.type === "rectangle");
+    await expect.poll(async () => (await rect()) !== undefined, { timeout: 6000 }).toBe(true);
+    const saved = await rect();
+    // 처음 320,180 · 480×270 → 옮겨 420,280 → 위로 100 늘려 420,180 · 480×370 (반올림 차 2px 까지)
+    const actual = [saved?.x ?? 0, saved?.y ?? 0, saved?.width ?? 0, saved?.height ?? 0];
+    const expected = [420, 180, 480, 370];
+    expect(actual.map((value, index) => Math.abs(value - (expected[index] ?? 0)) <= 2), JSON.stringify(actual)).toEqual([true, true, true, true]);
   });
 });
