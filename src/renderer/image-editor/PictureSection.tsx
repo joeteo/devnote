@@ -87,8 +87,8 @@ export function PictureSection({ picture }: { readonly picture: PictureSettings 
             [
               ["left", text.rotateLeft, RotateCcw],
               ["right", text.rotateRight, RotateCw],
-              ["vertical", text.flipVertical, FlipVertical2],
-              ["horizontal", text.flipHorizontal, FlipHorizontal2],
+              ["vertical", text.flipVertical, FlipHorizontal2],
+              ["horizontal", text.flipHorizontal, FlipVertical2],
             ] as const
           ).map(([turn, label, Icon]) => (
             <button key={turn} type="button" aria-label={label} title={label} onClick={() => picture.onTurn(turn)}>
