@@ -186,4 +186,39 @@ test.describe("캔버스", () => {
     // 조절점을 누르기만 했으니 점을 정하지 않은 자동 곡선 그대로다
     expect(curved?.customData?.curve ?? []).toEqual([]);
   });
+
+  test("캔버스에서 도형·연결선을 그린 뒤 바로 글자를 치면 그 안에 들어간다. 있던 글자는 친 글자로 바뀐다", async ({ page, vault }) => {
+    await insertCanvas(page, "바로 치기");
+    const box = await imageBox(page, [1600, 900]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.4], [0.25, 0.6]);
+    await page.keyboard.type("Mic");
+    // Esc 두 번: 글쓰기를 마치고 선택을 푼다. 캔버스에서 도형을 고른 채 친 글자는 도구 키가 아니라 글이다
+    await page.keyboard.press("Escape");
+    await settled(page);
+    await page.keyboard.press("Escape");
+    await settled(page);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.6, 0.4], [0.75, 0.6]);
+    await page.keyboard.type("Old");
+    await page.keyboard.press("Escape");
+    await settled(page);
+    // 고른 채 다시 치면 바뀐다
+    await page.keyboard.type("Codec");
+    await page.keyboard.press("Escape");
+    await settled(page);
+    await page.keyboard.press("Escape");
+    await settled(page);
+    await chooseTool(page, "a");
+    await drag(page, box, [0.245, 0.5], [0.605, 0.5]);
+    await page.keyboard.type("analog");
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const elements = async (): Promise<SavedElement[]> => (await savedScene(vault, folder)).elements;
+    await expect.poll(async () => (await elements()).filter((element) => element.type === "text").map((element) => element.text).sort(), { timeout: 6000 }).toEqual(["Codec", "Mic", "analog"]);
+    const all = await elements();
+    const arrow = all.find((element) => element.type === "arrow");
+    expect(all.find((element) => element.text === "analog")?.containerId).toBe(arrow?.id);
+  });
 });

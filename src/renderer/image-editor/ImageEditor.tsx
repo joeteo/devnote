@@ -16,6 +16,7 @@ import {
   relayoutConnectors,
   removeCurvePoint,
   takesLabel,
+  typeIntoLabel,
   applyStyle,
   createTextBox,
   finishNewElements,
@@ -749,6 +750,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
       setCounterNumber(api, picked[0], Number(event.key));
+    } else if (isCanvas && plain && event.key.length === 1 && event.key !== " " && picked.length === 1 && picked[0] !== undefined && takesLabel(picked[0]) && host !== null) {
+      // 캔버스: 도형·연결선 하나를 고른 채 글자를 치면 그 안에 쓴다. 캡처에서는 도구 단축키다
+      event.preventDefault();
+      event.stopPropagation();
+      typeIntoLabel(api, host, event.key);
     } else if (plain && !event.shiftKey && event.key.length === 1 && toolByKey(event.key) !== undefined) {
       chooseTool(toolByKey(event.key)?.id ?? "select");
     } else if (plain && event.key.length === 1 && event.key !== " ") {

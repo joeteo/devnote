@@ -239,6 +239,17 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     expect(text?.fontSize).toBe(20);
   });
 
+  test("캡처에서는 사각형을 그린 뒤 글자 키가 도구를 바꾼다(캔버스와 다르다)", async ({ page }) => {
+    await pastedNote(page, "도구 키");
+    await openImageEditor(page);
+    await chooseTool(page, "r");
+    const box = await imageBox(page, [400, 200]);
+    await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
+    await chooseTool(page, "a");
+    await expect(page.locator(".image-stage textarea")).toHaveCount(0);
+    await leave(page);
+  });
+
   test("굵기는 도구마다 따로 기억한다", async ({ page }) => {
     await pastedNote(page, "도구별 굵기");
     await openImageEditor(page);

@@ -799,6 +799,31 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
   }
 }
 
+/**
+ * 고른 도형·연결선 안에 글을 쓰기 시작하고 친 글자를 넣는다(캔버스, 설계서 5.7). 있던 글은 친 글자로 바뀐다(PPT·draw.io 처럼).
+ * 엔진은 고른 도형에서 Enter 를 받으면 안 글쓰기를 연다
+ */
+export function typeIntoLabel(api: Api, host: HTMLElement, typed: string): void {
+  sendKey(host, { key: "Enter", code: "Enter" });
+  let frames = 0;
+  const insert = (): void => {
+    const editor = host.querySelector<HTMLTextAreaElement>("textarea.excalidraw-wysiwyg");
+    if (editor === null || api.getAppState().editingTextElement === null) {
+      frames += 1;
+      if (frames < LABEL_OPEN_FRAMES) requestAnimationFrame(insert);
+      return;
+    }
+    editor.focus();
+    editor.select();
+    // 엔진은 입력 이벤트로 글을 읽는다. execCommand 는 입력 이벤트를 내고 되돌리기에도 남는다
+    document.execCommand("insertText", false, typed);
+  };
+  requestAnimationFrame(insert);
+}
+
+/** 글쓰기가 열리기를 기다리는 최대 프레임 수 */
+const LABEL_OPEN_FRAMES = 30;
+
 /** 엔진에 키를 보낸다(되돌리기·확대처럼 엔진만 가진 동작) */
 export function sendKey(host: HTMLElement, init: KeyboardEventInit): void {
   const target = interactiveCanvas(host) ?? host;
