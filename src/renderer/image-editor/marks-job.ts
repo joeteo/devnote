@@ -17,7 +17,7 @@ export async function runMarksJob(): Promise<void> {
       const prefix = request.images.length === 1 ? "" : `Image ${index + 1}: `;
       try {
         const image = await createImageBitmap(new Blob([item.original as Uint8Array<ArrayBuffer>], { type: "image/png" }));
-        const scene = applyMarkEdits(item.scene, item.edits);
+        const scene = applyMarkEdits(item.scene, item.edits, item.noteWidth);
         const composite = await renderComposite(image, scene);
         image.close();
         outcomes.push({ scene, png: composite.png, width: composite.width, height: composite.height });

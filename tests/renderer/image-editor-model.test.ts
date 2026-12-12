@@ -3,6 +3,7 @@ import type { SceneV1 } from "../../src/shared/scene/index.js";
 import { effectRegions, effectsKey } from "../../src/renderer/image-editor/effects.js";
 import { EFFECT_BACKGROUND, migrateV1 } from "../../src/renderer/image-editor/migrate-v1.js";
 import { imageScale, levelOf, levelValue, translucent, withRecentColor, DEFAULT_STYLE } from "../../src/renderer/image-editor/style.js";
+import { LANDSCAPE_NOTE_WIDTH, NOTE_WIDTH } from "../../src/shared/render/note-width.js";
 
 const V1: SceneV1 = {
   version: 1,
@@ -56,11 +57,14 @@ describe("가리기 영역", () => {
 });
 
 describe("스타일 값", () => {
-  it("굵기·크기는 노트 폭(720px) 기준이고 더 넓은 그림에서는 폭에 비례해 커진다", () => {
-    expect(imageScale({ w: 700, h: 400 })).toBe(1);
-    expect(imageScale({ w: 1440, h: 800 })).toBe(2);
+  it("굵기·크기는 노트 폭(세로 720px, 가로 1080px) 기준이고 더 넓은 그림에서는 폭에 비례해 커진다", () => {
+    expect(imageScale({ w: 700, h: 400 }, NOTE_WIDTH)).toBe(1);
+    expect(imageScale({ w: 1440, h: 800 }, NOTE_WIDTH)).toBe(2);
     // 노트는 폭으로만 줄이므로 세로로 긴 그림은 키우지 않는다
-    expect(imageScale({ w: 500, h: 3000 })).toBe(1);
+    expect(imageScale({ w: 500, h: 3000 }, NOTE_WIDTH)).toBe(1);
+    // 가로 노트는 1080px 까지 줄이지 않는다
+    expect(imageScale({ w: 1000, h: 600 }, LANDSCAPE_NOTE_WIDTH)).toBe(1);
+    expect(imageScale({ w: 2160, h: 800 }, LANDSCAPE_NOTE_WIDTH)).toBe(2);
     expect(levelValue("width", 1, 1)).toBe(3);
     expect(levelValue("width", 1, 2)).toBe(6);
     expect(levelOf("width", 6, 2)).toBe(1);

@@ -29,8 +29,8 @@ function fittedWidth(text: ExcalidrawTextElement): number {
 }
 
 /** 표시 하나를 요소로 만든다. 번호는 숫자를 가운데로, 텍스트 상자는 글을 재어 상자를 맞춘다 */
-export function markElements(mark: Mark, base: SceneSize, counterValue: number): Element[] {
-  const made = convertToExcalidrawElements(markSkeletons(mark, base, counterValue, randomGroup()) as never, { regenerateIds: true }) as Element[];
+export function markElements(mark: Mark, base: SceneSize, counterValue: number, noteWidth: number): Element[] {
+  const made = convertToExcalidrawElements(markSkeletons(mark, base, counterValue, randomGroup(), noteWidth) as never, { regenerateIds: true }) as Element[];
   if (mark.type === "counter") return centerCounterLabels(made);
   if (mark.type !== "text") return made;
   const box = made.find((element) => element.type === "rectangle");
@@ -67,6 +67,7 @@ class Editing {
   constructor(
     elements: readonly Element[],
     private readonly base: SceneSize,
+    private readonly noteWidth: number,
     private readonly problems: MarkProblems,
   ) {
     this.elements = [...elements];
@@ -88,7 +89,7 @@ class Editing {
   }
 
   add(mark: Mark): void {
-    this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never)));
+    this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never), this.noteWidth));
   }
 
   update(id: string, patch: MarkPatch, path: string): void {
@@ -138,7 +139,7 @@ class Editing {
     }
     const merged = readMark({ ...start, ...fields }, path, this.problems);
     if (merged === undefined) return;
-    const fresh = markElements(merged, this.base, view.type === "counter" ? (view.number ?? 1) : 1);
+    const fresh = markElements(merged, this.base, view.type === "counter" ? (view.number ?? 1) : 1, this.noteWidth);
     // 새 요소 ID → 옛 요소 ID(주 요소끼리, 딸린 글끼리)
     const ids = new Map<string, string>();
     fresh.forEach((element, index) => {
@@ -161,8 +162,8 @@ function withoutId(view: MarkView): Record<string, unknown> {
   return rest;
 }
 
-/** 고치기를 입힌 새 장면. 버전 1 장면은 버전 2 로 바뀐다 */
-export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
+/** 고치기를 입힌 새 장면. 버전 1 장면은 버전 2 로 바뀐다. 새 표시의 굵기·크기는 그림을 보이는 노트 폭 기준 */
+export function applyMarkEdits(scene: Scene, edits: MarkEdits, noteWidth: number): SceneV2 {
   const problems = new MarkProblems();
   const original = sceneElements(scene).filter((element) => !element.isDeleted);
   // 가리키는 값(ID·번호)은 고치기 전 그림으로 푼다
@@ -176,7 +177,7 @@ export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
   };
   const removals = edits.remove.map((target, index) => resolve(target, `remove[${index}]`));
   const updates = edits.update.map((patch, index) => ({ id: resolve(patch.target, `update[${index}].target`), patch, path: `update[${index}]` }));
-  const editing = new Editing(edits.clear ? [] : original, scene.base, problems);
+  const editing = new Editing(edits.clear ? [] : original, scene.base, noteWidth, problems);
   for (const id of removals) if (id !== null) editing.remove(id);
   for (const { id, patch, path } of updates) if (id !== null) editing.update(id, patch, path);
   for (const mark of edits.add) editing.add(mark);

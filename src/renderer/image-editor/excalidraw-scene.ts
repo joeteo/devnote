@@ -1,6 +1,7 @@
 import { convertToExcalidrawElements, getCommonBounds, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
+import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { SCENE_VERSION, type Scene, type SceneElement, type SceneRect, type SceneSize, type SceneV2 } from "@shared/scene/index.js";
 import { centerCounterLabels } from "./counter-labels.js";
 import { isEffect } from "./effects.js";
@@ -112,7 +113,8 @@ export function canvasArea(base: SceneSize, elements: Elements): SceneRect {
   const marks = elements.filter((element) => !element.isDeleted && !isFrameElement(element) && !isEffect(element as never));
   if (marks.length === 0) return image;
   const [minX, minY, maxX, maxY] = getCommonBounds(marks);
-  const padding = CANVAS_PADDING * imageScale(base);
+  // 합성할 때는 노트를 모르므로 세로 노트 폭 기준이다
+  const padding = CANVAS_PADDING * imageScale(base, NOTE_WIDTH);
   const left = minX < 0 ? Math.floor(minX - padding) : 0;
   const top = minY < 0 ? Math.floor(minY - padding) : 0;
   const right = maxX > base.w ? Math.ceil(maxX + padding) : base.w;

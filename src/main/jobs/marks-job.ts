@@ -17,7 +17,7 @@ const TIMEOUT_MS = 110_000;
 export async function runMarksJob(request: MarksJobRequest): Promise<MarksJobOutcome[]> {
   const view: MarksViewRequest = {
     bodyFont: request.bodyFont,
-    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), scene: image.scene, edits: image.edits }))),
+    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), scene: image.scene, edits: image.edits, noteWidth: image.noteWidth }))),
   };
   const window = new BrowserWindow({
     show: false,

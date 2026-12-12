@@ -23,6 +23,7 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { pageOf, registerOpenNotePage, withPage } from "./page-orientation.js";
+import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
 import { NoteTitle } from "./NoteTitle.js";
@@ -587,6 +588,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           imageId={imageEditing.session.imageId}
           caption={imageEditing.session.caption}
           scene={imageEditing.session.scene}
+          noteWidth={noteWidthOf(page)}
           onSave={imageEditing.save}
           onClose={imageEditing.close}
           onError={reportError}

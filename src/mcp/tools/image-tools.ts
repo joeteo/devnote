@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { assetFile, COMPOSITE_FILE, ORIGINAL_FILE, pngSize } from "@main/vault/index.js";
-import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
+import { noteWidthOf } from "@shared/render/note-width.js";
+import { IMAGE_ID_PATTERN, readDocumentMeta } from "@shared/schema/index.js";
 import type { Scene } from "@shared/scene/index.js";
 import { markViews, markViewsOfV1 } from "@shared/scene/mark-views.js";
 import { MarkProblems, readCrop, readMarks, readPatch, readTarget, type MarkEdits } from "@shared/scene/marks.js";
@@ -130,7 +131,7 @@ ${MARKS_GUIDE}`,
           const original = assetFile(vault.session.layout, imageId, ORIGINAL_FILE);
           let drawn;
           try {
-            [drawn] = await context.jobs.drawMarks(vault.session.config.appearance.bodyFont, [{ original, scene, edits }]);
+            [drawn] = await context.jobs.drawMarks(vault.session.config.appearance.bodyFont, [{ original, scene, edits, noteWidth: noteWidthOf(readDocumentMeta(html)?.page ?? "portrait") }]);
           } catch (cause) {
             throw new ToolError(`Nothing was saved. ${cause instanceof Error ? cause.message : String(cause)}`);
           }

@@ -1,4 +1,3 @@
-import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { CaptureUpdateAction, Excalidraw, newElementWith } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -57,6 +56,8 @@ export interface ImageEditorProps {
   readonly imageId: string;
   readonly caption: string;
   readonly scene: Scene;
+  /** 그림을 보이는 노트의 본문 폭(noteWidthOf). 표시 굵기·크기와 "노트에 보이는 크기" 기준 */
+  readonly noteWidth: number;
   /** 바뀐 장면과 그 합성 결과(크기 포함)를 저장한다. 실패하면 던진다 */
   readonly onSave: (scene: SceneV2, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }) => Promise<void>;
   readonly onClose: () => void;
@@ -92,10 +93,10 @@ const MOUSE_PEN_PRESSURE = 0.5001;
  * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
  * 캔버스는 Excalidraw 이고, 도구 막대·설정 패널·상단 바는 앱 것이다.
  */
-export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
+export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSave, onClose, onError }: ImageEditorProps) {
   useRestoreFocus();
   const base = initial.base;
-  const scale = imageScale(base);
+  const scale = imageScale(base, noteWidth);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [api, setApi] = useState<Api | null>(null);
   const [tool, setTool] = useState<ToolId>("select");
@@ -231,9 +232,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const fitCanvas = useCallback(
     (asNote = false): void => {
       const area = syncCanvas();
-      if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
+      if (api !== null && area !== null) fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, noteWidth / area.w) : 1);
     },
-    [api, syncCanvas],
+    [api, syncCanvas, noteWidth],
   );
 
   // 엔진이 준비되면 지난 편집을 되돌리기 기록으로 쌓고, 화면에 맞추고, 지금 도구를 켠다
