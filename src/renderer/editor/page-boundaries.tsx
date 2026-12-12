@@ -207,7 +207,7 @@ export function PageBoundaries({
     <>
       {marks.map((mark) => (
         <div key={mark.page} className="page-boundary" style={{ top: mark.top }} aria-hidden>
-          <span className="page-boundary-number">— {mark.page} —</span>
+          <span className="page-boundary-number">{mark.page}</span>
         </div>
       ))}
     </>

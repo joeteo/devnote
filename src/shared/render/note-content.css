@@ -218,22 +218,9 @@ mark {
 /* 페이지 나누기. 화면에는 옅은 이중선, 인쇄에서는 그 자리에서 페이지를 넘긴다(export-page.css) */
 .note-body div[data-page-break] {
   position: relative;
-  display: flex;
-  justify-content: center;
   height: 0;
   margin: 1.6em 0;
   border-top: 3px double var(--border);
-}
-
-.note-body .page-break-label {
-  position: absolute;
-  top: -0.8em;
-  padding: 0 8px;
-  background: var(--surface);
-  color: var(--faint);
-  font-size: 11px;
-  line-height: 1.4;
-  user-select: none;
 }
 
 .note-body div[data-page-break].ProseMirror-selectednode {

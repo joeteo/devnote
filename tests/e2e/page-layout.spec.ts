@@ -43,7 +43,7 @@ test.describe("가로 페이지 노트와 페이지 나누기", () => {
     await page.keyboard.insertText("첫 장");
     await page.keyboard.press("ControlOrMeta+Enter");
     await page.keyboard.insertText("둘째 장");
-    await expect(editorBody(page).locator(".page-break")).toHaveText("페이지 나누기");
+    await expect(editorBody(page).locator(".page-break")).toHaveAttribute("title", "페이지 나누기");
     await expect.poll(() => readText(noteFile(vault, "슬라이드.html"))).toMatch(/<p>첫 장<\/p>\s*<div data-page-break=""><\/div>\s*<p>둘째 장<\/p>/);
     // 목록 안에서는 줄바꿈 그대로
     await page.keyboard.press("Enter");
@@ -88,7 +88,7 @@ test.describe("페이지 구분 표시", () => {
     await dialog.getByRole("button", { name: "보기", exact: true }).click();
     await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
     await expect(dialog.getByRole("button", { name: "페이지 여백" })).toHaveText("보통");
-    await expect(boundaries.first()).toHaveText("— 2 —");
+    await expect(boundaries.first()).toHaveText("2");
     const normalTop = await boundaries.first().evaluate((element) => element.getBoundingClientRect().top);
 
     // 여백을 넓히면 한 쪽에 들어가는 줄이 줄어 경계가 위로 온다

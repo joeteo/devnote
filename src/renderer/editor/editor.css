@@ -883,7 +883,7 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--link) 18%, transparent);
 }
 
-/* 페이지 구분 표시. 본문 위에 겹쳐 그려 편집에 끼지 않는다. 페이지 나누기(이중선)와 달리 옅은 점선 */
+/* 페이지 구분 표시. 본문 위에 겹쳐 그려 편집에 끼지 않는다. 페이지 나누기(이중선)와 달리 옅은 점선, 가운데 쪽 번호 */
 .page-boundary {
   position: absolute;
   left: -24px;
@@ -895,9 +895,10 @@
 
 .page-boundary-number {
   position: absolute;
-  right: 0;
+  left: 50%;
   top: -0.75em;
-  padding-left: 6px;
+  padding: 0 8px;
+  transform: translateX(-50%);
   background: var(--surface);
   color: var(--faint);
   font-size: 11px;
