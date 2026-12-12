@@ -96,7 +96,22 @@ test.describe("캔버스", () => {
     };
     await expect.poll(pngSize, { timeout: 6000 }).toEqual([width, height]);
     // 고른 배경색(흰색이 아닌 연한 색)이 저장된다
-    expect((await savedScene(vault, folder) as { background?: string }).background).toMatch(/^#[0-9a-f]{6}$/);
+    const background = (await savedScene(vault, folder) as { background?: string }).background ?? "";
+    expect(background).toMatch(/^#[0-9a-f]{6}$/);
+
+    // 다시 열어도 캔버스 전체가 배경색이다(흰 원본이 드러나지 않는다)
+    await openImageEditor(page);
+    const reopened = await imageBox(page, [width, height]);
+    const shot = Array.from(await page.screenshot({ clip: { x: reopened.x + 4, y: reopened.y + 4, width: 1, height: 1 } }));
+    const corner = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)], { type: "image/png" }));
+      const context = new OffscreenCanvas(1, 1).getContext("2d") as OffscreenCanvasRenderingContext2D;
+      context.drawImage(bitmap, 0, 0);
+      return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }, shot);
+    const expected = [1, 3, 5].map((start) => Number.parseInt(background.slice(start, start + 2), 16));
+    corner.forEach((value, index) => expect(Math.abs(value - (expected[index] ?? 0))).toBeLessThan(6));
+    await leave(page);
   });
 
   test("도형에 붙여 그린 화살표는 도형을 옮기면 따라온다. 마름모를 그리고 두 번 눌러 안에 글자를 쓴다", async ({ page, vault }) => {

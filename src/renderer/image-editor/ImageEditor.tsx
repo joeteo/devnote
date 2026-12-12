@@ -195,6 +195,12 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
   const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
 
+  /** 바탕(원본·자르기 틀). 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다 */
+  const sceneFrame = useCallback(
+    (crop: SceneRect | null, fileId: string): ExcalidrawElement[] => frameElements(base, crop, fileId).map((element) => (isCanvas && element.id === BASE_ID ? { ...element, opacity: 0 } : element)),
+    [base, isCanvas],
+  );
+
   // 원본을 읽고, 가리기를 구운 원본을 바탕으로 깐 첫 장면을 만든다
   useEffect(() => {
     let cancelled = false;
@@ -225,7 +231,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           image,
           initialData: {
             // 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다
-            elements: [...frameElements(base, first.crop, fileId).map((element) => (isCanvas && element.id === BASE_ID ? { ...element, opacity: 0 } : element)), ...elements],
+            elements: [...sceneFrame(first.crop, fileId), ...elements],
             files,
             appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("select", styleRef.current, scale) } as AppState,
           },
@@ -239,7 +245,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     return () => {
       cancelled = true;
     };
-  }, [imageId, initial, base, scale, onError, onClose]);
+  }, [imageId, initial, base, scale, onError, onClose, sceneFrame]);
 
   useEffect(() => saveStyle(style), [style]);
 
@@ -293,7 +299,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         const all = api.getSceneElementsIncludingDeleted();
         const baseElement = all.find((element) => element.id === BASE_ID) as (ExcalidrawElement & { fileId: string }) | undefined;
         if (baseElement === undefined) break;
-        const next: ExcalidrawElement[] = [...frameElements(base, scene.crop, baseElement.fileId), ...sceneElements(scene)];
+        const next: ExcalidrawElement[] = [...sceneFrame(scene.crop, baseElement.fileId), ...sceneElements(scene)];
         const kept = new Set(next.map((element) => element.id));
         const removed = all.filter((element) => !kept.has(element.id) && element.id !== CANVAS_ID && !element.isDeleted).map((element) => newElementWith(element, { isDeleted: true }));
         api.updateScene({ elements: [...next, ...removed], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
