@@ -898,3 +898,11 @@
   padding-bottom: 5px;
   color: var(--image-soft);
 }
+
+/* 배경 지우기: PPT 처럼 연필 커서(끝이 누르는 자리). −는 지우기, +는 남기기 */
+.image-stage.marking-erase canvas {
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M3%2021l1.2-4.8L15.5%204.9a2%202%200%200%201%202.8%200l.8.8a2%202%200%200%201%200%202.8L7.8%2019.8z%27%20fill%3D%27white%27%20stroke%3D%27black%27%20stroke-width%3D%271.4%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M3%2021l1.2-4.8%203.6%203.6z%27%20fill%3D%27black%27%2F%3E%3Ccircle%20cx%3D%2719%27%20cy%3D%2719%27%20r%3D%274.5%27%20fill%3D%27white%27%20stroke%3D%27black%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M16.8%2019h4.4%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%2F%3E%3C%2Fsvg%3E") 3 21, crosshair !important;
+}
+.image-stage.marking-keep canvas {
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2724%27%20height%3D%2724%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M3%2021l1.2-4.8L15.5%204.9a2%202%200%200%201%202.8%200l.8.8a2%202%200%200%201%200%202.8L7.8%2019.8z%27%20fill%3D%27white%27%20stroke%3D%27black%27%20stroke-width%3D%271.4%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20d%3D%27M3%2021l1.2-4.8%203.6%203.6z%27%20fill%3D%27black%27%2F%3E%3Ccircle%20cx%3D%2719%27%20cy%3D%2719%27%20r%3D%274.5%27%20fill%3D%27white%27%20stroke%3D%27black%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M16.8%2019h4.4M19%2016.8v4.4%27%20stroke%3D%27black%27%20stroke-width%3D%271.6%27%2F%3E%3C%2Fsvg%3E") 3 21, crosshair !important;
+}

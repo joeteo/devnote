@@ -9,8 +9,12 @@ const SOFT_BAND = 0.8;
 const HOLE_SHARE = 0.002;
 const HOLE_MIN = 64;
 
-/** 사용자가 누른 자리(그림 픽셀). 남은 곳을 누르면 지우고, 지운 곳을 누르면 되살린다 */
-export type BackgroundClick = readonly [number, number];
+/** 사용자가 누른 자리(그림 픽셀)와 할 일. 지우기는 누른 색과 이어진 곳을 지우고, 남기기는 누른 자리의 지운 덩어리를 되살린다 */
+export interface BackgroundClick {
+  readonly x: number;
+  readonly y: number;
+  readonly keep: boolean;
+}
 
 /**
  * 배경을 지운다(설계서 5.7). 테두리에서 가장 많은 색을 배경색으로 보고, 그 색과 허용 범위 안인 덩어리 중
@@ -68,17 +72,19 @@ export function removeEdgeBackground(source: ImageData, tolerance: number, click
     const { area, touches } = flood(index, regions, (next) => region[next] === 0 && (distance[next] as number) <= limit);
     if (touches || area >= holeMin) removedRegions.add(regions);
   }
-  // 누른 자리: 지운 덩어리면 되살리고, 남은 곳이면 누른 색과 비슷하게 이어진 곳을 지운다
-  for (const [cx, cy] of clicks) {
-    const x = Math.round(cx);
-    const y = Math.round(cy);
+  // 누른 자리를 차례로: 남기기는 그 자리의 지운 덩어리를 되살리고, 지우기는 남은 곳에서 누른 색과 이어진 곳을 지운다
+  for (const click of clicks) {
+    const x = Math.round(click.x);
+    const y = Math.round(click.y);
     if (x < 0 || y < 0 || x >= width || y >= height) continue;
     const seed = y * width + x;
     const id = region[seed] as number;
-    if (id !== 0 && removedRegions.has(id)) {
-      removedRegions.delete(id);
+    const gone = id !== 0 && removedRegions.has(id);
+    if (click.keep) {
+      if (gone) removedRegions.delete(id);
       continue;
     }
+    if (gone) continue;
     const color = [pixels[seed * 4] as number, pixels[seed * 4 + 1] as number, pixels[seed * 4 + 2] as number];
     regions += 1;
     const owner = id;

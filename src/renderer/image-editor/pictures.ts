@@ -93,12 +93,17 @@ export function pictureFile(picture: ReadPicture) {
 }
 
 /** 그림의 배경 지우기 상태. 지우지 않았으면 null */
-export function pictureRemoval(element: ExcalidrawElement): { readonly source: string; readonly tolerance: number; readonly erase: readonly (readonly [number, number])[] } | null {
+/** 배경을 지운 그림이 누른 자리. 그림 비율 u·v 와 남기기 여부 */
+export type PictureMark = readonly [number, number, 0 | 1];
+
+export function pictureRemoval(element: ExcalidrawElement): { readonly source: string; readonly tolerance: number; readonly marks: readonly PictureMark[] } | null {
   const source = element.customData?.["pictureSource"];
   const tolerance = element.customData?.["tolerance"];
-  const erase = element.customData?.["erase"];
-  const clicks = Array.isArray(erase) ? erase.filter((point): point is [number, number] => Array.isArray(point) && point.length === 2 && point.every((value) => typeof value === "number")) : [];
-  return typeof source === "string" && typeof tolerance === "number" ? { source, tolerance, erase: clicks } : null;
+  const saved = element.customData?.["removalMarks"];
+  const marks = Array.isArray(saved)
+    ? saved.filter((mark): mark is PictureMark => Array.isArray(mark) && mark.length === 3 && typeof mark[0] === "number" && typeof mark[1] === "number" && (mark[2] === 0 || mark[2] === 1))
+    : [];
+  return typeof source === "string" && typeof tolerance === "number" ? { source, tolerance, marks } : null;
 }
 
 /** 장면의 한 점이 그림(원본 그림)의 어디인가. 0~1 비율, 그림 밖이면 null. 회전·뒤집기·자르기를 따진다 */

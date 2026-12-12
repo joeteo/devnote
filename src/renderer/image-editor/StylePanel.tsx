@@ -3,7 +3,6 @@ import { useState, type ReactNode } from "react";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { CanvasSection, type CanvasSettings } from "./CanvasSection.js";
 import { PictureSection, type PictureSettings } from "./PictureSection.js";
-import { DEFAULT_TOLERANCE } from "./background-removal.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
@@ -382,8 +381,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
       )}
 
       {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
-      {kind === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} defaultTolerance={DEFAULT_TOLERANCE} />}
-      {kind === "picture" && selectedCount > 0 && picture?.cropping !== true && <p className="image-panel-hint">{text.pictureHint}</p>}
+      {kind === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
+      {kind === "picture" && selectedCount > 1 && <p className="image-panel-hint">{text.pictureHint}</p>}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
 

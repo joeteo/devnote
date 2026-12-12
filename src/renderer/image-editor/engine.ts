@@ -868,6 +868,11 @@ export function sendKey(host: HTMLElement, init: KeyboardEventInit): void {
   target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 }
 
+/** 키 입력을 엔진 틀로 돌려놓는다. 엔진은 자기 틀 안에서 오는 키(Ctrl+Z 등)만 읽는다 */
+export function focusEngine(host: HTMLElement): void {
+  (host.querySelector<HTMLElement>(".excalidraw-container") ?? host).focus();
+}
+
 /** Ctrl(macOS 는 Cmd)을 누른 채의 키를 엔진에 보낸다. 엔진은 macOS 에서 Cmd 만 단축키로 읽는다 */
 export function sendModKey(host: HTMLElement, init: KeyboardEventInit): void {
   sendKey(host, { ...init, ...(IS_MAC ? { metaKey: true } : { ctrlKey: true }) });

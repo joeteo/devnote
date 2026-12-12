@@ -7,11 +7,12 @@ import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import type { Scene, ScenePicture, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, loadPictures, renderComposite } from "./composite.js";
-import { fittedSize, isPicture, pictureSpot, newPictures, pictureElement, pictureFile, pictureFilesOf, pictureFromImageData, pictureImageData, pictureLimit, pictureRemoval, readPicture } from "./pictures.js";
-import { removeEdgeBackground } from "./background-removal.js";
+import { fittedSize, isPicture, pictureSpot, newPictures, type PictureMark, pictureElement, pictureFile, pictureFilesOf, pictureFromImageData, pictureImageData, pictureLimit, pictureRemoval, readPicture } from "./pictures.js";
+import { DEFAULT_TOLERANCE, removeEdgeBackground } from "./background-removal.js";
+import type { PictureMarkMode } from "./PictureSection.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
 import { pastScenes, rememberEdit } from "./edit-history.js";
-import {
+import { focusEngine,
   activateTool,
   addCounter,
   addCurvePoint,
@@ -125,10 +126,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
   /** 하나만 고른 넣은 그림의 상태(패널의 그림 칸) */
   const [pictureState, setPictureState] = useState<{ readonly id: string; readonly cropping: boolean; readonly tolerance: number | null } | null>(null);
-  /** 그림을 눌러 남은 바탕을 지우는 중(패널 단추로 켠다) */
-  const [erasingPicture, setErasingPicture] = useState(false);
-  const erasingRef = useRef(false);
-  erasingRef.current = erasingPicture && pictureState !== null && pictureState.tolerance !== null && !pictureState.cropping;
+  /** 배경 지우기 모드: 그 그림, 들어올 때의 그림(취소하면 돌아간다), 그림을 누르면 할 일 */
+  const [removal, setRemoval] = useState<{ readonly id: string; readonly start: { readonly fileId: string; readonly customData: Record<string, unknown> | undefined }; readonly mode: PictureMarkMode } | null>(null);
+  const removalRef = useRef(removal);
+  removalRef.current = removal;
   const pictureKey = useRef("");
   const [zoom, setZoom] = useState(1);
   /** 자르는 중이면 지금 틀과 자를 수 있는 범위 */
@@ -410,23 +411,32 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     });
   };
 
-  /** 고른 그림의 배경을 지운다. 늘 지우기 전 그림에서 다시 지운다(허용 범위를 바꿔도 쌓이지 않게) */
-  const removePictureBackground = async (tolerance: number, addErase?: readonly [number, number]): Promise<void> => {
-    if (api === null || pictureState === null) return;
-    const target = liveElements(api).find((element) => element.id === pictureState.id);
+  /**
+   * 고른 그림의 배경을 지운다. 늘 지우기 전 그림에서 다시 지운다(허용 범위를 바꿔도 쌓이지 않게).
+   * mark 가 있으면 누른 자리를 하나 더한다
+   */
+  const removalQueue = useRef<Promise<void>>(Promise.resolve());
+  const removePictureBackground = (id: string, tolerance: number, mark?: PictureMark): Promise<void> => {
+    // 차례로 돈다: 앞 계산이 끝난 그림에 누른 자리를 더해야 늦게 끝난 계산이 앞 결과를 덮지 않는다
+    removalQueue.current = removalQueue.current.then(() => removeNow(id, tolerance, mark));
+    return removalQueue.current;
+  };
+  const removeNow = async (id: string, tolerance: number, mark?: PictureMark): Promise<void> => {
+    if (api === null) return;
+    const target = liveElements(api).find((element) => element.id === id);
     if (target === undefined || !isPicture(target)) return;
-    const removal = pictureRemoval(target);
-    const source = removal?.source ?? (target.fileId as string);
-    const erase = [...(removal?.erase ?? []), ...(addErase === undefined ? [] : [addErase])];
+    const removed = pictureRemoval(target);
+    const source = removed?.source ?? (target.fileId as string);
+    const marks = [...(removed?.marks ?? []), ...(mark === undefined ? [] : [mark])];
     const file = api.getFiles()[source];
     if (file === undefined) return;
     try {
       const pixels = await pictureImageData(file.dataURL);
-      const clicks = erase.map(([u, v]) => [u * pixels.width, v * pixels.height] as const);
+      const clicks = marks.map(([u, v, keep]) => ({ x: u * pixels.width, y: v * pixels.height, keep: keep === 1 }));
       const picture = await pictureFromImageData(removeEdgeBackground(pixels, tolerance, clicks));
       api.addFiles([pictureFile(picture)]);
       api.updateScene({
-        elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === target.id ? newElementWith(element as typeof target, { fileId: picture.id as never, customData: { ...element.customData, pictureSource: source, tolerance, erase } }) : element)),
+        elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === target.id ? newElementWith(element as typeof target, { fileId: picture.id as never, customData: { ...element.customData, pictureSource: source, tolerance, removalMarks: marks } }) : element)),
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
     } catch (cause) {
@@ -434,23 +444,53 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
   };
 
-  const eraseClickRef = useRef<(spot: readonly [number, number]) => void>(() => {});
-  eraseClickRef.current = (spot) => {
-    if (pictureState?.tolerance !== null && pictureState?.tolerance !== undefined) void removePictureBackground(pictureState.tolerance, spot);
-  };
-
-  /** 지운 배경을 되살린다(지우기 전 그림으로) */
-  const restorePictureBackground = (): void => {
-    if (api === null || pictureState === null) return;
+  /** 그림을 지우기 전 그림·데이터로 둔다 */
+  const setPictureFile = (id: string, fileId: string, customData: Record<string, unknown> | undefined): void => {
+    if (api === null) return;
     api.updateScene({
-      elements: api.getSceneElementsIncludingDeleted().map((element) => {
-        const removal = element.id === pictureState.id ? pictureRemoval(element) : null;
-        if (removal === null) return element;
-        const { pictureSource: _source, tolerance: _tolerance, erase: _erase, ...rest } = element.customData ?? {};
-        return newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId: removal.source as never, customData: rest });
-      }),
+      elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === id ? newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId: fileId as never, customData: customData ?? {} }) : element)),
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
+  };
+
+  /** 배경 지우기 모드에 들어간다. 지운 적이 없으면 기본 범위로 먼저 지운다 */
+  const startRemoval = async (): Promise<void> => {
+    if (api === null || pictureState === null) return;
+    const target = liveElements(api).find((element) => element.id === pictureState.id);
+    if (target === undefined || !isPicture(target)) return;
+    setRemoval({ id: target.id, start: { fileId: target.fileId as string, customData: target.customData }, mode: "erase" });
+    if (pictureRemoval(target) === null) await removePictureBackground(target.id, DEFAULT_TOLERANCE);
+    if (host !== null) focusEngine(host);
+  };
+
+  /** 배경 지우기를 마친다. 취소면 들어올 때의 그림으로 돌린다 */
+  const finishRemoval = (apply: boolean): void => {
+    const session = removalRef.current;
+    if (session === null) return;
+    if (!apply) setPictureFile(session.id, session.start.fileId, session.start.customData);
+    setRemoval(null);
+    if (host !== null) focusEngine(host);
+  };
+
+  /** 원래 그림으로 돌리고 배경 지우기를 마친다 */
+  const resetRemoval = (): void => {
+    const session = removalRef.current;
+    if (api === null || session === null) return;
+    const target = liveElements(api).find((element) => element.id === session.id);
+    const removed = target === undefined ? null : pictureRemoval(target);
+    if (target !== undefined && removed !== null) {
+      const { pictureSource: _source, tolerance: _tolerance, removalMarks: _marks, ...rest } = target.customData ?? {};
+      setPictureFile(target.id, removed.source, rest);
+    }
+    setRemoval(null);
+    if (host !== null) focusEngine(host);
+  };
+
+  const markRef = useRef<(spot: readonly [number, number]) => void>(() => {});
+  markRef.current = (spot) => {
+    const session = removalRef.current;
+    if (session === null || pictureState?.tolerance === null || pictureState?.tolerance === undefined) return;
+    void removePictureBackground(session.id, pictureState.tolerance, [spot[0], spot[1], session.mode === "keep" ? 1 : 0]);
   };
 
   /** 자르기를 켠다. 틀은 지금 결과 범위(자르기가 없으면 넓힌 캔버스 전체), 자를 수 있는 범위는 자르기 전 캔버스 */
@@ -600,7 +640,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const onePicture = pickedIds.length === 1 ? liveElements(api).find((element) => element.id === pickedIds[0] && isPicture(element)) : undefined;
       const removal = onePicture === undefined ? null : pictureRemoval(onePicture);
       const nextPictureKey = onePicture === undefined ? "" : `${onePicture.id}:${appState.croppingElementId === onePicture.id}:${removal?.tolerance ?? ""}`;
-      if (nextPictureKey.split(":")[0] !== pictureKey.current.split(":")[0] || removal === null) setErasingPicture(false);
+      // 다른 것을 고르면 배경 지우기를 마친다(적용)
+      if (removalRef.current !== null && onePicture?.id !== removalRef.current.id) setRemoval(null);
       if (nextPictureKey !== pictureKey.current) {
         pictureKey.current = nextPictureKey;
         setPictureState(onePicture === undefined ? null : { id: onePicture.id, cropping: appState.croppingElementId === onePicture.id, tolerance: removal?.tolerance ?? null });
@@ -749,16 +790,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       Object.defineProperty(event, "ctrlKey", { value: false });
       Object.defineProperty(event, "metaKey", { value: false });
     };
-    // 남은 바탕 지우기: 고른 그림을 누르면 그 자리를 지우거나 되살린다(엔진에는 넘기지 않는다)
+    // 배경 지우기 중에는 그림을 누르면 그 자리를 지우거나 남긴다(엔진에는 넘기지 않는다). 그림 밖은 엔진이 받는다(다른 것을 고르면 마친다)
     const eraseAt = (event: PointerEvent): void => {
-      if (!erasingRef.current || host === null || !(event.target instanceof HTMLCanvasElement) || !host.contains(event.target)) return;
-      const picture = selectedElements(api).find(isPicture);
-      if (picture === undefined) return;
+      const session = removalRef.current;
+      if (session === null || host === null || !(event.target instanceof HTMLCanvasElement) || !host.contains(event.target)) return;
+      const picture = liveElements(api).find((element) => element.id === session.id);
+      if (picture === undefined || !isPicture(picture)) return;
       const spot = pictureSpot(picture, viewportCoordsToSceneCoords({ clientX: event.clientX, clientY: event.clientY }, api.getAppState()));
       if (spot === null) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      eraseClickRef.current(spot);
+      focusEngine(host);
+      markRef.current(spot);
     };
     host?.addEventListener("pointerdown", eraseAt, true);
     window.addEventListener("pointerdown", ctrlToCopy, true);
@@ -956,6 +999,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (event.key === "Escape") textEscape.current = true;
       return;
     }
+    // 배경 지우기: Enter 는 적용, Esc 는 취소
+    if (removalRef.current !== null && (event.key === "Enter" || event.key === "Escape")) {
+      finishRemoval(event.key === "Enter");
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // 그림 자르기: Enter 는 적용(엔진이 마친다), Esc 는 처음 모양으로 되돌리고 마친다
     if (api.getAppState().croppingElementId !== null) {
       if (event.key === "Escape" && cropStart.current !== null) {
@@ -1083,7 +1133,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         />
         <div
           ref={hostRef}
-          className="image-stage"
+          className={removal === null ? "image-stage" : `image-stage marking-${removal.mode}`}
           onContextMenuCapture={(event) => {
             event.preventDefault();
             openCurveMenu(event.clientX, event.clientY);
@@ -1171,13 +1221,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               ? null
               : {
                   cropping: pictureState.cropping,
-                  tolerance: pictureState.tolerance,
                   onCrop: startPictureCrop,
                   onFinishCrop: finishPictureCrop,
-                  onRemoveBackground: (tolerance) => void removePictureBackground(tolerance),
-                  onRestore: restorePictureBackground,
-                  erasing: erasingPicture,
-                  onToggleErase: () => setErasingPicture((on) => !on),
+                  removal: removal !== null && removal.id === pictureState.id ? { tolerance: pictureState.tolerance ?? DEFAULT_TOLERANCE, mode: removal.mode } : null,
+                  onStartRemoval: () => void startRemoval(),
+                  onTolerance: (tolerance) => void removePictureBackground(pictureState.id, tolerance),
+                  onMarkMode: (mode) => setRemoval((session) => (session === null ? null : { ...session, mode })),
+                  onResetRemoval: resetRemoval,
+                  onFinishRemoval: finishRemoval,
                 }
           }
           canvas={

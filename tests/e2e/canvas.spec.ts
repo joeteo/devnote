@@ -17,7 +17,7 @@ interface SavedElement {
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
   readonly fileId?: string;
-  readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[]; readonly pictureSource?: string };
+  readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[]; readonly pictureSource?: string; readonly removalMarks?: number[][] };
 }
 
 const canvasFolder = async (vault: string): Promise<string> => {
@@ -303,14 +303,33 @@ test.describe("캔버스", () => {
     // 끝은 옮긴 마름모의 왼쪽 꼭짓점(세로 0.75)에 그대로 붙어 있다
     expect(points[3]?.[1] ?? 0).toBeGreaterThan(900 * 0.72);
   });
-  test("그림을 넣고 배경을 지운 뒤 자르기를 켰다가 Esc 로 물린다. 저장하면 그림 파일과 합성 그림에 남는다", async ({ page, vault }) => {
+  test("그림을 넣고 배경 지우기에서 누른 자리를 지우거나 남기고 Ctrl+Z 로 물린 뒤 적용한다. 자르기는 Esc 로 물린다. 저장하면 그림 파일과 합성 그림에 남는다", async ({ page, vault }) => {
     await insertCanvas(page, "그림 넣기");
     const editor = await imageEditorDialog(page);
     const panel = editor.getByRole("complementary");
     await editor.locator('input[type="file"]').setInputFiles({ name: "circle.png", mimeType: "image/png", buffer: await circlePicture(page) });
     await expect(panel.getByRole("heading", { name: "그림" })).toBeVisible();
+    const box = await imageBox(page, [1600, 900]);
     await panel.getByRole("button", { name: "배경 지우기" }).click();
     await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeVisible();
+    // 가운데 원을 지우기로 눌렀다가 Ctrl+Z 로 물리고, 구석을 남기기로 누른다
+    const centerBlue = (): Promise<boolean> =>
+      page.evaluate(({ x, y }) => {
+        const canvas = document.querySelector(".image-stage canvas.static") as HTMLCanvasElement;
+        const rect = canvas.getBoundingClientRect();
+        const scale = canvas.width / rect.width;
+        const [r = 0, , b = 0] = (canvas.getContext("2d") as CanvasRenderingContext2D).getImageData((x - rect.left) * scale, (y - rect.top) * scale, 1, 1).data;
+        return b > 150 && r < 100;
+      }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await expect.poll(centerBlue).toBe(true);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(centerBlue).toBe(false);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(centerBlue).toBe(true);
+    await panel.getByRole("radio", { name: "남기기" }).click();
+    await page.mouse.click(box.x + (box.width * 610) / 1600, box.y + (box.height * 310) / 900);
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeHidden();
     await panel.getByRole("button", { name: "자르기" }).click();
     await expect(panel.getByRole("button", { name: /적용/ })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -321,10 +340,12 @@ test.describe("캔버스", () => {
     const picture = async (): Promise<SavedElement | undefined> => (await savedScene(vault, folder)).elements.find((element) => element.type === "image");
     await expect.poll(async () => (await picture())?.customData?.pictureSource, { timeout: 6000 }).toBeTruthy();
     const saved = await picture();
+    // 지우기는 물렸고 남기기 하나만 남는다
+    await expect.poll(async () => (await picture())?.customData?.removalMarks?.map((mark) => mark[2]), { timeout: 6000 }).toEqual([1]);
     // 배경을 지운 그림과 지우기 전 그림을 모두 이미지 폴더에 쓴다
     const names = await readdir(join(vault, "assets", folder));
     expect(names).toEqual(expect.arrayContaining([`picture-${saved?.fileId}.png`, `picture-${saved?.customData?.pictureSource}.png`]));
-    // 400×300 그림이 1600×900 캔버스 가운데에 놓인다: 가운데는 원(파랑), 그림 구석은 지운 배경이라 캔버스 흰색
+    // 400×300 그림이 1600×900 캔버스 가운데에 놓인다: 가운데는 원(파랑, 지우기를 물렸다)
     const png = Array.from(await readFile(join(vault, "assets", folder, "composite.png")));
     const colors = await page.evaluate(async (data) => {
       const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)], { type: "image/png" }));
@@ -334,7 +355,8 @@ test.describe("캔버스", () => {
       return { center: at(800, 450), corner: at(610, 310) };
     }, png);
     expect(colors.center).toEqual([30, 111, 217]);
-    expect(colors.corner).toEqual([255, 255, 255]);
+    // 구석은 남기기로 되살린 그림 바탕(244)
+    expect(colors.corner).toEqual([244, 244, 244]);
   });
 
   test("PPT 처럼 복사한다: Ctrl 끌기는 사본을 놓고, Ctrl+Shift 끌기는 줄을 맞추고, Ctrl+C·V 는 원본 옆에 비껴 붙인다. 그림 파일도 붙여 넣는다", async ({ page, vault }) => {

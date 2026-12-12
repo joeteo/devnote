@@ -34,13 +34,15 @@ describe("removeEdgeBackground", () => {
     expect(alphaAt(result, 9, 30)).toBe(255);
   });
 
-  it("지운 곳을 누르면 되살리고, 남은 곳을 누르면 누른 색과 이어진 곳을 지운다", () => {
-    const kept = removeEdgeBackground(ring(), 25, [[30, 30]]);
+  it("남기기로 누른 지운 덩어리는 되살리고, 지우기로 누른 곳은 누른 색과 이어진 곳을 지운다. 반대 상태의 자리를 누르면 그대로다", () => {
+    const kept = removeEdgeBackground(ring(), 25, [{ x: 30, y: 30, keep: true }]);
     expect(alphaAt(kept, 30, 30)).toBe(255);
     expect(alphaAt(kept, 0, 0)).toBe(0);
-    const erased = removeEdgeBackground(ring(), 25, [[9, 30]]);
+    const erased = removeEdgeBackground(ring(), 25, [{ x: 9, y: 30, keep: false }]);
     expect(alphaAt(erased, 9, 30)).toBe(0);
     expect(alphaAt(erased, 50, 9)).toBe(0);
+    expect(alphaAt(removeEdgeBackground(ring(), 25, [{ x: 9, y: 30, keep: true }]), 9, 30)).toBe(255);
+    expect(alphaAt(removeEdgeBackground(ring(), 25, [{ x: 30, y: 30, keep: false }]), 30, 30)).toBe(0);
   });
 
   it("허용 범위 밖의 비슷한 색은 남긴다", () => {
