@@ -827,7 +827,8 @@
   border: 1px solid #4a90e2;
   border-radius: 50%;
   background: #ffffff;
-  cursor: move;
+  /* PPT 처럼 끝점은 정밀 십자 커서다(끄는 동안도 손잡이가 포인터를 잡아 그대로다) */
+  cursor: crosshair;
   touch-action: none;
 }
 
