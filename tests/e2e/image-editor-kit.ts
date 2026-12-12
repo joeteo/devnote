@@ -32,7 +32,7 @@ export async function chooseTool(page: Page, key: string): Promise<void> {
   await expect((await imageEditorDialog(page)).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
 }
 
-/** 도구 막대 단추로 도구를 고른다. 캔버스에서는 도형·선을 고른 채 친 글자가 그 안에 들어가므로 키 대신 쓴다 */
+/** 도구 막대 단추로 도구를 고른다. 도형·선을 고른 채 친 글자는 그 안에 들어가므로 그린 뒤에는 키 대신 쓴다 */
 export async function clickTool(page: Page, key: string): Promise<void> {
   const tool = toolByKey(key);
   if (tool === undefined) throw new Error(`도구 글자가 아니다: ${key}`);

@@ -316,6 +316,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (api === null || area === null) return;
       fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
       const view = api.getAppState();
+      fittedView.current = { asNote, zoom: view.zoom.value, scrollX: view.scrollX, scrollY: view.scrollY };
     },
     [api, syncCanvas],
   );

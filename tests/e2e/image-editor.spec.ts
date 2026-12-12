@@ -2,7 +2,7 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test } from "./app.js";
-import { chooseTool, click, drag, imageBox, leave, openImageEditor, settled } from "./image-editor-kit.js";
+import { chooseTool, click, clickTool, drag, imageBox, leave, openImageEditor, settled } from "./image-editor-kit.js";
 
 const imageFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
 
@@ -34,7 +34,7 @@ test.describe("이미지 편집", () => {
     if (folder === undefined) throw new Error("이미지 폴더가 없다");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await page.keyboard.press("Escape");
@@ -54,7 +54,7 @@ test.describe("이미지 편집", () => {
     const [folder] = await imageFolders(vault);
     if (folder === undefined) throw new Error("이미지 폴더가 없다");
     await openImageEditor(page);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.6, 0.4], [1.3, 0.8]);
     await leave(page);
@@ -75,7 +75,7 @@ test.describe("이미지 편집", () => {
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
     await expect(editor.getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await leave(page);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(1);
@@ -92,10 +92,10 @@ test.describe("이미지 편집", () => {
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     await click(page, box, [0.5, 0.6]);
     await drag(page, box, [0.5, 0.6], [0.5, 0.7]);
     type SavedArrow = { points: number[][]; customData?: { connector?: string; curve?: number[][] } };
@@ -138,7 +138,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "두 번 누르기");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
     await click(page, box, [0.5, 0.6]);
@@ -158,7 +158,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const composite = () => readFile(join(vault, "assets", folder, "composite.png"));
     const beforeEdit = await composite();
     await openImageEditor(page);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
     await leave(page);
@@ -188,7 +188,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
     await requestClose();
@@ -214,12 +214,12 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await openImageEditor(page);
     const panel = page.locator(".image-tool-panel");
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await drag(page, box, [0.1, 0.2], [0.6, 0.2]);
     await panel.getByRole("radio", { name: "열린 화살표" }).click();
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await panel.getByRole("radio", { name: "긴 점선" }).click();
-    await chooseTool(page, "t");
+    await clickTool(page, "t");
     await click(page, box, [0.1, 0.6]);
     // 글상자 입력 칸이 뜬 뒤에 친다
     await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
@@ -239,15 +239,21 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     expect(text?.fontSize).toBe(20);
   });
 
-  test("캡처에서는 사각형을 그린 뒤 글자 키가 도구를 바꾼다(캔버스와 다르다)", async ({ page }) => {
+  test("캡처에서도 사각형을 그린 뒤 글자를 치면 그 안에 쓰고, 고른 것이 없으면 글자 키가 도구를 바꾼다", async ({ page, vault }) => {
     await pastedNote(page, "도구 키");
+    const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
     await chooseTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
+    await page.keyboard.type("ab");
+    await expect(page.locator(".image-stage textarea")).toHaveValue("ab");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await chooseTool(page, "a");
-    await expect(page.locator(".image-stage textarea")).toHaveCount(0);
     await leave(page);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.some((element) => element.type === "text" && (element as unknown as { text: string }).text === "ab")).toBe(true);
   });
 
   test("굵기는 도구마다 따로 기억한다", async ({ page }) => {
@@ -255,11 +261,11 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await openImageEditor(page);
     const panel = page.locator(".image-tool-panel");
     const level = panel.getByRole("slider", { name: "굵기" });
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await level.fill("4");
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await expect(level).toHaveValue("2");
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await expect(level).toHaveValue("4");
     await leave(page);
   });
@@ -268,7 +274,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "편집");
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.2, 0.2], [0.6, 0.7]);
@@ -293,7 +299,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "o");
+    await clickTool(page, "o");
     await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
     await expect(editor.getByRole("button", { name: "동그라미 (O)" })).toHaveAttribute("aria-pressed", "true");
     for (let step = 0; step < 5; step += 1) await page.keyboard.press("ArrowRight");
@@ -320,13 +326,13 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await drag(page, box, [0.1, 0.1], [0.5, 0.9]);
     // 첫 화살표의 상자 안이지만 선에서 먼 곳: 새로 그린다
     await drag(page, box, [0.45, 0.2], [0.9, 0.5]);
     // 새 화살표의 끝 손잡이를 끌면 끝이 옮겨진다
     await drag(page, box, [0.9, 0.5], [0.95, 0.9]);
-    await chooseTool(page, "h");
+    await clickTool(page, "h");
     await drag(page, box, [0.1, 0.5], [0.4, 0.5]);
     // 앞 형광펜에 겹쳐 시작해도 옮기지 않고 새로 긋는다
     await drag(page, box, [0.15, 0.52], [0.4, 0.6]);
@@ -347,7 +353,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await openImageEditor(page);
     const editor = page.getByRole("dialog", { name: "이미지 편집" });
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
     const corner = { x: box.x + box.width * 0.3 + 6, y: box.y + box.height * 0.5 + 6 };
     await page.mouse.move(corner.x, corner.y);
@@ -357,7 +363,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await settled(page);
     await expect(editor.getByRole("button", { name: "사각형 (R)" })).toHaveAttribute("aria-pressed", "true");
 
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     await click(page, box, [0.7, 0.3]);
     await page.keyboard.press("ArrowDown");
     await click(page, box, [0.9, 0.7]);
@@ -371,12 +377,12 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
   test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
     await pastedNote(page, "고르기");
     await openImageEditor(page);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await drag(page, box, [0.5, 0.2], [0.8, 0.6]);
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     await drag(page, box, [0.02, 0.05], [0.95, 0.9]);
     const panel = page.getByRole("complementary", { name: "설정" });
     await expect(panel.getByRole("heading")).toContainText("외 1개");
@@ -395,7 +401,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "빠른 번호");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     // 사람이 연달아 누르듯 기다리지 않고 누른다. 바쁠 때 앞 누르기의 마무리보다 다음 누르기가 먼저 와도 번호가 빠지지 않아야 한다
     for (const x of [0.2, 0.5, 0.8]) await page.mouse.click(box.x + box.width * x, box.y + box.height * 0.5);
     await expect(page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" })).toHaveValue("4");
@@ -408,19 +414,19 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "번호");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     for (const x of [0.2, 0.5, 0.8]) await click(page, box, [x, 0.5]);
     const nextNumber = page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" });
     await expect(nextNumber).toHaveValue("4");
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     await click(page, box, [0.8, 0.5]);
     await page.keyboard.press("Delete");
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     // 3 을 지운 것이 반영된 뒤에 찍는다. 찍은 번호가 생기면 다음 번호가 4 로 오른다
     await expect(nextNumber).toHaveValue("3");
     await click(page, box, [0.8, 0.8]);
     await expect(nextNumber).toHaveValue("4");
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     await click(page, box, [0.2, 0.5]);
     await page.keyboard.press("7");
     await leave(page);
@@ -434,9 +440,9 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "번호 되돌리기");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.3, 0.4]);
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     const nextNumber = page.locator(".image-tool-panel").getByRole("spinbutton", { name: "다음 번호" });
     await nextNumber.fill("5");
     await click(page, box, [0.6, 0.5]);
@@ -459,7 +465,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "글자");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "t");
+    await clickTool(page, "t");
     await click(page, box, [0.2, 0.4]);
     await expect(page.locator(".image-stage textarea")).toBeFocused();
     await page.keyboard.insertText("여기를 체크");
@@ -484,9 +490,9 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "자르기");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.8, 0.2], [0.95, 0.5]);
-    await page.keyboard.press("c");
+    await clickTool(page, "c");
     const corner = page.locator('[data-crop-handle="se"]');
     await expect(corner).toBeVisible();
     const grip = await corner.boundingBox();
@@ -507,7 +513,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     expect((await readFile(join(vault, "assets", folder, "original.png"))).readUInt32BE(16)).toBe(400);
 
     await openImageEditor(page);
-    await page.keyboard.press("c");
+    await clickTool(page, "c");
     await page.getByRole("button", { name: "원래 크기로" }).click();
     await page.getByRole("button", { name: /적용/ }).click();
     await leave(page);
@@ -520,9 +526,9 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await pastedNote(page, "넓혀 자르기");
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.7, 0.3], [1.3, 0.7]);
-    await page.keyboard.press("c");
+    await clickTool(page, "c");
     const frame = await page.locator('[data-crop-handle="move"]').boundingBox();
     expect(frame?.width ?? 0).toBeGreaterThan(box.width * 1.25);
     await page.keyboard.press("Escape");
@@ -574,7 +580,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     // 버전 1 은 열어서 고치면 버전 2 로 저장되고, 번호는 이어서 5 다
     await openImageEditor(page);
     const box = await imageBox(page, [400, 200]);
-    await chooseTool(page, "n");
+    await clickTool(page, "n");
     await click(page, box, [0.5, 0.8]);
     await leave(page);
     await expect.poll(async () => (await savedScene(vault, folder)).version).toBe(2);
@@ -605,7 +611,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await expect(editorBody(page).locator("figure img")).toHaveCount(1);
     await openImageEditor(page);
     const box = await imageBox(page, [200, 100]);
-    await chooseTool(page, "m");
+    await clickTool(page, "m");
     await drag(page, box, [-0.1, -0.1], [1.1, 1.1]);
     await leave(page);
     const [folder = ""] = await imageFolders(vault);
