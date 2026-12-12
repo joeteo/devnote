@@ -28,19 +28,23 @@ describe("곡선 연결선", () => {
     expect(farthest(held, auto)).toBeLessThan(2);
   });
 
-  it("곡선 점은 고른 간격이라 끝 토막이 화살표 머리가 줄지 않을 만큼 길고, 곡선 가운데(매듭)를 지난다", () => {
+
+  it("곡선 점은 촘촘하고 곡선 가운데(매듭)를 지나며, 끝은 곧은 토막 없이 붙은 변과 직각으로 떠난다", () => {
     const start: Pt = [100, 100];
     const end: Pt = [500, 400];
     const path = curvePath(start, [1, 0], end, [-1, 0], [[0.3, 0.15]]);
     const route = curveRoute(start, [1, 0], end, [-1, 0], [[0.3, 0.15]]);
     const length = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    // 곡선 길이로 나누므로 곧은 토막은 조금 짧다
-    expect(length(route[0] as Pt, route[1] as Pt)).toBeGreaterThanOrEqual(END_CLEAR * 0.9);
-    expect(length(route.at(-1) as Pt, route.at(-2) as Pt)).toBeGreaterThanOrEqual(END_CLEAR * 0.9);
+    expect(route[0]).toEqual(start);
+    expect(route.at(-1)).toEqual(end);
     expect(route).toContainEqual(path[(path.length - 1) / 2]);
-    // 토막 길이가 고르다(꺾여 보이지 않는다)
+    // 첫 토막은 변과 직각(오른쪽)으로, 마지막 토막은 끝 변으로 들어간다
+    const [first = start, second = start] = route;
+    expect(Math.abs(second[1] - first[1]) / length(first, second)).toBeLessThan(0.2);
+    expect(second[0]).toBeGreaterThan(first[0]);
+    // 토막이 짧다(꺾여 보이지 않는다)
     const steps = route.slice(1).map((point, index) => length(route[index] as Pt, point));
-    expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.3);
+    expect(Math.max(...steps)).toBeLessThan(8);
   });
 
   it("묶인 끝은 변에 수직으로 나가고 들어온다", () => {
@@ -55,19 +59,25 @@ describe("곡선 연결선", () => {
 describe("연결점", () => {
   const shape = (type: string, id = type): ExcalidrawElement => ({ id, type, x: 0, y: 0, width: 200, height: 100, angle: 0, isDeleted: false }) as unknown as ExcalidrawElement;
 
-  it("사각형은 변마다 세 곳, 동그라미·마름모는 여덟 곳이고 모두 테두리 위다", () => {
-    expect(sitesOf(shape("rectangle"))).toHaveLength(12);
+
+  it("연결점은 도형마다 변 가운데 네 곳이고 모두 테두리 위다", () => {
+    expect(sitesOf(shape("rectangle")).map(({ side, at }) => [side, at])).toEqual([
+      ["top", [100, 0]],
+      ["right", [200, 50]],
+      ["bottom", [100, 100]],
+      ["left", [0, 50]],
+    ]);
     const ellipse = sitesOf(shape("ellipse"));
-    expect(ellipse).toHaveLength(8);
+    expect(ellipse).toHaveLength(4);
     for (const { at } of ellipse) expect(((at[0] - 100) / 100) ** 2 + ((at[1] - 50) / 50) ** 2).toBeCloseTo(1, 6);
     const diamond = sitesOf(shape("diamond"));
-    expect(diamond).toHaveLength(8);
+    expect(diamond).toHaveLength(4);
     for (const { at } of diamond) expect(Math.abs(at[0] - 100) / 100 + Math.abs(at[1] - 50) / 50).toBeCloseTo(1, 6);
   });
 
   it("연결점 가까이면 그 점에 달라붙고, 그 밖은 놓은 자리에 붙는다", () => {
     const rect = shape("rectangle");
-    expect(pickSite([rect], [52, 3], 8)).toMatchObject({ side: "top", spot: 0.25, at: [50, 0], snapped: true });
+    expect(pickSite([rect], [97, 3], 8)).toMatchObject({ side: "top", spot: 0.5, at: [100, 0], snapped: true });
     expect(pickSite([rect], [80, 4], 8)).toMatchObject({ side: "top", spot: 0.4, at: [80, 0], snapped: false });
     // 동그라미는 놓은 자리의 테두리 점이다
     const free = pickSite([shape("ellipse")], [130, 10], 8);

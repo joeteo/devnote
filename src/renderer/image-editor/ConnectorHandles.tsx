@@ -48,14 +48,13 @@ function dragHandle(api: Api, event: ReactPointerEvent<HTMLDivElement>, move: (a
 /** 장면 좌표 → 무대 안 자리 */
 const placeOf = (view: StageView, [x, y]: readonly [number, number]) => ({ left: (x + view.scrollX) * view.zoom, top: (y + view.scrollY) * view.zoom });
 
-/** 선 끝이 붙을 도형의 연결점(PPT 처럼 회색 점). 붙을 자리는 파랗게 보인다(연결점 사이면 그 자리에 하나 더) */
+/** 선 끝이 붙을 도형의 연결점(PPT 처럼 회색 점). 달라붙을 연결점은 파랗다(연결점 사이에 붙을 때는 선 끝이 그 자리를 보인다) */
 export function ConnectionSites({ site, view }: { readonly site: ShapeSite; readonly view: StageView }) {
   return (
     <>
       {sitesOf(site.element).map((candidate) => (
         <div key={`${candidate.side}-${candidate.spot}`} className="image-connection-site" data-active={site.snapped && candidate.side === site.side && Math.abs(candidate.spot - site.spot) < 0.001} aria-hidden style={placeOf(view, candidate.at)} />
       ))}
-      {!site.snapped && <div className="image-connection-site" data-active aria-hidden style={placeOf(view, site.at)} />}
     </>
   );
 }

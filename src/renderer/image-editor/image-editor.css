@@ -812,11 +812,14 @@
   margin: -4px 0 0 -4px;
   border: 1px solid #ffffff;
   border-radius: 50%;
-  background: #8a8f98;
+  background: #4a90e2;
   pointer-events: none;
 }
 .image-connection-site[data-active="true"] {
-  background: #4a90e2;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: #1c64d8;
 }
 .image-curve-end {
   position: absolute;
@@ -842,7 +845,7 @@
   border: 1px solid #8a6d00;
   border-radius: 50%;
   background: #ffd43b;
-  cursor: move;
+  cursor: default;
   touch-action: none;
 }
 

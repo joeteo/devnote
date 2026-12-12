@@ -3,7 +3,7 @@ import type { ConnectorKind, Side } from "@shared/scene/marks.js";
 
 /**
  * 연결선(설계서 5.7): 끝이 도형에 묶인 화살표·선의 경로를 계산한다. 엔진 없이 도는 순수 계산이라 편집기와 표시 그리기가 같이 쓴다.
- * 선 끝은 도형 테두리의 아무 자리에나 붙고, 연결점(사각형은 변마다 1/4·1/2·3/4, 동그라미·마름모는 8곳) 가까이에서는 그 점에 달라붙는다. 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다.
+ * 선 끝은 도형 테두리의 아무 자리에나 붙고, 연결점(상하좌우 네 곳) 가까이에서는 그 점에 달라붙는다. 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다.
  * 사용자가 끈 곡선 점과 꺾인 선 마디의 자리는 두 끝에 대한 비율로 둔다(도형을 옮겨도 모양이 따라간다).
  */
 
@@ -254,11 +254,17 @@ function curveKnots(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | 
  * 점 수는 늘 홀수라 가운데 점이 곡선 가운데다(엔진이 선 글자를 거기에 둔다)
  */
 export function curveRoute(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
-  return evenPoints(curvePath(start, startNormal, end, endNormal, curve));
+  return densePoints(curvePath(start, startNormal, end, endNormal, curve, DENSE_SAMPLES));
 }
 
+/** 곡선 점 간격(장면 px). 엔진이 이 점들을 하나의 곡선으로 잇는다 */
+const CURVE_STEP = 6;
+/** 촘촘하게 찍기 전 매듭 사이 표본 수 */
+const DENSE_SAMPLES = 64;
+
 /** 곡선 위의 점(매듭 사이마다 SAMPLES 개, 고르게) */
-export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
+export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[], samples = SAMPLES): Pt[] {
+  // 묶인 끝은 변에 수직으로 나가 바로 휜다(PPT 곡선 연결선). 화살표 머리는 엔진 패치로 끝 토막이 짧아도 줄지 않는다
   const knots = curveKnots(start, startNormal, end, endNormal, curve);
   const last = knots.length - 1;
   // 묶인 끝의 기울기: 변에 수직, 길이는 이웃 매듭까지 거리
@@ -291,8 +297,8 @@ export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal:
     const p1 = knots[index + 1] as Pt;
     const m0 = tangents[index] as Pt;
     const m1 = tangents[index + 1] as Pt;
-    for (let step = 1; step <= SAMPLES; step += 1) {
-      const t = step / SAMPLES;
+    for (let step = 1; step <= samples; step += 1) {
+      const t = step / samples;
       const t2 = t * t;
       const t3 = t2 * t;
       const h00 = 2 * t3 - 3 * t2 + 1;
@@ -305,18 +311,14 @@ export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal:
   return points;
 }
 
-/**
- * 곡선을 고른 간격으로 다시 찍는다. 엔진은 점을 이어 매끄럽게 그리는데 간격이 들쭉날쭉하면 꺾여 보이고,
- * 화살표 머리를 끝 토막 길이의 절반까지로 줄인다. 앞·뒤 절반을 따로 나눠 가운데 점은 곡선 가운데 그대로다
- */
-function evenPoints(points: readonly Pt[]): Pt[] {
-  const middle = (points.length - 1) / 2;
+/** 곡선을 고른 간격(CURVE_STEP)의 꺾은선으로. 앞·뒤 절반을 같은 수로 나눠 가운데 점은 곡선 가운데(선 글자 자리) 그대로다 */
+function densePoints(points: readonly Pt[]): Pt[] {
+  const middle = Math.floor((points.length - 1) / 2);
   const front = points.slice(0, middle + 1);
   const back = points.slice(middle);
   const lengthOf = (line: readonly Pt[]): number => line.slice(1).reduce((sum, point, index) => sum + distance(line[index] as Pt, point), 0);
-  // 절반마다 길이에 맞춰 나눠 앞뒤 간격이 비슷하다
-  const stepsOf = (line: readonly Pt[]): number => Math.max(2, Math.min(SAMPLES, Math.floor(lengthOf(line) / END_CLEAR)));
-  return [...resample(front, stepsOf(front)), ...resample(back, stepsOf(back)).slice(1)];
+  const steps = Math.max(2, Math.ceil(Math.max(lengthOf(front), lengthOf(back)) / CURVE_STEP));
+  return [...resample(front, steps), ...resample(back, steps).slice(1)];
 }
 
 /** 꺾은선 위를 길이로 steps 등분한 점(양 끝 포함) */
@@ -435,19 +437,10 @@ export interface ShapeSite {
   readonly snapped: boolean;
 }
 
-/** 동그라미의 대각선 연결점이 위·아래 변에서 놓이는 자리(45°) */
-const DIAGONAL = 0.5 - Math.SQRT1_2 / 2;
-
-/** 도형의 연결점(장면 좌표). 사각형은 변마다 1/4·1/2·3/4, 동그라미는 8방향, 마름모는 꼭짓점과 변 가운데다 */
+/** 도형의 연결점(장면 좌표): 상하좌우 네 곳(변 가운데, 마름모는 꼭짓점) */
 export function sitesOf(element: Element): { readonly side: Side; readonly spot: number; readonly at: Pt }[] {
   const box = boxOf(element);
-  const spots: readonly (readonly [Side, number])[] =
-    box.type === "ellipse"
-      ? [["top", DIAGONAL], ["top", 0.5], ["top", 1 - DIAGONAL], ["right", 0.5], ["bottom", 1 - DIAGONAL], ["bottom", 0.5], ["bottom", DIAGONAL], ["left", 0.5]]
-      : box.type === "diamond"
-        ? [["top", 0.25], ["top", 0.5], ["top", 0.75], ["right", 0.5], ["bottom", 0.75], ["bottom", 0.5], ["bottom", 0.25], ["left", 0.5]]
-        : (["top", "right", "bottom", "left"] as const).flatMap((side) => [0.25, 0.5, 0.75].map((spot) => [side, spot] as const));
-  return spots.map(([side, spot]) => ({ side, spot, at: sidePoint(box, side, spot) }));
+  return (["top", "right", "bottom", "left"] as const).map((side) => ({ side, spot: 0.5, at: sidePoint(box, side, 0.5) }));
 }
 
 /**
@@ -509,7 +502,10 @@ export function layoutConnectors(elements: readonly Element[], gap: number, ids?
     const geometry = linearGeometry(route);
     const before = absolute(element);
     const same = before.length === route.length && before.every((point, index) => distance(point, route[index] as Pt) < 0.5);
-    const arrow = same && !engineElbow ? element : bump(element, { ...geometry, elbowed: false, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
+    // 곡선은 엔진이 하나의 곡선으로 잇는다(점선 무늬가 끊기지 않는다). 직선·꺾인 선은 곧게
+    const roundness = data.kind === "curved" ? { type: 2 } : null;
+    const roundnessChanged = (element.roundness === null) !== (roundness === null);
+    const arrow = same && !engineElbow && !roundnessChanged ? element : bump(element, { ...geometry, roundness, elbowed: false, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
     const label = arrow.boundElements?.find((bound) => bound.type === "text");
     const text = label === undefined ? undefined : (byId.get(label.id) as ExcalidrawTextElement | undefined);
     if (text !== undefined) {
