@@ -71,8 +71,9 @@ export function TableSelectionBar({
       setBox(next);
       if (next === null) setColorsOpen(false);
     };
+    // 표 칸을 누를 때만: 다른 곳을 누를 때 다시 그리면 이미지 고르기가 끊긴다
     const onPointerDown = (event: PointerEvent): void => {
-      if (event.button === 0) setDragging(true);
+      if (event.button === 0 && event.target instanceof Element && event.target.closest("td, th") !== null) setDragging(true);
     };
     const onPointerUp = (): void => setDragging(false);
     update();
