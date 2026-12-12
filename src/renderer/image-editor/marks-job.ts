@@ -2,7 +2,8 @@ import type { MarksViewOutcome } from "@shared/app-job.js";
 import { renderComposite } from "./composite.js";
 import { applyMarkEdits } from "./mark-edits.js";
 import { checkMarks } from "./mark-checks.js";
-import { sceneElements } from "./excalidraw-scene.js";
+import { imageFile, sceneElements } from "./excalidraw-scene.js";
+import { blobDataUrl } from "./effects.js";
 import { drawingFontReady, setDrawingFont } from "../styles/fonts.js";
 
 /**
@@ -20,7 +21,8 @@ export async function runMarksJob(): Promise<void> {
       try {
         const image = await createImageBitmap(new Blob([item.original as Uint8Array<ArrayBuffer>], { type: "image/png" }));
         const scene = applyMarkEdits(item.scene, item.edits);
-        const composite = await renderComposite(image, scene);
+        const files = Object.fromEntries(await Promise.all(Object.entries(item.pictures).map(async ([id, png]) => [id, imageFile(id, await blobDataUrl(new Blob([png as Uint8Array<ArrayBuffer>], { type: "image/png" })))] as const)));
+        const composite = await renderComposite(image, scene, files);
         image.close();
         // 캔버스는 자르기(정한 크기)나 원본 크기를 벗어난 것을 알린다
         const area = scene.canvas === true ? (scene.crop ?? { x: 0, y: 0, w: scene.base.w, h: scene.base.h }) : null;

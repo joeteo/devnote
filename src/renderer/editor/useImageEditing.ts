@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Scene } from "@shared/scene/index.js";
+import type { Scene, ScenePicture } from "@shared/scene/index.js";
 import { reportError } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -82,11 +82,11 @@ export function useImageEditing(editor: Editor, noteId: string) {
   );
 
   const save = useCallback(
-    async (scene: Scene, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }): Promise<void> => {
+    async (scene: Scene, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }, pictures: readonly ScenePicture[] = []): Promise<void> => {
       if (session === null) return;
       // 처음 편집하는 이미지면 덮어쓰기 전에 편집 전 합성 그림을 읽어 둔다(되돌릴 때 다시 그리지 않게)
       const before = lastSaved.current ?? { scene: session.scene, png: undo.current.tracks(session.imageId) ? null : await readComposite(session.imageId) };
-      await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png);
+      await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png, pictures);
       const after = { scene, png: composite.png };
       const sceneRevision = undo.current.record(session.imageId, before, after);
       lastSaved.current = after;

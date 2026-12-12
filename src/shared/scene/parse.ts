@@ -1,4 +1,4 @@
-import { SCENE_ELEMENT_TYPES, type Point, type Scene, type SceneElement, type SceneRect, type Shape } from "./index.js";
+import { PICTURE_ID_PATTERN, SCENE_ELEMENT_TYPES, type Point, type Scene, type SceneElement, type SceneRect, type Shape } from "./index.js";
 import { sceneText } from "./messages/index.js";
 
 /**
@@ -68,7 +68,9 @@ function isElement(value: unknown): value is SceneElement {
     value["id"] !== "" &&
     (SCENE_ELEMENT_TYPES as readonly unknown[]).includes(value["type"]) &&
     isNumber(value["x"]) &&
-    isNumber(value["y"])
+    isNumber(value["y"]) &&
+    // 그림은 이미지 폴더의 파일을 가리킨다. 파일 이름에 쓰는 ID 만 받는다
+    (value["type"] !== "image" || (typeof value["fileId"] === "string" && PICTURE_ID_PATTERN.test(value["fileId"])))
   );
 }
 

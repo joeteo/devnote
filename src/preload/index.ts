@@ -117,8 +117,8 @@ const api: DevNoteApi = {
     readScene: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.readScene, imageId),
     restoreComposite: (imageId, compositePng) => ipcRenderer.invoke(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
     copyImage: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.copyImage, imageId),
-    saveImageEdit: (imageId, scene, compositePng) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng),
+    saveImageEdit: (imageId, scene, compositePng, pictures) =>
+      ipcRenderer.invoke(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures),
 
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void) {
       const handler = (_event: unknown, changes: readonly ExternalChange[]): void => {

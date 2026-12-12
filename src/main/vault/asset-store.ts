@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { emptyScene, parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import { emptyScene, parseScene, pictureFileName, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import { createImageId, type ImageId } from "@shared/vault-model/index.js";
 import { assetDirectory, type VaultLayout } from "./layout.js";
 import { renameWithRetry } from "./fs-retry.js";
@@ -12,7 +12,7 @@ export const SCENE_FILE = "scene.json";
 /** 합성 결과 캐시. 지워도 원본과 장면으로 다시 만든다. */
 export const COMPOSITE_FILE = "composite.png";
 
-export type AssetFileName = typeof ORIGINAL_FILE | typeof SCENE_FILE | typeof COMPOSITE_FILE;
+export type AssetFileName = typeof ORIGINAL_FILE | typeof SCENE_FILE | typeof COMPOSITE_FILE | `picture-${string}.png`;
 
 export interface ImportedImage {
   readonly imageId: ImageId;
@@ -90,13 +90,17 @@ export async function writeImageEdit(
   imageId: ImageId,
   scene: Scene,
   compositePng: Uint8Array,
+  pictures: readonly ScenePicture[] = [],
 ): Promise<readonly string[]> {
   const sceneFile = assetFile(layout, imageId, SCENE_FILE);
   const compositeFile = assetFile(layout, imageId, COMPOSITE_FILE);
+  // 장면이 가리키는 그림을 먼저 쓴다(장면을 읽는 쪽이 없는 그림을 만나지 않게). 같은 ID 는 같은 그림이다
+  const pictureFiles = pictures.map((picture) => assetFile(layout, imageId, pictureFileName(picture.id)));
+  await Promise.all(pictures.map((picture, index) => writeAtomically(pictureFiles[index] as string, picture.png)));
   // 임시 파일에 쓰고 바꿔 끼운다. 쓰는 도중에 읽는 쪽(다른 프로그램, MCP)이 빈 파일을 보지 않는다.
   await writeAtomically(sceneFile, serializeScene(scene));
   await writeAtomically(compositeFile, compositePng);
-  return [sceneFile, compositeFile];
+  return [sceneFile, compositeFile, ...pictureFiles];
 }
 
 async function writeAtomically(path: string, content: string | Uint8Array): Promise<void> {

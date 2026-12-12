@@ -45,6 +45,7 @@ const PANEL_KIND_NAMES: Readonly<Record<PanelKind, string>> = {
   counter: "Number",
   mosaic: "Pixelate",
   blur: "Blur",
+  picture: "Picture",
 };
 
 const HIGHLIGHT_COLOR_NAMES: Readonly<Record<HighlightColorId, string>> = {
@@ -89,6 +90,13 @@ export const en = {
 
   // 설정 패널
   panel: "Properties",
+  insertPicture: "Insert picture",
+  pictureReadFailed: "Couldn't read the picture.",
+  pictureHint: "Drag a corner to resize. Double-click to crop.",
+  cropPicture: "Crop",
+  removeBackground: "Remove background",
+  backgroundTolerance: "Tolerance",
+  restoreBackground: "Restore background",
   panelKindName: (kind: PanelKind) => PANEL_KIND_NAMES[kind],
   selectionTitle: (kindName: string, others: number) => `${kindName} and ${others} more`,
   apply: "Apply",

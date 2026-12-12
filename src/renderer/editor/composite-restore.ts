@@ -11,9 +11,9 @@ export async function restoreComposite(imageId: string): Promise<boolean> {
   if (attempted.has(imageId)) return false;
   attempted.add(imageId);
   try {
-    const { loadOriginal, renderComposite } = await import("../image-editor/composite.js");
+    const { loadOriginal, loadPictures, renderComposite } = await import("../image-editor/composite.js");
     const [image, scene] = await Promise.all([loadOriginal(imageId), window.devnote.vault.readScene(imageId)]);
-    await window.devnote.vault.restoreComposite(imageId, (await renderComposite(image, scene)).png);
+    await window.devnote.vault.restoreComposite(imageId, (await renderComposite(image, scene, await loadPictures(imageId, [scene]))).png);
     image.close();
     bumpImageVersion(imageId);
     return true;

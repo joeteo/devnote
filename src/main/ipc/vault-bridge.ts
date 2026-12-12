@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { relative, isAbsolute } from "node:path";
 import { ipcMain, shell, type BrowserWindow } from "electron";
-import type { Scene } from "@shared/scene/index.js";
+import { PICTURE_ID_PATTERN, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import type { VaultAppearance } from "@shared/app-settings.js";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
@@ -36,6 +36,15 @@ import type {
 } from "@main/vault/index.js";
 import { ipcText } from "./messages/index.js";
 import { writePngToClipboard } from "./clipboard-bridge.js";
+
+/** renderer 가 보낸 그림들. ID 가 파일 이름에 쓸 수 없는 형식이면 거부한다 */
+function picturesOf(value: readonly ScenePicture[]): ScenePicture[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((picture) => {
+    if (typeof picture?.id !== "string" || !PICTURE_ID_PATTERN.test(picture.id) || !(picture.png instanceof Uint8Array)) throw new Error(ipcText().notImageId(String(picture?.id)));
+    return { id: picture.id, png: picture.png };
+  });
+}
 
 /** renderer 가 보낸 이미지 ID. 형식이 틀리면 경로로 쓰기 전에 거부한다. */
 function imageIdOf(value: string): ImageId {
@@ -274,8 +283,8 @@ export function registerVaultBridge(
       vault.beginImageEdit(imageIdOf(imageId), note, referencesInNote),
   );
 
-  handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array) =>
-    vault.saveImageEdit(imageIdOf(imageId), scene, compositePng),
+  handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array, pictures: readonly ScenePicture[] = []) =>
+    vault.saveImageEdit(imageIdOf(imageId), scene, compositePng, picturesOf(pictures)),
   );
 
   handle(VAULT_CHANNEL.appearance, () => vault.config.appearance);

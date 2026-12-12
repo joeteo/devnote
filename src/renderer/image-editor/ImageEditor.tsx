@@ -5,8 +5,10 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
-import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
-import { loadOriginal, renderComposite } from "./composite.js";
+import type { Scene, ScenePicture, SceneRect, SceneV2 } from "@shared/scene/index.js";
+import { loadOriginal, loadPictures, renderComposite } from "./composite.js";
+import { fittedSize, isPicture, newPictures, pictureElement, pictureFile, pictureFilesOf, pictureFromImageData, pictureImageData, pictureLimit, pictureRemoval, readPicture } from "./pictures.js";
+import { removeEdgeBackground } from "./background-removal.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
 import { pastScenes, rememberEdit } from "./edit-history.js";
 import {
@@ -65,7 +67,7 @@ const CURVE_HANDLE_REACH = 8;
 const CANVAS_MARGIN = 40;
 import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { ToolRail } from "./ToolRail.js";
-import { SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
+import { PICTURE_KEY, SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
@@ -74,7 +76,7 @@ export interface ImageEditorProps {
   readonly caption: string;
   readonly scene: Scene;
   /** 바뀐 장면과 그 합성 결과(크기 포함)를 저장한다. 실패하면 던진다 */
-  readonly onSave: (scene: SceneV2, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }) => Promise<void>;
+  readonly onSave: (scene: SceneV2, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }, pictures: readonly ScenePicture[]) => Promise<void>;
   readonly onClose: () => void;
   readonly onError: (message: string, cause: unknown) => void;
 }
@@ -119,6 +121,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [tool, setTool] = useState<ToolId>("select");
   const [style, setStyle] = useState<EditorStyle>(loadStyle);
   const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
+  /** 하나만 고른 넣은 그림의 상태(패널의 그림 칸) */
+  const [pictureState, setPictureState] = useState<{ readonly id: string; readonly cropping: boolean; readonly tolerance: number | null } | null>(null);
+  const pictureKey = useRef("");
   const [zoom, setZoom] = useState(1);
   /** 자르는 중이면 지금 틀과 자를 수 있는 범위 */
   const [cropMode, setCropMode] = useState<{ readonly rect: SceneRect; readonly bounds: SceneRect } | null>(null);
@@ -154,6 +159,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 그리는 도구로 고른 개체를 끄는 중(그동안만 선택 도구다) */
   const adjusting = useRef(false);
   const selectionKey = useRef("");
+  /** 이미지 폴더에 이미 있는 넣은 그림 ID. 저장할 때 나머지(새 그림)만 쓴다 */
+  const storedPictures = useRef<ReadonlySet<string>>(new Set());
+  const pictureInput = useRef<HTMLInputElement | null>(null);
+  /** 그림을 자르기 시작할 때의 그림. Esc 로 자르기를 취소하면 되돌린다 */
+  const cropStart = useRef<ExcalidrawElement | null>(null);
   const wasEditingText = useRef(false);
   /** 지금 쓰고 있는 글상자. 글쓰기를 Esc 로 마치면 이 상자를 골라 둔다 */
   const editingBox = useRef<string | null>(null);
@@ -203,8 +213,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           image.close();
           return;
         }
+        const pictures = await loadPictures(imageId, [...history, initial]);
+        if (cancelled) {
+          image.close();
+          return;
+        }
+        storedPictures.current = new Set(Object.keys(pictures));
         const fileId = "base-0";
-        const files: BinaryFiles = { [fileId]: imageFile(fileId, dataURL) };
+        const files: BinaryFiles = { ...pictures, [fileId]: imageFile(fileId, dataURL) };
         setLoaded({
           image,
           initialData: {
@@ -307,6 +323,88 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // startCrop 는 api·base 만 읽는다
     [api, cropping, scale],
   );
+
+  /** 그림 파일을 넣는다. at 이 있으면 그 화면 자리에, 없으면 보이는 범위 가운데에. 넣은 그림을 고른 채 둔다 */
+  const insertPictures = useCallback(
+    async (blobs: readonly Blob[], at: { readonly clientX: number; readonly clientY: number } | null): Promise<void> => {
+      if (api === null || blobs.length === 0) return;
+      const all = api.getSceneElementsIncludingDeleted();
+      const limit = pictureLimit(resultArea(base, all, cropOf(all)));
+      try {
+        const pictures = await Promise.all(blobs.map((blob) => readPicture(blob, limit)));
+        const state = api.getAppState();
+        const visible = { w: state.width / state.zoom.value, h: state.height / state.zoom.value };
+        const center = at === null ? { x: visible.w / 2 - state.scrollX, y: visible.h / 2 - state.scrollY } : viewportCoordsToSceneCoords(at, state);
+        // 여러 장이면 조금씩 비껴 놓는다
+        const step = 24 / state.zoom.value;
+        const added = pictures.map((picture, index) => pictureElement(picture, { x: center.x + index * step, y: center.y + index * step }, fittedSize(picture, visible)));
+        if (toolRef.current !== "select") chooseTool("select");
+        api.addFiles(pictures.map(pictureFile));
+        api.updateScene({
+          elements: [...api.getSceneElementsIncludingDeleted(), ...added],
+          appState: { selectedElementIds: Object.fromEntries(added.map((element) => [element.id, true])) } as never,
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        });
+      } catch (cause) {
+        onError(imageEditorText().pictureReadFailed, cause);
+      }
+    },
+    [api, base, chooseTool, onError],
+  );
+
+  /** 고른 그림 자르기를 켠다(엔진의 그림 자르기) */
+  const startPictureCrop = (): void => {
+    if (api === null || pictureState === null) return;
+    api.updateScene({ appState: { croppingElementId: pictureState.id } as never, captureUpdate: CaptureUpdateAction.NEVER });
+  };
+
+  /** 그림 자르기를 마친다. 취소면 자르기 전 모양으로 되돌린다 */
+  const finishPictureCrop = (apply: boolean): void => {
+    if (api === null) return;
+    const start = cropStart.current;
+    const restore = !apply && start !== null;
+    api.updateScene({
+      ...(restore
+        ? { elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === start.id ? newElementWith(element, { x: start.x, y: start.y, width: start.width, height: start.height, crop: (start as ExcalidrawElement & { crop: unknown }).crop } as never) : element)) }
+        : {}),
+      appState: { croppingElementId: null, isCropping: false } as never,
+      captureUpdate: restore ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+    });
+  };
+
+  /** 고른 그림의 배경을 지운다. 늘 지우기 전 그림에서 다시 지운다(허용 범위를 바꿔도 쌓이지 않게) */
+  const removePictureBackground = async (tolerance: number): Promise<void> => {
+    if (api === null || pictureState === null) return;
+    const target = liveElements(api).find((element) => element.id === pictureState.id);
+    if (target === undefined || !isPicture(target)) return;
+    const source = pictureRemoval(target)?.source ?? (target.fileId as string);
+    const file = api.getFiles()[source];
+    if (file === undefined) return;
+    try {
+      const picture = await pictureFromImageData(removeEdgeBackground(await pictureImageData(file.dataURL), tolerance));
+      api.addFiles([pictureFile(picture)]);
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted().map((element) => (element.id === target.id ? newElementWith(element as typeof target, { fileId: picture.id as never, customData: { ...element.customData, pictureSource: source, tolerance } }) : element)),
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    } catch (cause) {
+      onError(imageEditorText().pictureReadFailed, cause);
+    }
+  };
+
+  /** 지운 배경을 되살린다(지우기 전 그림으로) */
+  const restorePictureBackground = (): void => {
+    if (api === null || pictureState === null) return;
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((element) => {
+        const removal = element.id === pictureState.id ? pictureRemoval(element) : null;
+        if (removal === null) return element;
+        const { pictureSource: _source, tolerance: _tolerance, ...rest } = element.customData ?? {};
+        return newElementWith(element as ExcalidrawElement & { type: "image" }, { fileId: removal.source as never, customData: rest });
+      }),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
 
   /** 자르기를 켠다. 틀은 지금 결과 범위(자르기가 없으면 넓힌 캔버스 전체), 자를 수 있는 범위는 자르기 전 캔버스 */
   const startCrop = (): void => {
@@ -449,6 +547,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     (_elements: readonly ExcalidrawElement[], appState: AppState): void => {
       if (api === null) return;
       setZoom(appState.zoom.value);
+      if (appState.croppingElementId === null) cropStart.current = null;
+      else if (cropStart.current?.id !== appState.croppingElementId) cropStart.current = liveElements(api).find((element) => element.id === appState.croppingElementId) ?? null;
+      const pickedIds = Object.keys(appState.selectedElementIds).filter((id) => appState.selectedElementIds[id]);
+      const onePicture = pickedIds.length === 1 ? liveElements(api).find((element) => element.id === pickedIds[0] && isPicture(element)) : undefined;
+      const removal = onePicture === undefined ? null : pictureRemoval(onePicture);
+      const nextPictureKey = onePicture === undefined ? "" : `${onePicture.id}:${appState.croppingElementId === onePicture.id}:${removal?.tolerance ?? ""}`;
+      if (nextPictureKey !== pictureKey.current) {
+        pictureKey.current = nextPictureKey;
+        setPictureState(onePicture === undefined ? null : { id: onePicture.id, cropping: appState.croppingElementId === onePicture.id, tolerance: removal?.tolerance ?? null });
+      }
       // 고른 개체가 바뀌면 패널이 그 개체의 설정을 보인다
       const ids = Object.keys(appState.selectedElementIds).filter((id) => appState.selectedElementIds[id]).sort().join(",");
       if (ids !== selectionKey.current) {
@@ -563,6 +671,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       const picked = selectedElements(api);
       const target = picked[0];
       if (picked.length === 1 && target !== undefined && takesLabel(target)) return;
+      // 넣은 그림은 엔진이 자르기로 들어간다
+      if (picked.length === 1 && target !== undefined && target.type === "image") return;
       if (picked.length === 1 && target !== undefined && (target.type === "arrow" || target.type === "line") && roleOf(target) !== "highlight") {
         event.stopPropagation();
         sendModKey(host, { key: "Enter", code: "Enter" });
@@ -703,7 +813,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     }
     setSaving(true);
     try {
-      await onSave(scene, await renderComposite(loaded.image, scene));
+      await onSave(scene, await renderComposite(loaded.image, scene, api.getFiles()), newPictures(api.getSceneElements(), api.getFiles(), storedPictures.current));
       rememberEdit(imageId, initial, scene);
       onClose();
     } catch (cause) {
@@ -725,7 +835,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (choice === "cancel") return false;
       if (!changed) return true;
       try {
-        await onSave(scene, await renderComposite(loaded.image, scene));
+        await onSave(scene, await renderComposite(loaded.image, scene, api.getFiles()), newPictures(api.getSceneElements(), api.getFiles(), storedPictures.current));
         return true;
       } catch (cause) {
         onError(imageEditorText().saveFailed, cause);
@@ -755,6 +865,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       // 글쓰기를 Esc 로 마치면(엔진이 마친다) 선택 도구로 바꾸고 그 상자를 고른다(Figma·PowerPoint 처럼)
       if (event.key === "Escape") textEscape.current = true;
       return;
+    }
+    // 그림 자르기: Enter 는 적용(엔진이 마친다), Esc 는 처음 모양으로 되돌리고 마친다
+    if (api.getAppState().croppingElementId !== null) {
+      if (event.key === "Escape" && cropStart.current !== null) {
+        finishPictureCrop(false);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Escape") return;
     }
     if (cropModeRef.current !== null) {
       // 자르는 중: Enter 는 적용, Esc 는 취소. 다른 키는 받지 않는다(도구 글자로 다른 도구를 고르면 적용한다)
@@ -799,6 +919,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       typeIntoLabel(api, host, () => labelTyping.current ?? "", () => {
         labelTyping.current = null;
       });
+    } else if (plain && !event.shiftKey && event.key.toUpperCase() === PICTURE_KEY) {
+      pictureInput.current?.click();
     } else if (plain && !event.shiftKey && event.key.length === 1 && toolByKey(event.key) !== undefined) {
       chooseTool(toolByKey(event.key)?.id ?? "select");
     } else if (plain && event.key.length === 1 && event.key !== " ") {
@@ -849,7 +971,20 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         </button>
       </div>
       <div className="image-editor-body">
-        <ToolRail tool={tool} onChange={chooseTool} />
+        <ToolRail tool={tool} onChange={chooseTool} onInsertPicture={() => pictureInput.current?.click()} />
+        <input
+          ref={pictureInput}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
+          multiple
+          hidden
+          aria-label={imageEditorText().insertPicture}
+          onChange={(event) => {
+            const chosen = [...(event.currentTarget.files ?? [])];
+            event.currentTarget.value = "";
+            void insertPictures(chosen, null);
+          }}
+        />
         <div
           ref={hostRef}
           className="image-stage"
@@ -864,6 +999,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           onDropCapture={(event) => {
             event.preventDefault();
             event.stopPropagation();
+            void insertPictures(pictureFilesOf(event.dataTransfer), { clientX: event.clientX, clientY: event.clientY });
           }}
         >
           {loaded !== null && (
@@ -873,8 +1009,16 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               langCode={engineLanguageCode()}
               excalidrawAPI={setApi}
               onChange={onChange}
-              // 엔진끼리 복사한 개체만 붙여 넣는다. 이미지·글은 받지 않는다(장면에 원본 말고 이미지를 두지 않는다)
-              onPaste={(data) => data.elements !== undefined && data.elements !== null && (data.files === undefined || Object.keys(data.files).length === 0)}
+              // 그림 파일은 앱이 줄여 넣는다. 그 밖에는 엔진끼리 복사한 개체만 붙여 넣는다(글은 받지 않는다)
+              onPaste={(data, event) => {
+                const pasted = pictureFilesOf(event?.clipboardData ?? null);
+                if (pasted.length > 0) {
+                  void insertPictures(pasted, null);
+                  return false;
+                }
+                const known = api?.getFiles() ?? {};
+                return data.elements !== undefined && data.elements !== null && Object.keys(data.files ?? {}).every((id) => known[id] !== undefined);
+              }}
               UIOptions={{
                 canvasActions: { changeViewBackgroundColor: false, clearCanvas: false, export: false, loadScene: false, saveAsImage: false, saveToActiveFile: false, toggleTheme: false },
                 tools: { image: false },
@@ -929,6 +1073,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           selectedCount={selection.count}
           style={style}
           traits={shapeTraits}
+          picture={
+            pictureState === null
+              ? null
+              : {
+                  cropping: pictureState.cropping,
+                  tolerance: pictureState.tolerance,
+                  onCrop: startPictureCrop,
+                  onFinishCrop: finishPictureCrop,
+                  onRemoveBackground: (tolerance) => void removePictureBackground(tolerance),
+                  onRestore: restorePictureBackground,
+                }
+          }
           canvas={
             isCanvas
               ? {

@@ -55,7 +55,8 @@ export interface MarksJobOutcome {
 /** 숨은 창이 받는 일: 원본은 바이트로 */
 export interface MarksViewRequest {
   readonly bodyFont: string | null;
-  readonly images: readonly { readonly original: Uint8Array; readonly scene: Scene; readonly edits: MarkEdits }[];
+  /** pictures: 장면이 쓰는 넣은 그림(그림 ID → PNG) */
+  readonly images: readonly { readonly original: Uint8Array; readonly pictures: Readonly<Record<string, Uint8Array>>; readonly scene: Scene; readonly edits: MarkEdits }[];
 }
 
 export interface MarksViewOutcome extends MarksJobOutcome {

@@ -46,6 +46,7 @@ const PANEL_KIND_NAMES: Readonly<Record<PanelKind, string>> = {
   counter: "번호",
   mosaic: "모자이크",
   blur: "블러",
+  picture: "그림",
 };
 
 const HIGHLIGHT_COLOR_NAMES: Readonly<Record<HighlightColorId, string>> = {
@@ -86,6 +87,13 @@ export const ko: Translation<typeof en> = {
   toolHint: (tool) => TOOL_HINTS[tool],
 
   panel: "설정",
+  insertPicture: "그림 넣기",
+  pictureReadFailed: "그림을 읽지 못했습니다.",
+  pictureHint: "모서리를 끌어 크기를 바꿉니다. 두 번 누르면 잘라 냅니다.",
+  cropPicture: "자르기",
+  removeBackground: "배경 지우기",
+  backgroundTolerance: "지울 범위",
+  restoreBackground: "배경 되살리기",
   panelKindName: (kind) => PANEL_KIND_NAMES[kind],
   selectionTitle: (kindName, others) => `${kindName} 외 ${others}개`,
   apply: "적용",

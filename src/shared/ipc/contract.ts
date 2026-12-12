@@ -1,5 +1,5 @@
 import type { Violation } from "../schema/index.js";
-import type { Scene } from "../scene/index.js";
+import type { Scene, ScenePicture } from "../scene/index.js";
 import type { AppSettings, VaultAppearance } from "../app-settings.js";
 import type { Locale } from "../i18n/locales.js";
 import type { LinkedNote, SearchHit, SearchOptions, UnreadableNote } from "../search/index.js";
@@ -178,7 +178,7 @@ export const UPDATE_EVENT = {
  */
 export const ASSET_SCHEME = "devnote-asset";
 
-export function assetUrl(imageId: string, fileName: "composite.png" | "original.png"): string {
+export function assetUrl(imageId: string, fileName: "composite.png" | "original.png" | `picture-${string}.png`): string {
   return `${ASSET_SCHEME}://${imageId}/${fileName}`;
 }
 
@@ -410,7 +410,8 @@ export interface DevNoteApi {
       note: { readonly categoryPath: string; readonly fileName: string },
       referencesInNote: number,
     ): Promise<{ readonly imageId: string; readonly scene: Scene }>;
-    saveImageEdit(imageId: string, scene: Scene, compositePng: Uint8Array): Promise<void>;
+    /** pictures: 이번에 넣은 그림(이미지 폴더에 아직 없는 것). 장면의 그림 요소가 ID 로 가리킨다 */
+    saveImageEdit(imageId: string, scene: Scene, compositePng: Uint8Array, pictures: readonly ScenePicture[]): Promise<void>;
     readScene(imageId: string): Promise<Scene>;
     /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
     restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;

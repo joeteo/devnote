@@ -558,7 +558,7 @@ export function removeEmptyTextBoxes(api: Api): void {
 }
 
 /** 설정 패널이 다룰 종류 */
-export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur";
+export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "picture";
 
 export function kindOf(element: Element, elements: readonly Element[]): PanelKind | null {
   const role = roleOf(element);
@@ -578,6 +578,8 @@ export function kindOf(element: Element, elements: readonly Element[]): PanelKin
       return "arrow";
     case "freedraw":
       return "pen";
+    case "image":
+      return "picture";
     case "text": {
       const container = element.containerId === null ? undefined : elements.find((candidate) => candidate.id === element.containerId);
       return container === undefined ? "text" : kindOf(container, elements);

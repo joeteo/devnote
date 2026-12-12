@@ -16,7 +16,8 @@ interface SavedElement {
   readonly points?: number[][];
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
-  readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[] };
+  readonly fileId?: string;
+  readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[]; readonly pictureSource?: string };
 }
 
 const canvasFolder = async (vault: string): Promise<string> => {
@@ -27,6 +28,23 @@ const canvasFolder = async (vault: string): Promise<string> => {
 
 async function savedScene(vault: string, folder: string): Promise<{ canvas?: boolean; crop: { x: number; y: number; w: number; h: number } | null; elements: SavedElement[] }> {
   return JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8"));
+}
+
+/** 연회색 바탕(400×300) 가운데에 파란 원을 그린 PNG */
+async function circlePicture(page: Page): Promise<Buffer> {
+  const data = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(400, 300);
+    const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+    context.fillStyle = "#f4f4f4";
+    context.fillRect(0, 0, 400, 300);
+    context.fillStyle = "#1e6fd9";
+    context.beginPath();
+    context.arc(200, 150, 100, 0, Math.PI * 2);
+    context.fill();
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+    return Array.from(bytes);
+  });
+  return Buffer.from(data);
 }
 
 /** 새 노트에서 / 메뉴로 캔버스를 넣는다. 편집기가 바로 열린다 */
@@ -270,4 +288,38 @@ test.describe("캔버스", () => {
     // 끝은 옮긴 마름모의 왼쪽 꼭짓점(세로 0.75)에 그대로 붙어 있다
     expect(points[3]?.[1] ?? 0).toBeGreaterThan(900 * 0.72);
   });
+  test("그림을 넣고 배경을 지운 뒤 자르기를 켰다가 Esc 로 물린다. 저장하면 그림 파일과 합성 그림에 남는다", async ({ page, vault }) => {
+    await insertCanvas(page, "그림 넣기");
+    const editor = await imageEditorDialog(page);
+    const panel = editor.getByRole("complementary");
+    await editor.locator('input[type="file"]').setInputFiles({ name: "circle.png", mimeType: "image/png", buffer: await circlePicture(page) });
+    await expect(panel.getByRole("heading", { name: "그림" })).toBeVisible();
+    await panel.getByRole("button", { name: "배경 지우기" }).click();
+    await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeVisible();
+    await panel.getByRole("button", { name: "자르기" }).click();
+    await expect(panel.getByRole("button", { name: /적용/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel.getByRole("button", { name: "자르기" })).toBeVisible();
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const picture = async (): Promise<SavedElement | undefined> => (await savedScene(vault, folder)).elements.find((element) => element.type === "image");
+    await expect.poll(async () => (await picture())?.customData?.pictureSource, { timeout: 6000 }).toBeTruthy();
+    const saved = await picture();
+    // 배경을 지운 그림과 지우기 전 그림을 모두 이미지 폴더에 쓴다
+    const names = await readdir(join(vault, "assets", folder));
+    expect(names).toEqual(expect.arrayContaining([`picture-${saved?.fileId}.png`, `picture-${saved?.customData?.pictureSource}.png`]));
+    // 400×300 그림이 1600×900 캔버스 가운데에 놓인다: 가운데는 원(파랑), 그림 구석은 지운 배경이라 캔버스 흰색
+    const png = Array.from(await readFile(join(vault, "assets", folder, "composite.png")));
+    const colors = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)], { type: "image/png" }));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
+      context.drawImage(bitmap, 0, 0);
+      const at = (x: number, y: number): number[] => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3));
+      return { center: at(800, 450), corner: at(610, 310) };
+    }, png);
+    expect(colors.center).toEqual([30, 111, 217]);
+    expect(colors.corner).toEqual([255, 255, 255]);
+  });
+
 });

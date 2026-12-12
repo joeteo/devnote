@@ -1,6 +1,6 @@
-import { Circle, Crop, Diamond, Droplets, Grid3x3, Highlighter, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { Circle, Crop, Diamond, Droplets, Grid3x3, Highlighter, ImagePlus, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { imageEditorText } from "./messages/index.js";
-import { TOOL_RAIL, type ToolId } from "./tools.js";
+import { PICTURE_KEY, TOOL_RAIL, type ToolId } from "./tools.js";
 
 const ICONS: Readonly<Record<Exclude<ToolId, "counter">, LucideIcon>> = {
   select: MousePointer2,
@@ -29,12 +29,21 @@ function CounterGlyph() {
 }
 
 /** 왼쪽 도구 막대. 단축키를 늘 보인다 */
-export function ToolRail({ tool, onChange }: { readonly tool: ToolId; readonly onChange: (tool: ToolId) => void }) {
+export function ToolRail({ tool, onChange, onInsertPicture }: { readonly tool: ToolId; readonly onChange: (tool: ToolId) => void; readonly onInsertPicture: () => void }) {
   const text = imageEditorText();
   return (
     <div className="image-tool-rail" role="toolbar" aria-label={text.toolRail} aria-orientation="vertical">
       {TOOL_RAIL.map((info, index) => {
         if (info === null) return <div key={`gap-${index}`} className="image-tool-gap" />;
+        if (info === "picture") {
+          const pictureLabel = `${text.insertPicture} (${PICTURE_KEY})`;
+          return (
+            <button key="picture" type="button" aria-label={pictureLabel} title={pictureLabel} onMouseDown={(event) => event.preventDefault()} onClick={onInsertPicture}>
+              <ImagePlus size={17} aria-hidden />
+              <span className="image-tool-key">{PICTURE_KEY}</span>
+            </button>
+          );
+        }
         const Icon = info.id === "counter" ? null : ICONS[info.id];
         const label = `${text.toolName(info.id)} (${info.key})`;
         return (

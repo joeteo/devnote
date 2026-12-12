@@ -121,7 +121,11 @@ export function bakeEffects(original: CanvasImageSource & { readonly width: numb
 }
 
 export async function canvasDataUrl(canvas: OffscreenCanvas): Promise<string> {
-  const blob = await canvas.convertToBlob({ type: "image/png" });
+  return blobDataUrl(await canvas.convertToBlob({ type: "image/png" }));
+}
+
+/** 그림 파일 → data URL */
+export function blobDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);

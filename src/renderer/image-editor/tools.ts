@@ -6,8 +6,11 @@ export interface ToolInfo {
   readonly key: string;
 }
 
-/** 막대 순서. null 은 구분선 자리 */
-export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
+/** 그림 넣기 단축키. 도구가 아니라 파일 고르기를 연다 */
+export const PICTURE_KEY = "I";
+
+/** 막대 순서. null 은 구분선 자리, "picture" 는 그림 넣기 단추 */
+export const TOOL_RAIL: readonly (ToolInfo | "picture" | null)[] = [
   { id: "select", key: "V" },
   null,
   { id: "rect", key: "R" },
@@ -19,6 +22,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
   { id: "highlight", key: "H" },
   { id: "text", key: "T" },
   { id: "counter", key: "N" },
+  "picture",
   null,
   { id: "mosaic", key: "M" },
   { id: "blur", key: "B" },
@@ -29,7 +33,7 @@ export const TOOL_RAIL: readonly (ToolInfo | null)[] = [
 /** 그린 뒤 그린 것을 고른 채 두는 도구(그림판처럼). 펜·형광펜은 이어 긋고, 텍스트는 바로 글쓰기로 들어간다 */
 export const SELECTS_DRAWN: ReadonlySet<ToolId> = new Set<ToolId>(["rect", "ellipse", "diamond", "arrow", "line", "counter", "mosaic", "blur"]);
 
-export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null);
+export const TOOLS: readonly ToolInfo[] = TOOL_RAIL.filter((tool): tool is ToolInfo => tool !== null && tool !== "picture");
 
 export function toolByKey(key: string): ToolInfo | undefined {
   return TOOLS.find((tool) => tool.key === key.toUpperCase());

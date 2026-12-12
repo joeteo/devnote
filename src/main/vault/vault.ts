@@ -15,7 +15,7 @@ import {
   writeImageEdit,
   type ImportedImage,
 } from "./asset-store.js";
-import { CANVAS_DEFAULT, parseScene, serializeScene, type Scene } from "@shared/scene/index.js";
+import { CANVAS_DEFAULT, parseScene, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import { whitePng } from "./blank-png.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 import { ensureVaultStructure, writeVaultConfig, type VaultConfig } from "./config.js";
@@ -182,7 +182,7 @@ export interface VaultSession {
   /** 지워진 합성 결과를 되살린다. 캐시라 기록하지 않는다. */
   restoreComposite(imageId: ImageId, compositePng: Uint8Array): Promise<void>;
   /** 편집 결과를 쓴다. 장면이 형식에 맞지 않으면 거부한다. */
-  saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, author?: ChangeAuthor): Promise<void>;
+  saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, pictures?: readonly ScenePicture[], author?: ChangeAuthor): Promise<void>;
 
   /** 노트의 버전 목록. 새것이 앞(설계서 7.1절) */
   versions(noteId: string): Promise<readonly NoteVersion[]>;
@@ -664,12 +664,12 @@ export async function openVault(
       return writeComposite(layout, imageId, compositePng);
     },
 
-    async saveImageEdit(imageId, scene, compositePng, author = "user") {
+    async saveImageEdit(imageId, scene, compositePng, pictures = [], author = "user") {
       const checked = parseScene(serializeScene(scene));
       if (!checked.ok) throw new Error(vaultText().invalidScene(checked.reason));
       // 앱이 쓴 합성 결과는 밖에서 바뀐 그림이 아니다(워처가 다시 읽으라고 알리지 않게)
       rememberComposite(assetFile(layout, imageId, COMPOSITE_FILE), compositePng);
-      const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng);
+      const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng, pictures);
       if (sceneFile !== undefined) announce([vaultPathOf(layout, sceneFile)]);
     },
 

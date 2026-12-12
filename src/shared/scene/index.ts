@@ -115,7 +115,32 @@ export interface SceneV2 {
 export type Scene = SceneV1 | SceneV2;
 
 /** 표시 요소에 쓸 수 있는 종류. 원본 이미지·프레임·임베드는 장면에 두지 않는다 */
-export const SCENE_ELEMENT_TYPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "freedraw", "text"] as const;
+export const SCENE_ELEMENT_TYPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "freedraw", "text", "image"] as const;
+
+/** 캔버스·캡처에 넣은 그림의 ID(엔진의 fileId). 그림은 이미지 폴더의 picture-<ID>.png 에 둔다 */
+export const PICTURE_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+
+export function pictureFileName(id: string): `picture-${string}.png` {
+  return `picture-${id}.png`;
+}
+
+/** 편집기에서 넣은 그림 한 장(PNG). 저장할 때 이미지 폴더에 쓴다 */
+export interface ScenePicture {
+  readonly id: string;
+  readonly png: Uint8Array;
+}
+
+/** 장면이 쓰는 그림 ID(배경을 지운 그림은 지우기 전 그림도) */
+export function pictureIdsOf(elements: readonly SceneElement[]): string[] {
+  return [...new Set(elements.flatMap((element) => (element.type === "image" && element["isDeleted"] !== true ? [element["fileId"], pictureSourceOf(element)].filter((id): id is string => typeof id === "string") : [])))];
+}
+
+/** 배경을 지운 그림의 지우기 전 그림 ID */
+export function pictureSourceOf(element: SceneElement): string | null {
+  const data = element["customData"];
+  const source = typeof data === "object" && data !== null ? (data as Record<string, unknown>)["pictureSource"] : undefined;
+  return typeof source === "string" && PICTURE_ID_PATTERN.test(source) ? source : null;
+}
 
 /** 앱이 요소에 붙이는 의미(customData.devnote) */
 export type DevnoteRole = "counter" | "mosaic" | "blur" | "textbox" | "highlight" | "line";

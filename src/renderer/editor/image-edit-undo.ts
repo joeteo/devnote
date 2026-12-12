@@ -70,7 +70,7 @@ export class ImageEditUndo {
       }
       const target = scenes[to];
       if (target === undefined) return;
-      await window.devnote.vault.saveImageEdit(imageId, target.scene, target.png ?? (await renderRevision(imageId, target.scene)));
+      await window.devnote.vault.saveImageEdit(imageId, target.scene, target.png ?? (await renderRevision(imageId, target.scene)), []);
       bumpImageVersion(imageId);
     };
     const queued = (this.queues.get(imageId) ?? Promise.resolve()).then(run).catch((cause: unknown) => {
@@ -87,8 +87,8 @@ export class ImageEditUndo {
 }
 
 async function renderRevision(imageId: string, scene: Scene): Promise<Uint8Array> {
-  const { loadOriginal, renderComposite } = await import("../image-editor/composite.js");
-  return (await renderComposite(await loadOriginal(imageId), scene)).png;
+  const { loadOriginal, loadPictures, renderComposite } = await import("../image-editor/composite.js");
+  return (await renderComposite(await loadOriginal(imageId), scene, await loadPictures(imageId, [scene]))).png;
 }
 
 /** 지금 파일에 있는 합성 그림. 읽지 못하면 null */

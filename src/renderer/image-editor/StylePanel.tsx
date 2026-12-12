@@ -2,6 +2,8 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus 
 import { useState, type ReactNode } from "react";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { CanvasSection, type CanvasSettings } from "./CanvasSection.js";
+import { PictureSection, type PictureSettings } from "./PictureSection.js";
+import { DEFAULT_TOLERANCE } from "./background-removal.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
@@ -121,10 +123,12 @@ interface StylePanelProps {
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
   /** 캔버스 그림이면 크기·배경. 선택 도구로 아무것도 고르지 않았을 때 보인다 */
   readonly canvas: CanvasSettings | null;
+  /** 넣은 그림 하나를 골랐을 때 그 그림 */
+  readonly picture: PictureSettings | null;
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
@@ -378,6 +382,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
       )}
 
       {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
+      {kind === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} defaultTolerance={DEFAULT_TOLERANCE} />}
+      {kind === "picture" && selectedCount > 0 && picture?.cropping !== true && <p className="image-panel-hint">{text.pictureHint}</p>}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
 

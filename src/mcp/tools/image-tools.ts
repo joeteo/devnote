@@ -151,7 +151,7 @@ ${MARKS_GUIDE}`,
           // 다른 노트도 쓰는 그림이면 이 노트 것만 사본으로 떼어 고친다(앱 이미지 편집과 같다)
           const begun = await vault.session.beginImageEdit(imageId, { categoryPath: note.categoryPath, fileName: note.fileName }, 1);
           const target = begun.imageId as ImageId;
-          await vault.session.saveImageEdit(target, drawn.scene, drawn.png, "ai");
+          await vault.session.saveImageEdit(target, drawn.scene, drawn.png, [], "ai");
           const after = withFigureImage(html, imageId, target, drawn.width, drawn.height);
           if (after !== html) await saveNoteFile(vault, note, html, after);
           const copied = target === imageId ? "" : ` Other notes use ${imageId}, so this note now has its own copy, ${target}.`;

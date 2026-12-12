@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
 import { JOB_CHANNEL } from "@shared/ipc/contract.js";
 import type { AppJobResult, MarksJobOutcome, MarksJobRequest, MarksViewOutcome, MarksViewRequest } from "@shared/app-job.js";
@@ -6,6 +7,7 @@ import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { registerLocaleChannel } from "@main/locale.js";
 import { jobText } from "./messages/index.js";
+import { pictureFileName, pictureIdsOf, type Scene } from "@shared/scene/index.js";
 
 /**
  * 창 없는 표시 그리기(설계서 11.4절). 앱 이미지 편집기와 같은 화면 코드(엔진·합성)를 숨은 창에서 돌려
@@ -14,10 +16,17 @@ import { jobText } from "./messages/index.js";
 
 const TIMEOUT_MS = 110_000;
 
+/** 장면이 쓰는 넣은 그림. 원본과 같은 이미지 폴더에 있다. 없는 그림은 건너뛴다 */
+async function readPictures(original: string, scene: Scene): Promise<Record<string, Uint8Array>> {
+  const ids = scene.version === 2 ? pictureIdsOf(scene.elements) : [];
+  const read = await Promise.all(ids.map(async (id) => [id, await readFile(join(dirname(original), pictureFileName(id))).catch(() => null)] as const));
+  return Object.fromEntries(read.filter((entry): entry is readonly [string, Buffer] => entry[1] !== null));
+}
+
 export async function runMarksJob(request: MarksJobRequest): Promise<MarksJobOutcome[]> {
   const view: MarksViewRequest = {
     bodyFont: request.bodyFont,
-    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), scene: image.scene, edits: image.edits }))),
+    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), pictures: await readPictures(image.original, image.scene), scene: image.scene, edits: image.edits }))),
   };
   const window = new BrowserWindow({
     show: false,

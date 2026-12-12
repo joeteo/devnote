@@ -209,7 +209,7 @@ export async function placeFigureSources(
   for (const source of sources) {
     const imported = await vault.session.importImage(pngs.get(source.path) as Uint8Array, "ai");
     const outcome = drawn.get(source.key);
-    if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, "ai");
+    if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, [], "ai");
     const image = { imageId: imported.imageId, width: outcome?.width ?? imported.width, height: outcome?.height ?? imported.height };
     placed.set(source.key, image);
     report.push({ ...image, source: source.canvas === null ? source.path : `a blank ${source.canvas.w}×${source.canvas.h} canvas`, marked: outcome !== undefined, file: imageFileOf(vault, imported.imageId), warnings: outcome?.warnings ?? [] });

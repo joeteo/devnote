@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { net, protocol } from "electron";
 import { ASSET_SCHEME } from "@shared/ipc/contract.js";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
+import { PICTURE_ID_PATTERN } from "@shared/scene/index.js";
 import { COMPOSITE_FILE, ORIGINAL_FILE, assetFile, toLongPath, type VaultLayout } from "@main/vault/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
 
@@ -17,13 +18,15 @@ export function registerAssetScheme(): void {
 
 const notFound = (): Response => new Response(null, { status: 404 });
 
-/** `devnote-asset://<이미지 ID>/<파일>` 을 Vault 의 이미지 폴더에서 읽어 준다. 그 밖의 경로는 거부한다. */
+/** `devnote-asset://<이미지 ID>/<파일>` 을 Vault 의 이미지 폴더에서 읽어 준다(원본·합성·넣은 그림). 그 밖의 경로는 거부한다. */
 export function serveAssets(layout: VaultLayout): () => void {
   protocol.handle(ASSET_SCHEME, async (request) => {
     const url = new URL(request.url);
     const imageId = url.hostname;
     const fileName = url.pathname.slice(1);
-    if (!IMAGE_ID_PATTERN.test(imageId) || !SERVED_FILES.has(fileName)) return notFound();
+    const picture = /^picture-(.+)\.png$/.exec(fileName)?.[1];
+    const served = SERVED_FILES.has(fileName) || (picture !== undefined && PICTURE_ID_PATTERN.test(picture));
+    if (!IMAGE_ID_PATTERN.test(imageId) || !served) return notFound();
     const path = assetFile(layout, imageId as ImageId, fileName as typeof COMPOSITE_FILE);
     if (!existsSync(toLongPath(path))) return notFound();
     const response = await net.fetch(pathToFileURL(path).href);
