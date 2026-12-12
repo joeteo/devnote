@@ -97,6 +97,8 @@ export const en = {
   removeBackground: "Remove background",
   backgroundTolerance: "Tolerance",
   restoreBackground: "Restore background",
+  eraseByClick: "Click to erase",
+  eraseByClickHint: "Click leftover background to erase it, or an erased area to bring it back.",
   panelKindName: (kind: PanelKind) => PANEL_KIND_NAMES[kind],
   selectionTitle: (kindName: string, others: number) => `${kindName} and ${others} more`,
   apply: "Apply",

@@ -94,6 +94,8 @@ export const ko: Translation<typeof en> = {
   removeBackground: "배경 지우기",
   backgroundTolerance: "지울 범위",
   restoreBackground: "배경 되살리기",
+  eraseByClick: "눌러서 지우기",
+  eraseByClickHint: "그림에서 남은 바탕을 누르면 지우고, 지운 곳을 누르면 되살립니다.",
   panelKindName: (kind) => PANEL_KIND_NAMES[kind],
   selectionTitle: (kindName, others) => `${kindName} 외 ${others}개`,
   apply: "적용",

@@ -3,69 +3,125 @@ export const DEFAULT_TOLERANCE = 25;
 
 /** 허용 범위 1 이 뜻하는 RGB 거리 */
 const DISTANCE_PER_STEP = 2.2;
-/** 허용 범위 바깥 이만큼(배수)까지는 경계를 부드럽게 반쯤 지운다 */
-const FEATHER = 1.6;
+/** 경계를 반투명으로 다듬는 폭(허용 범위의 배수) */
+const SOFT_BAND = 0.8;
+/** 테두리에 닿지 않은 바탕 덩어리는 그림 넓이의 이만큼 이상이면 지운다(물체 안 작은 반사광은 남긴다) */
+const HOLE_SHARE = 0.002;
+const HOLE_MIN = 64;
+
+/** 사용자가 누른 자리(그림 픽셀). 남은 곳을 누르면 지우고, 지운 곳을 누르면 되살린다 */
+export type BackgroundClick = readonly [number, number];
 
 /**
- * 가장자리 색 배경을 지운다(설계서 5.7). 테두리에서 가장 많은 색을 배경색으로 보고,
- * 테두리에서 시작해 그 색과 허용 범위 안으로 이어진 곳을 투명하게 한다. 안쪽의 같은 색(이어지지 않은 곳)은 남긴다
+ * 배경을 지운다(설계서 5.7). 테두리에서 가장 많은 색을 배경색으로 보고, 그 색과 허용 범위 안인 덩어리 중
+ * 테두리에 닿았거나 충분히 큰 것을 지운다. 누른 자리는 차례로 지우거나 되살린다. 경계는 배경색이 섞인 만큼 비치게 하고 섞인 배경색을 걷어 낸다
  */
-export function removeEdgeBackground(source: ImageData, tolerance: number): ImageData {
+export function removeEdgeBackground(source: ImageData, tolerance: number, clicks: readonly BackgroundClick[] = []): ImageData {
   const { width, height } = source;
+  const count = width * height;
   const pixels = new Uint8ClampedArray(source.data);
   const reference = borderColor(pixels, width, height);
   const limit = Math.max(1, tolerance * DISTANCE_PER_STEP);
-  const channel = (index: number, offset: number): number => pixels[index * 4 + offset] as number;
-  const distance = (index: number): number => {
-    if (channel(index, 3) < 16) return 0;
-    const dr = channel(index, 0) - reference[0];
-    const dg = channel(index, 1) - reference[1];
-    const db = channel(index, 2) - reference[2];
+  const colorDistance = (index: number, color: readonly number[]): number => {
+    const dr = (pixels[index * 4] as number) - (color[0] as number);
+    const dg = (pixels[index * 4 + 1] as number) - (color[1] as number);
+    const db = (pixels[index * 4 + 2] as number) - (color[2] as number);
     return Math.sqrt(dr * dr + dg * dg + db * db);
   };
-  const removed = new Uint8Array(width * height);
-  const queue = new Int32Array(width * height);
-  let head = 0;
-  let tail = 0;
-  const visit = (index: number): void => {
-    if (removed[index] === 1 || distance(index) > limit) return;
-    removed[index] = 1;
-    queue[tail] = index;
-    tail += 1;
+  const transparent = (index: number): boolean => (pixels[index * 4 + 3] as number) < 16;
+  const distance = new Float32Array(count);
+  for (let index = 0; index < count; index += 1) distance[index] = transparent(index) ? 0 : colorDistance(index, reference);
+
+  // 배경색 덩어리마다 번호를 매긴다(0 은 덩어리 아님)
+  const region = new Int32Array(count);
+  const queue = new Int32Array(count);
+  const flood = (seed: number, id: number, accepts: (index: number) => boolean): { area: number; touches: boolean } => {
+    let head = 0;
+    let tail = 0;
+    let touches = false;
+    region[seed] = id;
+    queue[tail++] = seed;
+    while (head < tail) {
+      const index = queue[head++] as number;
+      const x = index % width;
+      const y = (index - x) / width;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touches = true;
+      const visit = (next: number): void => {
+        if (region[next] !== id && accepts(next)) {
+          region[next] = id;
+          queue[tail++] = next;
+        }
+      };
+      if (x > 0) visit(index - 1);
+      if (x < width - 1) visit(index + 1);
+      if (y > 0) visit(index - width);
+      if (y < height - 1) visit(index + width);
+    }
+    return { area: tail, touches };
   };
-  for (let x = 0; x < width; x += 1) {
-    visit(x);
-    visit((height - 1) * width + x);
+  const removedRegions = new Set<number>();
+  const holeMin = Math.max(HOLE_MIN, count * HOLE_SHARE);
+  let regions = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (region[index] !== 0 || (distance[index] as number) > limit) continue;
+    regions += 1;
+    const { area, touches } = flood(index, regions, (next) => region[next] === 0 && (distance[next] as number) <= limit);
+    if (touches || area >= holeMin) removedRegions.add(regions);
   }
-  for (let y = 0; y < height; y += 1) {
-    visit(y * width);
-    visit(y * width + width - 1);
+  // 누른 자리: 지운 덩어리면 되살리고, 남은 곳이면 누른 색과 비슷하게 이어진 곳을 지운다
+  for (const [cx, cy] of clicks) {
+    const x = Math.round(cx);
+    const y = Math.round(cy);
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const seed = y * width + x;
+    const id = region[seed] as number;
+    if (id !== 0 && removedRegions.has(id)) {
+      removedRegions.delete(id);
+      continue;
+    }
+    const color = [pixels[seed * 4] as number, pixels[seed * 4 + 1] as number, pixels[seed * 4 + 2] as number];
+    regions += 1;
+    const owner = id;
+    flood(seed, regions, (next) => (region[next] === owner || !removedRegions.has(region[next] as number)) && colorDistance(next, color) <= limit);
+    removedRegions.add(regions);
   }
-  while (head < tail) {
-    const index = queue[head] as number;
-    head += 1;
-    const x = index % width;
-    if (x > 0) visit(index - 1);
-    if (x < width - 1) visit(index + 1);
-    if (index >= width) visit(index - width);
-    if (index < width * (height - 1)) visit(index + width);
-  }
-  for (let index = 0; index < removed.length; index += 1) {
+  const removed = new Uint8Array(count);
+  for (let index = 0; index < count; index += 1) if (removedRegions.has(region[index] as number)) removed[index] = 1;
+
+  for (let index = 0; index < count; index += 1) {
     if (removed[index] === 1) {
       pixels[index * 4 + 3] = 0;
       continue;
     }
-    // 지운 곳에 닿은 경계는 배경색에 가까운 만큼 비친다
     if (!touchesRemoved(removed, index, width, height)) continue;
-    const ratio = (distance(index) - limit) / (limit * (FEATHER - 1));
-    if (ratio < 1) pixels[index * 4 + 3] = Math.round((pixels[index * 4 + 3] as number) * Math.max(0, ratio));
+    // 경계 픽셀: 배경색에 가까운 만큼 비치게 하고, 섞인 배경색을 걷어 물체 색만 남긴다
+    const alpha = Math.min(1, Math.max(0, ((distance[index] as number) - limit) / (limit * SOFT_BAND)));
+    if (alpha >= 1) continue;
+    if (alpha <= 0) {
+      pixels[index * 4 + 3] = 0;
+      continue;
+    }
+    for (let channel = 0; channel < 3; channel += 1) {
+      const mixed = pixels[index * 4 + channel] as number;
+      pixels[index * 4 + channel] = (mixed - (1 - alpha) * (reference[channel] as number)) / alpha;
+    }
+    pixels[index * 4 + 3] = Math.round((pixels[index * 4 + 3] as number) * alpha);
   }
   return new ImageData(pixels, width, height);
 }
 
+/** 지운 픽셀에 닿았는가(대각선 포함) */
 function touchesRemoved(removed: Uint8Array, index: number, width: number, height: number): boolean {
   const x = index % width;
-  return (x > 0 && removed[index - 1] === 1) || (x < width - 1 && removed[index + 1] === 1) || (index >= width && removed[index - width] === 1) || (index < width * (height - 1) && removed[index + width] === 1);
+  const y = (index - x) / width;
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if ((dx !== 0 || dy !== 0) && nx >= 0 && ny >= 0 && nx < width && ny < height && removed[ny * width + nx] === 1) return true;
+    }
+  }
+  return false;
 }
 
 /** 테두리 픽셀 중 가장 많은 색(채널당 32단계로 묶어 센 뒤 그 묶음의 평균) */

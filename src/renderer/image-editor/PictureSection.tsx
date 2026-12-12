@@ -10,6 +10,9 @@ export interface PictureSettings {
   readonly onFinishCrop: (apply: boolean) => void;
   readonly onRemoveBackground: (tolerance: number) => void;
   readonly onRestore: () => void;
+  /** 그림을 눌러 남은 바탕을 지우는 중 */
+  readonly erasing: boolean;
+  readonly onToggleErase: () => void;
 }
 
 /** 그림 칸(설계서 5.7): 넣은 그림 하나를 골랐을 때 패널에 보인다. 자르기와 배경 지우기 */
@@ -63,6 +66,12 @@ export function PictureSection({ picture, defaultTolerance }: { readonly picture
             onPointerUp={commit}
             onKeyUp={commit}
           />
+          <div className="image-panel-actions">
+            <button type="button" aria-pressed={picture.erasing} className={picture.erasing ? "primary" : undefined} onClick={picture.onToggleErase}>
+              {text.eraseByClick}
+            </button>
+          </div>
+          {picture.erasing && <p className="image-panel-hint">{text.eraseByClickHint}</p>}
           <button type="button" className="image-panel-link" onClick={picture.onRestore}>
             {text.restoreBackground}
           </button>

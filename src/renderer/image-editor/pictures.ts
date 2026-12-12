@@ -93,10 +93,30 @@ export function pictureFile(picture: ReadPicture) {
 }
 
 /** 그림의 배경 지우기 상태. 지우지 않았으면 null */
-export function pictureRemoval(element: ExcalidrawElement): { readonly source: string; readonly tolerance: number } | null {
+export function pictureRemoval(element: ExcalidrawElement): { readonly source: string; readonly tolerance: number; readonly erase: readonly (readonly [number, number])[] } | null {
   const source = element.customData?.["pictureSource"];
   const tolerance = element.customData?.["tolerance"];
-  return typeof source === "string" && typeof tolerance === "number" ? { source, tolerance } : null;
+  const erase = element.customData?.["erase"];
+  const clicks = Array.isArray(erase) ? erase.filter((point): point is [number, number] => Array.isArray(point) && point.length === 2 && point.every((value) => typeof value === "number")) : [];
+  return typeof source === "string" && typeof tolerance === "number" ? { source, tolerance, erase: clicks } : null;
+}
+
+/** 장면의 한 점이 그림(원본 그림)의 어디인가. 0~1 비율, 그림 밖이면 null. 회전·뒤집기·자르기를 따진다 */
+export function pictureSpot(element: ExcalidrawImageElement, point: { readonly x: number; readonly y: number }): readonly [number, number] | null {
+  const cx = element.x + element.width / 2;
+  const cy = element.y + element.height / 2;
+  const cos = Math.cos(-element.angle);
+  const sin = Math.sin(-element.angle);
+  const dx = point.x - cx;
+  const dy = point.y - cy;
+  let u = (dx * cos - dy * sin + element.width / 2) / element.width;
+  let v = (dx * sin + dy * cos + element.height / 2) / element.height;
+  if (u < 0 || v < 0 || u > 1 || v > 1) return null;
+  if (element.scale[0] < 0) u = 1 - u;
+  if (element.scale[1] < 0) v = 1 - v;
+  const crop = element.crop;
+  if (crop === null) return [u, v];
+  return [(crop.x + u * crop.width) / crop.naturalWidth, (crop.y + v * crop.height) / crop.naturalHeight];
 }
 
 /** 엔진 파일(data URL) → 픽셀 */
