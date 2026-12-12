@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { emptyScene, parseScene, pictureFileName, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
+import { emptyScene, parseScene, pictureFileName, pictureIdsOf, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import { createImageId, type ImageId } from "@shared/vault-model/index.js";
 import { assetDirectory, type VaultLayout } from "./layout.js";
 import { renameWithRetry } from "./fs-retry.js";
@@ -119,7 +119,9 @@ export async function duplicateImage(layout: VaultLayout, imageId: ImageId, befo
   const scene = await readScene(layout, imageId);
   const copyId = await claimImageDirectory(layout);
   const names = [ORIGINAL_FILE, SCENE_FILE, COMPOSITE_FILE] as const;
-  for (const name of [ORIGINAL_FILE, SCENE_FILE] as const) await cp(toLongPath(assetFile(layout, imageId, name)), toLongPath(assetFile(layout, copyId, name)));
+  // 넣은 그림도 함께 옮긴다. 장면이 가리키는 그림이 없으면 사본에서 그림이 빠진다
+  const pictures = scene.version === 2 ? pictureIdsOf(scene.elements).map(pictureFileName) : [];
+  for (const name of [ORIGINAL_FILE, SCENE_FILE, ...pictures] as AssetFileName[]) await cp(toLongPath(assetFile(layout, imageId, name)), toLongPath(assetFile(layout, copyId, name)));
   const composite = await readFile(toLongPath(assetFile(layout, imageId, COMPOSITE_FILE)));
   beforeCompositeWrite?.(assetFile(layout, copyId, COMPOSITE_FILE), composite);
   await writeFile(toLongPath(assetFile(layout, copyId, COMPOSITE_FILE)), composite);

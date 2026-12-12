@@ -132,4 +132,18 @@ describe("안 쓰는 이미지 폴더 정리", () => {
     });
     await expect.poll(() => sent).toEqual([folderOf(unused)]);
   });
+
+  it("쓰고 있는 이미지에서 장면이 가리키지 않는 넣은 그림 파일은 7일이 지나면 보내고, 장면이 쓰는 그림은 둔다", async () => {
+    const imageId = await oldImage();
+    await noteShowing("그림 넣은 노트", imageId);
+    const scene = { version: 2, base: { w: 1, h: 1 }, crop: null, elements: [{ id: "a", type: "image", x: 0, y: 0, fileId: "kept" }] };
+    await vault.saveImageEdit(imageId as never, scene as never, PIXEL_PNG, [
+      { id: "kept", png: PIXEL_PNG },
+      { id: "stale", png: PIXEL_PNG },
+      { id: "fresh", png: PIXEL_PNG },
+    ]);
+    await age(imageId);
+    await utimes(join(folderOf(imageId), "picture-fresh.png"), new Date(), new Date());
+    expect(await clean()).toEqual([join(folderOf(imageId), "picture-stale.png")]);
+  });
 });

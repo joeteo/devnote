@@ -49,6 +49,17 @@ describe("이미지 편집 시작과 저장", () => {
     expect(new Uint8Array(await readFile(join(root, "assets", begun.imageId, "original.png")))).toEqual(PIXEL_PNG);
   });
 
+  it("사본에는 장면이 쓰는 넣은 그림도 함께 옮긴다", async () => {
+    const { imageId } = await vault.importImage(PIXEL_PNG);
+    await note("다른", figure(imageId));
+    const target = await note("이쪽", figure(imageId));
+    const scene = { version: 2, base: { w: 1, h: 1 }, crop: null, elements: [{ id: "a", type: "image", x: 0, y: 0, fileId: "part" }] };
+    await vault.saveImageEdit(imageId as never, scene as never, PIXEL_PNG, [{ id: "part", png: PIXEL_PNG }]);
+    const begun = await vault.beginImageEdit(imageId, target, 1);
+    expect(begun.imageId).not.toBe(imageId);
+    expect(new Uint8Array(await readFile(join(root, "assets", begun.imageId, "picture-part.png")))).toEqual(PIXEL_PNG);
+  });
+
   it("같은 노트 안에서 둘이 가리키면 사본을 만든다", async () => {
     const { imageId } = await vault.importImage(PIXEL_PNG);
     const target = await note("둘", figure(imageId) + figure(imageId));
