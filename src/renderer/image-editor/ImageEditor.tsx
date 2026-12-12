@@ -48,7 +48,7 @@ import { focusEngine,
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
-import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { drawingFontReady } from "../styles/fonts.js";
@@ -292,6 +292,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   useEffect(() => {
     syncCanvas();
   }, [cropMode, syncCanvas]);
+
 
   /** 결과 그림 전체(넓힌 캔버스 포함)를 화면에 맞춘다. asNote 면 노트에 보이는 크기보다 키우지 않는다 */
   const fitCanvas = useCallback(
@@ -597,7 +598,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (api === null) return;
     const selected = new Set(Object.keys(api.getAppState().selectedElementIds));
     if (selected.size === 0) return;
-    api.updateScene({ elements: reorder(api.getSceneElementsIncludingDeleted(), selected, move, isFrameElement), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    api.updateScene({ elements: reorder(api.getSceneElementsIncludingDeleted().filter((element) => !isEffectOverlay(element)), selected, move, isFrameElement), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
   };
 
   /** 캔버스 크기를 정한다. 왼쪽 위는 그대로다 */
@@ -635,6 +636,52 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       new WheelEvent("wheel", { deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, clientX: event.clientX, clientY: event.clientY, bubbles: true, cancelable: true }),
     );
   };
+
+  // 넣은 그림도 가리기 영역만큼 뭉갠다: 걸린 그림마다 뭉갠 부분만 있는 그림을 바로 위에 겹친다(저장하지 않는다)
+  const syncEffectOverlays = useCallback(() => {
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    const cropping = api.getAppState().croppingElementId;
+    const targets = effectTargets(all, effectRegions(all.filter((element) => !element.isDeleted) as never)).filter((target) => target.picture.id !== cropping);
+    const ready = new Map<string, string>();
+    const stale: EffectTarget[] = [];
+    for (const target of targets) {
+      const made = overlayFiles.current.get(target.picture.id);
+      if (made !== undefined && made.key === effectTargetKey(target)) ready.set(target.picture.id, made.fileId);
+      else stale.push(target);
+    }
+    const staleKey = stale.map(effectTargetKey).join("\n");
+    if (stale.length > 0 && staleKey !== overlayPending.current) {
+      overlayPending.current = staleKey;
+      window.clearTimeout(overlayTimer.current);
+      overlayTimer.current = window.setTimeout(() => {
+        void (async () => {
+          const files = api.getFiles();
+          const made: BinaryFileData[] = [];
+          for (const target of stale) {
+            const source = files[target.picture.fileId as string];
+            if (source === undefined) continue;
+            const fileId = `effect-${target.picture.id}-${(overlaySerial.current += 1)}`;
+            made.push(await renderEffectOverlay(target, source, fileId));
+            overlayFiles.current.set(target.picture.id, { key: effectTargetKey(target), fileId });
+          }
+          if (made.length > 0) api.addFiles(made);
+          overlayPending.current = "";
+          syncEffectOverlaysRef.current();
+        })().catch((cause: unknown) => onError(imageEditorText().pictureReadFailed, cause));
+      }, 120);
+    }
+    // 끌어 옮기는 동안처럼 아직 다시 만들지 않은 그림은 겹치지 않는다
+    const next = all.filter((element) => !isEffectOverlay(element)).flatMap((element): ExcalidrawElement[] => {
+      const fileId = ready.get(element.id);
+      return fileId === undefined || element.type !== "image" ? [element] : [element, effectOverlayElement(element, fileId)];
+    });
+    const signature = (list: readonly ExcalidrawElement[]): string => list.map((element) => (isEffectOverlay(element) && element.type === "image" ? `${element.id}=${element.fileId}` : element.id)).join(",");
+    if (signature(next) === signature(all)) return;
+    api.updateScene({ elements: next, captureUpdate: CaptureUpdateAction.NEVER });
+  }, [api]);
+  const syncEffectOverlaysRef = useRef(syncEffectOverlays);
+  syncEffectOverlaysRef.current = syncEffectOverlays;
 
   // 가리기 영역이 바뀌면 원본에 다시 구워 바탕을 바꾼다. 되돌리기 기록에는 남기지 않는다
   const scheduleBake = useCallback(() => {
@@ -696,10 +743,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         pictureKey.current = nextPictureKey;
         setPictureState(onePicture === undefined ? null : { id: onePicture.id, cropping: appState.croppingElementId === onePicture.id, tolerance: removal?.tolerance ?? null });
       }
+      // 개체 목록은 줄이 바뀔 때만 다시 그린다
+      const items = objectItems(api.getSceneElementsIncludingDeleted(), isObjectFloor);
+      const nextObjectsKey = items.map((item) => `${item.id}:${item.kind}:${item.text ?? ""}:${item.color ?? ""}`).join("|");
+      if (nextObjectsKey !== objectsKey.current) {
+        objectsKey.current = nextObjectsKey;
+        setObjects(items);
+      }
       // 고른 개체가 바뀌면 패널이 그 개체의 설정을 보인다
       const ids = Object.keys(appState.selectedElementIds).filter((id) => appState.selectedElementIds[id]).sort().join(",");
       if (ids !== selectionKey.current) {
         selectionKey.current = ids;
+        setPickedIds(new Set(ids === "" ? [] : ids.split(",")));
         const picked = ids === "" ? [] : selectedElements(api).filter((element) => element.id !== BASE_ID);
         const live = liveElements(api);
         const first = picked[0];
@@ -757,6 +812,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (counterPlan.current !== null) setCounterNext(plannedCounterNext(counterPlan.current, new Set(liveElements(api).map((element) => element.id))));
       syncCanvas();
       scheduleBake();
+      syncEffectOverlays();
     },
     [api, scale, scheduleBake, syncCanvas],
   );
@@ -832,7 +888,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     // PPT 처럼 Ctrl 을 누른 채 끌면 사본을 끌어 놓는다(Shift 를 더하면 가로·세로로만). 엔진은 Alt 로 사본을 만드니 Alt 로 넘긴다
     let copyDrag = false;
     const ctrlToCopy = (event: PointerEvent): void => {
-      if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && (event.ctrlKey || event.metaKey) && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
+      // PPT 처럼 끄는 도중에 Ctrl 을 눌러도 사본이 된다(누르는 순간이 아니어도)
+      if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
       if (!copyDrag) return;
       if (event.type === "pointerup") copyDrag = false;
       if (!event.ctrlKey && !event.metaKey) return;
@@ -1121,8 +1178,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
       setCounterNumber(api, picked[0], Number(event.key));
-    } else if (isCanvas && plain && event.key.length === 1 && event.key !== " " && picked.length === 1 && picked[0] !== undefined && takesLabel(picked[0]) && host !== null) {
-      // 캔버스: 도형·연결선 하나를 고른 채 글자를 치면 그 안에 쓴다. 캡처에서는 도구 단축키다
+    } else if (plain && event.key.length === 1 && event.key !== " " && picked.length === 1 && picked[0] !== undefined && takesLabel(picked[0]) && host !== null) {
+      // 도형·연결선 하나를 고른 채 글자를 치면 그 안에 쓴다(PPT). 도구 단축키는 고른 것이 없을 때 쓴다
       event.preventDefault();
       event.stopPropagation();
       labelTyping.current = event.key;

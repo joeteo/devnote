@@ -389,6 +389,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
 
       {selectedCount === 0 && !showCanvas && <p className="image-panel-hint">{text.toolHint(info.id)}</p>}
 
+      {objects !== null && <ObjectList {...objects} />}
+
       {/* 단축키는 접어 둔다. 도구 단축키는 도구 막대의 글자와 설명에 있다 */}
       <section className="image-panel-keys">
         <button type="button" className="image-panel-keys-toggle" aria-expanded={showKeys} onClick={() => setShowKeys((shown) => !shown)}>

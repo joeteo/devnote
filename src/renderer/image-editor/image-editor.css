@@ -400,6 +400,90 @@
   border-top: 1px solid var(--image-line);
 }
 
+/* 개체 목록: 단축키 바로 위. 맨 위가 맨 앞 */
+.image-panel-objects {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid var(--image-line);
+}
+
+.image-tool-panel .image-panel-objects,
+.image-tool-panel .image-panel-keys {
+  margin-bottom: 0;
+}
+
+.image-panel-objects + .image-panel-keys {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.image-object-list {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.image-object-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: var(--image-soft);
+  font-size: 12px;
+  cursor: default;
+  user-select: none;
+}
+
+.image-object-list li:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--image-text);
+}
+
+.image-object-list li[aria-selected="true"] {
+  background: rgba(74, 144, 226, 0.22);
+  color: var(--image-text);
+}
+
+.image-object-list li[data-dragging] {
+  opacity: 0.5;
+}
+
+.image-object-list li[data-drop]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #4a90e2;
+}
+
+.image-object-list li[data-drop="front"]::after {
+  top: -1px;
+}
+
+.image-object-list li[data-drop="back"]::after {
+  bottom: -1px;
+}
+
+.image-object-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 2px;
+}
+
+.image-object-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .image-panel-keys-toggle {
   display: flex;
   align-items: center;
