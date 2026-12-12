@@ -27,15 +27,19 @@ describe("곡선 연결선", () => {
     expect(farthest(held, auto)).toBeLessThan(2);
   });
 
-  it("끝 토막은 화살표 머리가 줄지 않을 만큼 길고, 가운데 점은 곡선 가운데 그대로다", () => {
+  it("곡선 점은 고른 간격이라 끝 토막이 화살표 머리가 줄지 않을 만큼 길고, 곡선 가운데(매듭)를 지난다", () => {
     const start: Pt = [100, 100];
     const end: Pt = [500, 400];
-    const path = curvePath(start, [1, 0], end, [-1, 0], [[0.3, 60]]);
-    const route = curveRoute(start, [1, 0], end, [-1, 0], [[0.3, 60]]);
+    const path = curvePath(start, [1, 0], end, [-1, 0], [[0.3, 0.15]]);
+    const route = curveRoute(start, [1, 0], end, [-1, 0], [[0.3, 0.15]]);
     const length = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    expect(length(route[0] as Pt, route[1] as Pt)).toBeGreaterThanOrEqual(END_CLEAR);
-    expect(length(route.at(-1) as Pt, route.at(-2) as Pt)).toBeGreaterThanOrEqual(END_CLEAR);
-    expect(route[(route.length - 1) / 2]).toEqual(path[(path.length - 1) / 2]);
+    // 곡선 길이로 나누므로 곧은 토막은 조금 짧다
+    expect(length(route[0] as Pt, route[1] as Pt)).toBeGreaterThanOrEqual(END_CLEAR * 0.9);
+    expect(length(route.at(-1) as Pt, route.at(-2) as Pt)).toBeGreaterThanOrEqual(END_CLEAR * 0.9);
+    expect(route).toContainEqual(path[(path.length - 1) / 2]);
+    // 토막 길이가 고르다(꺾여 보이지 않는다)
+    const steps = route.slice(1).map((point, index) => length(route[index] as Pt, point));
+    expect(Math.max(...steps) / Math.min(...steps)).toBeLessThan(1.3);
   });
 
   it("묶인 끝은 변에 수직으로 나가고 들어온다", () => {

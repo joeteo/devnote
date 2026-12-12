@@ -229,7 +229,7 @@ export function curveRatio(start: Pt, end: Pt, point: Pt): Pt {
 /** 묶이지 않은 곡선이 처음 휘는 정도 */
 const FREE_BEND = 0.15;
 /** 곡선 한 구간을 나누는 점 수(엔진이 이 점들을 매끄럽게 잇는다) */
-/** 곡선 끝 토막의 최소 길이. 엔진 화살표 머리(가장 큰 것 25)가 줄지 않는 길이다 */
+/** 곡선 점 사이 간격(긴 곡선). 엔진 화살표 머리(가장 큰 것 25)가 줄지 않는 길이다 */
 export const END_CLEAR = 50;
 const SAMPLES = 12;
 
@@ -244,7 +244,7 @@ function curveKnots(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | 
  * 점 수는 늘 홀수라 가운데 점이 곡선 가운데다(엔진이 선 글자를 거기에 둔다)
  */
 export function curveRoute(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
-  return clearEnds(curvePath(start, startNormal, end, endNormal, curve));
+  return evenPoints(curvePath(start, startNormal, end, endNormal, curve));
 }
 
 /** 곡선 위의 점(매듭 사이마다 SAMPLES 개, 고르게) */
@@ -296,15 +296,37 @@ export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal:
 }
 
 /**
- * 양 끝의 첫 토막이 END_CLEAR 보다 짧지 않게 끝 가까운 점을 양쪽에서 같은 수만큼 던다(가운데 점은 그대로).
- * 엔진은 화살표 머리를 끝 토막 길이의 절반까지로 줄여, 촘촘한 곡선만 머리가 작아진다
+ * 곡선을 고른 간격으로 다시 찍는다. 엔진은 점을 이어 매끄럽게 그리는데 간격이 들쭉날쭉하면 꺾여 보이고,
+ * 화살표 머리를 끝 토막 길이의 절반까지로 줄인다. 앞·뒤 절반을 따로 나눠 가운데 점은 곡선 가운데 그대로다
  */
-export function clearEnds(points: readonly Pt[]): Pt[] {
-  const first = points[0] as Pt;
-  const last = points.at(-1) as Pt;
-  let drop = 0;
-  while (drop < SAMPLES / 2 - 1 && (distance(first, points[1 + drop] as Pt) < END_CLEAR || distance(last, points.at(-2 - drop) as Pt) < END_CLEAR)) drop += 1;
-  return drop === 0 ? [...points] : [first, ...points.slice(1 + drop, points.length - 1 - drop), last];
+function evenPoints(points: readonly Pt[]): Pt[] {
+  const middle = (points.length - 1) / 2;
+  const front = points.slice(0, middle + 1);
+  const back = points.slice(middle);
+  const lengthOf = (line: readonly Pt[]): number => line.slice(1).reduce((sum, point, index) => sum + distance(line[index] as Pt, point), 0);
+  // 절반마다 길이에 맞춰 나눠 앞뒤 간격이 비슷하다
+  const stepsOf = (line: readonly Pt[]): number => Math.max(2, Math.min(SAMPLES, Math.floor(lengthOf(line) / END_CLEAR)));
+  return [...resample(front, stepsOf(front)), ...resample(back, stepsOf(back)).slice(1)];
+}
+
+/** 꺾은선 위를 길이로 steps 등분한 점(양 끝 포함) */
+function resample(line: readonly Pt[], steps: number): Pt[] {
+  const lengths = [0];
+  for (let index = 1; index < line.length; index += 1) lengths.push((lengths[index - 1] as number) + distance(line[index - 1] as Pt, line[index] as Pt));
+  const total = lengths.at(-1) as number;
+  const result: Pt[] = [line[0] as Pt];
+  let segment = 1;
+  for (let step = 1; step < steps; step += 1) {
+    const target = (total * step) / steps;
+    while (segment < line.length - 1 && (lengths[segment] as number) < target) segment += 1;
+    const from = line[segment - 1] as Pt;
+    const to = line[segment] as Pt;
+    const span = (lengths[segment] as number) - (lengths[segment - 1] as number);
+    const t = span === 0 ? 0 : (target - (lengths[segment - 1] as number)) / span;
+    result.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]);
+  }
+  result.push(line.at(-1) as Pt);
+  return result;
 }
 
 /** 사용자가 끌 곡선 손잡이들의 자리(장면 좌표). 점을 정하지 않았으면 곡선 가운데 하나 */
