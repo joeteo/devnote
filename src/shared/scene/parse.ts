@@ -95,7 +95,7 @@ export function parseScene(text: string): ParseSceneResult {
     if (broken !== -1) return { ok: false, reason: message.invalidElement(broken + 1) };
     return {
       ok: true,
-      scene: { version: 2, base: { w: base["w"], h: base["h"] }, crop: crop as SceneRect | null, elements: elements as SceneElement[], ...(value["canvas"] === true ? { canvas: true as const } : {}) },
+      scene: { version: 2, base: { w: base["w"], h: base["h"] }, crop: crop as SceneRect | null, elements: elements as SceneElement[], ...(value["canvas"] === true ? { canvas: true as const } : {}), ...(value["canvas"] === true && typeof value["background"] === "string" && /^#[0-9a-f]{6}$/i.test(value["background"]) ? { background: value["background"] } : {}) },
     };
   }
   const shapes = value["shapes"];

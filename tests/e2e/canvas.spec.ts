@@ -41,32 +41,33 @@ async function insertCanvas(page: Page, title: string): Promise<void> {
 }
 
 test.describe("캔버스", () => {
-  test("/ 메뉴의 캔버스는 1600×900 흰 캔버스를 넣고 편집기를 연다. 크기 메뉴로 크기를 정하고 내용에 맞춘다", async ({ page, vault }) => {
+  test("/ 메뉴의 캔버스는 1600×900 흰 캔버스를 넣고 편집기를 연다. 패널의 캔버스 칸에서 크기를 치고, 내용에 맞추고, 배경색을 고른다", async ({ page, vault }) => {
     await insertCanvas(page, "빈 캔버스");
     const editor = await imageEditorDialog(page);
-    const size = editor.getByRole("button", { name: "캔버스 크기" });
-    await expect(size).toHaveText("1600 × 900");
+    const panel = editor.getByRole("complementary");
+    await expect(panel.getByRole("heading", { name: "캔버스" })).toBeVisible();
+    await expect(editor.locator(".image-zoom-size")).toHaveText("1600 × 900");
     const box = await imageBox(page, [1600, 900]);
 
-    await size.click();
-    const menu = editor.getByRole("form", { name: "캔버스 크기" });
-    await menu.getByLabel("가로").fill("1200");
-    await menu.getByLabel("세로").fill("600");
-    await page.keyboard.press("Enter");
-    await expect(size).toHaveText("1200 × 600");
+    await panel.getByLabel("가로").fill("1200");
+    await panel.getByLabel("가로").press("Enter");
+    await panel.getByLabel("세로").fill("600");
+    await panel.getByLabel("세로").press("Tab");
+    await expect(editor.locator(".image-zoom-size")).toHaveText("1200 × 600");
+    await panel.getByRole("radiogroup", { name: "캔버스 배경" }).getByRole("radio").nth(21).click();
 
     await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.3, 0.3]);
-    await size.click();
-    await menu.getByRole("button", { name: "내용에 맞추기" }).click();
-    const fitted = (await size.textContent()) ?? "";
+    await clickTool(page, "v");
+    await click(page, box, [0.6, 0.8]);
+    await panel.getByRole("button", { name: "내용에 맞추기" }).click();
+    const fitted = (await editor.locator(".image-zoom-size").textContent()) ?? "";
     const [width = 0, height = 0] = fitted.split("×").map((part) => Number(part.trim()));
     // 사각형(320×180) 둘레에 여백이 붙는다
     expect(width).toBeGreaterThan(320);
     expect(width).toBeLessThan(600);
     expect(height).toBeGreaterThan(180);
     expect(height).toBeLessThan(450);
-    await page.keyboard.press("Escape");
     await leave(page);
 
     const folder = await canvasFolder(vault);
@@ -76,6 +77,8 @@ test.describe("캔버스", () => {
       return [png.readUInt32BE(16), png.readUInt32BE(20)];
     };
     await expect.poll(pngSize, { timeout: 6000 }).toEqual([width, height]);
+    // 고른 배경색(흰색이 아닌 연한 색)이 저장된다
+    expect((await savedScene(vault, folder) as { background?: string }).background).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   test("도형에 붙여 그린 화살표는 도형을 옮기면 따라온다. 마름모를 그리고 두 번 눌러 안에 글자를 쓴다", async ({ page, vault }) => {

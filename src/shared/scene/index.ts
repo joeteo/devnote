@@ -106,8 +106,10 @@ export interface SceneV2 {
   readonly base: SceneSize;
   readonly crop: SceneRect | null;
   readonly elements: readonly SceneElement[];
-  /** 빈 캔버스로 만든 그림(원본은 흰 바탕). 편집기가 캔버스 크기 메뉴를 보인다 */
+  /** 빈 캔버스로 만든 그림(원본은 흰 바탕). 편집기가 캔버스 칸(크기·배경)을 보인다 */
   readonly canvas?: true;
+  /** 캔버스 배경색. 없으면 흰색 */
+  readonly background?: string;
 }
 
 export type Scene = SceneV1 | SceneV2;

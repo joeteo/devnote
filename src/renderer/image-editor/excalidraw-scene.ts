@@ -89,14 +89,20 @@ export function frameElements(base: SceneSize, crop: SceneRect | null, fileId: s
 }
 
 /** 엔진의 요소 목록 → 저장할 장면 */
-export function sceneFromElements(base: SceneSize, elements: Elements, canvas = false): SceneV2 {
+export function sceneFromElements(base: SceneSize, elements: Elements, canvas = false, background: string = CANVAS_BACKGROUND): SceneV2 {
   return {
     version: SCENE_VERSION,
     base,
     crop: cropOf(elements),
     elements: elements.filter((element) => !isFrameElement(element) && !element.isDeleted) as unknown as SceneElement[],
     ...(canvas ? { canvas: true as const } : {}),
+    ...(canvas && background !== CANVAS_BACKGROUND ? { background } : {}),
   };
+}
+
+/** 캔버스의 배경색(캔버스가 아니면 흰색) */
+export function backgroundOf(scene: Scene): string {
+  return scene.version === 2 && scene.canvas === true ? (scene.background ?? CANVAS_BACKGROUND) : CANVAS_BACKGROUND;
 }
 
 /**
@@ -140,7 +146,7 @@ export function sameRect(a: SceneRect, b: SceneRect): boolean {
 }
 
 /** 넓힌 캔버스의 흰 바탕. 원본 아래에 잠가 깐다 */
-export function canvasElement(area: SceneRect): ExcalidrawElement {
+export function canvasElement(area: SceneRect, color: string = CANVAS_BACKGROUND): ExcalidrawElement {
   const [element] = restoreElements(
     [
       {
@@ -152,7 +158,7 @@ export function canvasElement(area: SceneRect): ExcalidrawElement {
         height: area.h,
         locked: true,
         strokeColor: "transparent",
-        backgroundColor: CANVAS_BACKGROUND,
+        backgroundColor: color,
         fillStyle: "solid",
         strokeWidth: 0,
         roughness: 0,

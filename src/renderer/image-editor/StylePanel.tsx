@@ -1,6 +1,7 @@
 import { AlignCenter, AlignLeft, AlignRight, ChevronDown, Keyboard, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
+import { CanvasSection, type CanvasSettings } from "./CanvasSection.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
@@ -112,14 +113,17 @@ interface StylePanelProps {
   readonly traits: { readonly labeled: boolean; readonly roundable: boolean };
   /** 자르는 중이면 */
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
+  /** 캔버스 그림이면 크기·배경. 선택 도구로 아무것도 고르지 않았을 때 보인다 */
+  readonly canvas: CanvasSettings | null;
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
-  const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : text.toolName(info.id);
+  const showCanvas = canvas !== null && selectedCount === 0 && tool === "select" && crop === null;
+  const title = selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : showCanvas ? text.canvas : text.toolName(info.id);
   const recent = style.recentColors;
   const highlightColors = HIGHLIGHT_COLORS.map((color) => ({ name: text.highlightColorName(color.id), hex: color.hex }));
   // 굵기는 도구마다 따로 기억한다
@@ -226,7 +230,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
     >
       <div className="image-panel-title">
         <h2>{title}</h2>
-        {selectedCount === 0 && <kbd>{info.key}</kbd>}
+        {selectedCount === 0 && !showCanvas && <kbd>{info.key}</kbd>}
       </div>
 
       {crop !== null && (
@@ -368,7 +372,9 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
 
       {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
 
-      {selectedCount === 0 && <p className="image-panel-hint">{text.toolHint(info.id)}</p>}
+      {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
+
+      {selectedCount === 0 && !showCanvas && <p className="image-panel-hint">{text.toolHint(info.id)}</p>}
 
       {/* 단축키는 접어 둔다. 도구 단축키는 도구 막대의 글자와 설명에 있다 */}
       <section className="image-panel-keys">

@@ -46,7 +46,7 @@ import {
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { nextCounterNumber } from "./counter-labels.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
-import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isFrameElement, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { drawingFontReady } from "../styles/fonts.js";
@@ -55,7 +55,6 @@ import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { ConnectionSites, ConnectorHandles } from "./ConnectorHandles.js";
 import type { Side } from "@shared/scene/marks.js";
-import { CanvasSizeMenu } from "./CanvasSizeMenu.js";
 import { connectorOf, curveHandles } from "./connectors.js";
 import { ContextMenu } from "../ui/ContextMenu.js";
 import { CANVAS_MAX } from "@shared/scene/index.js";
@@ -180,7 +179,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [siteHover, setSiteHover] = useState<{ readonly element: ExcalidrawElement; readonly side: Side } | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
   const [curveMenu, setCurveMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null>(null);
-  const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
+  /** 캔버스 배경색. 저장·바탕 그리기가 같은 값을 읽도록 ref 에도 둔다 */
+  const [background, setBackground] = useState(() => backgroundOf(initial));
+  const backgroundRef = useRef(background);
   /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
   const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
 
@@ -207,7 +208,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
         setLoaded({
           image,
           initialData: {
-            elements: [...frameElements(base, first.crop, fileId), ...elements],
+            // 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다
+            elements: [...frameElements(base, first.crop, fileId).map((element) => (isCanvas && element.id === BASE_ID ? { ...element, opacity: 0 } : element)), ...elements],
             files,
             appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("select", styleRef.current, scale) } as AppState,
           },
@@ -237,14 +239,15 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     const mode = cropModeRef.current;
     // 흰 바탕은 보이는 범위에 깐다: 자르는 중이면 자를 수 있는 범위 전체, 아니면 결과 범위
     const area = mode !== null ? mode.bounds : resultArea(base, all, crop);
-    const expanded = !insideImage(base, area);
+    // 캔버스는 늘 배경을 깐다(배경색)
+    const expanded = isCanvas || !insideImage(base, area);
     // 되돌리기·장면 바꾸기가 바탕을 지울 수 있으니, 기억한 범위가 아니라 장면에 실제로 있는 바탕과 비교한다
     const present = all.find((element) => element.id === CANVAS_ID && !element.isDeleted);
     const presentRect = present === undefined ? null : { x: present.x, y: present.y, w: present.width, h: present.height };
-    const settled = expanded ? presentRect !== null && sameRect(presentRect, area) : present === undefined;
+    const settled = expanded ? presentRect !== null && sameRect(presentRect, area) && present?.backgroundColor === backgroundRef.current : present === undefined;
     if (!settled) {
       const rest = all.filter((element) => element.id !== CANVAS_ID);
-      api.updateScene({ elements: expanded ? [canvasElement(area), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
+      api.updateScene({ elements: expanded ? [canvasElement(area, backgroundRef.current), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
     }
     const result = mode !== null ? mode.rect : area;
     setResultSize(`${Math.round(result.w)} × ${Math.round(result.h)}`);
@@ -281,7 +284,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       }
       fitCanvas(true);
       activateTool(api, toolRef.current, styleRef.current, scale);
-      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas));
+      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current));
       rootRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
@@ -370,6 +373,14 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     setCrop(current.x === 0 && current.y === 0 && width === base.w && height === base.h ? null : next);
   };
 
+  /** 캔버스 배경색을 바꾼다 */
+  const changeBackground = (color: string): void => {
+    if (api === null || color === backgroundRef.current) return;
+    backgroundRef.current = color;
+    setBackground(color);
+    syncCanvas();
+  };
+
   /** 캔버스를 그린 것에 맞춘다(둘레에 여백을 둔다) */
   const fitCanvasToContent = (): void => {
     if (api === null) return;
@@ -392,7 +403,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
 
   // 가리기 영역이 바뀌면 원본에 다시 구워 바탕을 바꾼다. 되돌리기 기록에는 남기지 않는다
   const scheduleBake = useCallback(() => {
-    if (api === null || loaded === null) return;
+    // 캔버스의 바탕은 배경색이다(가리기를 구울 사진이 없다)
+    if (api === null || loaded === null || isCanvas) return;
     const regions = effectRegions(liveElements(api) as never);
     const key = effectsKey(regions);
     if (key === bakedKey.current) return;
@@ -684,7 +696,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       return;
     }
     removeEmptyTextBoxes(api);
-    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
+    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current);
     if (JSON.stringify(scene) === initialJson.current) {
       onClose();
       return;
@@ -704,7 +716,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   useEffect(() => {
     if (api === null || loaded === null) return;
     return window.devnote.app.onBeforeClose(async () => {
-      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
+      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current);
       const changed = JSON.stringify(scene) !== initialJson.current;
       askingClose.current = true;
       const choice = await new Promise<QuitEditorChoice>((resolve) => setAskClose({ changed, answer: resolve }));
@@ -890,23 +902,9 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           {api !== null && handledLine !== null && cropMode === null && <ConnectorHandles api={api} element={handledLine} view={view} onSite={setSiteHover} />}
           {siteHover !== null && cropMode === null && <ConnectionSites element={siteHover.element} side={siteHover.side} view={view} />}
           <div className="image-zoom" role="group" aria-label={text.zoom}>
-            {isCanvas ? (
-              <button type="button" className="image-zoom-size" title={text.canvasSizeTitle} aria-label={text.canvasSize} aria-expanded={sizeMenuOpen} onClick={() => setSizeMenuOpen((open) => !open)}>
-                {resultSize}
-              </button>
-            ) : (
-              <span className="image-zoom-size" title={text.resultSizeTitle}>
-                {resultSize}
-              </span>
-            )}
-            {sizeMenuOpen && (
-              <CanvasSizeMenu
-                size={resultSize}
-                onApply={(width, height) => resizeCanvas(width, height)}
-                onFit={fitCanvasToContent}
-                onClose={() => setSizeMenuOpen(false)}
-              />
-            )}
+            <span className="image-zoom-size" title={text.resultSizeTitle}>
+              {resultSize}
+            </span>
             <button
               type="button"
               title={text.zoomToFit}
@@ -931,6 +929,18 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
           selectedCount={selection.count}
           style={style}
           traits={shapeTraits}
+          canvas={
+            isCanvas
+              ? {
+                  width: Number(resultSize.split("×")[0]?.trim() ?? base.w),
+                  height: Number(resultSize.split("×")[1]?.trim() ?? base.h),
+                  background,
+                  onResize: resizeCanvas,
+                  onFit: fitCanvasToContent,
+                  onBackground: changeBackground,
+                }
+              : null
+          }
           onChange={changeStyle}
           counter={{
             next: counterNext ?? autoCounterNext,

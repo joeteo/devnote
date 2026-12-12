@@ -80,7 +80,6 @@
   font-size: 12.5px;
 }
 
-
 .image-editor-icon {
   width: 28px;
   height: 28px;
@@ -797,115 +796,6 @@
 }
 
 /* 캔버스 크기 메뉴: 크기 글자 위에 뜬다 */
-button.image-zoom-size {
-  width: auto;
-  height: 24px;
-  display: block;
-  border-radius: 3px 0 0 3px;
-  color: #b4b7bf;
-}
-
-button.image-zoom-size:hover,
-button.image-zoom-size[aria-expanded="true"] {
-  background: var(--image-control);
-  color: #ffffff;
-}
-
-.image-size-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 6px;
-  width: 232px;
-  padding: 12px;
-  border: 1px solid var(--image-control-line);
-  border-radius: 4px;
-  background: var(--image-bar);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.image-size-menu label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--image-soft);
-  font-size: 12px;
-}
-
-.image-size-menu input {
-  width: 88px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--image-control-line);
-  border-radius: 4px;
-  background: var(--image-control);
-  color: var(--image-text);
-  font: inherit;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.image-zoom .image-size-menu label span {
-  min-width: 0;
-  color: var(--image-soft);
-  font-size: 12px;
-  text-align: left;
-}
-
-.image-size-menu input::-webkit-inner-spin-button,
-.image-size-menu input::-webkit-outer-spin-button {
-  margin: 0;
-  -webkit-appearance: none;
-}
-
-.image-size-menu input:focus {
-  border-color: #2b5fd9;
-  outline: none;
-}
-
-.image-size-menu input[aria-invalid="true"] {
-  border-color: #d9534f;
-}
-
-.image-zoom .image-size-menu .image-size-menu-times {
-  min-width: 0;
-  height: 28px;
-  line-height: 28px;
-  color: var(--image-soft);
-}
-
-.image-size-menu-actions {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  margin-top: 4px;
-}
-
-.image-zoom .image-size-menu-actions button {
-  width: auto;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--image-control-line);
-  border-radius: 4px;
-  background: var(--image-control);
-  color: #e4e4e7;
-  font: inherit;
-  font-size: 12.5px;
-}
-
-.image-zoom .image-size-menu-actions button.primary {
-  border-color: #2b5fd9;
-  background: #2b5fd9;
-  color: #ffffff;
-}
-
-.image-zoom .image-size-menu-actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 /* 곡선 끝 손잡이: 엔진의 선 끝 손잡이와 같은 모양 */
 .image-curve-handle[data-axis="x"] {
@@ -969,4 +859,41 @@ button.image-zoom-size[aria-expanded="true"] {
 .image-editor .context-menu-item:hover,
 .image-editor .context-menu-item:focus-visible {
   background: var(--image-control);
+}
+
+.image-canvas-size {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.image-canvas-size label {
+  display: grid;
+  gap: 3px;
+  color: var(--image-soft);
+  font-size: 11px;
+}
+.image-canvas-size input {
+  width: 72px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--image-control-line);
+  border-radius: 3px;
+  background: var(--image-bg);
+  color: #e8e9ec;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.image-canvas-size input::-webkit-inner-spin-button,
+.image-canvas-size input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.image-canvas-size input:focus {
+  border-color: #4a90e2;
+  outline: none;
+}
+.image-canvas-size > span {
+  padding-bottom: 5px;
+  color: var(--image-soft);
 }

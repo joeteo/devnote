@@ -3,7 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { assetUrl } from "@shared/ipc/contract.js";
 import type { Scene } from "@shared/scene/index.js";
 import { bakeEffects, effectRegions, isEffect } from "./effects.js";
-import { CANVAS_BACKGROUND, insideImage, resultArea, sceneElements } from "./excalidraw-scene.js";
+import { backgroundOf, insideImage, resultArea, sceneElements } from "./excalidraw-scene.js";
 import { imageEditorText } from "./messages/index.js";
 import { drawingFontReady } from "../styles/fonts.js";
 
@@ -29,11 +29,13 @@ export async function renderComposite(image: ImageBitmap, scene: Scene): Promise
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(area.w)), Math.max(1, Math.round(area.h)));
   const context = canvas.getContext("2d");
   if (context === null) throw new Error(imageEditorText().canvasCreateFailed);
-  if (!insideImage(scene.base, area)) {
-    context.fillStyle = CANVAS_BACKGROUND;
+  const blank = scene.version === 2 && scene.canvas === true;
+  // 캔버스는 원본(흰 바탕) 대신 배경색을 깐다
+  if (blank || !insideImage(scene.base, area)) {
+    context.fillStyle = backgroundOf(scene);
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
-  context.drawImage(baked, -area.x, -area.y);
+  if (!blank) context.drawImage(baked, -area.x, -area.y);
   if (marks.length > 0) {
     await drawingFontReady();
     const overlay = await exportToCanvas({
