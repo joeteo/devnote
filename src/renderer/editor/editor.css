@@ -1170,7 +1170,11 @@
 
 /* 표 우클릭 메뉴의 칸 배경색 칸 */
 
-/* 여러 칸을 고르면 옅게 덮는다 */
+/* 여러 칸을 고르면 옅게 덮는다. 칸을 늘 위치 지정하면 PDF 에서 머리글 바탕이 테두리를 덮는다 */
+.note-body .selectedCell {
+  position: relative;
+}
+
 .note-body .selectedCell::after {
   content: "";
   position: absolute;

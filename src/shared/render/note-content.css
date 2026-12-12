@@ -617,7 +617,6 @@ mark {
 
 .note-body th,
 .note-body td {
-  position: relative;
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
   vertical-align: top;
