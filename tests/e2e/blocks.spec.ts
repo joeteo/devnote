@@ -364,7 +364,7 @@ test.describe("표", () => {
     await expect(cell).toHaveClass(/selectedCell/);
   });
 
-  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 왼쪽 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
+  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 오른쪽 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '막대');");
     await openNote(page, "막대");
     await editorBody(page).click();
@@ -389,7 +389,7 @@ test.describe("표", () => {
     await expect(bar).toBeVisible();
     const barBox = await bar.boundingBox();
     if (barBox === null) throw new Error("막대가 보이지 않습니다");
-    expect(Math.abs(barBox.x - from.x)).toBeLessThan(2);
+    expect(Math.abs(barBox.x + barBox.width - (to.x + to.width))).toBeLessThan(2);
     expect(barBox.y + barBox.height).toBeLessThanOrEqual(from.y);
 
     await bar.getByRole("button", { name: "가운데 정렬" }).click();

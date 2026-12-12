@@ -13,7 +13,7 @@ const BAR_HEIGHT = 32;
 
 /** 고른 칸 영역(시트 기준)과 그 위에 보이는 여유 */
 interface SelectionBox {
-  readonly left: number;
+  readonly right: number;
   readonly top: number;
   readonly bottom: number;
   readonly roomAbove: number;
@@ -30,24 +30,24 @@ function scrollParentOf(element: HTMLElement): HTMLElement | null {
 function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement | null): SelectionBox | null {
   const selection = editor.state.selection;
   if (!(selection instanceof CellSelection)) return null;
-  let left = Infinity;
+  let right = -Infinity;
   let top = Infinity;
   let bottom = -Infinity;
   selection.forEachCell((_cell, pos) => {
     const dom = editor.view.nodeDOM(pos);
     if (!(dom instanceof HTMLElement)) return;
     const rect = dom.getBoundingClientRect();
-    left = Math.min(left, rect.left);
+    right = Math.max(right, rect.right);
     top = Math.min(top, rect.top);
     bottom = Math.max(bottom, rect.bottom);
   });
-  if (left === Infinity) return null;
+  if (right === -Infinity) return null;
   const sheetRect = sheet.getBoundingClientRect();
   const visibleTop = viewport === null ? 0 : viewport.getBoundingClientRect().top;
-  return { left: left - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
+  return { right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
 }
 
-/** 표 칸을 고르면 고른 영역 왼쪽 위에 배경색·가로 정렬·셀 합치기(나누기) 막대를 띄운다. 끌어 고르는 동안은 숨긴다 */
+/** 표 칸을 고르면 고른 영역 오른쪽 위에 배경색·가로 정렬·셀 합치기(나누기) 막대를 띄운다. 끌어 고르는 동안은 숨긴다 */
 export function TableSelectionBar({
   editor,
   sheetRef,
@@ -108,12 +108,11 @@ export function TableSelectionBar({
     };
   }, [colorsOpen]);
 
-  // 시트 오른쪽 밖으로 나가지 않게 당긴다
+  // 오른쪽 끝을 고른 영역 오른쪽 끝에 맞추고, 시트 왼쪽 밖으로 나가지 않게 한다
   useLayoutEffect(() => {
     const bar = barRef.current;
-    const sheet = sheetRef.current;
-    if (bar === null || sheet === null || box === null) return;
-    bar.style.left = `${Math.max(0, Math.min(box.left, sheet.clientWidth - bar.offsetWidth))}px`;
+    if (bar === null || box === null) return;
+    bar.style.left = `${Math.max(0, box.right - bar.offsetWidth)}px`;
   });
 
   if (box === null || dragging || readOnly) return null;
@@ -134,7 +133,7 @@ export function TableSelectionBar({
       className="table-bar"
       role="toolbar"
       aria-label={text.cellFormatBar}
-      style={{ top, left: box.left }}
+      style={{ top }}
       onMouseDown={(event) => event.preventDefault()}
     >
       <button

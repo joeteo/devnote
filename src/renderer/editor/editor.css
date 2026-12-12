@@ -1208,7 +1208,7 @@ body.table-column-dragging {
   user-select: none;
 }
 
-/* 고른 칸 막대: 고른 영역 왼쪽 위(자리가 없으면 아래). 높이는 TableSelectionBar BAR_HEIGHT 와 같다 */
+/* 고른 칸 막대: 고른 영역 오른쪽 위(자리가 없으면 아래). 높이는 TableSelectionBar BAR_HEIGHT 와 같다 */
 .table-bar {
   position: absolute;
   z-index: 6;
