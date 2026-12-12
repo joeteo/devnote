@@ -5,7 +5,7 @@ import { SCENE_VERSION, type Scene, type SceneElement, type SceneRect, type Scen
 import { centerCounterLabels } from "./counter-labels.js";
 import { isEffect } from "./effects.js";
 import { migrateV1 } from "./migrate-v1.js";
-import { imageScale } from "./style.js";
+import { imageScale } from "@shared/scene/mark-units.js";
 
 /**
  * scene.json ↔ Excalidraw 장면(설계서 5절). 원본 이미지는 요소로 저장하지 않고, 열 때 (0,0) 에 잠근 이미지로 깐다.

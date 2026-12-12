@@ -26,7 +26,7 @@ function treeLines(tree: VaultTree, folder: TreeCategory, indent: string, into: 
 }
 
 /** 이 문자열을 담은 노트들. ID 찾기에 쓴다 */
-async function notesContaining(vault: OpenedVault, tree: VaultTree, needle: string): Promise<{ readonly id: string; readonly html: string }[]> {
+export async function notesContaining(vault: OpenedVault, tree: VaultTree, needle: string): Promise<{ readonly id: string; readonly html: string }[]> {
   const found: { id: string; html: string }[] = [];
   const notes = [...tree.notes.values()];
   for (let start = 0; start < notes.length; start += 50) {

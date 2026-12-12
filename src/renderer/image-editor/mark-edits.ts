@@ -2,13 +2,14 @@ import { convertToExcalidrawElements, restoreElements } from "@excalidraw/excali
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import { SCENE_VERSION, type Scene, type SceneElement, type SceneSize, type SceneV2 } from "@shared/scene/index.js";
 import { markViews, nextCounterValue, partsOf, resolveTarget, type MarkView } from "@shared/scene/mark-views.js";
-import { MarkProblems, readMark, type Mark, type MarkEdits, type MarkPatch } from "@shared/scene/marks.js";
+import { MarkProblems, readMark, type Mark, type MarkEdits, type MarkOrder, type MarkPatch } from "@shared/scene/marks.js";
+import { placeBeside, reorder } from "./z-order.js";
 import { centerCounterLabels } from "./counter-labels.js";
 import { fitBoundText, placeBoundText } from "./engine.js";
 import { sceneElements } from "./excalidraw-scene.js";
 import { BOUND_TEXT_PADDING, isConnectorMark, markSkeletons } from "./mark-skeletons.js";
 import { connectorOf, isBindable, layoutConnectors, boundIdOf } from "./connectors.js";
-import { imageScale } from "./style.js";
+import { editsInImagePx, imageScale } from "@shared/scene/mark-units.js";
 
 /**
  * AI 의 표시 고치기(지우기·고치기·더하기·자르기)를 장면에 입힌다(설계서 11.4절). 숨은 창에서 엔진으로 글자를 잰다.
@@ -89,6 +90,33 @@ function keepIdentity(fresh: Element, old: Element | undefined, ids: ReadonlyMap
 
 const MOVE_KEYS = new Set(["x", "y"]);
 
+/** 표시에 쓰는 그림: AI 가 준 파일 경로 → 그림 ID, 그림 ID → 픽셀 크기 */
+export interface MarkPictures {
+  readonly byFile: ReadonlyMap<string, string>;
+  readonly sizes: ReadonlyMap<string, readonly [number, number]>;
+}
+
+const NO_PICTURES: MarkPictures = { byFile: new Map(), sizes: new Map() };
+
+/** 그림 표시의 파일을 그림 ID 와 크기로 바꾸고, 자르기를 엔진 형식으로 입힌다 */
+function pictureElements(mark: Mark & { readonly type: "picture" }, base: SceneSize, pictures: MarkPictures, problems: MarkProblems, path: string): Element[] {
+  const picture = mark.file === undefined ? mark.picture : pictures.byFile.get(mark.file);
+  const natural = picture === undefined ? undefined : pictures.sizes.get(picture);
+  if (picture === undefined || natural === undefined) {
+    problems.add(`${path}.file`, "couldn't read this picture");
+    return [];
+  }
+  const { file: _file, ...rest } = mark;
+  const [made] = markElements({ ...rest, picture, natural }, base, 1);
+  if (made === undefined) return [];
+  const crop = mark.crop ?? null;
+  if (crop !== null && (crop[0] + crop[2] > natural[0] + 0.5 || crop[1] + crop[3] > natural[1] + 0.5)) {
+    problems.add(`${path}.crop`, `goes outside the picture (${natural[0]}×${natural[1]} px)`);
+    return [];
+  }
+  return [{ ...made, crop: crop === null ? null : { x: crop[0], y: crop[1], width: crop[2], height: crop[3], naturalWidth: natural[0], naturalHeight: natural[1] } } as Element];
+}
+
 class Editing {
   elements: Element[];
 
@@ -96,6 +124,7 @@ class Editing {
     elements: readonly Element[],
     private readonly base: SceneSize,
     private readonly problems: MarkProblems,
+    private readonly pictures: MarkPictures,
   ) {
     this.elements = [...elements];
   }
@@ -120,7 +149,65 @@ class Editing {
       this.problems.add(`${path}.id`, `"${mark.id}" is already used by another mark`);
       return;
     }
-    this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never)));
+    if (mark.type === "picture") this.elements.push(...pictureElements(mark, this.base, this.pictures, this.problems, path));
+    else this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never)));
+  }
+
+  /** 넣은 그림 고치기: 자리·크기·자르기·파일. 회전과 편집기에서 지운 배경은 지킨다 */
+  private updatePicture(owner: Element, view: MarkView, fields: Readonly<Record<string, unknown>>, path: string): void {
+    const data = (owner.customData ?? {}) as { readonly pictureSource?: unknown; readonly tolerance?: unknown };
+    const source = typeof data.pictureSource === "string" ? data.pictureSource : (owner as { readonly fileId?: string }).fileId;
+    const start: Record<string, unknown> = { ...withoutId(view), picture: source };
+    // 크기 하나만 주면 비율을 지킨다
+    if ("w" in fields && !("h" in fields)) delete start["h"];
+    if ("h" in fields && !("w" in fields)) delete start["w"];
+    if ("crop" in fields && !("w" in fields) && !("h" in fields)) {
+      delete start["h"];
+    }
+    const merged = readMark({ ...start, ...fields }, path, this.problems, { internal: true });
+    if (merged?.type !== "picture") return;
+    const [fresh] = pictureElements(merged, this.base, this.pictures, this.problems, path);
+    if (fresh === undefined) return;
+    // 편집기에서 배경을 지운 그림은 파일을 바꾸지 않는 한 지운 그림·직접 고친 자리를 그대로 쓴다
+    const keepRemoval = !("file" in fields) && typeof data.tolerance === "number";
+    const removal = keepRemoval ? { fileId: (owner as { readonly fileId?: string }).fileId, customData: owner.customData } : {};
+    this.replace([owner], [{ ...fresh, ...removal, id: owner.id, angle: owner.angle, groupIds: owner.groupIds, version: owner.version + 1, seed: owner.seed } as Element]);
+  }
+
+  /** 앞뒤 순서를 바꾼다. 번호·글 상자는 한 덩이로 옮긴다 */
+  order(item: MarkOrder, path: string): void {
+    const find = (target: MarkOrder["target"], at: string): Element[] | null => {
+      try {
+        const owner = resolveTarget(this.elements as never, target) as unknown as Element;
+        return partsOf(this.elements as never, owner as never) as unknown as Element[];
+      } catch (cause) {
+        this.problems.add(at, cause instanceof Error ? cause.message : String(cause));
+        return null;
+      }
+    };
+    const parts = find(item.target, `${path}.target`);
+    if (parts === null) return;
+    const selected = new Set(parts.map((element) => element.id));
+    const groupOf = (element: Element): string | undefined => element.groupIds.at(-1);
+    // 번호(동그라미+숫자)는 묶음 전체를 고른다
+    for (const element of parts) {
+      const group = groupOf(element);
+      if (group !== undefined) for (const other of this.elements) if (groupOf(other) === group) selected.add(other.id);
+    }
+    const notFloor = (): boolean => false;
+    if (item.to !== undefined) {
+      this.elements = reorder(this.elements, selected, item.to, notFloor) as Element[];
+      return;
+    }
+    const anchorTarget = item.above ?? item.below;
+    if (anchorTarget === undefined) return;
+    const anchor = find(anchorTarget, `${path}.${item.above === undefined ? "below" : "above"}`);
+    if (anchor === null || anchor[0] === undefined) return;
+    if (selected.has(anchor[0].id)) {
+      this.problems.add(path, "target and the mark to place it by are the same");
+      return;
+    }
+    this.elements = placeBeside(this.elements, selected, anchor[0].id, item.above === undefined ? "back" : "front", notFloor) as Element[];
   }
 
   /** 연결선이 가리키는 도형을 확인하고 경로를 다시 그린다 */
@@ -162,6 +249,10 @@ class Editing {
     }
     if (view.type === "other") {
       this.problems.add(path, `this mark (${view.kind}) can only be moved (x, y) or removed`);
+      return;
+    }
+    if (view.type === "picture") {
+      this.updatePicture(owner, view, fields, path);
       return;
     }
     if ("type" in fields && fields["type"] !== view.type) {
@@ -222,8 +313,9 @@ function withoutId(view: MarkView): Record<string, unknown> {
 }
 
 /** 고치기를 입힌 새 장면. 버전 1 장면은 버전 2 로 바뀐다 */
-export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
+export function applyMarkEdits(scene: Scene, given: MarkEdits, pictures: MarkPictures = NO_PICTURES): SceneV2 {
   const problems = new MarkProblems();
+  const edits = editsInImagePx(given, scene.base);
   const original = sceneElements(scene).filter((element) => !element.isDeleted);
   // 가리키는 값(ID·번호)은 고치기 전 그림으로 푼다
   const resolve = (target: MarkPatch["target"], path: string): string | null => {
@@ -236,11 +328,12 @@ export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
   };
   const removals = edits.remove.map((target, index) => resolve(target, `remove[${index}]`));
   const updates = edits.update.map((patch, index) => ({ id: resolve(patch.target, `update[${index}].target`), patch, path: `update[${index}]` }));
-  const editing = new Editing(edits.clear ? [] : original, scene.base, problems);
+  const editing = new Editing(edits.clear ? [] : original, scene.base, problems, pictures);
   for (const id of removals) if (id !== null) editing.remove(id);
   for (const { id, patch, path } of updates) if (id !== null) editing.update(id, patch, path);
   edits.add.forEach((mark, index) => editing.add(mark, `add[${index}]`));
   if (problems.items.length === 0) editing.connect();
+  (edits.order ?? []).forEach((item, index) => editing.order(item, `order[${index}]`));
   if (problems.items.length > 0) throw new Error(problems.items.join("\n"));
   const elements = restoreElements(editing.elements as never, null, { repairBindings: true }).filter((element) => !element.isDeleted);
   return {
@@ -249,5 +342,6 @@ export function applyMarkEdits(scene: Scene, edits: MarkEdits): SceneV2 {
     crop: edits.crop === undefined ? scene.crop : edits.crop,
     elements: elements as unknown as SceneElement[],
     ...(scene.version === 2 && scene.canvas === true ? { canvas: true as const } : {}),
+    ...((edits.background ?? (scene.version === 2 ? scene.background : undefined)) === undefined ? {} : { background: (edits.background ?? (scene.version === 2 ? scene.background : undefined)) as string }),
   };
 }

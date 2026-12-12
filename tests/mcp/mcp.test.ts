@@ -114,7 +114,7 @@ describe("MCP 도구(Vault)", () => {
         const added = image.edits.add.map((mark, index) => ({ id: `m${drawings.length}-${index}`, type: "rectangle", x: "x" in mark ? mark.x : 0, y: "y" in mark ? mark.y : 0, width: 10, height: 10 }));
         const crop = image.edits.crop === undefined ? image.scene.crop : image.edits.crop;
         const canvas = image.scene.version === 2 && image.scene.canvas === true ? { canvas: true as const } : {};
-        return { scene: { version: 2, base: image.scene.base, crop, elements: [...kept, ...added], ...canvas }, png: Buffer.from(ONE_PIXEL_PNG, "base64"), width: crop?.w ?? image.scene.base.w, height: crop?.h ?? image.scene.base.h, warnings: [] };
+        return { scene: { version: 2, base: image.scene.base, crop, elements: [...kept, ...added], ...canvas }, png: Buffer.from(ONE_PIXEL_PNG, "base64"), width: crop?.w ?? image.scene.base.w, height: crop?.h ?? image.scene.base.h, warnings: [], pictures: [] };
       });
     },
   };

@@ -50,17 +50,27 @@ export interface MarksJobOutcome {
   readonly height: number;
   /** 그린 뒤 살펴본 것(글자 넘침·겹침·캔버스 밖). 저장은 막지 않는다 */
   readonly warnings: readonly string[];
+  /** 새로 만든 넣은 그림 ID(넣은 그림·배경을 지운 그림). PNG 는 pictureOutputFile 에 있다 */
+  readonly pictures: readonly string[];
+}
+
+/** 표시 그리기가 새로 만든 그림을 쓰는 자리(합성 그림 옆) */
+export function pictureOutputFile(composite: string, id: string): string {
+  return `${composite}.${id}.png`;
 }
 
 /** 숨은 창이 받는 일: 원본은 바이트로 */
 export interface MarksViewRequest {
   readonly bodyFont: string | null;
   /** pictures: 장면이 쓰는 넣은 그림(그림 ID → PNG) */
-  readonly images: readonly { readonly original: Uint8Array; readonly pictures: Readonly<Record<string, Uint8Array>>; readonly scene: Scene; readonly edits: MarkEdits }[];
+  /** sources: 표시가 넣을 그림 파일(AI 가 준 경로 → 파일 바이트) */
+  readonly images: readonly { readonly original: Uint8Array; readonly pictures: Readonly<Record<string, Uint8Array>>; readonly sources: Readonly<Record<string, Uint8Array>>; readonly scene: Scene; readonly edits: MarkEdits }[];
 }
 
-export interface MarksViewOutcome extends MarksJobOutcome {
+export interface MarksViewOutcome extends Omit<MarksJobOutcome, "pictures"> {
   readonly png: Uint8Array;
+  /** 새로 만든 그림(그림 ID → PNG) */
+  readonly pictures: Readonly<Record<string, Uint8Array>>;
 }
 
 export type AppJob =

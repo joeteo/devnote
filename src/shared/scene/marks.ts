@@ -111,9 +111,41 @@ export interface EffectMark extends Box, Named {
   readonly strength?: number;
 }
 
-export type Mark = ShapeMark | PathMark | TextMark | CounterMark | HighlightMark | EffectMark;
+/** 넣은 그림. 앱은 file(이 PC 의 그림 파일 절대 경로)을 이미지 폴더에 복사해 picture 로 바꾼다 */
+export interface PictureMark extends Named {
+  readonly type: "picture";
+  /** 왼쪽 위 */
+  readonly x: number;
+  readonly y: number;
+  /** 보이는 크기. 둘 다 빼면 그림 크기, 하나만 주면 비율을 지킨다 */
+  readonly w?: number;
+  readonly h?: number;
+  readonly file?: string;
+  /** 앱 안에서만: 이미지 폴더에 있는 그림 ID 와 그 픽셀 크기 */
+  readonly picture?: string;
+  readonly natural?: readonly [number, number];
+  /** 그림 픽셀 기준 [x, y, w, h]. null 이면 자르지 않는다 */
+  readonly crop?: readonly [number, number, number, number] | null;
+}
+
+export type Mark = ShapeMark | PathMark | TextMark | CounterMark | HighlightMark | EffectMark | PictureMark;
 export type MarkType = Mark["type"];
-export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "diamond", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur"];
+export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "diamond", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur", "picture"];
+
+/** 그림 파일로 받는 형식 */
+export const PICTURE_FILE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "bmp"] as const;
+/** 그림 파일 크기 상한(바이트) */
+export const PICTURE_FILE_MAX_BYTES = 20 * 1024 * 1024;
+
+/** 앞뒤 순서 바꾸기. to 는 맨 앞·한 칸 앞·한 칸 뒤·맨 뒤, above·below 는 그 표시 바로 앞·뒤 */
+export type OrderMove = "front" | "forward" | "backward" | "back";
+export interface MarkOrder {
+  readonly target: MarkTarget;
+  readonly to?: OrderMove;
+  readonly above?: MarkTarget;
+  readonly below?: MarkTarget;
+}
+const ORDER_MOVES: readonly OrderMove[] = ["front", "forward", "backward", "back"];
 
 /** 이미 있는 표시를 가리키는 값: 표시 ID 나 그림에 찍힌 번호 */
 export type MarkTarget = string | number;
@@ -136,9 +168,13 @@ export interface MarkEdits {
   readonly add: readonly Mark[];
   /** undefined 면 그대로, null 이면 자르기를 없앤다 */
   readonly crop: MarkRect | null | undefined;
+  /** add 다음에 차례로 적용한다 */
+  readonly order: readonly MarkOrder[];
+  /** 빈 캔버스 배경색(#rrggbb). undefined 면 그대로 */
+  readonly background: string | undefined;
 }
 
-export const NO_EDITS: MarkEdits = { clear: false, remove: [], update: [], add: [], crop: undefined };
+export const NO_EDITS: MarkEdits = { clear: false, remove: [], update: [], add: [], crop: undefined, order: [], background: undefined };
 
 /** 형광펜 색 이름(편집기 형광펜 칸과 같다) */
 export const HIGHLIGHT_COLOR_NAMES: Readonly<Record<string, string>> = {
@@ -193,6 +229,7 @@ const KEYS: Readonly<Record<MarkType, readonly string[]>> = {
   highlight: [...COMMON_KEYS, "x", "y", "w", "h"],
   mosaic: ["type", "id", "x", "y", "w", "h", "strength"],
   blur: ["type", "id", "x", "y", "w", "h", "strength"],
+  picture: ["type", "id", "x", "y", "w", "h", "file", "crop"],
 };
 
 /** 표시 이름(id)에 쓸 수 있는 글자 */
@@ -346,7 +383,7 @@ function idOf(value: Json, path: string, problems: MarkProblems): string | undef
 }
 
 /** 표시 하나를 읽는다. 틀린 곳은 problems 에 모으고 undefined */
-export function readMark(value: unknown, path: string, problems: MarkProblems): Mark | undefined {
+export function readMark(value: unknown, path: string, problems: MarkProblems, options: { readonly internal?: boolean } = {}): Mark | undefined {
   if (!isObject(value)) {
     problems.add(path, "must be an object like {\"type\": \"rect\", ...}");
     return undefined;
@@ -357,7 +394,9 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
     return undefined;
   }
   const markType = type as MarkType;
-  const unknown = Object.keys(value).filter((key) => !KEYS[markType].includes(key));
+  // 앱 안에서 고칠 때만 이미 넣은 그림(picture)을 받는다
+  const internalKeys = options.internal === true && markType === "picture" ? ["picture"] : [];
+  const unknown = Object.keys(value).filter((key) => !KEYS[markType].includes(key) && !internalKeys.includes(key));
   if (unknown.length > 0) problems.add(path, `${markType} doesn't take ${unknown.join(", ")} (it takes ${KEYS[markType].join(", ")})`);
   const before = problems.items.length;
   const reader = new Reader(value, path, problems);
@@ -453,8 +492,87 @@ export function readMark(value: unknown, path: string, problems: MarkProblems): 
       if (area !== undefined) mark = compact<EffectMark>({ type: markType, id, ...area, strength });
       break;
     }
+    case "picture": {
+      const x = reader.number("x", { required: true });
+      const y = reader.number("y", { required: true });
+      const w = reader.number("w", { positive: true });
+      const h = reader.number("h", { positive: true });
+      // 앱 안에서 고칠 때는 이미 넣은 그림(picture)을 쓴다. AI 는 file 만 준다
+      const internal = options.internal === true && typeof value["picture"] === "string" && value["file"] === undefined ? { picture: value["picture"] } : null;
+      const file = internal === null ? pictureFileOf(value["file"], `${path}.file`, problems) : undefined;
+      const crop = cropOf(value["crop"], `${path}.crop`, problems);
+      if (x !== undefined && y !== undefined) mark = compact<PictureMark>({ type: "picture", id, x, y, w, h, file, ...(internal ?? {}), crop });
+      break;
+    }
   }
   return problems.items.length > before ? undefined : mark;
+}
+
+/** 그림 파일 경로: 절대 경로이고 받는 형식이어야 한다(있는지는 읽는 쪽이 본다) */
+function pictureFileOf(value: unknown, path: string, problems: MarkProblems): string | undefined {
+  if (typeof value !== "string" || value.trim() === "") {
+    problems.add(path, "missing (the absolute path of a picture file on this computer)");
+    return undefined;
+  }
+  const file = value.trim();
+  if (!/^([A-Za-z]:[\\/]|\/|\\\\)/.test(file)) {
+    problems.add(path, "must be an absolute path");
+    return undefined;
+  }
+  const extension = file.split(".").pop()?.toLowerCase() ?? "";
+  if (!(PICTURE_FILE_EXTENSIONS as readonly string[]).includes(extension)) {
+    problems.add(path, `must be a ${PICTURE_FILE_EXTENSIONS.join(", ")} file`);
+    return undefined;
+  }
+  return file;
+}
+
+/** 그림 자르기 [x, y, w, h](그림 픽셀). null 은 자르지 않음 */
+function cropOf(value: unknown, path: string, problems: MarkProblems): readonly [number, number, number, number] | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (Array.isArray(value) && value.length === 4 && value.every(isNumber) && (value[2] as number) > 0 && (value[3] as number) > 0 && (value[0] as number) >= 0 && (value[1] as number) >= 0) return value as unknown as readonly [number, number, number, number];
+  problems.add(path, "must be [x, y, w, h] in the picture's own pixels (w and h greater than 0), or null");
+  return undefined;
+}
+
+/** 고치기가 읽을 그림 파일 경로(더하기·고치기의 file) */
+export function pictureFilesOf(edits: MarkEdits): string[] {
+  const added = edits.add.flatMap((mark) => (mark.type === "picture" && mark.file !== undefined ? [mark.file] : []));
+  const updated = edits.update.flatMap((patch) => (typeof patch["file"] === "string" ? [patch["file"]] : []));
+  return [...new Set([...added, ...updated])];
+}
+
+/** 순서 바꾸기 목록을 읽는다 */
+export function readOrder(value: unknown, path: string, problems: MarkProblems): MarkOrder[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    problems.add(path, "must be a list");
+    return [];
+  }
+  return value.flatMap((item, index): MarkOrder[] => {
+    const at = `${path}[${index}]`;
+    if (!isObject(item)) {
+      problems.add(at, 'must be an object like {"target": "…", "to": "front"}');
+      return [];
+    }
+    const target = readTarget(item["target"], `${at}.target`, problems);
+    const given = ["to", "above", "below"].filter((key) => item[key] !== undefined);
+    if (given.length !== 1) {
+      problems.add(at, "give exactly one of to, above, below");
+      return [];
+    }
+    if (target === undefined) return [];
+    if (item["to"] !== undefined) {
+      if (!(typeof item["to"] === "string" && (ORDER_MOVES as readonly string[]).includes(item["to"]))) {
+        problems.add(`${at}.to`, `must be one of ${ORDER_MOVES.join(", ")}`);
+        return [];
+      }
+      return [{ target, to: item["to"] as OrderMove }];
+    }
+    const key = item["above"] !== undefined ? "above" : "below";
+    const other = readTarget(item[key], `${at}.${key}`, problems);
+    return other === undefined ? [] : [{ target, [key]: other }];
+  });
 }
 
 /** 표시 목록을 읽는다 */

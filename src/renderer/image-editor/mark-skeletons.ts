@@ -2,7 +2,8 @@ import type { SceneSize } from "@shared/scene/index.js";
 import type { Mark, MarkPoint, PathMark } from "@shared/scene/marks.js";
 import { counterSkeletons } from "./counter-shape.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
-import { DEFAULT_STYLE, imageScale, levelValue, textPx, translucent } from "./style.js";
+import { DEFAULT_STYLE, levelValue, textPx, translucent } from "./style.js";
+import { imageScale } from "@shared/scene/mark-units.js";
 
 /**
  * AI 가 준 표시(marks.ts)를 엔진 요소 뼈대로 바꾼다. 편집기 도구가 그리는 것과 같은 모양·역할(customData)이라
@@ -198,5 +199,13 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         roundness: null,
         customData: { devnote: mark.type, strength: mark.strength ?? levelValue(mark.type, DEFAULT_STYLE.effect, scale) },
       }];
+    case "picture": {
+      // 그림 파일은 표시를 입히기 전에 그림 ID 로 바뀌어 있어야 한다(marks-job)
+      if (mark.picture === undefined || mark.natural === undefined) throw new Error("picture file wasn't read");
+      const [, , cropWidth, cropHeight] = mark.crop ?? [0, 0, mark.natural[0], mark.natural[1]];
+      const width = mark.w ?? (mark.h === undefined ? cropWidth : (mark.h * cropWidth) / cropHeight);
+      const height = mark.h ?? (width * cropHeight) / cropWidth;
+      return [{ type: "image", x: mark.x, y: mark.y, width, height, fileId: mark.picture, status: "saved" }];
+    }
   }
 }

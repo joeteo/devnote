@@ -148,6 +148,55 @@ async function seedDiagramNote(page: Page, title: string): Promise<void> {
 
 test.describe("MCP", () => {
 
+  test("AI 가 이 PC 의 그림 파일을 넣고 자르고 가리고 앞뒤 순서를 바꾸면, 그림 파일이 이미지 폴더에 남고 다시 읽을 수 있다", async ({ page, vault }) => {
+    // 표시를 그릴 때마다 앱 실행 파일을 하나씩 띄운다(두 번)
+    test.setTimeout(90_000);
+    const captures = await mkdtemp(join(tmpdir(), "devnote-captures-"));
+    const source = join(captures, "panel.png");
+    const picture = join(captures, "part.png");
+    await writeCapture(page, source, 800, 500);
+    await writeCapture(page, picture, 200, 120);
+    const mcp = await McpClient.start(vault);
+    try {
+      const created = await mcp.tool("create_note", { folder: "", title: "그림 넣기", body: `<figure data-src="${source}"><figcaption>패널</figcaption></figure>` });
+      const noteId = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      const imageId = /(img_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+      expect(imageId).not.toBe("");
+
+      const added = await mcp.tool("edit_image_marks", {
+        note: noteId,
+        image: imageId,
+        add: [
+          { type: "picture", id: "part", x: 100, y: 100, w: 300, file: picture },
+          { type: "rect", id: "box", x: 80, y: 80, w: 360, h: 220, fill: "solid" },
+        ],
+        order: [{ target: "box", below: "part" }],
+      });
+      expect(added).toContain("Saved the marks");
+      const first = marksIn(added);
+      expect(first.map((mark) => mark.id)).toEqual(["box", "part"]);
+      // 크기를 하나만 주면 비율을 지킨다(200×120 → 300×180)
+      expect(first.find((mark) => mark.id === "part")).toMatchObject({ type: "picture", x: 100, y: 100, w: 300, h: 180 });
+
+      // 그림을 보이는 노트가 하나면 노트 ID 없이 고친다
+      const edited = await mcp.tool("edit_image_marks", { image: imageId, update: [{ target: "part", crop: [0, 0, 100, 120] }], add: [{ type: "blur", x: 100, y: 100, w: 80, h: 80 }] });
+      const after = marksIn(edited);
+      // 자르면 보이는 비율을 따라 높이가 바뀐다(100×120 을 폭 300 으로)
+      expect(after.find((mark) => mark.id === "part")).toMatchObject({ type: "picture", w: 300, h: 360, crop: [0, 0, 100, 120] });
+
+      // 넣은 그림이 이미지 폴더에 있다
+      const scene = await sceneOf(vault, imageId);
+      const element = scene.elements.find((item) => item.id === "part") as unknown as { fileId: string };
+      expect(readdirSync(join(vault, "assets", imageId))).toContain(`picture-${element.fileId}.png`);
+
+      const missing = await mcp.tool("edit_image_marks", { note: noteId, image: imageId, add: [{ type: "picture", x: 0, y: 0, file: join(captures, "none.png") }] }).catch((cause: unknown) => String(cause));
+      expect(missing).toContain("no such file");
+    } finally {
+      await mcp.close();
+      await rm(captures, { recursive: true, force: true });
+    }
+  });
+
   test("AI 가 표시를 준 그림으로 노트를 만들면 원본과 표시가 따로 남고, 고친 표시는 열린 노트에 바로 보이고, 앱 이미지 편집기에서 다룰 수 있다", async ({ page, vault }) => {
     // 표시를 그릴 때마다 앱 실행 파일을 하나씩 띄운다(두 번)
     test.setTimeout(90_000);

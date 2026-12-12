@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { SceneV1 } from "../../src/shared/scene/index.js";
 import { effectRegions, effectsKey } from "../../src/renderer/image-editor/effects.js";
 import { EFFECT_BACKGROUND, migrateV1 } from "../../src/renderer/image-editor/migrate-v1.js";
-import { imageScale, levelOf, levelValue, translucent, withRecentColor, DEFAULT_STYLE } from "../../src/renderer/image-editor/style.js";
+import { levelOf, levelValue, translucent, withRecentColor, DEFAULT_STYLE } from "../../src/renderer/image-editor/style.js";
+import { imageScale } from "../../src/shared/scene/mark-units.js";
 
 const V1: SceneV1 = {
   version: 1,

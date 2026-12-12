@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { APP_JOB_FLAG, appJobResultFile, type AppJob, type AppJobResult, type ExportJobReport, type ExportJobRequest, type MarksJobOutcome } from "@shared/app-job.js";
-import type { Scene } from "@shared/scene/index.js";
+import { APP_JOB_FLAG, appJobResultFile, pictureOutputFile, type AppJob, type AppJobResult, type ExportJobReport, type ExportJobRequest, type MarksJobOutcome } from "@shared/app-job.js";
+import type { Scene, ScenePicture } from "@shared/scene/index.js";
 import type { MarkEdits } from "@shared/scene/marks.js";
 import { OPEN_NOTE_FLAG } from "@shared/open-note.js";
 import { ToolError } from "./protocol.js";
@@ -29,8 +29,10 @@ export interface MarksDrawing {
   readonly edits: MarkEdits;
 }
 
-export interface DrawnMarks extends MarksJobOutcome {
+export interface DrawnMarks extends Omit<MarksJobOutcome, "pictures"> {
   readonly png: Uint8Array;
+  /** 새로 만든 그림(넣은 그림·배경을 지운 그림). 장면과 함께 저장한다 */
+  readonly pictures: readonly ScenePicture[];
 }
 
 export interface AppLaunch {
@@ -121,7 +123,13 @@ export function createAppJobs(launch: AppLaunch, userData: string | null = null)
       try {
         const targets = images.map((image, index) => ({ ...image, composite: join(folder, `composite-${index}.png`) }));
         const outcomes = (await runJob(launch, { kind: "drawMarks", request: { bodyFont, images: targets } })) as MarksJobOutcome[];
-        return await Promise.all(outcomes.map(async (outcome, index) => ({ ...outcome, png: await readFile(targets[index]?.composite ?? "") })));
+        return await Promise.all(
+          outcomes.map(async (outcome, index) => {
+            const composite = targets[index]?.composite ?? "";
+            const pictures = await Promise.all(outcome.pictures.map(async (id) => ({ id, png: await readFile(pictureOutputFile(composite, id)) })));
+            return { ...outcome, png: await readFile(composite), pictures };
+          }),
+        );
       } finally {
         await rm(folder, { recursive: true, force: true });
       }

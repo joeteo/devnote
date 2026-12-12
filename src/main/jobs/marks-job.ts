@@ -2,7 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
 import { JOB_CHANNEL } from "@shared/ipc/contract.js";
-import type { AppJobResult, MarksJobOutcome, MarksJobRequest, MarksViewOutcome, MarksViewRequest } from "@shared/app-job.js";
+import { pictureOutputFile, type AppJobResult, type MarksJobOutcome, type MarksJobRequest, type MarksViewOutcome, type MarksViewRequest } from "@shared/app-job.js";
+import { pictureFilesOf, type MarkEdits } from "@shared/scene/marks.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { registerLocaleChannel } from "@main/locale.js";
@@ -23,10 +24,25 @@ async function readPictures(original: string, scene: Scene): Promise<Record<stri
   return Object.fromEntries(read.filter((entry): entry is readonly [string, Buffer] => entry[1] !== null));
 }
 
+/** 표시가 넣을 그림 파일(AI 가 준 경로) */
+async function readSources(edits: MarkEdits): Promise<Record<string, Uint8Array>> {
+  const files = pictureFilesOf(edits);
+  const read = await Promise.all(
+    files.map(async (path) => {
+      try {
+        return [path, await readFile(path)] as const;
+      } catch {
+        throw new Error(jobText().pictureUnreadable(path));
+      }
+    }),
+  );
+  return Object.fromEntries(read);
+}
+
 export async function runMarksJob(request: MarksJobRequest): Promise<MarksJobOutcome[]> {
   const view: MarksViewRequest = {
     bodyFont: request.bodyFont,
-    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), pictures: await readPictures(image.original, image.scene), scene: image.scene, edits: image.edits }))),
+    images: await Promise.all(request.images.map(async (image) => ({ original: await readFile(image.original), pictures: await readPictures(image.original, image.scene), sources: await readSources(image.edits), scene: image.scene, edits: image.edits }))),
   };
   const window = new BrowserWindow({
     show: false,
@@ -57,7 +73,9 @@ export async function runMarksJob(request: MarksJobRequest): Promise<MarksJobOut
         const target = request.images[index];
         if (target === undefined) throw new Error(jobText().marksViewCrashed("result count"));
         await writeFile(target.composite, outcome.png);
-        return { scene: outcome.scene, width: outcome.width, height: outcome.height, warnings: outcome.warnings };
+        const pictures = Object.entries(outcome.pictures);
+        await Promise.all(pictures.map(([id, png]) => writeFile(pictureOutputFile(target.composite, id), png)));
+        return { scene: outcome.scene, width: outcome.width, height: outcome.height, warnings: outcome.warnings, pictures: pictures.map(([id]) => id) };
       }),
     );
   } finally {

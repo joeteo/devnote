@@ -5,6 +5,7 @@ import { pngSize, whitePng } from "@main/vault/index.js";
 import { CANVAS_MAX, emptyScene } from "@shared/scene/index.js";
 import { MarkProblems, NO_EDITS, readCrop, readMarks, type MarkEdits } from "@shared/scene/marks.js";
 import type { AppJobs, DrawnMarks } from "./app-jobs.js";
+import { pictureFileProblems } from "./picture-files.js";
 import { ToolError } from "./protocol.js";
 import type { OpenedVault } from "./vault-access.js";
 import { imageFileOf } from "./tools/read-tools.js";
@@ -118,6 +119,17 @@ async function checkedFile(path: string): Promise<void> {
   if (info.size > MAX_IMAGE_BYTES) throw new ToolError(`The image is too large (over 50 MB): ${path}`);
 }
 
+/** data-marks 의 picture 가 넣을 파일을 본다(edit_image_marks 와 같은 검사) */
+async function checkPictureFiles(sources: readonly FigureSource[], edits: ReadonlyMap<string, MarkEdits>): Promise<void> {
+  const problems: string[] = [];
+  for (const [index, source] of sources.entries()) {
+    const marked = edits.get(source.key);
+    if (marked === undefined) continue;
+    for (const problem of await pictureFileProblems(marked)) problems.push(`- figure ${index + 1} (${source.path}) data-marks: ${problem}`);
+  }
+  if (problems.length > 0) throw new ToolError(["Nothing was saved. Fix these picture files and send again:", ...problems].join("\n"));
+}
+
 /** 그림마다 표시 고치기. 표시도 자르기도 없는 그림은 빠진다 */
 function editsOf(sources: readonly FigureSource[]): Map<string, MarkEdits> {
   const problems = new MarkProblems();
@@ -188,6 +200,7 @@ export async function placeFigureSources(
   if (sources.length === 0) return { body, placed: [] };
   for (const source of sources) await checkedSource(source);
   const edits = editsOf(sources);
+  await checkPictureFiles(sources, edits);
   const placeholders = new Map(sources.map((source, index) => [source.key, { imageId: `img_${index.toString(16).padStart(12, "0")}`, width: 1, height: 1 }]));
   await check(withPlacedImages(body, placeholders));
 
@@ -209,7 +222,7 @@ export async function placeFigureSources(
   for (const source of sources) {
     const imported = await vault.session.importImage(pngs.get(source.path) as Uint8Array, "ai");
     const outcome = drawn.get(source.key);
-    if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, [], "ai");
+    if (outcome !== undefined) await vault.session.saveImageEdit(imported.imageId, outcome.scene, outcome.png, outcome.pictures, "ai");
     const image = { imageId: imported.imageId, width: outcome?.width ?? imported.width, height: outcome?.height ?? imported.height };
     placed.set(source.key, image);
     report.push({ ...image, source: source.canvas === null ? source.path : `a blank ${source.canvas.w}×${source.canvas.h} canvas`, marked: outcome !== undefined, file: imageFileOf(vault, imported.imageId), warnings: outcome?.warnings ?? [] });

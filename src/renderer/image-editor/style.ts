@@ -1,4 +1,3 @@
-import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { PALETTE_ROWS } from "@shared/scene/index.js";
 import type { ConnectorKind } from "@shared/scene/marks.js";
 export type { ConnectorKind } from "@shared/scene/marks.js";
@@ -119,11 +118,6 @@ const LEVEL_VALUES = {
 } as const;
 
 export type LevelKind = keyof typeof LEVEL_VALUES;
-
-/** 원본 폭이 노트 폭보다 넓을 때 노트에서 줄어 보이는 비율의 역수. 노트 폭 이하면 1 */
-export function imageScale(base: { readonly w: number; readonly h: number }): number {
-  return Math.max(1, base.w / NOTE_WIDTH);
-}
 
 /** 선을 쓰는 도구의 굵기 칸 */
 export type WidthKey = "width" | "arrowWidth" | "lineWidth" | "penWidth";

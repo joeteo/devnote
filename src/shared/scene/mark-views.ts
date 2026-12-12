@@ -161,6 +161,19 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
   const color = hex(str(element, "strokeColor"));
   const width = num(element, "strokeWidth");
   const other = (kind: string): MarkView => ({ id, type: "other", kind, ...box });
+  if (element.type === "image") {
+    // 넣은 그림: 자르기는 그림 픽셀로 보인다
+    const crop = element["crop"] as { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null | undefined;
+    return {
+      id,
+      type: "picture",
+      x: round(num(element, "x")),
+      y: round(num(element, "y")),
+      w: round(Math.abs(num(element, "width"))),
+      h: round(Math.abs(num(element, "height"))),
+      ...(crop === null || crop === undefined ? {} : { crop: [round(crop.x), round(crop.y), round(crop.width), round(crop.height)] as const }),
+    };
+  }
   if (role === "counter" && element.type === "ellipse") {
     const label = counterLabel(elements, element);
     const number = label === undefined ? Number.NaN : Number.parseInt(str(label, "text") ?? "", 10);
