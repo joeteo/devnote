@@ -87,7 +87,7 @@ test.describe("이미지 편집", () => {
     await expect.poll(async () => (await savedScene(vault, folder)).elements.length, { timeout: 6000 }).toBe(0);
   });
 
-  test("직선 화살표는 가운데 점을 끌어도 곧게 남는다. 패널에서 곡선으로 바꾸면 노란 조절점을 끌어 휘고, 우클릭으로 점을 지운다", async ({ page, vault }) => {
+  test("직선 화살표는 가운데를 끌면 통째로 옮겨지고 곧게 남는다. 패널에서 곡선으로 바꾸면 노란 조절점을 끌어 휘고, 우클릭으로 점을 지운다", async ({ page, vault }) => {
     await pastedNote(page, "곡선");
     const [folder = ""] = await imageFolders(vault);
     await openImageEditor(page);
@@ -97,11 +97,11 @@ test.describe("이미지 편집", () => {
     await drag(page, box, [0.2, 0.6], [0.8, 0.6]);
     await chooseTool(page, "v");
     await click(page, box, [0.5, 0.6]);
-    await drag(page, box, [0.5, 0.6], [0.5, 0.25]);
+    await drag(page, box, [0.5, 0.6], [0.5, 0.7]);
     type SavedArrow = { points: number[][]; customData?: { connector?: string; curve?: number[][] } };
     const arrow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow") as unknown as SavedArrow | undefined;
 
-    await click(page, box, [0.5, 0.6]);
+    await click(page, box, [0.5, 0.7]);
     await editor.getByRole("radio", { name: "곡선" }).click();
     const handle = editor.getByRole("slider", { name: "곡선 조절점" });
     await expect(handle).toHaveCount(1);

@@ -46,7 +46,7 @@ function dragHandle(api: Api, event: ReactPointerEvent<HTMLDivElement>, move: (a
 }
 
 /**
- * 고른 곡선의 손잡이(설계서 5.7, PPT 곡선 연결선처럼). 엔진의 점 손잡이 대신 보인다.
+ * 고른 곡선·직선의 손잡이(설계서 5.7, PPT 곡선 연결선처럼). 엔진의 점 손잡이 대신 보인다. 직선은 양 끝만 있다.
  * 양 끝 손잡이를 끌어 놓으면 그 자리의 도형에 붙는다. 노란 조절점을 끌면 휘는 자리와 정도가 바뀌고, 점이 없으면 가운데 하나를 보인다
  */
 export function CurveHandles({ api, element, view }: { readonly api: Api; readonly element: ExcalidrawElement; readonly view: StageView }) {

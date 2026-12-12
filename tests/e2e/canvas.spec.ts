@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, openNote, seed, test } from "./app.js";
-import { chooseTool, click, drag, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "./image-editor-kit.js";
+import { clickTool, click, drag, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "./image-editor-kit.js";
 
 interface SavedElement {
   readonly id: string;
@@ -16,6 +16,7 @@ interface SavedElement {
   readonly points?: number[][];
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
+  readonly fixedSegments?: unknown[] | null;
 }
 
 const canvasFolder = async (vault: string): Promise<string> => {
@@ -54,7 +55,7 @@ test.describe("캔버스", () => {
     await page.keyboard.press("Enter");
     await expect(size).toHaveText("1200 × 600");
 
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.3, 0.3]);
     await size.click();
     await menu.getByRole("button", { name: "내용에 맞추기" }).click();
@@ -80,14 +81,14 @@ test.describe("캔버스", () => {
   test("도형에 붙여 그린 화살표는 도형을 옮기면 따라온다. 마름모를 그리고 두 번 눌러 안에 글자를 쓴다", async ({ page, vault }) => {
     await insertCanvas(page, "연결선");
     const box = await imageBox(page, [1600, 900]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.4], [0.25, 0.6]);
-    await chooseTool(page, "d");
+    await clickTool(page, "d");
     await drag(page, box, [0.6, 0.4], [0.75, 0.6]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await drag(page, box, [0.245, 0.5], [0.605, 0.5]);
 
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     // 채우지 않은 도형은 테두리를 잡아야 끌린다. 마름모 위 꼭짓점을 잡아 아래로 옮긴다
     await drag(page, box, [0.675, 0.4], [0.675, 0.7]);
     await click(page, box, [0.175, 0.4]);
@@ -117,11 +118,11 @@ test.describe("캔버스", () => {
     await insertCanvas(page, "곡선 끝");
     const editor = await imageEditorDialog(page);
     const box = await imageBox(page, [1600, 900]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.2], [0.25, 0.4]);
     await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
     await drag(page, box, [0.6, 0.1], [0.75, 0.3]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await editor.getByRole("radio", { name: "곡선" }).click();
     await drag(page, box, [0.245, 0.3], [0.605, 0.7]);
     const end = page.locator(".image-curve-end").nth(1);
@@ -145,16 +146,16 @@ test.describe("캔버스", () => {
     await insertCanvas(page, "선 글자");
     const editor = await imageEditorDialog(page);
     const box = await imageBox(page, [1600, 900]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.25, 0.3]);
     await drag(page, box, [0.6, 0.1], [0.75, 0.3]);
     await drag(page, box, [0.1, 0.6], [0.25, 0.8]);
     await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     // 직선: 위의 두 도형 사이
     await drag(page, box, [0.245, 0.2], [0.605, 0.2]);
     // 곡선: 아래 왼쪽 도형에서 위 오른쪽 도형으로. 도구를 다시 골라 방금 그린 직선이 바뀌지 않게 한다
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await editor.getByRole("radio", { name: "곡선" }).click();
     await drag(page, box, [0.245, 0.7], [0.605, 0.25]);
     const handle = await editor.getByRole("slider", { name: "곡선 조절점" }).boundingBox();
@@ -166,7 +167,7 @@ test.describe("캔버스", () => {
     await page.keyboard.press("Escape");
     await settled(page);
 
-    await chooseTool(page, "v");
+    await clickTool(page, "v");
     await click(page, box, [0.42, 0.2]);
     await page.mouse.dblclick(box.x + box.width * 0.42, box.y + box.height * 0.2);
     await settled(page);
@@ -190,7 +191,7 @@ test.describe("캔버스", () => {
   test("캔버스에서 도형·연결선을 그린 뒤 바로 글자를 치면 그 안에 들어간다. 있던 글자는 친 글자로 바뀐다", async ({ page, vault }) => {
     await insertCanvas(page, "바로 치기");
     const box = await imageBox(page, [1600, 900]);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.1, 0.4], [0.25, 0.6]);
     await page.keyboard.type("Mic");
     // Esc 두 번: 글쓰기를 마치고 선택을 푼다. 캔버스에서 도형을 고른 채 친 글자는 도구 키가 아니라 글이다
@@ -198,7 +199,7 @@ test.describe("캔버스", () => {
     await settled(page);
     await page.keyboard.press("Escape");
     await settled(page);
-    await chooseTool(page, "r");
+    await clickTool(page, "r");
     await drag(page, box, [0.6, 0.4], [0.75, 0.6]);
     await page.keyboard.type("Old");
     await page.keyboard.press("Escape");
@@ -209,7 +210,7 @@ test.describe("캔버스", () => {
     await settled(page);
     await page.keyboard.press("Escape");
     await settled(page);
-    await chooseTool(page, "a");
+    await clickTool(page, "a");
     await drag(page, box, [0.245, 0.5], [0.605, 0.5]);
     await page.keyboard.type("analog");
     await leave(page);
@@ -220,5 +221,41 @@ test.describe("캔버스", () => {
     const all = await elements();
     const arrow = all.find((element) => element.type === "arrow");
     expect(all.find((element) => element.text === "analog")?.containerId).toBe(arrow?.id);
+  });
+
+  test("꺾인 선은 그린 바로 뒤에도 가운데 점을 끌어 옮긴다. 직선은 가운데 점 없이 양 끝 손잡이만 있다", async ({ page, vault }) => {
+    await insertCanvas(page, "꺾인 선");
+    const editor = await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.2], [0.25, 0.4]);
+    await page.keyboard.press("Escape");
+    await clickTool(page, "r");
+    await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
+    await page.keyboard.press("Escape");
+    await clickTool(page, "a");
+    await editor.getByRole("radio", { name: "꺾인 선" }).click();
+    await drag(page, box, [0.245, 0.3], [0.605, 0.7]);
+    await settled(page);
+    // 화살표 도구 그대로 세로 마디의 가운데 점을 오른쪽으로 끈다
+    await drag(page, box, [0.425, 0.5], [0.5, 0.5]);
+    await settled(page);
+    await page.keyboard.press("Escape");
+
+    await clickTool(page, "a");
+    await editor.getByRole("radio", { name: "직선" }).click();
+    await drag(page, box, [0.1, 0.9], [0.4, 0.9]);
+    await settled(page);
+    await expect(editor.locator(".image-curve-end")).toHaveCount(2);
+    await expect(editor.locator(".image-curve-handle")).toHaveCount(0);
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const elbow = async () => (await savedScene(vault, folder)).elements.find((element) => element.type === "arrow" && (element.points?.length ?? 0) > 2);
+    await expect.poll(async () => (await elbow())?.fixedSegments?.length ?? 0, { timeout: 6000 }).toBe(1);
+    const moved = await elbow();
+    // 세로 마디가 캔버스 가로의 0.425 → 0.5 근처로 옮겨졌다
+    const middleX = (moved?.x ?? 0) + (moved?.points?.[1]?.[0] ?? 0);
+    expect(middleX).toBeGreaterThan(1600 * 0.47);
   });
 });

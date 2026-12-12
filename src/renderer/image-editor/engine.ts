@@ -5,7 +5,7 @@ import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, coun
 import { roleOf } from "./effects.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
-import { connectorOf, curveRatio, isBindable, layoutConnectors, withConnector } from "./connectors.js";
+import { connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, withConnector } from "./connectors.js";
 import type { ConnectorKind } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
@@ -435,9 +435,7 @@ export function moveConnectorEnd(api: Api, id: string, end: 0 | 1, at: Point, ca
   const sides: [typeof data.sides[0], typeof data.sides[1]] = [...data.sides];
   sides[end] = null;
   const moved = newElementWith(element, {
-    x: start[0],
-    y: start[1],
-    points: [[0, 0], [finish[0] - start[0], finish[1] - start[1]]],
+    ...linearGeometry([start, finish]),
     customData: withConnector(element.customData, { ...data, sides }),
     ...(end === 0 ? { startBinding: binding } : { endBinding: binding }),
   } as never);
@@ -801,9 +799,9 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
 
 /**
  * 고른 도형·연결선 안에 글을 쓰기 시작하고 친 글자를 넣는다(캔버스, 설계서 5.7). 있던 글은 친 글자로 바뀐다(PPT·draw.io 처럼).
- * 엔진은 고른 도형에서 Enter 를 받으면 안 글쓰기를 연다
+ * 엔진은 고른 도형에서 Enter 를 받으면 안 글쓰기를 연다. 열리면 typed() 로 그사이 친 글자까지 읽어 넣고 done 을 부른다
  */
-export function typeIntoLabel(api: Api, host: HTMLElement, typed: string): void {
+export function typeIntoLabel(api: Api, host: HTMLElement, typed: () => string, done: () => void): void {
   sendKey(host, { key: "Enter", code: "Enter" });
   let frames = 0;
   const insert = (): void => {
@@ -811,12 +809,14 @@ export function typeIntoLabel(api: Api, host: HTMLElement, typed: string): void 
     if (editor === null || api.getAppState().editingTextElement === null) {
       frames += 1;
       if (frames < LABEL_OPEN_FRAMES) requestAnimationFrame(insert);
+      else done();
       return;
     }
     editor.focus();
     editor.select();
     // 엔진은 입력 이벤트로 글을 읽는다. execCommand 는 입력 이벤트를 내고 되돌리기에도 남는다
-    document.execCommand("insertText", false, typed);
+    document.execCommand("insertText", false, typed());
+    done();
   };
   requestAnimationFrame(insert);
 }

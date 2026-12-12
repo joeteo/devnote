@@ -32,6 +32,16 @@ export async function chooseTool(page: Page, key: string): Promise<void> {
   await expect((await imageEditorDialog(page)).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
 }
 
+/** 도구 막대 단추로 도구를 고른다. 캔버스에서는 도형·선을 고른 채 친 글자가 그 안에 들어가므로 키 대신 쓴다 */
+export async function clickTool(page: Page, key: string): Promise<void> {
+  const tool = toolByKey(key);
+  if (tool === undefined) throw new Error(`도구 글자가 아니다: ${key}`);
+  const name = `${(await textOf(page)).toolName(tool.id)} (${tool.key})`;
+  const button = (await imageEditorDialog(page)).getByRole("button", { name });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}
+
 /** 처음 연 편집 화면에서 이미지의 자리. 노트에 보이는 크기(노트 폭까지)로 열고, 화면보다 크면 90% 안쪽에 맞춘다 */
 export async function imageBox(page: Page, size: [number, number]): Promise<Box> {
   const stage = await page.locator(".image-stage").boundingBox();

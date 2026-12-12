@@ -5,6 +5,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
+import { flushSync } from "react-dom";
 import type { Scene, SceneRect, SceneV2 } from "@shared/scene/index.js";
 import { loadOriginal, renderComposite } from "./composite.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
@@ -142,6 +143,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const initialJson = useRef<string | null>(null);
   /** 누르기 직전에 있던 요소. 떼었을 때 새로 생긴 것을 가린다 */
   const knownIds = useRef(new Set<string>());
+  /** 바로 치기로 글쓰기를 여는 중에 친 글자. 열리지 않았으면 null */
+  const labelTyping = useRef<string | null>(null);
   /** 앱이 마무리 때 직접 넣은 요소(번호·글상자). 엔진이 그 누르기로 만든 요소를 셀 때 뺀다 */
   const appAddedIds = useRef(new Set<string>());
   const toolAtDown = useRef<ToolId>("select");
@@ -171,7 +174,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   /** 고른 곡선 하나(노란 조절점을 보인다) */
-  const [curveElement, setCurveElement] = useState<ExcalidrawElement | null>(null);
+  const [handledLine, setHandledLine] = useState<ExcalidrawElement | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
   const [curveMenu, setCurveMenu] = useState<{ readonly x: number; readonly y: number; readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null>(null);
   const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
@@ -345,14 +348,15 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
 
   /** 고른 곡선 위를 우클릭하면 점 추가·삭제 메뉴를 연다. 조절점 위면 그 점을 지울 수 있다 */
   const openCurveMenu = (clientX: number, clientY: number): void => {
-    if (api === null || curveElement === null || !hitsSelection(api, clientX, clientY)) return;
+    if (api === null || handledLine === null || !hitsSelection(api, clientX, clientY)) return;
     const appState = api.getAppState();
     const scenePoint = viewportCoordsToSceneCoords({ clientX, clientY }, appState);
-    const data = connectorOf(curveElement);
+    const data = connectorOf(handledLine);
+    if (data?.kind !== "curved") return;
     const reach = CURVE_HANDLE_REACH / appState.zoom.value;
-    const handles = data === null || data.curve.length === 0 ? [] : curveHandles(curveElement);
+    const handles = data.curve.length === 0 ? [] : curveHandles(handledLine);
     const index = handles.findIndex(([x, y]) => Math.hypot(x - scenePoint.x, y - scenePoint.y) <= reach);
-    setCurveMenu({ x: clientX, y: clientY, id: curveElement.id, at: [scenePoint.x, scenePoint.y], remove: index < 0 ? null : index });
+    setCurveMenu({ x: clientX, y: clientY, id: handledLine.id, at: [scenePoint.x, scenePoint.y], remove: index < 0 ? null : index });
   };
 
   /** 캔버스 크기를 정한다. 왼쪽 위는 그대로다 */
@@ -481,9 +485,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       if (appState.cursorButton !== "down" && appState.newElement === null) relayoutConnectors(api);
       const pickedNow = selectedElements(api);
       const single = pickedNow.length === 1 ? pickedNow[0] : undefined;
-      const curve = single !== undefined && connectorOf(single)?.kind === "curved" ? single : null;
-      setCurveElement((current) => (current?.id === curve?.id && current?.version === curve?.version ? current : curve));
-      // 곡선은 그린 점이 많다. 엔진의 점 손잡이 대신 앱의 끝 손잡이·조절점을 보인다
+      const kind = single === undefined ? undefined : connectorOf(single)?.kind;
+      const curve = single !== undefined && (kind === "curved" || kind === "straight") ? single : null;
+      setHandledLine((current) => (current?.id === curve?.id && current?.version === curve?.version ? current : curve));
+      // 곡선은 그린 점이 많고 직선은 꺾이지 않는다. 엔진의 점 손잡이(가운데 점 포함) 대신 앱의 끝 손잡이·조절점을 보인다
+      // 그리는 도구로 만든 꺾인 선은 엔진이 꺾인 선이 아닌 것으로 잡아 둔다(가운데 점을 끌어도 마디가 안 옮겨진다)
+      const lineEditor = appState.selectedLinearElement;
+      if (kind === "elbow" && lineEditor !== null && lineEditor.elementId === single?.id && !lineEditor.elbowed) api.updateScene({ appState: { selectedLinearElement: { ...lineEditor, elbowed: true } } as never, captureUpdate: CaptureUpdateAction.NEVER });
       if (curve !== null && appState.selectedLinearElement !== null) api.updateScene({ appState: { selectedLinearElement: null }, captureUpdate: CaptureUpdateAction.NEVER });
       setAutoCounterNext(nextCounterNumber(liveElements(api)));
       if (counterPlan.current !== null) setCounterNext(plannedCounterNext(counterPlan.current, new Set(liveElements(api).map((element) => element.id))));
@@ -501,17 +509,30 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     const snapshot = (event: PointerEvent): void => {
       knownIds.current = new Set(api.getSceneElementsIncludingDeleted().map((element) => element.id));
       toolAtDown.current = toolRef.current;
+      // 앱 손잡이(곡선·직선 끝, 조절점)는 스스로 끈다. 엔진 화면을 누른 것만 다룬다
+      if (!(event.target instanceof HTMLCanvasElement)) return;
       // 그리는 도구로 고른 개체(손잡이 포함)를 누르면 이번 끌기만 선택 도구로 옮기거나 크기를 바꾼다. 다른 곳은 새로 그린다
       if (event.button !== 0 || !SELECTS_DRAWN.has(toolRef.current)) return;
       if (hitsSelection(api, event.clientX, event.clientY)) {
         adjusting.current = true;
-        api.setActiveTool({ type: "selection" });
+        // 올려 둘 때 이미 바꿨으면 다시 바꾸지 않는다. 다시 바꾸면 엔진이 잡아 둔 가운데 점을 잊는다
+        if (api.getAppState().activeTool.type !== "selection") api.setActiveTool({ type: "selection" });
       } else {
         // 고른 것 풀기를 엔진에 맡기면 되돌리기 한 단계가 된다(Ctrl+Z 가 그린 것 대신 고르기를 되돌린다)
         selectElements(api, []);
       }
     };
     host?.addEventListener("pointerdown", snapshot, true);
+    // 그리는 도구로 고른 개체 위에 올리면 엔진을 선택 도구로 둔다. 엔진은 선택 도구에서 올려 둔 자리만 꺾인 선 가운데 점으로 잡는다
+    const hoverHandoff = (event: PointerEvent): void => {
+      if (event.buttons !== 0 || !SELECTS_DRAWN.has(toolRef.current)) return;
+      const over = hitsSelection(api, event.clientX, event.clientY);
+      const selecting = api.getAppState().activeTool.type === "selection";
+      // 엔진이 이번 움직임을 선택 도구로 받도록 바로 바꾼다
+      if (over && !selecting) flushSync(() => api.setActiveTool({ type: "selection" }));
+      else if (!over && selecting) activateTool(api, toolRef.current, styleRef.current, scale);
+    };
+    host?.addEventListener("pointermove", hoverHandoff, true);
     // 도형·연결선을 두 번 누르면 엔진이 안에 글 넣기를 연다. 연결선이 아닌 지난 화살표·선은 점 편집이다.
     // 글상자를 두 번 누르면 글을 고친다. 그 밖(빈 곳 글 넣기, 번호 숫자 고치기)과 점 편집 중의 두 번 누르기는 엔진에 넘기지 않는다.
     // 앱이 글쓰기를 열 때 보내는 두 번 누르기(isTrusted 아님)는 그대로 둔다
@@ -615,6 +636,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     });
     return () => {
       host?.removeEventListener("pointerdown", snapshot, true);
+    host?.removeEventListener("pointermove", hoverHandoff, true);
       host?.removeEventListener("dblclick", pointEdit, true);
       window.removeEventListener("pointerdown", steadyPen, true);
       window.removeEventListener("pointermove", steadyPen, true);
@@ -706,6 +728,13 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     if (!event.isTrusted || api === null || askingClose.current) return;
     const target = event.target as HTMLElement | null;
     // 글을 치는 칸(글상자·숫자 칸)에서만 키를 넘긴다. 슬라이더·버튼에 포커스가 있어도 도구 단축키는 먹는다
+    if (labelTyping.current !== null && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // 바로 치기로 글쓰기가 열리는 동안 친 글자는 모았다가 함께 넣는다(열린 칸에 먼저 들어가면 넣을 때 지워진다)
+      event.preventDefault();
+      event.stopPropagation();
+      labelTyping.current += event.key;
+      return;
+    }
     const typing =
       target instanceof HTMLTextAreaElement ||
       (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type)) ||
@@ -754,7 +783,10 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
       // 캔버스: 도형·연결선 하나를 고른 채 글자를 치면 그 안에 쓴다. 캡처에서는 도구 단축키다
       event.preventDefault();
       event.stopPropagation();
-      typeIntoLabel(api, host, event.key);
+      labelTyping.current = event.key;
+      typeIntoLabel(api, host, () => labelTyping.current ?? "", () => {
+        labelTyping.current = null;
+      });
     } else if (plain && !event.shiftKey && event.key.length === 1 && toolByKey(event.key) !== undefined) {
       chooseTool(toolByKey(event.key)?.id ?? "select");
     } else if (plain && event.key.length === 1 && event.key !== " ") {
@@ -855,7 +887,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
               onWheel={forwardWheel}
             />
           )}
-          {api !== null && curveElement !== null && cropMode === null && <CurveHandles api={api} element={curveElement} view={view} />}
+          {api !== null && handledLine !== null && cropMode === null && <CurveHandles api={api} element={handledLine} view={view} />}
           <div className="image-zoom" role="group" aria-label={text.zoom}>
             {isCanvas ? (
               <button type="button" className="image-zoom-size" title={text.canvasSizeTitle} aria-label={text.canvasSize} aria-expanded={sizeMenuOpen} onClick={() => setSizeMenuOpen((open) => !open)}>
