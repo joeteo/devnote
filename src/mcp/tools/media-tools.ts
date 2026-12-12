@@ -1,5 +1,5 @@
 import { extname, isAbsolute } from "node:path";
-import type { ExportFormat, PdfMargin } from "@shared/export.js";
+import { PDF_MARGINS_LIST, type ExportFormat } from "@shared/export.js";
 import { NOTE_ID_PATTERN } from "@shared/schema/index.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { oneOf, optionalBoolean, optionalString, requiredString, requiredStringList } from "../tool-args.js";
@@ -12,7 +12,6 @@ import { countOf } from "../counts.js";
 /** 내보내기(앱과 같은 HTML·PDF·마크다운), 재가공 재료 */
 
 const FORMATS: readonly ExportFormat[] = ["html", "pdf", "markdown"];
-const MARGINS: readonly PdfMargin[] = ["normal", "narrow", "wide"];
 const EXTENSION: Readonly<Record<ExportFormat, string>> = { html: ".html", pdf: ".pdf", markdown: ".md" };
 
 export function mediaTools(context: ToolContext): readonly ToolSpec[] {
@@ -30,7 +29,7 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
           output_path: { type: "string", description: "Absolute path of the file to write (the extension is matched to the format)" },
           include_toc: { type: "boolean", description: "Include a table of contents (default false): on the left in HTML, on the first page in PDF, at the top in Markdown" },
           include_subfolders: { type: "boolean", description: "Include subfolders when a folder is given (default true)" },
-          pdf_margin: { type: "string", enum: MARGINS, description: "PDF margins (default normal)" },
+          pdf_margin: { type: "string", enum: PDF_MARGINS_LIST, description: "PDF margins (default normal)" },
         },
         required: ["targets", "format", "output_path"],
       },
@@ -54,7 +53,7 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
           includeSubfolders: optionalBoolean(args, "include_subfolders", true),
           format,
           includeToc: optionalBoolean(args, "include_toc", false),
-          pdfMargin: oneOf(optionalString(args, "pdf_margin") ?? "normal", MARGINS, "pdf_margin"),
+          pdfMargin: oneOf(optionalString(args, "pdf_margin") ?? "normal", PDF_MARGINS_LIST, "pdf_margin"),
           path,
         });
         return [`Exported: ${report.path} (${countOf(report.noteCount, "note")}, ${Math.round(report.bytes / 1024)} KB)`, ...report.warnings].join("\n");

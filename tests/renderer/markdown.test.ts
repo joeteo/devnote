@@ -44,6 +44,12 @@ describe("마크다운 붙여넣기", () => {
     expect(html).toContain('<li data-checked="true">끝남</li><li data-checked="false">남음</li>');
   });
 
+  it("문단 사이 빈 줄은 빈 문단이 되고, 내보내면 다시 빈 줄 하나다", () => {
+    const html = imported("첫 문단\n\n둘째 문단\n\n## 제목\n\n셋째");
+    expect(html).toContain("<p>첫 문단</p><p></p><p>둘째 문단</p><h3>제목</h3><p>셋째</p>");
+    expect(exported(html).markdown).toContain("첫 문단\n\n둘째 문단\n\n");
+  });
+
   it("각주·수식·콜아웃·형광", () => {
     const html = imported(
       "전류는 $I = V/R$ 이다[^a].\n\n$$\nE = mc^2\n$$\n\n> [!WARNING]\n> 재부팅이 필요합니다\n\n==중요== 한 줄\n\n[^a]: 옴의 법칙",

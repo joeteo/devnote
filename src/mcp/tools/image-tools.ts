@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { assetFile, COMPOSITE_FILE, ORIGINAL_FILE, pngSize, type TreeNote } from "@main/vault/index.js";
-import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
+import { NOTE_WIDTH, noteWidthOf } from "@shared/render/note-width.js";
+import { IMAGE_ID_PATTERN, readDocumentMeta } from "@shared/schema/index.js";
 import { CANVAS_MAX, type Scene } from "@shared/scene/index.js";
 import { markViews, markViewsOfV1 } from "@shared/scene/mark-views.js";
 import { viewsInNotePx } from "@shared/scene/mark-units.js";
@@ -27,8 +28,8 @@ function imageIdOf(raw: string): ImageId {
 }
 
 /** 표시 목록(한 줄에 하나, JSON) */
-function marksLines(scene: Scene): string[] {
-  const views = viewsInNotePx(scene.version === 2 ? markViews(scene.elements) : markViewsOfV1(scene), scene.base);
+function marksLines(scene: Scene, noteWidth: number): string[] {
+  const views = viewsInNotePx(scene.version === 2 ? markViews(scene.elements) : markViewsOfV1(scene), scene.base, noteWidth);
   if (views.length === 0) return ["Marks: none"];
   return [`Marks (${views.length}):`, ...views.map((view) => JSON.stringify(view))];
 }
@@ -39,7 +40,7 @@ async function imageSize(path: string): Promise<string> {
   return size === null ? "" : ` (${size.width}×${size.height})`;
 }
 
-async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene): Promise<string[]> {
+async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene, noteWidth: number): Promise<string[]> {
   const layout = vault.session.layout;
   const composite = assetFile(layout, imageId, COMPOSITE_FILE);
   const crop = scene.crop === null ? "none" : `[${scene.crop.x}, ${scene.crop.y}, ${scene.crop.w}, ${scene.crop.h}]`;
@@ -51,7 +52,7 @@ async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene): 
       : `Original: ${scene.base.w}×${scene.base.h} px (mark coordinates are in this space) — ${assetFile(layout, imageId, ORIGINAL_FILE)}`,
     ...(canvas ? [] : [`Crop: ${crop}`]),
     `Shown in notes: ${composite}${await imageSize(composite)}`,
-    ...marksLines(scene),
+    ...marksLines(scene, noteWidth),
   ];
 }
 
@@ -72,6 +73,15 @@ async function noteShowing(vault: OpenedVault, tree: VaultTree, imageId: ImageId
   if (places.length === 0) throw new ToolError(`No note shows image ${imageId}.`);
   const notes = places.map((place) => `- ${describeNote(tree, requireNote(tree, place.id))}`);
   throw new ToolError([`Nothing was saved. More than one note shows image ${imageId}; pass note to say which one:`, ...notes].join("\n"));
+}
+
+/** 그림을 보이는 노트의 본문 폭. 보이는 노트가 하나가 아니면 세로 노트 폭 */
+async function noteWidthShowing(vault: OpenedVault, imageId: ImageId): Promise<number> {
+  const places = await notesContaining(vault, await loadTree(vault.session), `data-img="${imageId}"`);
+  const [only] = places;
+  if (places.length !== 1 || only === undefined) return NOTE_WIDTH;
+  const note = requireNote(await loadTree(vault.session), only.id);
+  return noteWidthOf(readDocumentMeta(await vault.session.readNote(note.categoryPath, note.fileName))?.page ?? "portrait");
 }
 
 function editsOfArgs(args: Readonly<Record<string, unknown>>): MarkEdits {
@@ -126,7 +136,7 @@ export function imageTools(context: ToolContext): readonly ToolSpec[] {
         const scene = await vault.session.readScene(imageId).catch((cause: unknown) => {
           throw new ToolError(`Couldn't read image ${imageId}: ${cause instanceof Error ? cause.message : String(cause)}`);
         });
-        return [`Image ${imageId}`, ...(await imageReport(vault, imageId, scene))].join("\n");
+        return [`Image ${imageId}`, ...(await imageReport(vault, imageId, scene, await noteWidthShowing(vault, imageId)))].join("\n");
       },
     },
     {
@@ -164,9 +174,10 @@ ${MARKS_GUIDE}`,
           if (!html.includes(`data-img="${imageId}"`)) throw new ToolError(`Note ${describeNote(tree, note)} doesn't show image ${imageId}. Find the image's note with find.`);
           const scene = await vault.session.readScene(imageId);
           const original = assetFile(vault.session.layout, imageId, ORIGINAL_FILE);
+          const noteWidth = noteWidthOf(readDocumentMeta(html)?.page ?? "portrait");
           let drawn;
           try {
-            [drawn] = await context.jobs.drawMarks(vault.session.config.appearance.bodyFont, [{ original, scene, edits }]);
+            [drawn] = await context.jobs.drawMarks(vault.session.config.appearance.bodyFont, [{ original, scene, edits, noteWidth }]);
           } catch (cause) {
             throw new ToolError(`Nothing was saved. ${cause instanceof Error ? cause.message : String(cause)}`);
           }
@@ -181,7 +192,7 @@ ${MARKS_GUIDE}`,
           if (after !== html) await saveNoteFile(vault, note, html, after);
           const copied = target === imageId ? "" : ` Other notes use ${imageId}, so this note now has its own copy, ${target}.`;
           const checks = drawn.warnings.length === 0 ? [] : ["Check these (look at the image file and fix what isn't intended):", ...drawn.warnings.map((warning) => `- ${warning}`)];
-          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene)), ...checks].join("\n");
+          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene, noteWidth)), ...checks].join("\n");
         }),
     },
   ];

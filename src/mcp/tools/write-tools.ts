@@ -1,10 +1,11 @@
-import { DIAGRAM_ID_PATTERN } from "@shared/schema/index.js";
+import { noteWidthOf } from "@shared/render/note-width.js";
+import { DIAGRAM_ID_PATTERN, readDocumentMeta } from "@shared/schema/index.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { optionalBoolean, optionalString, requiredObjectList, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
-import { diagramsOf, splitNote, withDiagramCode } from "../note-parts.js";
+import { diagramsOf, readableBody, splitNote, withDiagramCode } from "../note-parts.js";
 import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
 import { placeFigureSources, placedFiguresLines } from "../figure-sources.js";
 import { countOf } from "../counts.js";
@@ -60,7 +61,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       description: `Creates a new note in a folder. If body is given, the body is filled in too. Returns the new note's ID and any new diagram IDs. For "create it below this note", pass that note's ID as after. ${POSITION_NOTE}`,
       inputSchema: {
         type: "object",
-        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in (an empty string for the top level). Required unless before or after is given, including when you use at." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, ...POSITION_PROPERTIES },
+        properties: { folder: { ...FOLDER_SCHEMA, description: "Folder path to create it in (an empty string for the top level). Required unless before or after is given, including when you use at." }, title: { type: "string", description: "Note title" }, body: BODY_SCHEMA, landscape: { type: "boolean", description: "Make it a landscape note: a wider body and A4 landscape pages in PDF, for wide tables, block diagrams and slide-like pages (default false)" }, ...POSITION_PROPERTIES },
         required: ["title"],
       },
       readOnly: false,
@@ -72,14 +73,19 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const position = readPosition(tree, args);
           const folder = targetFolder(tree, optionalString(args, "folder"), position, "folder");
           const written = optionalString(args, "body")?.trim() ?? "";
+          const landscape = optionalBoolean(args, "landscape", false);
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
-          const figures = written === "" ? { body: "", placed: [] } : await placeFigureSources(vault, context.jobs, written, assertValidBody);
+          const figures = written === "" ? { body: "", placed: [] } : await placeFigureSources(vault, context.jobs, written, assertValidBody, noteWidthOf(landscape ? "landscape" : "portrait"));
           const body = figures.body;
           if (body !== "") await assertValidBody(body);
           const created = await vault.session.createNote(folder.path, title, "ai");
           if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
           const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
+          if (landscape) {
+            const current = await vault.session.readNote(note.categoryPath, note.fileName);
+            await saveNoteFile(vault, note, current, current.replace(/<article\b/, '<article data-page="landscape"'));
+          }
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
           return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}${placedFiguresLines(figures.placed)}`;
         }),
@@ -96,7 +102,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const figures = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat);
+          const figures = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
           const saved = await saveNoteBody(vault, note, figures.body);
           return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
         }),
@@ -133,8 +139,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const edits = textEditsOf(args);
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const edited = applyTextEdits(splitNote(before).body, edits);
-          const figures = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat);
+          const edited = applyTextEdits(readableBody(splitNote(before).body), edits);
+          const figures = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
           const saved = await saveNoteBody(vault, note, figures.body);
           return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
         }),

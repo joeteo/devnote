@@ -63,11 +63,38 @@ function plainText(html: string): string {
     .trim();
 }
 
-/** 본문의 절. 본문은 블록마다 한 줄이고 맨 위 블록은 들여쓰기가 같다(저장 형식). 맨 위의 h2~h4 줄이 절을 나눈다 */
+const PRE_OPEN = /<pre[\s>]/g;
+
+/** 줄 끝에서 pre 안에 있는지. 코드 글의 < 는 &lt; 로 저장되므로 "<pre" 는 태그뿐이다 */
+function endsInsidePre(line: string, insideBefore: boolean): boolean {
+  const lastOpen = Math.max(-1, ...[...line.matchAll(PRE_OPEN)].map((match) => match.index ?? -1));
+  const lastClose = line.lastIndexOf("</pre>");
+  if (lastOpen === lastClose) return insideBefore;
+  return lastOpen > lastClose;
+}
+
+/**
+ * 저장 본문을 AI 보기 형식으로 바꾼다: 줄 앞 들여쓰기(pre 안은 그대로)·img 의 src·글의 &gt; 를 뺀다.
+ * 줄 수는 그대로다. 저장할 때 정규화가 셋을 되살리므로 이 형식으로 고쳐 저장해도 잃는 것이 없다.
+ */
+export function readableBody(body: string): string {
+  let insidePre = false;
+  return body
+    .split("\n")
+    .map((line) => {
+      const shown = insidePre ? line : line.replace(/^\s+/, "");
+      insidePre = endsInsidePre(line, insidePre);
+      return shown.replace(/(<img\b[^>]*?\ssrc=")[^"]*"/g, '$1"').replace(/&gt;/g, ">");
+    })
+    .join("\n");
+}
+
+/** 본문의 절. 저장 본문은 블록마다 한 줄이고 맨 위 블록은 들여쓰기가 같다. 맨 위의 h2~h4 줄이 절을 나눈다. lines 는 보기 형식이다 */
 function sectionsOf(body: string): { readonly lines: readonly string[]; readonly sections: readonly Section[] } {
-  const lines = body.split("\n");
-  const indent = /^\s*/.exec(lines.find((line) => line.trim() !== "") ?? "")?.[0] ?? "";
-  const headings = lines.flatMap((line, at) => {
+  const stored = body.split("\n");
+  const lines = readableBody(body).split("\n");
+  const indent = /^\s*/.exec(stored.find((line) => line.trim() !== "") ?? "")?.[0] ?? "";
+  const headings = stored.flatMap((line, at) => {
     const match = HEADING_LINE.exec(line);
     return match !== null && match[1] === indent ? [{ at, level: Number(match[2]), text: plainText(match[3] ?? "") }] : [];
   });
@@ -90,7 +117,7 @@ export function outlineOf(body: string): OutlineItem[] {
   return sections.map(({ index, level, text, chars }) => ({ index, level, text, chars }));
 }
 
-/** 제목(글이나 outline 번호)의 절. 저장된 본문 글 그대로라 edit_note 의 old_text 로 쓸 수 있다 */
+/** 제목(글이나 outline 번호)의 절. 보기 형식이라 edit_note 의 old_text 로 그대로 쓸 수 있다 */
 export function sectionOf(body: string, heading: string): string {
   const { lines, sections } = sectionsOf(body);
   const wanted = heading.trim();

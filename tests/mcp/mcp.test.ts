@@ -13,7 +13,7 @@ import { writeTools } from "../../src/mcp/tools/write-tools.js";
 import { historyTools } from "../../src/mcp/tools/history-tools.js";
 import { appTools } from "../../src/mcp/tools/app-tools.js";
 import { imageTools } from "../../src/mcp/tools/image-tools.js";
-import { outlineOf, sectionOf } from "../../src/mcp/note-parts.js";
+import { outlineOf, readableBody, sectionOf } from "../../src/mcp/note-parts.js";
 import { figureSourcesOf, withPlacedImages } from "../../src/mcp/figure-sources.js";
 
 const INFO = { name: "devnote", version: "0", instructions: "안내" };
@@ -74,11 +74,40 @@ describe("노트 절과 그림 경로", () => {
       [2, 3, "세부"],
       [3, 2, "설정 & 포트"],
     ]);
-    expect(sectionOf(body, "설치")).toBe(["  <h2>설치</h2>", "  <p>a</p>", "  <h3>세부</h3>", "  <p>b</p>"].join("\n"));
-    expect(sectionOf(body, "설정 & 포트")).toBe(["  <h2>설정 &amp; 포트</h2>", "  <p>c</p>"].join("\n"));
-    expect(sectionOf(body, "0")).toBe("  <p>머리말</p>");
+    expect(sectionOf(body, "설치")).toBe(["<h2>설치</h2>", "<p>a</p>", "<h3>세부</h3>", "<p>b</p>"].join("\n"));
+    expect(sectionOf(body, "설정 & 포트")).toBe(["<h2>설정 &amp; 포트</h2>", "<p>c</p>"].join("\n"));
+    expect(sectionOf(body, "0")).toBe("<p>머리말</p>");
     expect(() => sectionOf(body, "설")).toThrow("2 headings match");
     expect(outlineOf("  <p>제목 없음</p>")).toEqual([]);
+  });
+
+  it("보기 형식은 줄 앞 들여쓰기·img src·글의 &gt; 를 빼고, pre 안 줄은 그대로 둔다", () => {
+    const stored = [
+      "  <ul>",
+      "    <li>a -&gt; b</li>",
+      "  </ul>",
+      '  <figure data-img="img_000000000001">',
+      '    <img src="../../assets/img_000000000001/composite.png" width="3" height="4">',
+      "  </figure>",
+      '  <pre><code data-lang="c">if (x &lt; y) {',
+      "    p-&gt;next = q;",
+      "}</code></pre>",
+      "  <p>끝</p>",
+    ].join("\n");
+    expect(readableBody(stored)).toBe(
+      [
+        "<ul>",
+        "<li>a -> b</li>",
+        "</ul>",
+        '<figure data-img="img_000000000001">',
+        '<img src="" width="3" height="4">',
+        "</figure>",
+        '<pre><code data-lang="c">if (x &lt; y) {',
+        "    p->next = q;",
+        "}</code></pre>",
+        "<p>끝</p>",
+      ].join("\n"),
+    );
   });
 
   it("그림 경로를 모으고 data-img 그림으로 바꾼다", () => {
@@ -301,6 +330,33 @@ describe("MCP 도구(Vault)", () => {
     await expect(call("read_note", { id, heading: "없는 제목" })).rejects.toThrow("No heading matches");
     expect(await call("edit_note", { id, edits: [{ old_text: section, new_text: "<h2>설치</h2>\n<p>새 설치</p>" }] })).toContain("Applied 1 edit");
     expect(await call("read_note", { id })).toContain("<p>포트</p>");
+  });
+
+  it("보기 형식으로 읽은 본문을 그대로 저장하면 파일이 같고, 보기 형식 글로 고칠 수 있다", async () => {
+    const picture = join(root, "그림.png");
+    await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));
+    const body = [
+      "<ul><li>하나<ul><li>a -&gt; b</li></ul></li></ul>",
+      `<figure data-src="${picture}"><figcaption>그림</figcaption></figure>`,
+      '<pre><code data-lang="c">if (x &lt; y) {\n    p-&gt;next = q;\n}</code></pre>',
+      '<div data-callout="tip"><p>팁 &amp; 요령</p></div>',
+      "<table><tbody><tr><td>칸</td></tr></tbody></table>",
+    ].join("");
+    const created = await call("create_note", { folder: "", title: "보기 형식", body });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    const files = (await readdir(join(root, "notes"), { recursive: true })).filter((name) => name.endsWith(".html"));
+    const path = join(root, "notes", files[0] ?? "");
+    const withoutUpdated = (html: string): string => html.replace(/ data-updated="[^"]*"/, "");
+    const stored = await readFile(path, "utf8");
+    const shown = (await call("read_note", { id })).split("----- Body -----\n")[1] ?? "";
+    expect(shown).toContain("<ul>\n<li>하나\n<ul>\n");
+    expect(shown).toContain("<li>a -> b</li>");
+    expect(shown).toContain("    p->next = q;");
+    expect(shown).toMatch(/<img src="" /);
+    await call("write_note", { id, body: shown });
+    expect(withoutUpdated(await readFile(path, "utf8"))).toBe(withoutUpdated(stored));
+    await call("edit_note", { id, edits: [{ old_text: "<li>하나\n<ul>\n<li>a -> b</li>", new_text: "<li>하나\n<ul>\n<li>a -> c</li>" }] });
+    expect(await readFile(path, "utf8")).toContain("      <li>a -&gt; c</li>");
   });
 
   it("버전 목록을 보고 옛 판을 읽고 되돌린다", async () => {

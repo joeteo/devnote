@@ -43,7 +43,7 @@ export async function runMarksJob(): Promise<void> {
           bitmap.close();
         }
         const pictures: MarkPictures = { byFile, sizes };
-        const scene = applyMarkEdits(item.scene, item.edits, pictures);
+        const scene = applyMarkEdits(item.scene, item.edits, item.noteWidth, pictures);
         const composite = await renderComposite(image, scene, files);
         image.close();
         // 캔버스는 자르기(정한 크기)나 원본 크기를 벗어난 것을 알린다

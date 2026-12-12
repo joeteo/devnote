@@ -15,7 +15,7 @@ import { trashItem } from "@main/system-trash.js";
 import { deferToRunningInstall } from "@main/update/install-wait.js";
 import { VaultHost } from "@main/vault-host.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
-import { followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
+import { followAppZoom, followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -40,6 +40,7 @@ function createMainWindow(): BrowserWindow {
   window.focus();
   installAppMenu(window);
   followSystemTheme(window);
+  followAppZoom(window);
   guardWindowClose(window);
   window.on("closed", () => {
     if (window === mainWindow) mainWindow = null;

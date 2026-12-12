@@ -123,6 +123,9 @@ class Writer {
     switch (node.type.name) {
       case "paragraph":
         return this.inline(node);
+      // 마크다운에는 페이지가 없다
+      case "pageBreak":
+        return "";
       case "heading":
         return `${"#".repeat((node.attrs["level"] as number) - 1 + (this.options.headingOffset ?? 0))} ${this.inline(node)}`;
       case "blockquote":

@@ -5,6 +5,8 @@ import { shellText } from "./messages/index.js";
 import { useNoticeStore } from "./notice-store.js";
 import { useUnreadableStore } from "./unreadable-store.js";
 import { useUpdateStore } from "./update-store.js";
+import { useSettingsStore } from "./settings-store.js";
+import { useZoomStatusStore, type ZoomTarget } from "./zoom-status-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -16,6 +18,19 @@ function showUnreadable(): void {
   const note = only?.id === undefined || only.id === null ? null : findNoteById(useTreeStore.getState().index, only.id);
   if (note === null) showList();
   else revealAndOpenNote(note);
+}
+
+/** 바꾼 배율을 오른쪽 끝에 잠깐 보인다(100% 도) */
+function ZoomStatus({ shown }: { readonly shown: readonly ZoomTarget[] }) {
+  const text = shellText();
+  const appZoom = useSettingsStore((state) => state.app.appZoom);
+  const bodyZoom = useSettingsStore((state) => state.app.bodyZoom);
+  return (
+    <span className="status-zoom">
+      {shown.includes("app") && <span>{text.appZoomStatus(appZoom)}</span>}
+      {shown.includes("body") && <span>{text.bodyZoomStatus(bodyZoom)}</span>}
+    </span>
+  );
 }
 
 function SaveStatusText({ status }: { readonly status: SaveStatus }) {
@@ -33,8 +48,9 @@ export function StatusBar() {
   const saveStatus = useSaveStatusStore((state) => state.status);
   const unreadable = useUnreadableStore((state) => state.notes.length);
   const updateDeferred = useUpdateStore((store) => store.state.kind === "ready" && store.state.deferred);
+  const zoomShown = useZoomStatusStore((state) => state.shown);
 
-  if (saveStatus.kind === "idle" && notice === null && unreadable === 0 && !updateDeferred) return null;
+  if (saveStatus.kind === "idle" && notice === null && unreadable === 0 && !updateDeferred && zoomShown.length === 0) return null;
   return (
     <footer className="status-bar" role="status">
       {/* 고칠 때까지 남는다(VS Code 의 문제 수처럼) */}
@@ -65,6 +81,7 @@ export function StatusBar() {
           </button>
         </span>
       )}
+      {zoomShown.length > 0 && <ZoomStatus shown={zoomShown} />}
     </footer>
   );
 }

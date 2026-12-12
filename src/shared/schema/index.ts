@@ -9,6 +9,7 @@ export {
   readDocumentMeta,
   withTitle,
   type DocumentMeta,
+  type PageOrientation,
 } from "./document-meta.js";
 export { validateDocument, validateFragment } from "./validate.js";
 export { documentProblem } from "./problem.js";

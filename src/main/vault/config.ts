@@ -11,22 +11,30 @@ export interface VaultConfig {
   readonly createdAt: string;
   /** 본문 글꼴·크기. Vault 를 다른 PC 로 옮겨도 같은 모습이다. */
   readonly appearance: VaultAppearance;
+  /** 즐겨찾기 노트 ID. 목록 순서대로 */
+  readonly favorites: readonly string[];
 }
 
 export async function readVaultConfig(layout: VaultLayout): Promise<VaultConfig | null> {
   try {
     const raw = await readFile(toLongPath(layout.configFile), "utf8");
     const parsed: unknown = JSON.parse(raw);
-    if (null === parsed || "object" !== typeof parsed) return null;
+    if (parsed === null || typeof parsed !== "object") return null;
 
     const record = parsed as Partial<Record<keyof VaultConfig, unknown>>;
     const schemaVersion =
-      "number" === typeof record.schemaVersion ? record.schemaVersion : CURRENT_SCHEMA_VERSION;
-    const createdAt = "string" === typeof record.createdAt ? record.createdAt : "";
-    return { schemaVersion, createdAt, appearance: normalizeAppearance(record.appearance) };
+      typeof record.schemaVersion === "number" ? record.schemaVersion : CURRENT_SCHEMA_VERSION;
+    const createdAt = typeof record.createdAt === "string" ? record.createdAt : "";
+    return { schemaVersion, createdAt, appearance: normalizeAppearance(record.appearance), favorites: normalizeFavorites(record.favorites) };
   } catch {
     return null;
   }
+}
+
+/** 문자열 ID 만, 겹치지 않게 처음 나온 순서로 */
+export function normalizeFavorites(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === "string" && id !== ""))];
 }
 
 /** 쓴 내용을 돌려준다. 워처가 자기 쓰기를 가린다. */
@@ -51,9 +59,9 @@ export async function ensureVaultStructure(
   await rmdir(toLongPath(join(layout.root, ".index"))).catch(() => undefined);
 
   const existing = await readVaultConfig(layout);
-  if (null !== existing) return existing;
+  if (existing !== null) return existing;
 
-  const config: VaultConfig = { schemaVersion: CURRENT_SCHEMA_VERSION, createdAt: now, appearance: DEFAULT_APPEARANCE };
+  const config: VaultConfig = { schemaVersion: CURRENT_SCHEMA_VERSION, createdAt: now, appearance: DEFAULT_APPEARANCE, favorites: [] };
   await writeVaultConfig(layout, config);
   return config;
 }

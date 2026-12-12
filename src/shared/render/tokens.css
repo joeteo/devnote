@@ -15,6 +15,9 @@
   --drop-target: #e4e4e7;
   --control: #ffffff;
   --warn: #a16207;
+  /* 즐겨찾기 별. 채움과 윤곽 */
+  --favorite: #ffc83d;
+  --favorite-edge: #e9a915;
   --error: #b91c1c;
   --ok: #16a34a;
   --link: #2b5fd9;
@@ -68,6 +71,9 @@
   /* 노트 본문·제목. 설정 창에서 고른 글꼴이 앞에 붙는다 */
   --font-reading: var(--font-body);
   --body-size: 15px;
+  /* 설정의 줄 간격(100% = 1). 본문 줄 높이와 블록 사이 간격에 곱한다 */
+  /* 노트 본문 확대(앱 화면만). 노트 폭에 곱한다. 글자는 --body-size 에 이미 곱해 둔다 */
+  --body-zoom: 1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -85,6 +91,8 @@
     --drop-target: #3a3a41;
     --control: #27272a;
     --warn: #e8b931;
+    --favorite: #ffc83d;
+    --favorite-edge: #ffc83d;
     --error: #f08b8b;
     --ok: #4ade80;
     --link: #7aa7ff;

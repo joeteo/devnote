@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { compositeUrl, onImageVersion } from "./asset-versions.js";
+import { afterFigure, leaveCaptionBelow } from "./figure-caption.js";
 import { restoreComposite } from "./composite-restore.js";
 import { figureRatio } from "@shared/render/figure-ratio.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
@@ -36,14 +37,6 @@ declare module "@tiptap/core" {
       insertCanvas: () => ReturnType;
     };
   }
-}
-
-/** 이미지 블록 바로 뒤 자리. 나란히 놓은 묶음 안이면 묶음 뒤다. */
-function afterFigure(doc: ProseMirrorNode, figurePos: number): number {
-  const $pos = doc.resolve(figurePos);
-  const figure = doc.nodeAt(figurePos);
-  if ($pos.parent.type.name === "figureGroup") return $pos.after();
-  return figurePos + (figure?.nodeSize ?? 0);
 }
 
 function figureContent(image: ImportedImage) {
@@ -291,9 +284,7 @@ export const Figure = Node.create<FigureOptions>({
           // 고른 이미지에서 Enter: 캡션 끝으로
           return this.editor.commands.setTextSelection(selection.from + selection.node.nodeSize - 1);
         }
-        if (!inCaption()) return false;
-        const after = afterFigure(this.editor.state.doc, selection.$from.before());
-        return this.editor.chain().insertContentAt(after, { type: "paragraph" }).setTextSelection(after + 1).run();
+        return leaveCaptionBelow(this.editor, this.name);
       },
       // 캡션 맨 앞 Backspace: 글을 앞 블록에 붙이지 않고 이미지를 고른다
       Backspace: () => {

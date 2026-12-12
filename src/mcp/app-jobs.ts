@@ -27,6 +27,8 @@ export interface MarksDrawing {
   readonly original: string;
   readonly scene: Scene;
   readonly edits: MarkEdits;
+  /** 그림을 보이는 노트의 본문 폭(noteWidthOf) */
+  readonly noteWidth: number;
 }
 
 export interface DrawnMarks extends Omit<MarksJobOutcome, "pictures"> {

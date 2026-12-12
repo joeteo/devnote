@@ -4,6 +4,7 @@ import { NodeSelection, Plugin, TextSelection, type EditorState, type Transactio
 import { createDiagramId } from "@shared/vault-model/index.js";
 import type { EditorView, NodeView, ViewMutationRecord } from "@tiptap/pm/view";
 import { renderDiagram } from "../diagram/mermaid-render.js";
+import { leaveCaptionBelow } from "./figure-caption.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 import { editorText } from "./messages/index.js";
 
@@ -248,6 +249,13 @@ export const Diagram = Node.create<DiagramOptions>({
         },
       }),
     ];
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      // 캡션에서 Enter: 다이어그램 아래에 새 문단
+      Enter: () => leaveCaptionBelow(this.editor, this.name),
+    };
   },
 
   addCommands() {

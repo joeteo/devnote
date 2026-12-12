@@ -100,6 +100,20 @@ button {
   margin: 0 auto;
 }
 
+/* 가로 페이지 노트는 A4 가로 비율만큼 넓다 */
+.export-note[data-page="landscape"] {
+  max-width: 1080px;
+}
+
+/* PDF 는 노트마다 방향을 따른다. printToPDF 가 CSS 페이지 크기를 쓴다(export-pdf.ts preferCSSPageSize) */
+@page {
+  size: A4 portrait;
+}
+
+@page landscape {
+  size: A4 landscape;
+}
+
 .export-note + .export-note {
   margin-top: 88px;
   padding-top: 56px;
@@ -180,6 +194,18 @@ button {
 }
 
 @media print {
+  .export-note[data-page="landscape"] {
+    page: landscape;
+  }
+
+  /* 페이지 나누기는 선 대신 그 자리에서 다음 페이지로 */
+  .note-body div[data-page-break] {
+    break-before: page;
+    height: 0;
+    margin: 0;
+    border: 0;
+  }
+
   .export-toc,
   .code-block-copy {
     display: none !important;

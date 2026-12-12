@@ -155,7 +155,7 @@ function editsOf(sources: readonly FigureSource[]): Map<string, MarkEdits> {
 }
 
 /** 표시가 있는 그림을 앱을 한 번만 띄워 함께 그린다. 열쇠는 FigureSource.key */
-async function drawAll(vault: OpenedVault, jobs: AppJobs, marked: readonly FigureSource[], pngs: ReadonlyMap<string, Uint8Array>, edits: ReadonlyMap<string, MarkEdits>): Promise<Map<string, DrawnMarks>> {
+async function drawAll(vault: OpenedVault, jobs: AppJobs, marked: readonly FigureSource[], pngs: ReadonlyMap<string, Uint8Array>, edits: ReadonlyMap<string, MarkEdits>, noteWidth: number): Promise<Map<string, DrawnMarks>> {
   const drawn = new Map<string, DrawnMarks>();
   if (marked.length === 0) return drawn;
   const folder = await mkdtemp(join(tmpdir(), "devnote-originals-"));
@@ -167,7 +167,7 @@ async function drawAll(vault: OpenedVault, jobs: AppJobs, marked: readonly Figur
         if (size === null) throw new ToolError(`Couldn't read the image size: ${source.path}`);
         const original = join(folder, `${index}.png`);
         await writeFile(original, png);
-        return { original, scene: emptyScene(size.width, size.height, source.canvas !== null), edits: edits.get(source.key) ?? NO_EDITS };
+        return { original, scene: emptyScene(size.width, size.height, source.canvas !== null), edits: edits.get(source.key) ?? NO_EDITS, noteWidth };
       }),
     );
     let outcomes: DrawnMarks[];
@@ -195,6 +195,7 @@ export async function placeFigureSources(
   jobs: AppJobs,
   body: string,
   check: (placeholderBody: string) => Promise<void> | void,
+  noteWidth: number,
 ): Promise<{ readonly body: string; readonly placed: readonly PlacedFigure[] }> {
   const sources = figureSourcesOf(body);
   if (sources.length === 0) return { body, placed: [] };
@@ -215,7 +216,7 @@ export async function placeFigureSources(
     const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
     pngs.set(source.path, isPng ? bytes : await jobs.convertImage(source.path));
   }
-  const drawn = await drawAll(vault, jobs, sources.filter((source) => edits.has(source.key)), pngs, edits);
+  const drawn = await drawAll(vault, jobs, sources.filter((source) => edits.has(source.key)), pngs, edits, noteWidth);
 
   const placed = new Map<string, PlacedImage>();
   const report: PlacedFigure[] = [];

@@ -9,6 +9,10 @@ test.describe("설정", () => {
     await openNote(page, "보기");
     await editorBody(page).click();
     await page.keyboard.insertText("본문 글");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("둘째 줄");
+    // 글 줄끼리는 블로그 편집기처럼 간격 없이 붙는다
+    await expect(editorBody(page).locator("p").nth(1)).toHaveCSS("margin-top", "0px");
 
     await page.getByRole("button", { name: "설정" }).click();
     const dialog = page.getByRole("dialog", { name: "설정" });
@@ -21,6 +25,9 @@ test.describe("설정", () => {
     await dialog.getByRole("button", { name: "본문 글자 크기" }).click();
     await page.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
+
+    // 줄 높이는 본문 크기의 1.75 배로 고정이다
+    await expect.poll(() => editorBody(page).locator("p").first().evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))).toBeCloseTo(31.5, 1);
 
     // 글꼴은 이 PC 에 설치된 것 중에서 고른다. 찾기 칸에 몇 글자 치고 Enter
     await dialog.getByRole("button", { name: "본문 글꼴" }).click();

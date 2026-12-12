@@ -231,6 +231,14 @@
   text-decoration: underline;
 }
 
+/* 배율 표시. 바꾼 순간에만 */
+.status-zoom {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 10px;
+  color: var(--muted);
+}
+
 .status-notice-group {
   min-width: 0;
   display: flex;

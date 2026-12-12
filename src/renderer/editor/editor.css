@@ -374,21 +374,29 @@
 
 /* 스크롤바 자리를 늘 비워 둔다. 좁은 창에서 글이 길어져 스크롤바가 생길 때 본문 폭이 바뀌지 않는다 */
 .editor-scroll {
+  /* 노트 폭(100% 일 때)과 본문 확대를 곱한 폭 */
+  --note-width: 720px;
+  --sheet-width: calc(var(--note-width) * var(--body-zoom));
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
   padding: 30px 32px 80px;
 }
 
+/* 가로 페이지 노트: A4 가로·세로 본문 폭 비율만큼 넓다 */
+.editor-scroll[data-page="landscape"] {
+  --note-width: 1080px;
+}
+
 .note-sheet {
   position: relative;
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 0 auto;
 }
 
 /* 폴더 노트 글 끝의 "이 폴더의 노트". 문서 밖이라 저장하지 않는다 */
 .folder-contents {
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 36px auto 0;
   padding-top: 12px;
   border-top: 1px solid var(--border);
@@ -449,7 +457,7 @@
 }
 
 .backlinks-inner {
-  max-width: 720px;
+  max-width: var(--sheet-width);
   margin: 0 auto;
 }
 
@@ -523,6 +531,21 @@
 .crumb-separator,
 .crumb-fold {
   color: var(--faint);
+}
+
+/* 제목 칸과 즐겨찾기 별. 별은 제목 아래 여백(18px)만큼 올려 글줄 가운데에 둔다 */
+.note-title-row {
+  display: flex;
+  align-items: center;
+}
+
+.note-title-row .note-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.note-title-row .favorite-mark {
+  margin-bottom: 18px;
 }
 
 .note-title::placeholder {
@@ -848,8 +871,94 @@
   font-size: 11px;
 }
 
-.note-body hr.ProseMirror-selectednode {
+/* 선은 1px 이라 위아래로 누를 자리를 넓힌다. 여백 안에 들어 옆 블록을 가리지 않는다 */
+.note-body .ProseMirror hr {
+  position: relative;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.note-body .ProseMirror hr::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+
+/* 제목 밑줄은 여백이 좁아 그 안에서만 받는다 */
+.note-body .ProseMirror :is(h2, h3, h4) + hr::before {
+  inset: calc(var(--body-size) * -0.4) 0 calc(var(--body-size) * -0.5);
+}
+
+.note-body hr.ProseMirror-selectednode:not([data-color]) {
   border-top-color: var(--text-soft);
+}
+
+/* 고른 구분선: 색을 가리지 않게 둘레에 옅은 띠 */
+.note-body hr.ProseMirror-selectednode {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--link) 18%, transparent);
+}
+
+/* 페이지 구분 표시. 본문 위에 겹쳐 그려 편집에 끼지 않는다. 페이지 나누기(이중선)와 달리 옅은 점선, 가운데 쪽 번호 */
+.page-boundary {
+  position: absolute;
+  left: -24px;
+  right: -24px;
+  height: 0;
+  border-top: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.page-boundary-number {
+  position: absolute;
+  left: 50%;
+  top: -0.75em;
+  padding: 0 8px;
+  transform: translateX(-50%);
+  background: var(--surface);
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.rule-actions {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  transform: translate(-100%, calc(-100% - 6px));
+}
+
+.rule-action-button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.rule-action-button:hover,
+.rule-action-button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.rule-color-panel {
+  top: 30px;
+  right: 0;
+  left: auto;
+}
+
+.rule-chip {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
 }
 
 /* 통째로 고른 상자(콜아웃·코드블록). 한 번 더 Backspace·Delete 하면 지워진다 */
@@ -1061,7 +1170,11 @@
 
 /* 표 우클릭 메뉴의 칸 배경색 칸 */
 
-/* 여러 칸을 고르면 옅게 덮는다 */
+/* 여러 칸을 고르면 옅게 덮는다. 칸을 늘 위치 지정하면 PDF 에서 머리글 바탕이 테두리를 덮는다 */
+.note-body .selectedCell {
+  position: relative;
+}
+
 .note-body .selectedCell::after {
   content: "";
   position: absolute;
@@ -1093,6 +1206,73 @@ body.table-column-dragging * {
 
 body.table-column-dragging {
   user-select: none;
+}
+
+/* 고른 칸 막대: 고른 영역 오른쪽 위(자리가 없으면 아래). 높이는 TableSelectionBar BAR_HEIGHT 와 같다 */
+.table-bar {
+  position: absolute;
+  z-index: 6;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+}
+
+.table-bar-button {
+  height: 26px;
+  min-width: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.table-bar-button:hover:not(:disabled),
+.table-bar-button:focus-visible,
+.table-bar-button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+  outline: none;
+}
+
+.table-bar-button.active {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.table-bar-button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.table-bar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+.table-bar-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
 /* 표 우클릭 메뉴 */

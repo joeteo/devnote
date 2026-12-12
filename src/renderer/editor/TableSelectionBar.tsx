@@ -1,0 +1,201 @@
+import type { Editor } from "@tiptap/core";
+import { CellSelection } from "@tiptap/pm/tables";
+import { ChevronDown, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { CELL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
+import { focusEditorNow } from "./focus-now.js";
+import { editorText } from "./messages/index.js";
+
+/** 막대와 고른 영역 사이 */
+const GAP = 6;
+/** editor.css .table-bar 높이와 같다 */
+const BAR_HEIGHT = 32;
+
+/** 고른 칸 영역(시트 기준)과 그 위에 보이는 여유 */
+interface SelectionBox {
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly roomAbove: number;
+}
+
+function scrollParentOf(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+    const { overflowY } = getComputedStyle(parent);
+    if (overflowY === "auto" || overflowY === "scroll") return parent;
+  }
+  return null;
+}
+
+function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement | null): SelectionBox | null {
+  const selection = editor.state.selection;
+  if (!(selection instanceof CellSelection)) return null;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  selection.forEachCell((_cell, pos) => {
+    const dom = editor.view.nodeDOM(pos);
+    if (!(dom instanceof HTMLElement)) return;
+    const rect = dom.getBoundingClientRect();
+    right = Math.max(right, rect.right);
+    top = Math.min(top, rect.top);
+    bottom = Math.max(bottom, rect.bottom);
+  });
+  if (right === -Infinity) return null;
+  const sheetRect = sheet.getBoundingClientRect();
+  const visibleTop = viewport === null ? 0 : viewport.getBoundingClientRect().top;
+  return { right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
+}
+
+/** 표 칸을 고르면 고른 영역 오른쪽 위에 배경색·가로 정렬·셀 합치기(나누기) 막대를 띄운다. 끌어 고르는 동안은 숨긴다 */
+export function TableSelectionBar({
+  editor,
+  sheetRef,
+  readOnly,
+}: {
+  readonly editor: Editor;
+  readonly sheetRef: RefObject<HTMLElement | null>;
+  readonly readOnly: boolean;
+}) {
+  const [box, setBox] = useState<SelectionBox | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [colorsOpen, setColorsOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (sheet === null) return;
+    const viewport = scrollParentOf(sheet);
+    const update = (): void => {
+      const next = selectionBox(editor, sheet, viewport);
+      setBox(next);
+      if (next === null) setColorsOpen(false);
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.button === 0) setDragging(true);
+    };
+    const onPointerUp = (): void => setDragging(false);
+    update();
+    editor.on("transaction", update);
+    viewport?.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    editor.view.dom.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("blur", onPointerUp);
+    return () => {
+      editor.off("transaction", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      editor.view.dom.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("blur", onPointerUp);
+    };
+  }, [editor, sheetRef]);
+
+  useEffect(() => {
+    if (!colorsOpen) return;
+    const onDown = (event: MouseEvent): void => {
+      if (!(event.target instanceof Node) || barRef.current?.contains(event.target) !== true) setColorsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setColorsOpen(false);
+    };
+    document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [colorsOpen]);
+
+  // 오른쪽 끝을 고른 영역 오른쪽 끝에 맞추고, 시트 왼쪽 밖으로 나가지 않게 한다
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (bar === null || box === null) return;
+    bar.style.left = `${Math.max(0, box.right - bar.offsetWidth)}px`;
+  });
+
+  if (box === null || dragging || readOnly) return null;
+  const text = editorText();
+  const format = cellFormatOf(editor);
+  const canMerge = editor.can().mergeCells();
+  const showSplit = !canMerge && editor.can().splitCell();
+  const below = box.roomAbove < BAR_HEIGHT + GAP;
+  const top = below ? box.bottom + GAP : box.top - GAP - BAR_HEIGHT;
+  const apply = (command: (editor: Editor) => void): void => {
+    command(editor);
+    focusEditorNow(editor);
+  };
+
+  return (
+    <div
+      ref={barRef}
+      className="table-bar"
+      role="toolbar"
+      aria-label={text.cellFormatBar}
+      style={{ top }}
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      <button
+        type="button"
+        className="table-bar-button colors"
+        aria-label={text.cellBackgroundColor}
+        title={text.cellBackgroundColor}
+        aria-haspopup="menu"
+        aria-expanded={colorsOpen}
+        onClick={() => setColorsOpen((open) => !open)}
+      >
+        <PaintBucket size={15} aria-hidden />
+        <ChevronDown size={12} aria-hidden />
+      </button>
+      <span className="table-bar-divider" aria-hidden />
+      {CELL_ALIGNS.map((choice) => (
+        <button
+          key={choice.label}
+          type="button"
+          className={choice.align === format.align ? "table-bar-button active" : "table-bar-button"}
+          aria-label={text[choice.label]}
+          aria-pressed={choice.align === format.align}
+          title={text[choice.label]}
+          onClick={() => apply((e) => e.chain().setCellAttribute("align", choice.align).run())}
+        >
+          {choice.icon}
+        </button>
+      ))}
+      <span className="table-bar-divider" aria-hidden />
+      {showSplit ? (
+        <button
+          type="button"
+          className="table-bar-button"
+          aria-label={text.splitCell}
+          title={text.splitCell}
+          onClick={() => apply((e) => e.chain().splitCell().run())}
+        >
+          <TableCellsSplit size={15} aria-hidden />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="table-bar-button"
+          aria-label={text.mergeCells}
+          title={text.mergeCells}
+          disabled={!canMerge}
+          onClick={() => apply((e) => e.chain().mergeCells().run())}
+        >
+          <TableCellsMerge size={15} aria-hidden />
+        </button>
+      )}
+      {colorsOpen && (
+        <div className="table-bar-panel" role="menu" aria-label={text.cellBackgroundColor}>
+          <CellBackgroundSwatches
+            current={format.background}
+            onPick={(color) => {
+              setColorsOpen(false);
+              apply((e) => e.chain().setCellBackground(color).run());
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

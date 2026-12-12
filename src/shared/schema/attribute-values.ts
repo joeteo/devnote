@@ -14,6 +14,7 @@ import {
   HIGHLIGHT_COLORS,
   IMAGE_ID_PATTERN,
   NOTE_ID_PATTERN,
+  PAGE_ORIENTATIONS,
 } from "./whitelist.js";
 
 const TIMESTAMP_PATTERN =
@@ -119,6 +120,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-id": (value) => matching(value, NOTE_ID_PATTERN, schemaText().noteIdFormat),
   "article.data-created": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
+  "article.data-page": (value) => oneOf(value, PAGE_ORIENTATIONS),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
   "figure[data-diagram].data-id": (value) => matching(value, DIAGRAM_ID_PATTERN, schemaText().diagramIdFormat),
@@ -144,11 +146,13 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "div[data-figgroup].data-figgroup": (value) => oneOf(value, FIGURE_GROUP_SIZES),
   "div[data-callout].data-callout": (value) => oneOf(value, CALLOUT_KINDS),
   "div[data-math].data-math": validateMathSource,
+  "div[data-page-break].data-page-break": (value) => oneOf(value, [""]),
   "span[data-math].data-math": validateMathSource,
   "section[data-footnotes].data-footnotes": () => null,
 
   "a.href": validateLinkHref,
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
+  "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "span[style].style": validateStyle,
   "sup[data-fn].data-fn": (value) =>
     matching(value, FOOTNOTE_NUMBER_PATTERN, schemaText().footnoteNumberFormat),

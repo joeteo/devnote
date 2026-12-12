@@ -80,6 +80,8 @@ export interface ImageEditorProps {
   readonly imageId: string;
   readonly caption: string;
   readonly scene: Scene;
+  /** 그림을 보이는 노트의 본문 폭(noteWidthOf). 표시 굵기·크기와 "노트에 보이는 크기" 기준 */
+  readonly noteWidth: number;
   /** 바뀐 장면과 그 합성 결과(크기 포함)를 저장한다. 실패하면 던진다 */
   readonly onSave: (scene: SceneV2, composite: { readonly png: Uint8Array; readonly width: number; readonly height: number }, pictures: readonly ScenePicture[]) => Promise<void>;
   readonly onClose: () => void;
@@ -121,11 +123,11 @@ const PASTE_OFFSET = 16;
 /** 개체 목록·순서에 들지 않는 바탕(원본·캔버스·자르기 틀) */
 const isObjectFloor = (element: ExcalidrawElement): boolean => isFrameElement(element) || element.id === BASE_ID;
 
-export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
+export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSave, onClose, onError }: ImageEditorProps) {
   useRestoreFocus();
   const base = initial.base;
   const isCanvas = initial.version === 2 && initial.canvas === true;
-  const scale = imageScale(base);
+  const scale = imageScale(base, noteWidth);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [api, setApi] = useState<Api | null>(null);
   const [tool, setTool] = useState<ToolId>("select");
@@ -315,11 +317,11 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
     (asNote = false): void => {
       const area = syncCanvas();
       if (api === null || area === null) return;
-      fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, NOTE_WIDTH / area.w) : 1);
+      fitToStage(api, { x: area.x, y: area.y, width: area.w, height: area.h }, asNote ? Math.min(1, noteWidth / area.w) : 1);
       const view = api.getAppState();
       fittedView.current = { asNote, zoom: view.zoom.value, scrollX: view.scrollX, scrollY: view.scrollY };
     },
-    [api, syncCanvas],
+    [api, syncCanvas, noteWidth],
   );
 
   // 창 크기가 바뀌면(다른 모니터로 옮기기 등): 맞춘 그대로면 다시 맞추고, 확대·이동한 뒤면 보던 가운데를 그대로 둔다

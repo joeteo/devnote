@@ -50,6 +50,69 @@ mark {
   margin-top: 0.6em;
 }
 
+/* 글 줄(문단)끼리는 붙는다. 블로그 편집기처럼 Enter 는 줄바꿈으로 보이고 덩어리는 빈 줄로 나눈다 */
+.note-body :is(.note-content, .callout-content) > p + p {
+  margin-top: 0;
+}
+
+/* 빈 줄은 내보낸 문서에서도 한 줄 높이를 갖는다(편집기는 ProseMirror 가 br 을 넣는다) */
+.note-body p:empty::before {
+  content: "\00a0";
+}
+
+/* 빈 줄은 앞뒤 블록의 여백을 대신한다. 어느 블록 옆이든 빈 줄 한 칸은 한 줄 높이다. 블록 여백은 빈 줄이 없을 때만 쓴다.
+   구분선은 높이가 없어 여백을 남긴다(여백이 없으면 옆 빈 줄에 가려 누를 수 없다) */
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + :not(h2, h3, h4, hr),
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + :not(h2, h3, h4, hr) > :first-child {
+  margin-top: 0;
+}
+
+/* 제목 앞 간격(Notion 처럼 단계마다). 빈 줄이 있어도 그 위에 더해진다. 노트 맨 위 제목에는 없다 */
+.note-body :is(.note-content, .callout-content, .details-content) > h2 {
+  margin-top: calc(var(--body-size) * 2);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > h3 {
+  margin-top: calc(var(--body-size) * 1.4);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > h4 {
+  margin-top: var(--body-size);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4):first-child {
+  margin-top: 0;
+}
+
+/* 구분선은 위아래 여백이 같다 */
+.note-body :is(.note-content, .callout-content, .details-content) > hr {
+  margin-top: 1.6em;
+}
+
+/* 제목 바로 밑 구분선은 Notion 처럼 제목 밑줄로 붙는다. 제목 글자·선·본문 글자 사이가 비슷하다 */
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4):has(+ hr) {
+  margin-bottom: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4) + hr {
+  margin-top: calc(var(--body-size) * 0.4);
+  margin-bottom: calc(var(--body-size) * 0.5);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4) + hr + :not(h2, h3, h4) {
+  margin-top: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child),
+.note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child) > :last-child {
+  margin-bottom: 0;
+}
+
 .note-body .note-content > :first-child {
   margin-top: 0;
 }
@@ -152,10 +215,67 @@ mark {
   margin-bottom: 0;
 }
 
+/* 페이지 나누기. 화면에는 옅은 이중선, 인쇄에서는 그 자리에서 페이지를 넘긴다(export-page.css) */
+.note-body div[data-page-break] {
+  position: relative;
+  height: 0;
+  margin: 1.6em 0;
+  border-top: 3px double var(--border);
+}
+
+.note-body div[data-page-break].ProseMirror-selectednode {
+  border-top-color: var(--link);
+}
+
 .note-body hr {
   margin: 1.6em 0;
   border: 0;
   border-top: 1px solid var(--border-strong);
+}
+
+/* 구분선 색. 글자색 팔레트(renderer/editor/text-format.ts TEXT_COLORS)와 같은 값 */
+.note-body hr[data-color="gray"] {
+  border-top-color: #868e96;
+}
+
+.note-body hr[data-color="brown"] {
+  border-top-color: #a0714f;
+}
+
+.note-body hr[data-color="red"] {
+  border-top-color: #f03e3e;
+}
+
+.note-body hr[data-color="orange"] {
+  border-top-color: #f76707;
+}
+
+.note-body hr[data-color="yellow"] {
+  border-top-color: #f08c00;
+}
+
+.note-body hr[data-color="lime"] {
+  border-top-color: #74b816;
+}
+
+.note-body hr[data-color="green"] {
+  border-top-color: #37b24d;
+}
+
+.note-body hr[data-color="teal"] {
+  border-top-color: #0ca678;
+}
+
+.note-body hr[data-color="blue"] {
+  border-top-color: #1c7ed6;
+}
+
+.note-body hr[data-color="purple"] {
+  border-top-color: #7048e8;
+}
+
+.note-body hr[data-color="pink"] {
+  border-top-color: #e64980;
 }
 
 /* 나란히 놓은 이미지 — 높이를 맞추고 폭은 가로세로 비율(--figure-ratio)대로 나눈다. 그러면 줄을 꽉 채우며 높이가 같아진다 */
@@ -497,7 +617,6 @@ mark {
 
 .note-body th,
 .note-body td {
-  position: relative;
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
   vertical-align: top;

@@ -20,7 +20,11 @@ export interface DocumentMeta {
   readonly title: string;
   readonly created: string | null;
   readonly updated: string | null;
+  /** 페이지 방향. data-page 가 없으면 세로 */
+  readonly page: PageOrientation;
 }
+
+export type PageOrientation = "portrait" | "landscape";
 
 function textContentOf(element: ParsedElement): string {
   return childNodesOf(element)
@@ -52,6 +56,7 @@ export function readDocumentMeta(html: string): DocumentMeta | null {
     title: heading === null ? "" : textContentOf(heading).trim(),
     created: attributeValueOf(article, "data-created") ?? null,
     updated: attributeValueOf(article, "data-updated") ?? null,
+    page: attributeValueOf(article, "data-page") === "landscape" ? "landscape" : "portrait",
   };
 }
 

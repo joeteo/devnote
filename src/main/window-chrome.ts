@@ -1,12 +1,18 @@
 import { BrowserWindow, Menu, app, nativeTheme, type BrowserWindowConstructorOptions } from "electron";
 import { activeLocale } from "@shared/i18n/index.js";
-import { onAppSettingsChanged } from "@main/app-settings.js";
+import { appSettings, onAppSettingsChanged } from "@main/app-settings.js";
 import { appText } from "@main/messages/index.js";
 
 /** 상단 바 높이. renderer 의 .top-bar 높이와 같다. */
 export const TITLE_BAR_HEIGHT = 38;
 /** 창 버튼 높이. 상단 바 아래 1px 구분선을 덮지 않게 한 줄 짧다. */
 const WINDOW_BUTTONS_HEIGHT = TITLE_BAR_HEIGHT - 1;
+
+/** 앱 전체 배율(설정의 appZoom) */
+const appZoomFactor = (): number => appSettings().appZoom / 100;
+
+/** 창 버튼 높이. 상단 바가 앱 배율로 커지므로 따라 키운다 */
+const windowButtonsHeight = (): number => Math.round(WINDOW_BUTTONS_HEIGHT * appZoomFactor());
 
 /** theme.css 의 --panel · --text-soft · --surface 와 맞춘다. */
 function chromeColors(): { readonly panel: string; readonly symbol: string; readonly surface: string } {
@@ -28,7 +34,7 @@ export function windowChromeOptions(): BrowserWindowConstructorOptions {
   }
   return {
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: colors.panel, symbolColor: colors.symbol, height: WINDOW_BUTTONS_HEIGHT },
+    titleBarOverlay: { color: colors.panel, symbolColor: colors.symbol, height: windowButtonsHeight() },
     backgroundColor: colors.surface,
   };
 }
@@ -39,10 +45,32 @@ export function followSystemTheme(window: BrowserWindow): void {
   const update = (): void => {
     if (window.isDestroyed()) return;
     const colors = chromeColors();
-    window.setTitleBarOverlay({ color: colors.panel, symbolColor: colors.symbol, height: WINDOW_BUTTONS_HEIGHT });
+    window.setTitleBarOverlay({ color: colors.panel, symbolColor: colors.symbol, height: windowButtonsHeight() });
   };
   nativeTheme.on("updated", update);
   window.on("closed", () => nativeTheme.off("updated", update));
+}
+
+/** 앱 전체 확대(설계서 9절). 창 배율을 설정값에 맞추고, OS 가 그리는 창 버튼·신호등을 커진 상단 바에 맞춘다 */
+export function followAppZoom(window: BrowserWindow): void {
+  let applied = 0;
+  const apply = (): void => {
+    if (window.isDestroyed()) return;
+    const factor = appZoomFactor();
+    window.webContents.setZoomFactor(factor);
+    if (factor === applied) return;
+    applied = factor;
+    if (process.platform === "darwin") {
+      window.setWindowButtonPosition({ x: 14, y: Math.round(12 + (TITLE_BAR_HEIGHT * (factor - 1)) / 2) });
+    } else {
+      const colors = chromeColors();
+      window.setTitleBarOverlay({ color: colors.panel, symbolColor: colors.symbol, height: windowButtonsHeight() });
+    }
+  };
+  window.webContents.on("did-finish-load", apply);
+  const stop = onAppSettingsChanged(apply);
+  window.on("closed", stop);
+  apply();
 }
 
 /**

@@ -34,6 +34,8 @@ export interface MarksJobImage {
   readonly original: string;
   readonly scene: Scene;
   readonly edits: MarkEdits;
+  /** 그림을 보이는 노트의 본문 폭. 새 표시의 굵기·크기 기준(noteWidthOf) */
+  readonly noteWidth: number;
   readonly composite: string;
 }
 
@@ -64,7 +66,7 @@ export interface MarksViewRequest {
   readonly bodyFont: string | null;
   /** pictures: 장면이 쓰는 넣은 그림(그림 ID → PNG) */
   /** sources: 표시가 넣을 그림 파일(AI 가 준 경로 → 파일 바이트) */
-  readonly images: readonly { readonly original: Uint8Array; readonly pictures: Readonly<Record<string, Uint8Array>>; readonly sources: Readonly<Record<string, Uint8Array>>; readonly scene: Scene; readonly edits: MarkEdits }[];
+  readonly images: readonly { readonly original: Uint8Array; readonly pictures: Readonly<Record<string, Uint8Array>>; readonly sources: Readonly<Record<string, Uint8Array>>; readonly scene: Scene; readonly edits: MarkEdits; readonly noteWidth: number }[];
 }
 
 export interface MarksViewOutcome extends Omit<MarksJobOutcome, "pictures"> {

@@ -1,3 +1,4 @@
+import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import { SCENE_VERSION, type Scene, type SceneElement, type SceneSize, type SceneV2 } from "@shared/scene/index.js";
@@ -53,13 +54,13 @@ function anchored(elements: Element[], mark: Mark): Element[] {
 }
 
 /** 표시 하나를 요소로 만든다. 번호는 숫자를 가운데로, 텍스트 상자는 글을 재어 상자를 맞춘다. 이름(id)을 주면 주 요소의 ID 가 된다 */
-export function markElements(mark: Mark, base: SceneSize, counterValue: number): Element[] {
-  const elements = madeElements(mark, base, counterValue);
+export function markElements(mark: Mark, base: SceneSize, counterValue: number, noteWidth: number): Element[] {
+  const elements = madeElements(mark, base, counterValue, noteWidth);
   return anchored(mark.id === undefined ? elements : renamed(elements, mark.id), mark);
 }
 
-function madeElements(mark: Mark, base: SceneSize, counterValue: number): Element[] {
-  const made = convertToExcalidrawElements(markSkeletons(mark, base, counterValue, randomGroup()) as never, { regenerateIds: true }) as Element[];
+function madeElements(mark: Mark, base: SceneSize, counterValue: number, noteWidth: number): Element[] {
+  const made = convertToExcalidrawElements(markSkeletons(mark, base, counterValue, randomGroup(), noteWidth) as never, { regenerateIds: true }) as Element[];
   if (mark.type === "counter") return centerCounterLabels(made);
   if (mark.type !== "text") return made;
   const box = made.find((element) => element.type === "rectangle");
@@ -107,7 +108,7 @@ function pictureElements(mark: Mark & { readonly type: "picture" }, base: SceneS
     return [];
   }
   const { file: _file, ...rest } = mark;
-  const [made] = markElements({ ...rest, picture, natural }, base, 1);
+  const [made] = markElements({ ...rest, picture, natural }, base, 1, NOTE_WIDTH);
   if (made === undefined) return [];
   const crop = mark.crop ?? null;
   if (crop !== null && (crop[0] + crop[2] > natural[0] + 0.5 || crop[1] + crop[3] > natural[1] + 0.5)) {
@@ -123,6 +124,7 @@ class Editing {
   constructor(
     elements: readonly Element[],
     private readonly base: SceneSize,
+    private readonly noteWidth: number,
     private readonly problems: MarkProblems,
     private readonly pictures: MarkPictures,
   ) {
@@ -150,7 +152,7 @@ class Editing {
       return;
     }
     if (mark.type === "picture") this.elements.push(...pictureElements(mark, this.base, this.pictures, this.problems, path));
-    else this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never)));
+    else this.elements.push(...markElements(mark, this.base, nextCounterValue(this.elements as never), this.noteWidth));
   }
 
   /** 넣은 그림 고치기: 자리·크기·자르기·파일. 회전과 편집기에서 지운 배경은 지킨다 */
@@ -284,7 +286,7 @@ class Editing {
     }
     const merged = readMark({ ...start, ...fields }, path, this.problems);
     if (merged === undefined) return;
-    const fresh = markElements(merged, this.base, view.type === "counter" ? (view.number ?? 1) : 1);
+    const fresh = markElements(merged, this.base, view.type === "counter" ? (view.number ?? 1) : 1, this.noteWidth);
     // 새 요소 ID → 옛 요소 ID(주 요소끼리, 딸린 글끼리)
     const ids = new Map<string, string>();
     fresh.forEach((element, index) => {
@@ -302,9 +304,9 @@ class Editing {
   }
 }
 
-/** 연결선 끝과 도형 사이 틈(노트에 보이는 4px) */
+/** 연결선 끝과 도형 사이 틈(세로 노트에 보이는 4px). 편집기와 AI 가 같은 틈을 쓰게 노트 방향과 상관없이 세로 노트 폭 기준이다 */
 export function connectorGap(base: SceneSize): number {
-  return 4 * imageScale(base);
+  return 4 * imageScale(base, NOTE_WIDTH);
 }
 
 function withoutId(view: MarkView): Record<string, unknown> {
@@ -312,10 +314,10 @@ function withoutId(view: MarkView): Record<string, unknown> {
   return rest;
 }
 
-/** 고치기를 입힌 새 장면. 버전 1 장면은 버전 2 로 바뀐다 */
-export function applyMarkEdits(scene: Scene, given: MarkEdits, pictures: MarkPictures = NO_PICTURES): SceneV2 {
+/** 고치기를 입힌 새 장면. 버전 1 장면은 버전 2 로 바뀐다. 굵기·크기는 그림을 보이는 노트 폭 기준 */
+export function applyMarkEdits(scene: Scene, given: MarkEdits, noteWidth: number, pictures: MarkPictures = NO_PICTURES): SceneV2 {
   const problems = new MarkProblems();
-  const edits = editsInImagePx(given, scene.base);
+  const edits = editsInImagePx(given, scene.base, noteWidth);
   const original = sceneElements(scene).filter((element) => !element.isDeleted);
   // 가리키는 값(ID·번호)은 고치기 전 그림으로 푼다
   const resolve = (target: MarkPatch["target"], path: string): string | null => {
@@ -328,7 +330,7 @@ export function applyMarkEdits(scene: Scene, given: MarkEdits, pictures: MarkPic
   };
   const removals = edits.remove.map((target, index) => resolve(target, `remove[${index}]`));
   const updates = edits.update.map((patch, index) => ({ id: resolve(patch.target, `update[${index}].target`), patch, path: `update[${index}]` }));
-  const editing = new Editing(edits.clear ? [] : original, scene.base, problems, pictures);
+  const editing = new Editing(edits.clear ? [] : original, scene.base, noteWidth, problems, pictures);
   for (const id of removals) if (id !== null) editing.remove(id);
   for (const { id, patch, path } of updates) if (id !== null) editing.update(id, patch, path);
   edits.add.forEach((mark, index) => editing.add(mark, `add[${index}]`));

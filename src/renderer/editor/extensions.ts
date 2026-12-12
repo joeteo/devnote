@@ -8,7 +8,6 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Heading from "@tiptap/extension-heading";
-import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Callout } from "./callout.js";
 import { DetailsBlocks } from "./details.js";
 import { CalloutView } from "./CalloutView.js";
@@ -27,6 +26,8 @@ import { Diagram } from "./diagram.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
+import { PageBreak } from "./page-break.js";
+import { ColoredRule } from "./rule-color.js";
 import { MarkdownClipboard } from "./markdown-clipboard.js";
 import type { MarkdownResult } from "./markdown-export.js";
 import { BLOCK_STYLES } from "./text-format.js";
@@ -338,7 +339,8 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ScriptShortcuts,
     Code,
     Blockquote,
-    HorizontalRule,
+    ColoredRule,
+    PageBreak,
     NamedHighlight,
     TextStyle,
     TextFormat,

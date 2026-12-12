@@ -36,15 +36,16 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Paragraph: <p>text</p>. Center or right alignment: <p data-align="center"> (same for h2–h4).
 - Lists: <ul><li>item</li></ul>, <ol><li>item</li></ol>. A numbered list that continues after other blocks starts at its number: <ol start="4">. Nest a ul/ol inside an li. To-do list: <ul><li data-checked="false">task</li></ul> ("true" when done).
 - Quote: <blockquote><p>quote</p></blockquote>
-- Code: <pre><code data-lang="c">int x;</code></pre>. Always give the language (lowercase: c, cpp, python, bash, powershell, json, yaml, rust, typescript, makefile, plaintext, etc.). Write <, >, & inside code as &lt; &gt; &amp;.
+- Code: <pre><code data-lang="c">int x;</code></pre>. Always give the language (lowercase: c, cpp, python, bash, powershell, json, yaml, rust, typescript, makefile, plaintext, etc.). Write < and & inside code as &lt; and &amp;.
 - Table: <table><thead><tr><th>header</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>. Cell attributes: colspan, rowspan, data-align="center|right", data-valign="middle|bottom", data-bg (one of the 11 highlight colors), data-width (column width in %, an integer on each cell of the first row, summing to 100).
 - Image: write a new image with the absolute path of its file: <figure data-src="C:\\captures\\login.png"><figcaption>caption</figcaption></figure> (PNG, JPEG, etc.). Saving imports the file and turns it into <figure data-img="img_…"><img src="" width=".." height=".."><figcaption>…</figcaption></figure>, which is how existing images appear when you read a note; keep those as they are. Marks and a crop can be given with the path (section 5). For 2–3 images side by side: <div data-figgroup="2">two figures</div>.
 - Diagram: <figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD
-  A[Start] --> B[End]</code></pre><figcaption>caption</figcaption></figure>. Don't put data-id on new diagrams (the app assigns dg_…). Write > inside code as &gt;.
+  A[Start] --> B[End]</code></pre><figcaption>caption</figcaption></figure>. Don't put data-id on new diagrams (the app assigns dg_…).
 - Callout: <div data-callout="info"><p>content</p></div>. Kinds: info, summary, tip, important, warn (caution), danger (warning).
 - Toggle (collapsed until opened): <details><summary>title</summary><p>content</p></details>. The summary is plain text, followed by one or more blocks. Don't add an open attribute.
 - Block equation: <div data-math="E = mc^2"></div> (LaTeX, leave the element empty).
-- Divider: <hr>
+- Divider: <hr>. A colored line takes data-color with a highlight color name: <hr data-color="blue">
+- Page break: <div data-page-break></div>. What follows starts on a new page in PDF and print. Use it to give each topic its own page, like slides; for wide content and slide-like pages, create the note with landscape.
 - Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them.
 
 ### Inline (inside paragraphs, headings, cells, and captions)
@@ -53,6 +54,7 @@ highlight <mark data-color="yellow"> (gray, brown, red, orange, yellow, lime, gr
 text color and size <span style="color: #c00000"> (color and font-size only), inline equation <span data-math="I = V/R"></span>.
 
 ## 2. Writing rules (technical documents)
+- A <p> is one line, like pressing Enter in a blog editor. Where you'd start a new paragraph, put one empty <p></p>. Headings already have space above them.
 - Prefer bullet points. Organize with lists and tables rather than long prose.
 - Heading levels: Heading 1 (h2) for major topics, then Heading 2 (h3) and Heading 3 (h4).
 - Use callouts only for what really needs to stand out: caution and warning for things that prevent accidents, tip for shortcuts, summary as a single box at the top.
@@ -93,7 +95,7 @@ Choose by what the reader follows:
 - When the user names one, use it. When a drawing has both (a structure plus a sequence of events on it), draw the structure as a canvas and number the events with counters, explained in a list below it. If you still can't tell, ask the user.
 
 Writing a canvas:
-- <figure data-canvas="WIDTHxHEIGHT" data-marks='[…]'><figcaption>caption</figcaption></figure> creates a blank white canvas of that size (each side 16-8000 px) with the marks on it (format below). Pick the size from the layout; the note shows it at most 720 px wide, so on a wider canvas shapes and gaps look smaller while line widths and font sizes keep their note size (make shapes big enough for their labels).
+- <figure data-canvas="WIDTHxHEIGHT" data-marks='[…]'><figcaption>caption</figcaption></figure> creates a blank white canvas of that size (each side 16-8000 px) with the marks on it (format below). Pick the size from the layout; the note shows it at most 720 px wide (1080 px in a landscape note), so on a wider canvas shapes and gaps look smaller while line widths and font sizes keep their note size (make shapes big enough for their labels).
 - Plan the layout on a grid before writing marks: the main path runs in one direction (left to right or top to bottom); parts of the same layer share a row or column; keep equal gaps (at least the label font size) between shapes and between a shape and the canvas edge.
 - Parts are rect (rounded for software modules, square for hardware is a good default), ellipse, or diamond with a label. Give every part an id and connect parts with arrows whose from and to are those ids, so connectors follow the parts when the user moves them. Use "elbow" for block diagrams and data paths, "straight" for short direct links, "curved" when lines would otherwise cross or run along each other.
 - Group parts by drawing a bigger rect around them, listed before the parts inside it, with fill "none" or a light fill_color, line "dashed" for logical groups, and the group name as label with valign "top".

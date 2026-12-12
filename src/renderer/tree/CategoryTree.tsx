@@ -49,11 +49,14 @@ import { useNoteClipboard } from "./note-clipboard.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
+import { setNotePage } from "../editor/page-orientation.js";
+import { reportError } from "../shell/notice-store.js";
 import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
 import { treeText } from "./messages/index.js";
 import { sortableChildren, type TreeSort } from "./tree-sort.js";
 import { undoLastTreeStep } from "./tree-undo.js";
+import { favoriteMenuItem } from "../favorites/favorites-store.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { folderReference } from "@shared/vault-model/index.js";
 
@@ -363,7 +366,15 @@ export function CategoryTree() {
     }
     items.push({ label: text.exportMenu, run: () => useExportStore.getState().open(targetKeys) });
     // 가끔 찾아 쓰는 기능이라 묶음 맨 끝에 둔다
-    if (single && target.kind === "note") items.push({ label: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(target.id) });
+    if (single && target.kind === "note") {
+      items.push({ label: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(target.id) });
+      const landscape = target.page === "landscape";
+      items.push({
+        label: landscape ? text.toPortraitPage : text.toLandscapePage,
+        run: () => void setNotePage(target, landscape ? "portrait" : "landscape").catch((cause: unknown) => reportError(text.pageChangeFailed, cause)),
+      });
+    }
+    if (target.kind === "note") items.push(favoriteMenuItem(selectedNotes(target)));
     items.push(
       MENU_SEPARATOR,
       { label: text.rename, shortcut: "F2", run: () => startRename(target) },

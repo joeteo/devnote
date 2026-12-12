@@ -84,6 +84,7 @@ function toTreeNode(entry: TreeEntry): TreeNode {
       fileName: entry.fileName,
       created: entry.created,
       updated: entry.updated,
+      ...(entry.page === undefined ? {} : { page: entry.page }),
     };
   }
   return toTreeCategoryNode(entry);
@@ -289,6 +290,8 @@ export function registerVaultBridge(
 
   handle(VAULT_CHANNEL.appearance, () => vault.config.appearance);
   handle(VAULT_CHANNEL.updateAppearance, (patch: Partial<VaultAppearance>) => vault.updateAppearance(patch));
+  handle(VAULT_CHANNEL.favorites, () => vault.config.favorites);
+  handle(VAULT_CHANNEL.updateFavorites, (noteIds: readonly string[]) => vault.updateFavorites(noteIds));
 
   handle(VAULT_CHANNEL.readScene, (imageId: string) => vault.readScene(imageIdOf(imageId)));
 

@@ -63,7 +63,7 @@ export function parseShortcut(shortcut: string): ParsedShortcut | null {
     ? `Key${key}`
     : /^[0-9]$/.test(key)
       ? `Digit${key}`
-      : ({ "/": "Slash", "←": "ArrowLeft", "→": "ArrowRight", ",": "Comma", ".": "Period" } as Record<string, string>)[key] ?? key;
+      : ({ "/": "Slash", "←": "ArrowLeft", "→": "ArrowRight", ",": "Comma", ".": "Period", "=": "Equal", "-": "Minus" } as Record<string, string>)[key] ?? key;
   return { ctrl: parts.includes("Ctrl"), shift: parts.includes("Shift"), alt: parts.includes("Alt"), code };
 }
 

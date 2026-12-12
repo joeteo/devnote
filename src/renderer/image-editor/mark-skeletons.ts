@@ -93,8 +93,8 @@ export function highlightBand(x: number, y: number, w: number, h: number): { ban
 }
 
 /** 표시 하나의 뼈대. counterValue 는 번호를 빼고 줬을 때 쓸 번호, group 은 번호 묶음 ID */
-export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number, group: string): Skeleton[] {
-  const scale = imageScale(base);
+export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number, group: string, noteWidth: number): Skeleton[] {
+  const scale = imageScale(base, noteWidth);
   switch (mark.type) {
     case "rect":
     case "ellipse":

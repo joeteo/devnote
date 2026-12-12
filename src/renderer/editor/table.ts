@@ -1,5 +1,7 @@
 import { Table, TableCell, TableHeader, TableRow, type TableOptions } from "@tiptap/extension-table";
 import type { Extensions } from "@tiptap/core";
+import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { CellSelection, TableMap, addColumn, addRow, isInTable, selectedRect } from "@tiptap/pm/tables";
 import { CELL_VERTICAL_ALIGNMENTS, HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { parseColumnWidths } from "@shared/render/table-columns.js";
 import { DevNoteTableView } from "./table-view.js";
@@ -20,7 +22,39 @@ declare module "@tiptap/core" {
     tableCellFormat: {
       /** null 이면 배경색을 지운다. 고른 칸 모두에 적용한다. */
       setCellBackground: (color: CellBackground | null) => ReturnType;
+      /** 고른 행 수만큼(커서만 있으면 하나) 위·아래에 행을 넣는다. 되돌리기 한 번에 모두 돌아간다 */
+      insertRows: (side: "above" | "below") => ReturnType;
+      /** 고른 열 수만큼(커서만 있으면 하나) 왼쪽·오른쪽에 열을 넣는다 */
+      insertColumns: (side: "left" | "right") => ReturnType;
     };
+  }
+}
+
+/** 칸 단위로 골랐으면 고른 영역의 행·열 수, 아니면 1×1 */
+export function selectedCellSpan(state: EditorState): { readonly rows: number; readonly columns: number } {
+  if (!(state.selection instanceof CellSelection)) return { rows: 1, columns: 1 };
+  const rect = selectedRect(state);
+  return { rows: rect.bottom - rect.top, columns: rect.right - rect.left };
+}
+
+/**
+ * 고른 행(열) 수만큼 고른 영역 앞이나 뒤에 넣는다.
+ * 하나씩 지금 표 기준의 새 거래에서 넣고 그 단계를 옮겨 싣는다 — addColumn 은 위치를 거래의 앞 단계들로 다시 옮기므로 한 거래에서 되풀이하면 어긋난다.
+ */
+function insertLines(state: EditorState, tr: Transaction, kind: "row" | "column", before: boolean): void {
+  const rect = selectedRect(state);
+  const span = selectedCellSpan(state);
+  const count = kind === "row" ? span.rows : span.columns;
+  const index = kind === "row" ? (before ? rect.top : rect.bottom) : before ? rect.left : rect.right;
+  const tablePos = rect.tableStart - 1;
+  for (let added = 0; added < count; added += 1) {
+    const table = tr.doc.nodeAt(tablePos);
+    if (table === null) return;
+    const step = EditorState.create({ doc: tr.doc }).tr;
+    const current = { ...rect, table, map: TableMap.get(table) };
+    if (kind === "row") addRow(step, current, index);
+    else addColumn(step, current, index);
+    for (const change of step.steps) tr.step(change);
   }
 }
 
@@ -113,6 +147,20 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
         (color) =>
         ({ commands }) =>
           commands.setCellAttribute("background", color),
+      insertRows:
+        (side) =>
+        ({ state, tr, dispatch }) => {
+          if (!isInTable(state)) return false;
+          if (dispatch) insertLines(state, tr, "row", side === "above");
+          return true;
+        },
+      insertColumns:
+        (side) =>
+        ({ state, tr, dispatch }) => {
+          if (!isInTable(state)) return false;
+          if (dispatch) insertLines(state, tr, "column", side === "left");
+          return true;
+        },
     };
   },
 });
