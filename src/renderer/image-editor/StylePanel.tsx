@@ -47,11 +47,12 @@ function Stepper({ label, value, min, max, onStep, onPick }: { readonly label: s
   );
 }
 
-/** 연결선 종류 그림(28×14) */
+/** 연결선 종류 그림(24×12) */
 function KindIcon({ kind }: { readonly kind: ConnectorKind }) {
-  const path = kind === "straight" ? "M3 11 L25 3" : kind === "elbow" ? "M3 11 H14 V3 H25" : "M3 11 C13 11 15 3 25 3";
+  // 곡선은 가운데를 가파르게 해 작게 보여도 휜 것이 드러나게 한다
+  const path = kind === "straight" ? "M3 11 L25 3" : kind === "elbow" ? "M3 11 H14 V3 H25" : "M3 11 C17 11 11 3 25 3";
   return (
-    <svg width="28" height="14" viewBox="0 0 28 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="24" height="12" viewBox="0 0 28 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d={path} />
     </svg>
   );
@@ -66,12 +67,12 @@ function CornerIcon({ rounded }: { readonly rounded: boolean }) {
   );
 }
 
-/** 선 모양 그림(28×14). 선 종류·화살표 방향·머리에 쓴다 */
+/** 선 모양 그림(24×12). 선 종류·화살표 방향·머리에 쓴다 */
 function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string; readonly dotted?: boolean; readonly start?: "arrow" | "triangle"; readonly end?: "arrow" | "triangle" }) {
   const head = (kind: "arrow" | "triangle", tip: number, back: number) =>
     kind === "arrow" ? <polyline points={`${back},3 ${tip},7 ${back},11`} fill="none" /> : <polygon points={`${back},2.5 ${tip},7 ${back},11.5`} fill="currentColor" stroke="none" />;
   return (
-    <svg width="28" height="14" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="24" height="12" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <line x1={start === undefined ? 2 : 4} y1="7" x2={end === undefined ? 26 : 24} y2="7" strokeDasharray={dotted ? "0.1 4.4" : dash} strokeWidth={dotted ? 2.6 : undefined} />
       {start !== undefined && head(start, 2, 8)}
       {end !== undefined && head(end, 26, 20)}
