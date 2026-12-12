@@ -167,12 +167,12 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
 
   const codeText = notes.map((note) => note.codeText).join("");
   const mathText = notes.map((note) => note.mathText).join("");
-  const { bodyFont, bodyFontSize, lineSpacing } = sources.appearance;
+  const { bodyFont, bodyFontSize } = sources.appearance;
   const [fontCss, katexCss] = await Promise.all([
     embeddedFontCss({ text: visibleText(body) + request.title, codeText, bodyFont, forPrint: request.forPrint }),
     mathText === "" ? Promise.resolve("") : embeddedKatexCss(mathText),
   ]);
-  const appearanceCss = `:root{--body-size:${bodyFontSize}px;--line-spacing:${lineSpacing / 100};${bodyFont === null ? "" : `--font-reading:${quoteFamily(bodyFont)}, var(--font-body);`}}`;
+  const appearanceCss = `:root{--body-size:${bodyFontSize}px;${bodyFont === null ? "" : `--font-reading:${quoteFamily(bodyFont)}, var(--font-body);`}}`;
 
   // 문서 안 스크립트(export-page.js)는 메시지를 읽지 못한다. 그때 쓸 문구는 <html> 의 data- 속성으로 넣는다
   const html = [

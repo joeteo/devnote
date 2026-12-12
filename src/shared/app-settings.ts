@@ -45,13 +45,10 @@ export interface VaultAppearance {
   readonly bodyFont: string | null;
   /** 본문 글자 크기(px). 제목도 같은 비율로 따라간다. */
   readonly bodyFontSize: number;
-  /** 줄 간격(%). 100 이 기본 줄 높이다. 줄 높이와 블록 사이 간격에 같은 비율로 걸린다. */
-  readonly lineSpacing: number;
 }
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
 
-export const LINE_SPACINGS = [70, 80, 90, 100, 110, 120] as const;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pageView: false, pdfMargin: "normal" };
 
@@ -70,7 +67,7 @@ function normalizeZoom(value: unknown): number {
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
-export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15, lineSpacing: 100 };
+export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15 };
 
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
@@ -114,7 +111,5 @@ export function normalizeAppearance(value: unknown): VaultAppearance {
   const bodyFont = typeof font === "string" && font.trim() !== "" && font.length <= 120 ? font : null;
   const size = record["bodyFontSize"];
   const bodyFontSize = (BODY_FONT_SIZES as readonly unknown[]).includes(size) ? (size as number) : DEFAULT_APPEARANCE.bodyFontSize;
-  const spacing = record["lineSpacing"];
-  const lineSpacing = (LINE_SPACINGS as readonly unknown[]).includes(spacing) ? (spacing as number) : DEFAULT_APPEARANCE.lineSpacing;
-  return { bodyFont, bodyFontSize, lineSpacing };
+  return { bodyFont, bodyFontSize };
 }

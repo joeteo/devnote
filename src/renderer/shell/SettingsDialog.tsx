@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BODY_FONT_SIZES, LINE_SPACINGS, type ThemeChoice } from "@shared/app-settings.js";
+import { BODY_FONT_SIZES, type ThemeChoice } from "@shared/app-settings.js";
 import { compareText } from "@shared/i18n/index.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { reportError } from "./notice-store.js";
@@ -34,7 +34,6 @@ const THEMES: readonly (readonly [ThemeChoice, "themeSystem" | "themeLight" | "t
 ];
 
 const SIZES: readonly SelectOption<number>[] = BODY_FONT_SIZES.map((size) => ({ value: size, label: String(size) }));
-const SPACINGS: readonly SelectOption<number>[] = LINE_SPACINGS.map((spacing) => ({ value: spacing, label: `${spacing}%` }));
 
 interface LocalFontData {
   readonly family: string;
@@ -149,9 +148,6 @@ function AppearanceSection() {
       </SettingsRow>
       <SettingsRow name={text.fontSize} description={text.fontSizeDescription}>
         <SelectMenu triggerClassName="settings-select" label={text.fontSize} value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
-      </SettingsRow>
-      <SettingsRow name={text.lineSpacing} description={text.lineSpacingDescription}>
-        <SelectMenu triggerClassName="settings-select" label={text.lineSpacing} value={appearance.lineSpacing} options={SPACINGS} onChange={(lineSpacing) => void updateAppearance({ lineSpacing })} width={90} />
       </SettingsRow>
     </>
   );

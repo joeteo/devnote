@@ -31,7 +31,6 @@ function applyReading(appearance: VaultAppearance, bodyZoom: number): void {
   else root.setProperty("--font-reading", `${quoteFamily(appearance.bodyFont)}, var(--font-body)`);
   root.setProperty("--body-size", `${(appearance.bodyFontSize * bodyZoom) / 100}px`);
   root.setProperty("--body-zoom", String(bodyZoom / 100));
-  root.setProperty("--line-spacing", String(appearance.lineSpacing / 100));
   setDrawingFont(appearance.bodyFont);
 }
 

@@ -113,7 +113,6 @@ export const en = {
   defaultBodyFont: "Pretendard (default)",
   fontSize: "Font size",
   fontSizeDescription: "Heading 1, 2, and 3 scale along with it.",
-  lineSpacing: "Line spacing",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   resetZoom: "Reset zoom",
@@ -122,7 +121,6 @@ export const en = {
   appZoomStatus: (percent: number) => `Window ${percent}%`,
   bodyZoomStatus: (percent: number) => `Text ${percent}%`,
   resetToHundred: "Click to reset to 100%",
-  lineSpacingDescription: "Height of each line of body text and the space between blocks. 100% is the default.",
 
   // 설정 > MCP
   mcpIntro: "Find, read, edit, and export DevNote notes from AI tools connected over MCP.",

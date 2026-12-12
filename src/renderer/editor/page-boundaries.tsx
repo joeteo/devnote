@@ -156,7 +156,6 @@ export function PageBoundaries({
   const enabled = useSettingsStore((state) => state.app.pageView);
   const margin = useSettingsStore((state) => state.app.pdfMargin);
   const fontSize = useSettingsStore((state) => state.appearance.bodyFontSize);
-  const lineSpacing = useSettingsStore((state) => state.appearance.lineSpacing);
   const bodyFont = useSettingsStore((state) => state.appearance.bodyFont);
   const [marks, setMarks] = useState<readonly PageMark[]>([]);
 
@@ -201,7 +200,7 @@ export function PageBoundaries({
       editor.off("update", schedule);
       resize.disconnect();
     };
-  }, [editor, sheetRef, enabled, title, fontSize, lineSpacing, bodyFont, margin, orientation]);
+  }, [editor, sheetRef, enabled, title, fontSize, bodyFont, margin, orientation]);
 
   if (!enabled) return null;
   return (

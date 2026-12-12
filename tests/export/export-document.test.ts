@@ -15,7 +15,7 @@ function sources(notes: Readonly<Record<string, string>>): ExportSources {
     noteExists: (noteId) => noteId in notes,
     readImage: async () => PNG,
     encodeImage: (png) => ({ mime: "image/png", bytes: png }),
-    appearance: { bodyFont: null, bodyFontSize: 15, lineSpacing: 90 },
+    appearance: { bodyFont: null, bodyFontSize: 15 },
   };
 }
 
@@ -39,7 +39,6 @@ describe("buildExportDocument", () => {
     expect(html).toContain('font-family:"Pretendard Variable"');
     expect(html).toContain('font-family:"D2Coding"');
     expect(html).toContain("KaTeX_Main");
-    expect(html).toContain("--line-spacing:0.9;");
     expect(html).toContain('<img src="data:image/png;base64,');
     expect(html).toContain('class="toc-item" style="--level: 0" href="#h-1"');
     expect(built.brokenLinks).toBe(1);

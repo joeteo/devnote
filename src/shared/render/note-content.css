@@ -43,11 +43,11 @@ mark {
 .note-body .note-content {
   font-family: var(--font-reading);
   font-size: var(--body-size);
-  line-height: calc(1.75 * var(--line-spacing));
+  line-height: 1.75;
 }
 
 .note-body .note-content > * + * {
-  margin-top: calc(0.6em * var(--line-spacing));
+  margin-top: 0.6em;
 }
 
 /* 글 줄(문단)끼리는 붙는다. 블로그 편집기처럼 Enter 는 줄바꿈으로 보이고 덩어리는 빈 줄로 나눈다 */
@@ -58,6 +58,22 @@ mark {
 /* 빈 줄은 내보낸 문서에서도 한 줄 높이를 갖는다(편집기는 ProseMirror 가 br 을 넣는다) */
 .note-body p:empty::before {
   content: "\00a0";
+}
+
+/* 빈 줄은 앞뒤 블록의 여백을 대신한다. 어느 블록 옆이든 빈 줄 한 칸은 한 줄 높이다. 블록 여백은 빈 줄이 없을 때만 쓴다 */
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + *,
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + * > :first-child {
+  margin-top: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child),
+.note-body :is(.note-content, .callout-content, .details-content) > :has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child) > :last-child {
+  margin-bottom: 0;
 }
 
 .note-body .note-content > :first-child {
@@ -488,7 +504,7 @@ mark {
 }
 
 .callout-content > * + * {
-  margin-top: calc(0.6em * var(--line-spacing));
+  margin-top: 0.6em;
 }
 
 .callout-content > :first-child {

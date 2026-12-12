@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
 
 test.describe("설정", () => {
-  test("모양: 테마·본문 글꼴·글자 크기·줄 간격을 드롭다운으로 바꾸면 바로 적용되고, 글꼴·크기·줄 간격은 Vault 에 남는다", async ({ app, page, vault }) => {
+  test("모양: 테마·본문 글꼴·글자 크기를 드롭다운으로 바꾸면 바로 적용되고, 글꼴·크기는 Vault 에 남는다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '보기');");
     await openNote(page, "보기");
     await editorBody(page).click();
@@ -26,10 +26,8 @@ test.describe("설정", () => {
     await page.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
 
-    await dialog.getByRole("button", { name: "줄 간격" }).click();
-    await page.getByRole("listbox", { name: "줄 간격" }).getByRole("option", { name: "120%" }).click();
-    // 18px × 1.75 × 1.2
-    await expect.poll(() => editorBody(page).locator("p").first().evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))).toBeCloseTo(37.8, 1);
+    // 줄 높이는 본문 크기의 1.75 배로 고정이다
+    await expect.poll(() => editorBody(page).locator("p").first().evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))).toBeCloseTo(31.5, 1);
 
     // 글꼴은 이 PC 에 설치된 것 중에서 고른다. 찾기 칸에 몇 글자 치고 Enter
     await dialog.getByRole("button", { name: "본문 글꼴" }).click();
@@ -46,7 +44,7 @@ test.describe("설정", () => {
 
     await expect
       .poll(async () => JSON.parse(await readFile(join(vault, "vault.json"), "utf8")).appearance)
-      .toEqual({ bodyFont: installed, bodyFontSize: 18, lineSpacing: 120 });
+      .toEqual({ bodyFont: installed, bodyFontSize: 18 });
 
     // Esc 는 열린 목록이 없으면 설정 창을 닫는다
     await expect(page.getByRole("listbox", { name: "본문 글꼴" })).toHaveCount(0);
