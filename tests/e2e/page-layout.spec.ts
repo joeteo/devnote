@@ -88,7 +88,8 @@ test.describe("페이지 구분 표시", () => {
     await dialog.getByRole("button", { name: "보기", exact: true }).click();
     await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
     await expect(dialog.getByRole("button", { name: "페이지 여백" })).toHaveText("보통");
-    await expect(boundaries.first()).toHaveText("2");
+    // 번호는 선 위에서 끝나는 쪽이다
+    await expect(boundaries.first()).toHaveText("1");
     const normalTop = await boundaries.first().evaluate((element) => element.getBoundingClientRect().top);
 
     // 여백을 넓히면 한 쪽에 들어가는 줄이 줄어 경계가 위로 온다

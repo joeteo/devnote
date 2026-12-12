@@ -207,7 +207,8 @@ export function PageBoundaries({
     <>
       {marks.map((mark) => (
         <div key={mark.page} className="page-boundary" style={{ top: mark.top }} aria-hidden>
-          <span className="page-boundary-number">{mark.page}</span>
+          {/* 선 위에서 끝나는 쪽의 번호(꼬리말처럼) */}
+          <span className="page-boundary-number">{mark.page - 1}</span>
         </div>
       ))}
     </>
