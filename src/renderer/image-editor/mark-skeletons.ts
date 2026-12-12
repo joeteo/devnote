@@ -60,7 +60,7 @@ function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
     elbowed: false,
     startArrowhead: isArrow && mark.both_ends === true ? head : null,
     endArrowhead: isArrow ? head : null,
-    customData: { ...(isArrow ? {} : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], curve },
+    customData: { ...(isArrow ? {} : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
     ...(label === undefined ? {} : { label }),
   };
 }

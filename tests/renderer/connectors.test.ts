@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { END_CLEAR, curvePath, curveRatio, curveRoute, type Pt } from "../../src/renderer/image-editor/connectors.js";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { END_CLEAR, curvePath, curveRatio, curveRoute, pickSite, sitesOf, type Pt } from "../../src/renderer/image-editor/connectors.js";
 
 /** 점에서 꺾은선까지 거리 */
 function toPolyline([px, py]: Pt, line: readonly Pt[]): number {
@@ -48,5 +49,31 @@ describe("곡선 연결선", () => {
     const [beforeLast, last] = route.slice(-2) as [Pt, Pt];
     expect(Math.abs(second[0] - first[0])).toBeLessThan(Math.abs(second[1] - first[1]));
     expect(Math.abs(last[0] - beforeLast[0])).toBeLessThan(Math.abs(last[1] - beforeLast[1]));
+  });
+});
+
+describe("연결점", () => {
+  const shape = (type: string, id = type): ExcalidrawElement => ({ id, type, x: 0, y: 0, width: 200, height: 100, angle: 0, isDeleted: false }) as unknown as ExcalidrawElement;
+
+  it("사각형은 변마다 세 곳, 동그라미·마름모는 여덟 곳이고 모두 테두리 위다", () => {
+    expect(sitesOf(shape("rectangle"))).toHaveLength(12);
+    const ellipse = sitesOf(shape("ellipse"));
+    expect(ellipse).toHaveLength(8);
+    for (const { at } of ellipse) expect(((at[0] - 100) / 100) ** 2 + ((at[1] - 50) / 50) ** 2).toBeCloseTo(1, 6);
+    const diamond = sitesOf(shape("diamond"));
+    expect(diamond).toHaveLength(8);
+    for (const { at } of diamond) expect(Math.abs(at[0] - 100) / 100 + Math.abs(at[1] - 50) / 50).toBeCloseTo(1, 6);
+  });
+
+  it("연결점 가까이면 그 점에 달라붙고, 그 밖은 놓은 자리에 붙는다", () => {
+    const rect = shape("rectangle");
+    expect(pickSite([rect], [52, 3], 8)).toMatchObject({ side: "top", spot: 0.25, at: [50, 0], snapped: true });
+    expect(pickSite([rect], [80, 4], 8)).toMatchObject({ side: "top", spot: 0.4, at: [80, 0], snapped: false });
+    // 동그라미는 놓은 자리의 테두리 점이다
+    const free = pickSite([shape("ellipse")], [130, 10], 8);
+    expect(free).toMatchObject({ side: "top", snapped: false });
+    const [x = 0, y = 0] = free?.at ?? [];
+    expect(x).toBeCloseTo(130, 6);
+    expect(((x - 100) / 100) ** 2 + ((y - 50) / 50) ** 2).toBeCloseTo(1, 6);
   });
 });

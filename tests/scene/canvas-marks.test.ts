@@ -12,6 +12,7 @@ describe("캔버스 표시 형식", () => {
         { type: "diamond", id: "check", x: 200, y: 0, w: 80, h: 80 },
         { type: "arrow", from: "codec", to: { id: "check", side: "left" }, kind: "elbow", label: "PCM" },
         { type: "line", from: [0, 0], to: "check", kind: "curved", bend: 0.2 },
+        { type: "arrow", from: { id: "codec", side: "bottom", at: 0.25 }, to: "check" },
       ],
       "add",
       problems,
@@ -22,6 +23,7 @@ describe("캔버스 표시 형식", () => {
       { type: "diamond", id: "check", x: 200, y: 0, w: 80, h: 80 },
       { type: "arrow", points: [[0, 0], [0, 0]], start: { id: "codec" }, end: { id: "check", side: "left" }, kind: "elbow", label: "PCM" },
       { type: "line", points: [[0, 0], [0, 0]], end: { id: "check" }, kind: "curved", bend: 0.2 },
+      { type: "arrow", points: [[0, 0], [0, 0]], start: { id: "codec", side: "bottom", at: 0.25 }, end: { id: "check" } },
     ]);
   });
 
@@ -31,6 +33,7 @@ describe("캔버스 표시 형식", () => {
       [
         { type: "rect", id: "has space", x: 0, y: 0, w: 1, h: 1 },
         { type: "arrow", from: { id: "a", side: "middle" }, to: "b" },
+        { type: "arrow", from: { id: "a", side: "top", at: 2 }, to: { id: "b", at: 0.5 } },
         { type: "arrow", from: "a", to: "b", kind: "zigzag" },
         { type: "arrow", from: "a", to: "b", bend: 0.3 },
         { type: "arrow", from: "a", to: "b", points: [[0, 0], [1, 1]] },
@@ -42,10 +45,12 @@ describe("캔버스 표시 형식", () => {
     expect(problems.items).toEqual([
       "add[0].id: must be 1-64 letters, digits, _ . : or -",
       "add[1].from.side: must be one of top, right, bottom, left",
-      "add[2].kind: must be one of straight, elbow, curved",
-      'add[3].bend: only works with "kind": "curved"',
-      "add[4]: give either points or from and to, not both",
-      "add[5]: ellipse doesn't take rounded (it takes type, id, color, x, y, w, h, width, line, fill, fill_color, label, size, text_color, align, valign)",
+      "add[2].from.at: must be a number from 0 to 1",
+      "add[2].to.at: needs side",
+      "add[3].kind: must be one of straight, elbow, curved",
+      'add[4].bend: only works with "kind": "curved"',
+      "add[5]: give either points or from and to, not both",
+      "add[6]: ellipse doesn't take rounded (it takes type, id, color, x, y, w, h, width, line, fill, fill_color, label, size, text_color, align, valign)",
     ]);
   });
 
@@ -54,12 +59,12 @@ describe("캔버스 표시 형식", () => {
       { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 50, strokeColor: "#1c7ed6", strokeWidth: 2, backgroundColor: "transparent", roundness: { type: 3 } },
       { id: "at", type: "text", x: 10, y: 10, text: "Codec", originalText: "Codec", fontSize: 18, strokeColor: "#212529", textAlign: "center", verticalAlign: "top", containerId: "a" },
       { id: "b", type: "diamond", x: 200, y: 0, width: 80, height: 80, strokeColor: "#1c7ed6", strokeWidth: 2, backgroundColor: "transparent", roundness: null },
-      { id: "l", type: "arrow", x: 104, y: 25, points: [[0, 0], [92, 15]], strokeColor: "#1c7ed6", strokeWidth: 2, startArrowhead: null, endArrowhead: null, startBinding: { elementId: "a" }, endBinding: { elementId: "b" }, customData: { devnote: "line", connector: "curved", sides: [null, "left"], curve: [[0.5, 0.2]] } },
+      { id: "l", type: "arrow", x: 104, y: 25, points: [[0, 0], [92, 15]], strokeColor: "#1c7ed6", strokeWidth: 2, startArrowhead: null, endArrowhead: null, startBinding: { elementId: "a" }, endBinding: { elementId: "b" }, customData: { devnote: "line", connector: "curved", sides: [null, "left"], spots: [null, 0.75], curve: [[0.5, 0.2]] } },
     ] as unknown as SceneElement[];
     expect(markViews(elements)).toEqual([
       { id: "a", type: "rect", x: 0, y: 0, w: 100, h: 50, color: "#1c7ed6", width: 2, line: "solid", fill: "none", rounded: true, label: "Codec", size: 18, text_color: "#212529", align: "center", valign: "top" },
       { id: "b", type: "diamond", x: 200, y: 0, w: 80, h: 80, color: "#1c7ed6", width: 2, line: "solid", fill: "none" },
-      { id: "l", type: "line", points: [[104, 25], [196, 40]], color: "#1c7ed6", width: 2, line: "solid", kind: "curved", from: { id: "a" }, to: { id: "b", side: "left" }, bend: 0.2 },
+      { id: "l", type: "line", points: [[104, 25], [196, 40]], color: "#1c7ed6", width: 2, line: "solid", kind: "curved", from: { id: "a" }, to: { id: "b", side: "left", at: 0.75 }, bend: 0.2 },
     ]);
   });
 });

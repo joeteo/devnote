@@ -16,10 +16,11 @@ export type MarkPoint = readonly [number, number];
 export type ConnectorKind = "straight" | "elbow" | "curved";
 /** 선 끝이 붙는 도형의 변 */
 export type Side = "top" | "right" | "bottom" | "left";
-/** 선 끝을 도형에 묶는다. side 를 빼면 앱이 두 도형의 자리로 정한다 */
+/** 선 끝을 도형에 묶는다. side 를 빼면 앱이 두 도형의 자리로 정한다. at 은 그 변 위의 자리(왼쪽·위 끝에서의 비율, 기본 0.5) */
 export interface MarkAnchor {
   readonly id: string;
   readonly side?: Side;
+  readonly at?: number;
 }
 
 interface Box {
@@ -275,7 +276,7 @@ const FILL_MODES: readonly FillMode[] = ["none", "translucent", "solid"];
 const ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
 const HEADS: readonly ArrowHead[] = ["triangle", "arrow", "circle"];
 
-/** 선 끝 하나: [x, y], 표시 이름, {"id": 이름, "side": 변} */
+/** 선 끝 하나: [x, y], 표시 이름, {"id": 이름, "side": 변, "at": 변 위 자리} */
 function endOf(value: unknown, path: string, problems: MarkProblems): MarkPoint | MarkAnchor | undefined {
   if (Array.isArray(value) && value.length === 2 && isNumber(value[0]) && isNumber(value[1])) return [value[0], value[1]];
   if (typeof value === "string") {
@@ -284,12 +285,21 @@ function endOf(value: unknown, path: string, problems: MarkProblems): MarkPoint 
     return undefined;
   }
   if (isObject(value) && typeof value["id"] === "string" && MARK_ID_PATTERN.test(value["id"])) {
-    const extra = Object.keys(value).filter((key) => key !== "id" && key !== "side");
-    if (extra.length > 0) problems.add(path, `takes only id and side, not ${extra.join(", ")}`);
+    const extra = Object.keys(value).filter((key) => key !== "id" && key !== "side" && key !== "at");
+    if (extra.length > 0) problems.add(path, `takes only id, side and at, not ${extra.join(", ")}`);
     const side = value["side"];
-    if (side === undefined) return { id: value["id"] };
-    if (typeof side === "string" && (SIDES as readonly string[]).includes(side)) return { id: value["id"], side: side as Side };
-    problems.add(`${path}.side`, `must be one of ${SIDES.join(", ")}`);
+    const at = value["at"];
+    if (side === undefined) {
+      if (at !== undefined) problems.add(`${path}.at`, "needs side");
+      return { id: value["id"] };
+    }
+    if (!(typeof side === "string" && (SIDES as readonly string[]).includes(side))) {
+      problems.add(`${path}.side`, `must be one of ${SIDES.join(", ")}`);
+      return undefined;
+    }
+    if (at === undefined) return { id: value["id"], side: side as Side };
+    if (isNumber(at) && at >= 0 && at <= 1) return { id: value["id"], side: side as Side, at };
+    problems.add(`${path}.at`, "must be a number from 0 to 1");
     return undefined;
   }
   problems.add(path, "must be [x, y], the id of a shape, or {\"id\": ..., \"side\": ...}");

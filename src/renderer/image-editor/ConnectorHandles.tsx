@@ -2,8 +2,7 @@ import { viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { StageView } from "./CropOverlay.js";
-import type { Side } from "@shared/scene/marks.js";
-import { curveHandles, elbowHandles, sitesOf } from "./connectors.js";
+import { curveHandles, elbowHandles, sitesOf, type ShapeSite } from "./connectors.js";
 import { moveConnectorEnd, moveCurvePoint, moveElbowSegment, siteAt, type Api } from "./engine.js";
 import { imageEditorText } from "./messages/index.js";
 
@@ -49,13 +48,14 @@ function dragHandle(api: Api, event: ReactPointerEvent<HTMLDivElement>, move: (a
 /** 장면 좌표 → 무대 안 자리 */
 const placeOf = (view: StageView, [x, y]: readonly [number, number]) => ({ left: (x + view.scrollX) * view.zoom, top: (y + view.scrollY) * view.zoom });
 
-/** 선 끝이 붙을 도형의 연결점(PPT 처럼 회색 점). 붙을 점은 진하게 보인다 */
-export function ConnectionSites({ element, side, view }: { readonly element: ExcalidrawElement; readonly side: Side; readonly view: StageView }) {
+/** 선 끝이 붙을 도형의 연결점(PPT 처럼 회색 점). 붙을 자리는 파랗게 보인다(연결점 사이면 그 자리에 하나 더) */
+export function ConnectionSites({ site, view }: { readonly site: ShapeSite; readonly view: StageView }) {
   return (
     <>
-      {sitesOf(element).map((site) => (
-        <div key={site.side} className="image-connection-site" data-active={site.side === side} aria-hidden style={placeOf(view, site.at)} />
+      {sitesOf(site.element).map((candidate) => (
+        <div key={`${candidate.side}-${candidate.spot}`} className="image-connection-site" data-active={site.snapped && candidate.side === site.side && Math.abs(candidate.spot - site.spot) < 0.001} aria-hidden style={placeOf(view, candidate.at)} />
       ))}
+      {!site.snapped && <div className="image-connection-site" data-active aria-hidden style={placeOf(view, site.at)} />}
     </>
   );
 }
@@ -65,7 +65,7 @@ export function ConnectionSites({ element, side, view }: { readonly element: Exc
  * 양 끝 손잡이를 끌어 놓으면 그 자리의 연결점에 붙는다. 곡선은 노란 조절점을 끌어 휘고, 꺾인 선은 가운데 마디의 노란 점을 끌어
  * 그 마디를 통째로 옮긴다(세로 마디는 좌우, 가로 마디는 위아래). onSite 는 끝을 끄는 동안 붙을 연결점을 알린다
  */
-export function ConnectorHandles({ api, element, view, onSite }: { readonly api: Api; readonly element: ExcalidrawElement; readonly view: StageView; readonly onSite: (site: { readonly element: ExcalidrawElement; readonly side: Side } | null) => void }) {
+export function ConnectorHandles({ api, element, view, onSite }: { readonly api: Api; readonly element: ExcalidrawElement; readonly view: StageView; readonly onSite: (site: ShapeSite | null) => void }) {
   const text = imageEditorText();
   const handles = curveHandles(element);
   const segments = elbowHandles(element);

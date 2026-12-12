@@ -58,7 +58,7 @@ import { CropOverlay, type StageView } from "./CropOverlay.js";
 import { StylePanel } from "./StylePanel.js";
 import { ConnectionSites, ConnectorHandles } from "./ConnectorHandles.js";
 import type { Side } from "@shared/scene/marks.js";
-import { connectorOf, curveHandles } from "./connectors.js";
+import { type ShapeSite, connectorOf, curveHandles } from "./connectors.js";
 import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
 import { reorder, type OrderMove } from "./z-order.js";
 import { CANVAS_MAX } from "@shared/scene/index.js";
@@ -197,7 +197,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 고른 곡선 하나(노란 조절점을 보인다) */
   const [handledLine, setHandledLine] = useState<ExcalidrawElement | null>(null);
   /** 선 끝이 붙을 도형과 연결점(그리거나 끝을 끄는 동안) */
-  const [siteHover, setSiteHover] = useState<{ readonly element: ExcalidrawElement; readonly side: Side } | null>(null);
+  const [siteHover, setSiteHover] = useState<ShapeSite | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
   /** 그림판 우클릭 메뉴: 곡선 점 항목(곡선을 눌렀을 때)과 앞뒤 순서 항목(고른 것이 있을 때) */
   const [stageMenu, setStageMenu] = useState<{ readonly x: number; readonly y: number; readonly curve: { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null; readonly order: boolean } | null>(null);
@@ -1237,7 +1237,7 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
             />
           )}
           {api !== null && handledLine !== null && cropMode === null && <ConnectorHandles api={api} element={handledLine} view={view} onSite={setSiteHover} />}
-          {siteHover !== null && cropMode === null && <ConnectionSites element={siteHover.element} side={siteHover.side} view={view} />}
+          {siteHover !== null && cropMode === null && <ConnectionSites site={siteHover} view={view} />}
           <div className="image-zoom" role="group" aria-label={text.zoom}>
             <span className="image-zoom-size" title={text.resultSizeTitle}>
               {resultSize}

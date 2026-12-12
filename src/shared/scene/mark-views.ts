@@ -126,6 +126,7 @@ const isRounded = (element: Element): boolean => element["roundness"] !== null &
 interface ConnectorInfo {
   readonly connector?: unknown;
   readonly sides?: unknown;
+  readonly spots?: unknown;
   readonly curve?: unknown;
 }
 
@@ -135,11 +136,15 @@ function connectorView(element: Element): Record<string, unknown> | null {
   const kind = data?.connector;
   if (kind !== "straight" && kind !== "elbow" && kind !== "curved") return null;
   const sides = Array.isArray(data?.sides) ? (data.sides as unknown[]) : [];
+  const spots = Array.isArray(data?.spots) ? (data.spots as unknown[]) : [];
   const anchor = (key: string, index: number): MarkAnchor | undefined => {
     const binding = element[key] as { readonly elementId?: unknown } | null | undefined;
     if (typeof binding?.elementId !== "string") return undefined;
     const side = sides[index];
-    return typeof side === "string" ? { id: binding.elementId, side: side as Side } : { id: binding.elementId };
+    const spot = spots[index];
+    if (typeof side !== "string") return { id: binding.elementId };
+    // 가운데(기본)는 적지 않는다
+    return typeof spot === "number" && Math.abs(spot - 0.5) > 0.001 ? { id: binding.elementId, side: side as Side, at: Math.round(spot * 1000) / 1000 } : { id: binding.elementId, side: side as Side };
   };
   const from = anchor("startBinding", 0);
   const to = anchor("endBinding", 1);

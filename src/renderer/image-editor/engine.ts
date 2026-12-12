@@ -5,7 +5,7 @@ import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, coun
 import { roleOf } from "./effects.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
-import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector } from "./connectors.js";
+import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
 import type { ConnectorKind, Side } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
@@ -340,10 +340,10 @@ function asConnector(api: Api, element: Element, kind: ConnectorKind, line: bool
   const [first, last] = [pointsOf(element)[0], pointsOf(element).at(-1)];
   const start = first === undefined ? null : siteAt(api, [element.x + first[0], element.y + first[1]], element.id);
   const endSite = last === undefined ? null : siteAt(api, [element.x + last[0], element.y + last[1]], element.id);
-  // 한 도형의 같은 연결점에서 떼면(짧게 누른 것) 끝은 붙이지 않는다
-  const end = endSite !== null && start !== null && endSite.element.id === start.element.id && endSite.side === start.side ? null : endSite;
+  // 한 도형의 같은 자리에서 떼면(짧게 누른 것) 끝은 붙이지 않는다
+  const end = endSite !== null && start !== null && endSite.element.id === start.element.id && endSite.side === start.side && Math.abs(endSite.spot - start.spot) < 0.01 ? null : endSite;
   const gap = connectorGapOf(api);
-  const customData = withConnector(line ? { ...(element.customData ?? {}), devnote: "line" } : element.customData, { kind, sides: [start?.side ?? null, end?.side ?? null], curve: [], bends: [] });
+  const customData = withConnector(line ? { ...(element.customData ?? {}), devnote: "line" } : element.customData, { kind, sides: [start?.side ?? null, end?.side ?? null], spots: [start?.spot ?? null, end?.spot ?? null], curve: [], bends: [] });
   return newElementWith(element, {
     customData,
     roundness: kind === "curved" ? { type: 2 } : null,
@@ -356,15 +356,15 @@ function asConnector(api: Api, element: Element, kind: ConnectorKind, line: bool
 /** 연결점을 찾는 거리(화면 픽셀) */
 const SITE_REACH = 16;
 
-/** 장면 점이 붙을 도형과 연결점(설계서 5.7) */
-export function siteAt(api: Api, point: Point, except: string | null): { readonly element: Element; readonly side: Side } | null {
+/** 장면 점이 붙을 도형과 자리(설계서 5.7) */
+export function siteAt(api: Api, point: Point, except: string | null): ShapeSite | null {
   const shapes = liveElements(api).filter((element) => element.id !== except && !isFrameElement(element) && isBindable(element));
   return pickSite(shapes, point, SITE_REACH / api.getAppState().zoom.value);
 }
 
 /** 고른 선의 연결선 종류를 바꾼다. 곡선은 휜 점을 비우고 앱이 다시 그린다 */
 function withKind(element: Element, kind: ConnectorKind): Element {
-  const data = connectorOf(element) ?? { kind, sides: [null, null] as const, curve: [] };
+  const data = connectorOf(element) ?? { kind, sides: [null, null] as const, spots: [null, null] as const, curve: [] };
   const points = (element as Element & { points: readonly Point[] }).points;
   const ends = points.length > 2 ? [points[0] as Point, points.at(-1) as Point] : points;
   return newElementWith(element, {
@@ -456,10 +456,12 @@ export function moveConnectorEnd(api: Api, id: string, end: 0 | 1, at: Point, ca
   const target = capture ? siteAt(api, at, id) : null;
   const binding = target === null ? null : { elementId: target.element.id, focus: 0, gap };
   const sides: [typeof data.sides[0], typeof data.sides[1]] = [...data.sides];
+  const spots: [number | null, number | null] = [...data.spots];
   sides[end] = target?.side ?? null;
+  spots[end] = target?.spot ?? null;
   const moved = newElementWith(element, {
     ...linearGeometry([start, finish]),
-    customData: withConnector(element.customData, { ...data, sides, bends: [] }),
+    customData: withConnector(element.customData, { ...data, sides, spots, bends: [] }),
     ...(end === 0 ? { startBinding: binding } : { endBinding: binding }),
   } as never);
   const next = live.map((candidate) => (candidate.id === id ? moved : candidate));

@@ -3,7 +3,7 @@ import type { ConnectorKind, Side } from "@shared/scene/marks.js";
 
 /**
  * 연결선(설계서 5.7): 끝이 도형에 묶인 화살표·선의 경로를 계산한다. 엔진 없이 도는 순수 계산이라 편집기와 표시 그리기가 같이 쓴다.
- * 선 끝은 도형의 연결점(네 변의 가운데, 마름모는 꼭짓점)에 붙는다(PPT 연결선). 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다.
+ * 선 끝은 도형 테두리의 아무 자리에나 붙고, 연결점(사각형은 변마다 1/4·1/2·3/4, 동그라미·마름모는 8곳) 가까이에서는 그 점에 달라붙는다. 꺾인 선은 직각으로, 곡선은 묶인 변에서 수직으로 나가 S자·호로 휜다.
  * 사용자가 끈 곡선 점과 꺾인 선 마디의 자리는 두 끝에 대한 비율로 둔다(도형을 옮겨도 모양이 따라간다).
  */
 
@@ -14,12 +14,14 @@ export type Pt = readonly [number, number];
 export type Bend = readonly [ratio: number, offset: number];
 
 /**
- * 연결선 정보(customData). curve 는 사용자가 정한 곡선 점들 [t, n]: 두 끝을 잇는 선 위 비율 t, 오른쪽으로 떨어진 비율 n.
+ * 연결선 정보(customData). sides 는 두 끝이 붙은 변, spots 는 그 변 위의 자리(왼쪽·위 끝에서의 비율, null 이면 가운데).
+ * curve 는 사용자가 정한 곡선 점들 [t, n]: 두 끝을 잇는 선 위 비율 t, 오른쪽으로 떨어진 비율 n.
  * bends 는 꺾인 선 마디마다 사용자가 옮긴 자리(옮기지 않은 마디는 null). 마디 수가 바뀌면(길이 달라지면) 버린다
  */
 export interface ConnectorData {
   readonly kind: ConnectorKind;
   readonly sides: readonly [Side | null, Side | null];
+  readonly spots: readonly [number | null, number | null];
   readonly curve: readonly Pt[];
   readonly bends: readonly (Bend | null)[];
 }
@@ -28,19 +30,21 @@ const NO_SIDES: readonly [null, null] = [null, null];
 
 export function connectorOf(element: Element): ConnectorData | null {
   if (element.type !== "arrow" || element.isDeleted) return null;
-  const data = element.customData as { connector?: unknown; sides?: unknown; curve?: unknown; bends?: unknown } | undefined;
+  const data = element.customData as { connector?: unknown; sides?: unknown; spots?: unknown; curve?: unknown; bends?: unknown } | undefined;
   const kind = data?.connector;
   if (kind !== "straight" && kind !== "elbow" && kind !== "curved") return null;
   const sides = Array.isArray(data?.sides) && data.sides.length === 2 ? (data.sides.map((side) => (typeof side === "string" ? side : null)) as [Side | null, Side | null]) : NO_SIDES;
   const pair = (value: unknown): value is Pt => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "number" && Number.isFinite(part));
   const curve = Array.isArray(data?.curve) ? data.curve.filter(pair) : [];
   const bends = Array.isArray(data?.bends) ? data.bends.map((bend: unknown) => (pair(bend) ? bend : null)) : [];
-  return { kind, sides, curve, bends };
+  const spotOf = (value: unknown): number | null => (typeof value === "number" && value >= 0 && value <= 1 ? value : null);
+  const spots: [number | null, number | null] = Array.isArray(data?.spots) ? [spotOf(data.spots[0]), spotOf(data.spots[1])] : [null, null];
+  return { kind, sides, spots, curve, bends };
 }
 
 /** customData 에 연결선 정보를 더한다(다른 칸은 그대로) */
 export function withConnector(customData: Record<string, unknown> | undefined, data: ConnectorData): Record<string, unknown> {
-  return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], curve: data.curve.map(([t, n]) => [t, n]), bends: data.bends.map((bend) => (bend === null ? null : [bend[0], bend[1]])) };
+  return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], spots: [...data.spots], curve: data.curve.map(([t, n]) => [t, n]), bends: data.bends.map((bend) => (bend === null ? null : [bend[0], bend[1]])) };
 }
 
 /** 선 끝을 묶을 수 있는 도형 */
@@ -74,17 +78,23 @@ export function normalOf(side: Side): Pt {
   }
 }
 
-function sidePoint(box: ShapeBox, side: Side): Pt {
+/** 변 위 자리 spot(왼쪽·위 끝에서의 비율)의 테두리 점. 동그라미·마름모는 그 자리에서 변 쪽 테두리다 */
+function sidePoint(box: ShapeBox, side: Side, spot = 0.5): Pt {
   const [cx, cy] = centerOf(box);
+  const along = side === "top" || side === "bottom" ? box.x + spot * box.w : box.y + spot * box.h;
+  const half = side === "top" || side === "bottom" ? box.w / 2 : box.h / 2;
+  const u = half === 0 ? 0 : (along - (side === "top" || side === "bottom" ? cx : cy)) / half;
+  // 가운데에서 변 쪽으로 떨어진 비율(사각형 1, 동그라미 √(1-u²), 마름모 1-|u|)
+  const reach = box.type === "ellipse" ? Math.sqrt(Math.max(0, 1 - u * u)) : box.type === "diamond" ? 1 - Math.abs(u) : 1;
   switch (side) {
     case "top":
-      return [cx, box.y];
-    case "right":
-      return [box.x + box.w, cy];
+      return [along, cy - (box.h / 2) * reach];
     case "bottom":
-      return [cx, box.y + box.h];
+      return [along, cy + (box.h / 2) * reach];
     case "left":
-      return [box.x, cy];
+      return [cx - (box.w / 2) * reach, along];
+    case "right":
+      return [cx + (box.w / 2) * reach, along];
   }
 }
 
@@ -373,11 +383,11 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
     const [x, y, w, h] = inner === null ? [free[0], free[1], 0, 0] : [inner.x, inner.y, inner.w, inner.h];
     return x >= outer.x && y >= outer.y && x + w <= outer.x + outer.w && y + h <= outer.y + outer.h;
   };
-  const endOf = (box: ShapeBox | null, side: Side | null, free: Pt, toward: Pt, inward: boolean): { point: Pt; normal: Pt | null } => {
+  const endOf = (box: ShapeBox | null, side: Side | null, spot: number | null, free: Pt, toward: Pt, inward: boolean): { point: Pt; normal: Pt | null } => {
     if (box === null) return { point: free, normal: null };
     if (side !== null) {
       const normal = inward ? ([-normalOf(side)[0], -normalOf(side)[1]] as Pt) : normalOf(side);
-      return { point: add(sidePoint(box, side), normal, gap), normal };
+      return { point: add(sidePoint(box, side, spot ?? 0.5), normal, gap), normal };
     }
     const edge = boundaryToward(box, toward);
     const [cx, cy] = centerOf(box);
@@ -386,8 +396,9 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
   };
   const startTarget = toBox === null ? freeEnd : centerOf(toBox);
   const endTarget = fromBox === null ? freeStart : centerOf(fromBox);
-  const start = endOf(fromBox, sideOfStart, freeStart, startTarget, holds(fromBox, toBox, freeEnd));
-  const end = endOf(toBox, sideOfEnd, freeEnd, endTarget, holds(toBox, fromBox, freeStart));
+  // 자동으로 정한 변은 가운데에 붙는다
+  const start = endOf(fromBox, sideOfStart, startSide === null ? null : data.spots[0], freeStart, startTarget, holds(fromBox, toBox, freeEnd));
+  const end = endOf(toBox, sideOfEnd, endSide === null ? null : data.spots[1], freeEnd, endTarget, holds(toBox, fromBox, freeStart));
   switch (data.kind) {
     case "straight":
       return [start.point, end.point];
@@ -415,40 +426,63 @@ export function labelCenter(points: readonly Pt[]): Pt {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
-const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
+/** 선 끝이 붙는 자리: 도형, 변, 변 위 자리(비율), 장면 좌표. snapped 는 연결점에 달라붙었는지다 */
+export interface ShapeSite {
+  readonly element: Element;
+  readonly side: Side;
+  readonly spot: number;
+  readonly at: Pt;
+  readonly snapped: boolean;
+}
 
-/** 도형의 연결점(장면 좌표): 네 변의 가운데. 마름모는 꼭짓점이다 */
-export function sitesOf(element: Element): { readonly side: Side; readonly at: Pt }[] {
+/** 동그라미의 대각선 연결점이 위·아래 변에서 놓이는 자리(45°) */
+const DIAGONAL = 0.5 - Math.SQRT1_2 / 2;
+
+/** 도형의 연결점(장면 좌표). 사각형은 변마다 1/4·1/2·3/4, 동그라미는 8방향, 마름모는 꼭짓점과 변 가운데다 */
+export function sitesOf(element: Element): { readonly side: Side; readonly spot: number; readonly at: Pt }[] {
   const box = boxOf(element);
-  return SIDES.map((side) => ({ side, at: sidePoint(box, side) }));
+  const spots: readonly (readonly [Side, number])[] =
+    box.type === "ellipse"
+      ? [["top", DIAGONAL], ["top", 0.5], ["top", 1 - DIAGONAL], ["right", 0.5], ["bottom", 1 - DIAGONAL], ["bottom", 0.5], ["bottom", DIAGONAL], ["left", 0.5]]
+      : box.type === "diamond"
+        ? [["top", 0.25], ["top", 0.5], ["top", 0.75], ["right", 0.5], ["bottom", 0.75], ["bottom", 0.5], ["bottom", 0.25], ["left", 0.5]]
+        : (["top", "right", "bottom", "left"] as const).flatMap((side) => [0.25, 0.5, 0.75].map((spot) => [side, spot] as const));
+  return spots.map(([side, spot]) => ({ side, spot, at: sidePoint(box, side, spot) }));
 }
 
 /**
- * 점이 붙을 도형과 연결점. reach 안의 가장 가까운 연결점이 먼저고, 없으면 점을 품은 가장 작은 도형의 가까운 변이다
- * (도형 안의 도형도 안쪽·바깥쪽을 가린다). shapes 는 묶을 수 있는 도형만 준다
+ * 점이 붙을 자리. reach 안의 가장 가까운 연결점이 먼저고(달라붙기), 없으면 점을 품은 가장 작은 도형의 테두리에서
+ * 점과 가까운 변의 그 자리다(도형 안의 도형도 안쪽·바깥쪽을 가린다). shapes 는 묶을 수 있는 도형만 준다
  */
-export function pickSite(shapes: readonly Element[], point: Pt, reach: number): { readonly element: Element; readonly side: Side } | null {
-  let best: { element: Element; side: Side; distance: number } | null = null;
+export function pickSite(shapes: readonly Element[], point: Pt, reach: number): ShapeSite | null {
+  let best: (ShapeSite & { readonly distance: number }) | null = null;
   for (const element of shapes) {
     for (const site of sitesOf(element)) {
       const away = distance(site.at, point);
-      if (away <= reach && (best === null || away < best.distance)) best = { element, side: site.side, distance: away };
+      if (away <= reach && (best === null || away < best.distance)) best = { element, ...site, snapped: true, distance: away };
     }
   }
-  if (best !== null) return { element: best.element, side: best.side };
+  if (best !== null) return { element: best.element, side: best.side, spot: best.spot, at: best.at, snapped: true };
   const holding = shapes
     .map((element) => ({ element, box: boxOf(element) }))
     .filter(({ box }) => point[0] >= box.x - reach && point[0] <= box.x + box.w + reach && point[1] >= box.y - reach && point[1] <= box.y + box.h + reach)
     .sort((a, b) => a.box.w * a.box.h - b.box.w * b.box.h)[0];
-  return holding === undefined ? null : { element: holding.element, side: nearestSide(holding.element, point) };
+  if (holding === undefined) return null;
+  const side = nearestSide(holding.element, point);
+  const { box } = holding;
+  const ratio = side === "top" || side === "bottom" ? (point[0] - box.x) / Math.max(1, box.w) : (point[1] - box.y) / Math.max(1, box.h);
+  const spot = Math.min(1, Math.max(0, ratio));
+  return { element: holding.element, side, spot, at: sidePoint(box, side, spot), snapped: false };
 }
 
-/** 점에서 가장 가까운 변 */
+/** 점에서 가까운 변: 가운데에서 점까지를 도형 크기로 나눠 더 많이 치우친 축의 변 */
 export function nearestSide(element: Element, point: Pt): Side {
   const box = boxOf(element);
-  const candidates: [Side, number][] = (["top", "right", "bottom", "left"] as const).map((side) => [side, distance(sidePoint(box, side), point)]);
-  candidates.sort((a, b) => a[1] - b[1]);
-  return (candidates[0] as [Side, number])[0];
+  const [cx, cy] = centerOf(box);
+  const dx = (point[0] - cx) / Math.max(1, box.w / 2);
+  const dy = (point[1] - cy) / Math.max(1, box.h / 2);
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "bottom" : "top";
 }
 
 /** 연결선을 묶인 도형에 맞춰 다시 그린다. 바뀐 요소(선·선 글자·도형의 묶음 목록)만 돌려준다. ids 를 주면 그 선만 다시 그린다 */
