@@ -6,6 +6,7 @@ import { pictureFileName, pictureIdsOf, type Scene } from "@shared/scene/index.j
 import { bakeEffects, blobDataUrl, effectRegions, isEffect } from "./effects.js";
 import { backgroundOf, imageFile, insideImage, resultArea, sceneElements } from "./excalidraw-scene.js";
 import { imageEditorText } from "./messages/index.js";
+import { withEffectOverlays } from "./picture-effects.js";
 import { drawingFontReady } from "../styles/fonts.js";
 
 /** 표시를 그린 캔버스 둘레 여백. 선 굵기·화살촉이 범위 밖으로 나가는 만큼 */
@@ -37,8 +38,10 @@ export async function loadPictures(imageId: string, scenes: readonly Scene[]): P
  */
 export async function renderComposite(image: ImageBitmap, scene: Scene, files: BinaryFiles = {}): Promise<{ readonly png: Uint8Array; readonly width: number; readonly height: number }> {
   const elements = sceneElements(scene).filter((element) => !element.isDeleted);
-  const marks = elements.filter((element) => !isEffect(element as never));
-  const baked = bakeEffects(image, effectRegions(elements as never));
+  const regions = effectRegions(elements as never);
+  // 넣은 그림도 가리기 영역만큼 뭉갠다(그림 바로 위에 뭉갠 부분을 겹친다)
+  const { elements: marks, files: drawnFiles } = await withEffectOverlays(elements.filter((element) => !isEffect(element as never)), regions, files);
+  const baked = bakeEffects(image, regions);
   const area = resultArea(scene.base, elements, scene.crop);
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(area.w)), Math.max(1, Math.round(area.h)));
   const context = canvas.getContext("2d");
@@ -55,7 +58,7 @@ export async function renderComposite(image: ImageBitmap, scene: Scene, files: B
     const overlay = await exportToCanvas({
       elements: marks as readonly ExcalidrawElement[],
       appState: { exportBackground: false, viewBackgroundColor: "transparent", exportScale: 1 },
-      files,
+      files: drawnFiles,
       // 수평·수직 직선은 범위의 폭이나 높이가 0 이다. 여백을 둬 선 굵기까지 담는다
       exportPadding: OVERLAY_PADDING,
     });

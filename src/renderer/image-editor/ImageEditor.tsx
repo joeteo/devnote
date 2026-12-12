@@ -2,7 +2,7 @@ import { NOTE_WIDTH } from "@shared/render/note-width.js";
 import { CaptureUpdateAction, Excalidraw, getCommonBounds, newElementWith, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { AppState, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
+import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import type { Scene, ScenePicture, SceneRect, SceneV2 } from "@shared/scene/index.js";
@@ -68,7 +68,8 @@ import { CANVAS_MAX } from "@shared/scene/index.js";
 const CURVE_HANDLE_REACH = 8;
 /** 내용에 맞출 때 둘레 여백(원본 720px 기준) */
 const CANVAS_MARGIN = 40;
-import { imageScale, loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
+import { loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
+import { imageScale } from "@shared/scene/mark-units.js";
 import { ToolRail } from "./ToolRail.js";
 import { PICTURE_KEY, SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
@@ -116,6 +117,8 @@ const PASTE_OFFSET = 16;
  * 이미지 편집 화면(설계서 5절). 앱 상단 바 아래를 덮는다. 저장 버튼은 없다 — 나갈 때 바뀐 것이 있으면 저장한다.
  * 캔버스는 Excalidraw 이고, 도구 막대·설정 패널·상단 바는 앱 것이다.
  */
+/** 개체 목록·순서에 들지 않는 바탕(원본·캔버스·자르기 틀) */
+const isObjectFloor = (element: ExcalidrawElement): boolean => isFrameElement(element) || element.id === BASE_ID;
 
 export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose, onError }: ImageEditorProps) {
   useRestoreFocus();
@@ -130,6 +133,8 @@ export function ImageEditor({ imageId, caption, scene: initial, onSave, onClose,
   /** 하나만 고른 넣은 그림의 상태(패널의 그림 칸) */
   const [pictureState, setPictureState] = useState<{ readonly id: string; readonly cropping: boolean; readonly tolerance: number | null } | null>(null);
   /** 배경 지우기 모드: 그 그림, 들어올 때의 그림(취소하면 돌아간다), 그림을 누르면 할 일 */
+
+  const overlayPending = useRef("");
   const [removal, setRemoval] = useState<{ readonly id: string; readonly start: { readonly fileId: string; readonly customData: Record<string, unknown> | undefined } } | null>(null);
   const removalRef = useRef(removal);
   removalRef.current = removal;

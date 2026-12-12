@@ -20,12 +20,19 @@ export const CROP_ID = "devnote-crop";
 /** 가리기를 다시 구울 때 새 바탕이 다 읽힐 때까지 아래에 남겨 두는 옛 바탕 */
 export const PREVIOUS_BASE_ID = "devnote-base-previous";
 export const CANVAS_BACKGROUND = "#ffffff";
+/** 넣은 그림 위에 겹치는 가리기(블러·모자이크를 입힌 부분만 있는 그림). 저장하지 않는다 */
+export const EFFECT_OVERLAY_PREFIX = "devnote-effect-";
 /** 넓힐 때 바깥 표시와 가장자리 사이 여백(노트에 보이는 px) */
 const CANVAS_PADDING = 16;
 
-/** 앱이 까는 요소(원본 이미지·넓힌 바탕). 표시가 아니다 */
+/** 앱이 까는 요소(원본 이미지·넓힌 바탕·그림 위 가리기). 표시가 아니다 */
 export function isFrameElement(element: { readonly id: string }): boolean {
-  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID || element.id === CROP_ID;
+  return element.id === BASE_ID || element.id === CANVAS_ID || element.id === PREVIOUS_BASE_ID || element.id === CROP_ID || isEffectOverlay(element);
+}
+
+/** 넣은 그림 위에 앱이 겹친 가리기인가 */
+export function isEffectOverlay(element: { readonly id: string }): boolean {
+  return element.id.startsWith(EFFECT_OVERLAY_PREFIX);
 }
 
 type Elements = readonly ExcalidrawElement[];
