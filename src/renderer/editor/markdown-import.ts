@@ -272,9 +272,10 @@ function markCallouts(root: DocumentFragment): void {
   }
 }
 
-/** 마크다운의 문단 나눔(빈 줄)을 빈 문단으로 옮긴다. 노트의 글 줄은 간격 없이 붙기 때문이다 */
+/** 마크다운의 문단 나눔(빈 줄)을 빈 문단으로 옮긴다. 노트의 글 줄은 간격 없이 붙기 때문이다. 목록 항목 안 문단은 줄바꿈으로 남긴다 */
 function separateParagraphs(root: DocumentFragment): void {
   for (const paragraph of Array.from(root.querySelectorAll("p"))) {
+    if (paragraph.closest("li") !== null) continue;
     if (paragraph.nextElementSibling instanceof HTMLParagraphElement) paragraph.after(document.createElement("p"));
   }
 }
