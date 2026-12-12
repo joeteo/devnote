@@ -231,24 +231,12 @@
   text-decoration: underline;
 }
 
-/* 배율 표시. 100% 가 아닐 때만 */
+/* 배율 표시. 바꾼 순간에만 */
 .status-zoom {
   flex: 0 0 auto;
   display: inline-flex;
   gap: 10px;
-}
-
-.status-zoom-item {
-  padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.status-zoom-item:hover {
-  color: var(--text);
 }
 
 .status-notice-group {

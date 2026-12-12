@@ -120,7 +120,6 @@ export const en = {
   bodyZoomOut: "Zoom out note text",
   appZoomStatus: (percent: number) => `Window ${percent}%`,
   bodyZoomStatus: (percent: number) => `Text ${percent}%`,
-  resetToHundred: "Click to reset to 100%",
 
   // 설정 > MCP
   mcpIntro: "Find, read, edit, and export DevNote notes from AI tools connected over MCP.",

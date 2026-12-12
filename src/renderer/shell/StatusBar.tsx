@@ -6,6 +6,7 @@ import { useNoticeStore } from "./notice-store.js";
 import { useUnreadableStore } from "./unreadable-store.js";
 import { useUpdateStore } from "./update-store.js";
 import { useSettingsStore } from "./settings-store.js";
+import { useZoomStatusStore, type ZoomTarget } from "./zoom-status-store.js";
 import { revealAndOpenNote } from "../tree/tree-actions.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -19,25 +20,15 @@ function showUnreadable(): void {
   else revealAndOpenNote(note);
 }
 
-/** 배율이 100% 가 아닐 때만 오른쪽 끝에 보인다. 누르면 그 배율만 100% 로 */
-function ZoomStatus() {
+/** 바꾼 배율을 오른쪽 끝에 잠깐 보인다(100% 도) */
+function ZoomStatus({ shown }: { readonly shown: readonly ZoomTarget[] }) {
   const text = shellText();
   const appZoom = useSettingsStore((state) => state.app.appZoom);
   const bodyZoom = useSettingsStore((state) => state.app.bodyZoom);
-  const reset = (patch: { appZoom?: number; bodyZoom?: number }): void => void useSettingsStore.getState().updateApp(patch);
-  if (appZoom === 100 && bodyZoom === 100) return null;
   return (
     <span className="status-zoom">
-      {appZoom !== 100 && (
-        <button type="button" className="status-zoom-item" title={text.resetToHundred} onClick={() => reset({ appZoom: 100 })}>
-          {text.appZoomStatus(appZoom)}
-        </button>
-      )}
-      {bodyZoom !== 100 && (
-        <button type="button" className="status-zoom-item" title={text.resetToHundred} onClick={() => reset({ bodyZoom: 100 })}>
-          {text.bodyZoomStatus(bodyZoom)}
-        </button>
-      )}
+      {shown.includes("app") && <span>{text.appZoomStatus(appZoom)}</span>}
+      {shown.includes("body") && <span>{text.bodyZoomStatus(bodyZoom)}</span>}
     </span>
   );
 }
@@ -57,9 +48,9 @@ export function StatusBar() {
   const saveStatus = useSaveStatusStore((state) => state.status);
   const unreadable = useUnreadableStore((state) => state.notes.length);
   const updateDeferred = useUpdateStore((store) => store.state.kind === "ready" && store.state.deferred);
-  const zoomed = useSettingsStore((state) => state.app.appZoom !== 100 || state.app.bodyZoom !== 100);
+  const zoomShown = useZoomStatusStore((state) => state.shown);
 
-  if (saveStatus.kind === "idle" && notice === null && unreadable === 0 && !updateDeferred && !zoomed) return null;
+  if (saveStatus.kind === "idle" && notice === null && unreadable === 0 && !updateDeferred && zoomShown.length === 0) return null;
   return (
     <footer className="status-bar" role="status">
       {/* 고칠 때까지 남는다(VS Code 의 문제 수처럼) */}
@@ -90,7 +81,7 @@ export function StatusBar() {
           </button>
         </span>
       )}
-      <ZoomStatus />
+      {zoomShown.length > 0 && <ZoomStatus shown={zoomShown} />}
     </footer>
   );
 }

@@ -3,21 +3,25 @@ import { steppedZoom } from "@shared/app-settings.js";
 import { registerCommand } from "./commands.js";
 import { shellText } from "./messages/index.js";
 import { useSettingsStore } from "./settings-store.js";
+import { useZoomStatusStore } from "./zoom-status-store.js";
 
 /** 앱 전체 확대(main 이 창 배율로 그린다) */
 export function stepAppZoom(direction: 1 | -1): void {
   const { app, updateApp } = useSettingsStore.getState();
   void updateApp({ appZoom: steppedZoom(app.appZoom, direction) });
+  useZoomStatusStore.getState().show(["app"]);
 }
 
 /** 노트 본문 확대 */
 export function stepBodyZoom(direction: 1 | -1): void {
   const { app, updateApp } = useSettingsStore.getState();
   void updateApp({ bodyZoom: steppedZoom(app.bodyZoom, direction) });
+  useZoomStatusStore.getState().show(["body"]);
 }
 
 export function resetZoom(): void {
   void useSettingsStore.getState().updateApp({ appZoom: 100, bodyZoom: 100 });
+  useZoomStatusStore.getState().show(["app", "body"]);
 }
 
 /** 확대 명령과 단축키(VS Code 와 같다). App 에서 한 번 부른다 */

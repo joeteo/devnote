@@ -123,7 +123,6 @@ export const ko: Translation<typeof en> = {
   bodyZoomOut: "본문 축소",
   appZoomStatus: (percent) => `화면 ${percent}%`,
   bodyZoomStatus: (percent) => `본문 ${percent}%`,
-  resetToHundred: "누르면 100%로 돌아갑니다",
 
   // 설정 > MCP
   mcpIntro: "MCP로 연결한 AI 도구에서 DevNote 노트를 찾고, 읽고, 고치고, 내보낼 수 있습니다.",
