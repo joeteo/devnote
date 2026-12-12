@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { curveRatio, curveRoute, type Pt } from "../../src/renderer/image-editor/connectors.js";
+
+/** 점에서 꺾은선까지 거리 */
+function toPolyline([px, py]: Pt, line: readonly Pt[]): number {
+  return Math.min(
+    ...line.slice(1).map(([bx, by], index) => {
+      const [ax, ay] = line[index] as Pt;
+      const length = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length));
+      return Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay)));
+    }),
+  );
+}
+
+/** a 의 점이 b 꺾은선에서 가장 멀리 떨어진 거리 */
+const farthest = (a: readonly Pt[], b: readonly Pt[]): number => Math.max(...a.map((point) => toPolyline(point, b)));
+
+describe("곡선 연결선", () => {
+  it("묶인 두 끝의 자동 곡선 가운데에 점을 두어도 모양이 그대로다(조절점을 처음 잡아도 튀지 않는다)", () => {
+    const start: Pt = [100, 100];
+    const end: Pt = [500, 400];
+    const auto = curveRoute(start, [1, 0], end, [-1, 0], []);
+    const middle = auto[(auto.length - 1) / 2] as Pt;
+    const held = curveRoute(start, [1, 0], end, [-1, 0], [curveRatio(start, end, middle)]);
+    expect(farthest(auto, held)).toBeLessThan(2);
+    expect(farthest(held, auto)).toBeLessThan(2);
+  });
+
+  it("묶인 끝은 변에 수직으로 나가고 들어온다", () => {
+    const route = curveRoute([0, 0], [0, 1], [300, 300], [0, -1], [[0.3, 40]]);
+    const [first, second] = route as [Pt, Pt];
+    const [beforeLast, last] = route.slice(-2) as [Pt, Pt];
+    expect(Math.abs(second[0] - first[0])).toBeLessThan(Math.abs(second[1] - first[1]));
+    expect(Math.abs(last[0] - beforeLast[0])).toBeLessThan(Math.abs(last[1] - beforeLast[1]));
+  });
+});

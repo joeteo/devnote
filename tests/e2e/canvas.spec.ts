@@ -140,4 +140,50 @@ test.describe("캔버스", () => {
     await expect.poll(async () => (await arrow())?.endBinding?.elementId, { timeout: 6000 }).toBe((await rects())[2]?.id);
     expect((await arrow())?.startBinding?.elementId).toBe((await rects())[0]?.id);
   });
+
+  test("연결선을 두 번 누르면 선 위에 글자를 쓴다. 곡선은 노란 조절점 위에서 두 번 눌러도 되고, 누르기만 하면 모양이 그대로다", async ({ page, vault }) => {
+    await insertCanvas(page, "선 글자");
+    const editor = await imageEditorDialog(page);
+    const box = await imageBox(page, [1600, 900]);
+    await chooseTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.25, 0.3]);
+    await drag(page, box, [0.6, 0.1], [0.75, 0.3]);
+    await drag(page, box, [0.1, 0.6], [0.25, 0.8]);
+    await drag(page, box, [0.6, 0.6], [0.75, 0.8]);
+    await chooseTool(page, "a");
+    // 직선: 위의 두 도형 사이
+    await drag(page, box, [0.245, 0.2], [0.605, 0.2]);
+    // 곡선: 아래 왼쪽 도형에서 위 오른쪽 도형으로. 도구를 다시 골라 방금 그린 직선이 바뀌지 않게 한다
+    await chooseTool(page, "a");
+    await editor.getByRole("radio", { name: "곡선" }).click();
+    await drag(page, box, [0.245, 0.7], [0.605, 0.25]);
+    const handle = await editor.getByRole("slider", { name: "곡선 조절점" }).boundingBox();
+    if (handle === null) throw new Error("조절점이 없다");
+    const center = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+    await page.mouse.dblclick(center.x, center.y);
+    await settled(page);
+    await page.keyboard.type("PCM");
+    await page.keyboard.press("Escape");
+    await settled(page);
+
+    await chooseTool(page, "v");
+    await click(page, box, [0.42, 0.2]);
+    await page.mouse.dblclick(box.x + box.width * 0.42, box.y + box.height * 0.2);
+    await settled(page);
+    await page.keyboard.type("I2S");
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    type Saved = SavedElement & { customData?: { connector?: string; curve?: number[][] } };
+    const elements = async (): Promise<Saved[]> => (await savedScene(vault, folder)).elements as Saved[];
+    await expect.poll(async () => (await elements()).filter((element) => element.text === "PCM" || element.text === "I2S").length, { timeout: 6000 }).toBe(2);
+    const all = await elements();
+    const arrows = all.filter((element) => element.type === "arrow");
+    const curved = arrows.find((element) => element.customData?.connector === "curved");
+    const straight = arrows.find((element) => element.customData?.connector === "straight");
+    expect(all.find((element) => element.text === "PCM")?.containerId).toBe(curved?.id);
+    expect(all.find((element) => element.text === "I2S")?.containerId).toBe(straight?.id);
+    // 조절점을 누르기만 했으니 점을 정하지 않은 자동 곡선 그대로다
+    expect(curved?.customData?.curve ?? []).toEqual([]);
+  });
 });

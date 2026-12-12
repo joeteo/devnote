@@ -1,12 +1,21 @@
 import { viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { StageView } from "./CropOverlay.js";
 import { curveHandles } from "./connectors.js";
 import { moveConnectorEnd, moveCurvePoint, type Api } from "./engine.js";
 import { imageEditorText } from "./messages/index.js";
 
 type ScenePoint = [number, number];
+
+/** 이만큼(화면 픽셀) 움직여야 끌기로 본다 */
+const CLICK_SLOP = 3;
+
+/** 조절점 위의 두 번 누르기를 그 자리 선에 넘긴다. 엔진이 선 글자 넣기를 연다 */
+function forwardDoubleClick(event: ReactMouseEvent<HTMLDivElement>): void {
+  const canvas = event.currentTarget.parentElement?.querySelector("canvas.interactive");
+  canvas?.dispatchEvent(new MouseEvent("dblclick", { clientX: event.clientX, clientY: event.clientY, bubbles: true, cancelable: true }));
+}
 
 /** 누른 손잡이를 끄는 동안 move 를, 놓을 때 done 을 부른다(장면 좌표) */
 function dragHandle(api: Api, event: ReactPointerEvent<HTMLDivElement>, move: (at: ScenePoint) => void, done: (at: ScenePoint) => void): void {
@@ -19,11 +28,18 @@ function dragHandle(api: Api, event: ReactPointerEvent<HTMLDivElement>, move: (a
     const point = viewportCoordsToSceneCoords({ clientX: pointer.clientX, clientY: pointer.clientY }, api.getAppState());
     return [point.x, point.y];
   };
-  const onMove = (pointer: PointerEvent): void => move(at(pointer));
+  // 누르기만 하고 놓으면(두 번 누르기의 한 번) 아무것도 바꾸지 않는다
+  const origin = { x: event.clientX, y: event.clientY };
+  let moved = false;
+  const onMove = (pointer: PointerEvent): void => {
+    if (!moved && Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y) < CLICK_SLOP) return;
+    moved = true;
+    move(at(pointer));
+  };
   const onUp = (pointer: PointerEvent): void => {
     target.removeEventListener("pointermove", onMove);
     target.removeEventListener("pointerup", onUp);
-    done(at(pointer));
+    if (moved) done(at(pointer));
   };
   target.addEventListener("pointermove", onMove);
   target.addEventListener("pointerup", onUp);
@@ -67,6 +83,7 @@ export function CurveHandles({ api, element, view }: { readonly api: Api; readon
           aria-label={text.curveHandle}
           aria-valuenow={index}
           style={place(point)}
+          onDoubleClick={forwardDoubleClick}
           onPointerDown={(event) =>
             dragHandle(
               api,

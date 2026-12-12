@@ -188,16 +188,30 @@ function curveKnots(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | 
  */
 export function curveRoute(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
   const knots = curveKnots(start, startNormal, end, endNormal, curve);
+  const last = knots.length - 1;
+  // 묶인 끝의 기울기: 변에 수직, 길이는 이웃 매듭까지 거리
+  const endTangent = (index: number): Pt | null => {
+    const knot = knots[index] as Pt;
+    const normal = index === 0 ? startNormal : index === last ? endNormal : null;
+    if (normal === null) return null;
+    const reach = Math.max(16, distance(knot, knots[index === 0 ? 1 : last - 1] as Pt));
+    return index === 0 ? [normal[0] * reach, normal[1] * reach] : [-normal[0] * reach, -normal[1] * reach];
+  };
   const tangents = knots.map((knot, index): Pt => {
+    const fixed = endTangent(index);
+    if (fixed !== null) return fixed;
     const before = knots[index - 1];
     const after = knots[index + 1];
-    const reach = Math.max(16, distance(before ?? knot, after ?? knot) * (before === undefined || after === undefined ? 1 : 0.5));
-    if (index === 0 && startNormal !== null) return [startNormal[0] * reach, startNormal[1] * reach];
-    if (index === knots.length - 1 && endNormal !== null) return [-endNormal[0] * reach, -endNormal[1] * reach];
-    const from = before ?? knot;
-    const to = after ?? knot;
-    const scale = before === undefined || after === undefined ? 1 : 0.5;
-    return [(to[0] - from[0]) * scale, (to[1] - from[1]) * scale];
+    if (before === undefined || after === undefined) {
+      const [from, to] = before === undefined ? [knot, after ?? knot] : [before, knot];
+      return [to[0] - from[0], to[1] - from[1]];
+    }
+    // 가운데 매듭: 묶인 이웃 끝의 기울기를 반영한다. 자동 곡선의 가운데에 매듭을 두면 모양이 그대로다(3차 곡선을 반으로 나눈 것과 같다)
+    const chord: Pt = [after[0] - before[0], after[1] - before[1]];
+    const plain: Pt = [chord[0] * 0.5, chord[1] * 0.5];
+    const [beforeX, beforeY] = endTangent(index - 1) ?? plain;
+    const [afterX, afterY] = endTangent(index + 1) ?? plain;
+    return [0.75 * chord[0] - 0.25 * (beforeX + afterX), 0.75 * chord[1] - 0.25 * (beforeY + afterY)];
   });
   const points: Pt[] = [start];
   for (let index = 0; index < knots.length - 1; index += 1) {
