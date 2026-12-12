@@ -694,7 +694,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         ...(kind === undefined ? {} : { arrowKind: kind }),
         ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale) }),
         arrowEnds: arrow.startArrowhead === null ? "end" : "both",
-        arrowHead: arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
+        arrowHead: arrow.endArrowhead === "circle" || arrow.startArrowhead === "circle" ? "circle" : arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
       };
     }
     case "highlight":

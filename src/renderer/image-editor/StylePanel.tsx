@@ -69,9 +69,15 @@ function CornerIcon({ rounded }: { readonly rounded: boolean }) {
 }
 
 /** 선 모양 그림(24×12). 선 종류·화살표 방향·머리에 쓴다 */
-function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string; readonly dotted?: boolean; readonly start?: "arrow" | "triangle"; readonly end?: "arrow" | "triangle" }) {
-  const head = (kind: "arrow" | "triangle", tip: number, back: number) =>
-    kind === "arrow" ? <polyline points={`${back},3 ${tip},7 ${back},11`} fill="none" /> : <polygon points={`${back},2.5 ${tip},7 ${back},11.5`} fill="currentColor" stroke="none" />;
+function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string; readonly dotted?: boolean; readonly start?: ArrowHead; readonly end?: ArrowHead }) {
+  const head = (kind: ArrowHead, tip: number, back: number) =>
+    kind === "arrow" ? (
+      <polyline points={`${back},3 ${tip},7 ${back},11`} fill="none" />
+    ) : kind === "circle" ? (
+      <circle cx={(tip + back) / 2 + (tip > back ? 0.5 : -0.5)} cy="7" r="3" fill="currentColor" stroke="none" />
+    ) : (
+      <polygon points={`${back},2.5 ${tip},7 ${back},11.5`} fill="currentColor" stroke="none" />
+    );
   return (
     <svg width="24" height="12" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <line x1={start === undefined ? 2 : 4} y1="7" x2={end === undefined ? 26 : 24} y2="7" strokeDasharray={dotted ? "0.1 4.4" : dash} strokeWidth={dotted ? 2.6 : undefined} />
@@ -289,6 +295,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
                   options={[
                     ["triangle", <LineIcon end="triangle" />, text.arrowheadTriangle],
                     ["arrow", <LineIcon end="arrow" />, text.arrowheadOpen],
+                    ["circle", <LineIcon end="circle" />, text.arrowheadCircle],
                   ]}
                   onPick={(arrowHead) => onChange({ arrowHead })}
                 />

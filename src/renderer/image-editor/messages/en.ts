@@ -132,6 +132,7 @@ export const en = {
   arrowheadStyleLabel: "Arrowhead style",
   arrowheadTriangle: "Filled triangle",
   arrowheadOpen: "Open arrow",
+  arrowheadCircle: "Dot",
   highlightColor: "Highlight color",
   highlightColorName: (color: HighlightColorId) => HIGHLIGHT_COLOR_NAMES[color],
   textColor: "Text color",

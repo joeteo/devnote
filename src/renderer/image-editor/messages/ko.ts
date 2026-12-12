@@ -129,6 +129,7 @@ export const ko: Translation<typeof en> = {
   arrowheadStyleLabel: "화살표 머리 모양",
   arrowheadTriangle: "채운 삼각형",
   arrowheadOpen: "열린 화살표",
+  arrowheadCircle: "점",
   highlightColor: "형광 색",
   highlightColorName: (color) => HIGHLIGHT_COLOR_NAMES[color],
   textColor: "글자 색",

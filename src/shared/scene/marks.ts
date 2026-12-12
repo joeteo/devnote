@@ -9,7 +9,7 @@ import { PALETTE } from "./palette.js";
 export type LineStyle = "solid" | "dashed" | "dotted";
 export type FillMode = "none" | "translucent" | "solid";
 export type TextAlign = "left" | "center" | "right";
-export type ArrowHead = "triangle" | "arrow";
+export type ArrowHead = "triangle" | "arrow" | "circle";
 export type TextVerticalAlign = "top" | "middle" | "bottom";
 export type MarkPoint = readonly [number, number];
 /** 연결선 종류: 직선 · 꺾인 선 · 곡선 */
@@ -273,7 +273,7 @@ const KINDS: readonly ConnectorKind[] = ["straight", "elbow", "curved"];
 const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 const FILL_MODES: readonly FillMode[] = ["none", "translucent", "solid"];
 const ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
-const HEADS: readonly ArrowHead[] = ["triangle", "arrow"];
+const HEADS: readonly ArrowHead[] = ["triangle", "arrow", "circle"];
 
 /** 선 끝 하나: [x, y], 표시 이름, {"id": 이름, "side": 변} */
 function endOf(value: unknown, path: string, problems: MarkProblems): MarkPoint | MarkAnchor | undefined {

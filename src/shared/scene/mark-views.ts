@@ -220,7 +220,7 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
       if (role === "line") return { ...common, type: "line" } as MarkView;
       const start = str(element, "startArrowhead");
       const end = str(element, "endArrowhead");
-      const head: ArrowHead = end === "triangle" || start === "triangle" ? "triangle" : "arrow";
+      const head: ArrowHead = end === "circle" || start === "circle" ? "circle" : end === "triangle" || start === "triangle" ? "triangle" : "arrow";
       return { ...common, type: "arrow", both_ends: start !== null, head } as MarkView;
     }
     case "line":

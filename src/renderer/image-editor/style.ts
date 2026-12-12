@@ -16,7 +16,7 @@ export type TextAlign = "left" | "center" | "right";
 /** 텍스트 상자 안 글 세로 맞춤 */
 export type TextVerticalAlign = "top" | "middle" | "bottom";
 /** 화살표 머리: 열린 화살표 · 꽉 찬 삼각형(더 크고 묵직하다) */
-export type ArrowHead = "arrow" | "triangle";
+export type ArrowHead = "arrow" | "triangle" | "circle";
 
 export interface EditorStyle {
   /** 선 색 · 글자 색 · 번호 색 */
