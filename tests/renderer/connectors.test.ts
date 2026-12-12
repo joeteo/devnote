@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curveRatio, curveRoute, type Pt } from "../../src/renderer/image-editor/connectors.js";
+import { END_CLEAR, curvePath, curveRatio, curveRoute, type Pt } from "../../src/renderer/image-editor/connectors.js";
 
 /** 점에서 꺾은선까지 거리 */
 function toPolyline([px, py]: Pt, line: readonly Pt[]): number {
@@ -20,11 +20,22 @@ describe("곡선 연결선", () => {
   it("묶인 두 끝의 자동 곡선 가운데에 점을 두어도 모양이 그대로다(조절점을 처음 잡아도 튀지 않는다)", () => {
     const start: Pt = [100, 100];
     const end: Pt = [500, 400];
-    const auto = curveRoute(start, [1, 0], end, [-1, 0], []);
+    const auto = curvePath(start, [1, 0], end, [-1, 0], []);
     const middle = auto[(auto.length - 1) / 2] as Pt;
-    const held = curveRoute(start, [1, 0], end, [-1, 0], [curveRatio(start, end, middle)]);
+    const held = curvePath(start, [1, 0], end, [-1, 0], [curveRatio(start, end, middle)]);
     expect(farthest(auto, held)).toBeLessThan(2);
     expect(farthest(held, auto)).toBeLessThan(2);
+  });
+
+  it("끝 토막은 화살표 머리가 줄지 않을 만큼 길고, 가운데 점은 곡선 가운데 그대로다", () => {
+    const start: Pt = [100, 100];
+    const end: Pt = [500, 400];
+    const path = curvePath(start, [1, 0], end, [-1, 0], [[0.3, 60]]);
+    const route = curveRoute(start, [1, 0], end, [-1, 0], [[0.3, 60]]);
+    const length = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    expect(length(route[0] as Pt, route[1] as Pt)).toBeGreaterThanOrEqual(END_CLEAR);
+    expect(length(route.at(-1) as Pt, route.at(-2) as Pt)).toBeGreaterThanOrEqual(END_CLEAR);
+    expect(route[(route.length - 1) / 2]).toEqual(path[(path.length - 1) / 2]);
   });
 
   it("묶인 끝은 변에 수직으로 나가고 들어온다", () => {

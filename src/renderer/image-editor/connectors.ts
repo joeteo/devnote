@@ -229,6 +229,8 @@ export function curveRatio(start: Pt, end: Pt, point: Pt): Pt {
 /** 묶이지 않은 곡선이 처음 휘는 정도 */
 const FREE_BEND = 0.15;
 /** 곡선 한 구간을 나누는 점 수(엔진이 이 점들을 매끄럽게 잇는다) */
+/** 곡선 끝 토막의 최소 길이. 엔진 화살표 머리(가장 큰 것 25)가 줄지 않는 길이다 */
+export const END_CLEAR = 50;
 const SAMPLES = 12;
 
 /** 곡선이 지나는 매듭: 시작, 사용자 점, 끝. 둘 다 묶이지 않고 사용자 점이 없으면 완만하게 휘는 가운데 점을 둔다 */
@@ -242,6 +244,11 @@ function curveKnots(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | 
  * 점 수는 늘 홀수라 가운데 점이 곡선 가운데다(엔진이 선 글자를 거기에 둔다)
  */
 export function curveRoute(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
+  return clearEnds(curvePath(start, startNormal, end, endNormal, curve));
+}
+
+/** 곡선 위의 점(매듭 사이마다 SAMPLES 개, 고르게) */
+export function curvePath(start: Pt, startNormal: Pt | null, end: Pt, endNormal: Pt | null, curve: readonly Pt[]): Pt[] {
   const knots = curveKnots(start, startNormal, end, endNormal, curve);
   const last = knots.length - 1;
   // 묶인 끝의 기울기: 변에 수직, 길이는 이웃 매듭까지 거리
@@ -288,6 +295,18 @@ export function curveRoute(start: Pt, startNormal: Pt | null, end: Pt, endNormal
   return points;
 }
 
+/**
+ * 양 끝의 첫 토막이 END_CLEAR 보다 짧지 않게 끝 가까운 점을 양쪽에서 같은 수만큼 던다(가운데 점은 그대로).
+ * 엔진은 화살표 머리를 끝 토막 길이의 절반까지로 줄여, 촘촘한 곡선만 머리가 작아진다
+ */
+export function clearEnds(points: readonly Pt[]): Pt[] {
+  const first = points[0] as Pt;
+  const last = points.at(-1) as Pt;
+  let drop = 0;
+  while (drop < SAMPLES / 2 - 1 && (distance(first, points[1 + drop] as Pt) < END_CLEAR || distance(last, points.at(-2 - drop) as Pt) < END_CLEAR)) drop += 1;
+  return drop === 0 ? [...points] : [first, ...points.slice(1 + drop, points.length - 1 - drop), last];
+}
+
 /** 사용자가 끌 곡선 손잡이들의 자리(장면 좌표). 점을 정하지 않았으면 곡선 가운데 하나 */
 export function curveHandles(element: Element): Pt[] {
   const data = connectorOf(element);
@@ -326,9 +345,18 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
   const autoEnd = toBox === null ? null : autoSides(toBox, freeStart, fromBox)[0];
   const sideOfStart = startSide ?? (data.kind === "straight" ? null : autoStart);
   const sideOfEnd = endSide ?? (data.kind === "straight" ? null : autoEnd);
-  const endOf = (box: ShapeBox | null, side: Side | null, free: Pt, toward: Pt): { point: Pt; normal: Pt | null } => {
+  // 다른 끝이 이 도형 안에 있으면(도형 안의 도형) 이 변에 안쪽에서 닿는다
+  const holds = (outer: ShapeBox | null, inner: ShapeBox | null, free: Pt): boolean => {
+    if (outer === null) return false;
+    const [x, y, w, h] = inner === null ? [free[0], free[1], 0, 0] : [inner.x, inner.y, inner.w, inner.h];
+    return x >= outer.x && y >= outer.y && x + w <= outer.x + outer.w && y + h <= outer.y + outer.h;
+  };
+  const endOf = (box: ShapeBox | null, side: Side | null, free: Pt, toward: Pt, inward: boolean): { point: Pt; normal: Pt | null } => {
     if (box === null) return { point: free, normal: null };
-    if (side !== null) return { point: add(sidePoint(box, side), normalOf(side), gap), normal: normalOf(side) };
+    if (side !== null) {
+      const normal = inward ? ([-normalOf(side)[0], -normalOf(side)[1]] as Pt) : normalOf(side);
+      return { point: add(sidePoint(box, side), normal, gap), normal };
+    }
     const edge = boundaryToward(box, toward);
     const [cx, cy] = centerOf(box);
     const length = Math.hypot(edge[0] - cx, edge[1] - cy) || 1;
@@ -336,8 +364,8 @@ export function connectorRoute(arrow: Element, data: ConnectorData, from: Elemen
   };
   const startTarget = toBox === null ? freeEnd : centerOf(toBox);
   const endTarget = fromBox === null ? freeStart : centerOf(fromBox);
-  const start = endOf(fromBox, sideOfStart, freeStart, startTarget);
-  const end = endOf(toBox, sideOfEnd, freeEnd, endTarget);
+  const start = endOf(fromBox, sideOfStart, freeStart, startTarget, holds(fromBox, toBox, freeEnd));
+  const end = endOf(toBox, sideOfEnd, freeEnd, endTarget, holds(toBox, fromBox, freeStart));
   switch (data.kind) {
     case "straight":
       return [start.point, end.point];
