@@ -378,6 +378,21 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "캡션끌기.html")), { timeout: 6000 }).toContain("<figcaption>새 캡션</figcaption>");
   });
 
+  test("다이어그램 캡션 끝에서 Enter 를 누르면 다이어그램 아래 새 문단으로 내려간다", async ({ page, vault }) => {
+    await seedDiagramNote(page, "캡션엔터");
+    await openNote(page, "캡션엔터");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    await expect(figure.locator(".diagram-frame svg")).toBeVisible();
+    await figure.locator("figcaption").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("다이어그램 아래 문단");
+    await expect(figure.locator("figcaption")).toHaveText("측정 순서");
+    await expect.poll(() => readText(noteFile(vault, "캡션엔터.html")), { timeout: 6000 }).toMatch(
+      /<figcaption>측정 순서<\/figcaption>\s*<\/figure>\s*<p>다이어그램 아래 문단<\/p>/,
+    );
+  });
+
   test("고른 다이어그램의 모서리를 끌면 크기가 바뀌어 저장되고, 손잡이를 더블클릭하면 원래 크기로 돌아간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "크기", SMALL_NOTE);
     await openNote(page, "크기");
