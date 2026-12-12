@@ -29,6 +29,7 @@ import { PageBoundaries } from "./page-boundaries.js";
 import { NoteTitle } from "./NoteTitle.js";
 import { FavoriteMark } from "../favorites/FavoriteMark.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
+import { TableSelectionBar } from "./TableSelectionBar.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { FootnoteList } from "./FootnoteList.js";
@@ -481,6 +482,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
           <ImageHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewing} onEdit={(pos) => editImageRef.current(pos)} />
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
           <RuleActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
+          <TableSelectionBar editor={editor} sheetRef={sheetRef} readOnly={readOnly} />
           <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} />
           <Breadcrumb trail={trail} />
           <div className="note-title-row">

@@ -109,10 +109,11 @@ export const en = {
   typeToFilter: "Type to filter",
 
   // 표 메뉴
-  insertRowAbove: "Insert row above",
-  insertRowBelow: "Insert row below",
-  insertColumnLeft: "Insert column left",
-  insertColumnRight: "Insert column right",
+  insertRowAbove: (count: number) => (count === 1 ? "Insert row above" : `Insert ${count} rows above`),
+  insertRowBelow: (count: number) => (count === 1 ? "Insert row below" : `Insert ${count} rows below`),
+  insertColumnLeft: (count: number) => (count === 1 ? "Insert column left" : `Insert ${count} columns left`),
+  insertColumnRight: (count: number) => (count === 1 ? "Insert column right" : `Insert ${count} columns right`),
+  cellFormatBar: "Cell format",
   mergeCells: "Merge cells",
   splitCell: "Split cell",
   verticalAlignment: "Vertical align",

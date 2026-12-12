@@ -1,10 +1,9 @@
 import type { Editor } from "@tiptap/core";
-import { AlignCenter, AlignLeft, AlignRight, Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { BlockAlignment } from "./extensions.js";
-import type { CellBackground, CellVerticalAlign } from "./table.js";
+import { Check } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { selectedCellSpan } from "./table.js";
+import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
-import { HIGHLIGHT_CHOICES } from "./text-format.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
@@ -15,22 +14,6 @@ interface TableContextMenuProps {
   readonly y: number;
   readonly onClose: () => void;
 }
-
-const ALIGNS: readonly { readonly align: BlockAlignment | null; readonly label: "alignLeft" | "alignCenter" | "alignRight"; readonly icon: ReactNode }[] = [
-  { align: null, label: "alignLeft", icon: <AlignLeft size={14} aria-hidden /> },
-  { align: "center", label: "alignCenter", icon: <AlignCenter size={14} aria-hidden /> },
-  { align: "right", label: "alignRight", icon: <AlignRight size={14} aria-hidden /> },
-];
-
-const VERTICAL_ALIGNS: readonly {
-  readonly valign: CellVerticalAlign | null;
-  readonly label: "alignTop" | "alignMiddle" | "alignBottom";
-  readonly at: "top" | "middle" | "bottom";
-}[] = [
-  { valign: null, label: "alignTop", at: "top" },
-  { valign: "middle", label: "alignMiddle", at: "middle" },
-  { valign: "bottom", label: "alignBottom", at: "bottom" },
-];
 
 /** 표 칸 우클릭 메뉴. 고른 칸(여럿이면 모두)에 적용한다. */
 export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProps) {
@@ -84,10 +67,8 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
     focusEditorNow(editor);
   };
 
-  const cell = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
-  const currentAlign = (cell["align"] as BlockAlignment | null | undefined) ?? null;
-  const currentVerticalAlign = (cell["valign"] as CellVerticalAlign | null | undefined) ?? null;
-  const currentBackground = (cell["background"] as CellBackground | null | undefined) ?? null;
+  const { align: currentAlign, valign: currentVerticalAlign, background: currentBackground } = cellFormatOf(editor);
+  const span = selectedCellSpan(editor.state);
   const headerRow = firstRowIsHeader(editor);
 
   const item = (label: string, command: (editor: Editor) => void, options: { danger?: boolean; enabled?: boolean } = {}) => (
@@ -112,17 +93,17 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       onKeyDown={onKeyDown}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {item(text.insertRowAbove, (e) => e.chain().addRowBefore().run())}
-      {item(text.insertRowBelow, (e) => e.chain().addRowAfter().run())}
-      {item(text.insertColumnLeft, (e) => e.chain().addColumnBefore().run())}
-      {item(text.insertColumnRight, (e) => e.chain().addColumnAfter().run())}
+      {item(text.insertRowAbove(span.rows), (e) => e.chain().insertRows("above").run())}
+      {item(text.insertRowBelow(span.rows), (e) => e.chain().insertRows("below").run())}
+      {item(text.insertColumnLeft(span.columns), (e) => e.chain().insertColumns("left").run())}
+      {item(text.insertColumnRight(span.columns), (e) => e.chain().insertColumns("right").run())}
       <div className="table-menu-divider" />
       {item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
       {item(text.splitCell, (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
       <div className="table-menu-divider" />
       <div className="table-menu-row" role="group" aria-label={text.alignment}>
         <span className="table-menu-label">{text.alignment}</span>
-        {ALIGNS.map((choice) => (
+        {CELL_ALIGNS.map((choice) => (
           <button
             key={choice.label}
             type="button"
@@ -139,7 +120,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       </div>
       <div className="table-menu-row" role="group" aria-label={text.verticalAlignment}>
         <span className="table-menu-label">{text.verticalAlignment}</span>
-        {VERTICAL_ALIGNS.map((choice) => (
+        {CELL_VERTICAL_ALIGNS.map((choice) => (
           <button
             key={choice.label}
             type="button"
@@ -156,30 +137,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       </div>
       <div className="table-menu-row colors" role="group" aria-label={text.cellBackgroundColor}>
         <span className="table-menu-label">{text.cellBackground}</span>
-        <div className="table-menu-swatches">
-        <button
-          type="button"
-          role="menuitemradio"
-          aria-checked={currentBackground === null}
-          aria-label={text.noCellBackground}
-          title={text.none}
-          className={currentBackground === null ? "table-menu-swatch none active" : "table-menu-swatch none"}
-          onClick={run((e) => e.chain().setCellBackground(null).run())}
-        />
-        {HIGHLIGHT_CHOICES.map((color) => (
-          <button
-            key={color}
-            type="button"
-            role="menuitemradio"
-            aria-checked={color === currentBackground}
-            aria-label={text.cellBackgroundNamed(text.colorName(color))}
-            title={text.colorName(color)}
-            style={{ background: `var(--cell-${color})` }}
-            className={color === currentBackground ? "table-menu-swatch active" : "table-menu-swatch"}
-            onClick={run((e) => e.chain().setCellBackground(color).run())}
-          />
-        ))}
-        </div>
+        <CellBackgroundSwatches current={currentBackground} onPick={(color) => run((e) => e.chain().setCellBackground(color).run())()} />
       </div>
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>

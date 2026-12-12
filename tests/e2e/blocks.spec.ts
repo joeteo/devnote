@@ -1,4 +1,4 @@
-import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, insertNoteLink, noteFile, openNote, readText, seed, test, typeAtEnd } from "./app.js";
 
 test.describe("블록 삽입", () => {
   test("/ 를 치면 메뉴가 뜨고, 이어 친 글자로 걸러 Enter 로 넣는다", async ({ page, vault }) => {
@@ -362,6 +362,125 @@ test.describe("표", () => {
     await cell.click({ clickCount: 3 });
     await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
     await expect(cell).toHaveClass(/selectedCell/);
+  });
+
+  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 왼쪽 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '막대');");
+    await openNote(page, "막대");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+
+    const cells = editorBody(page).locator("td");
+    await cells.nth(0).click();
+    await page.keyboard.type("가");
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await expect(bar).toHaveCount(0);
+
+    const from = await cells.nth(0).boundingBox();
+    const to = await cells.nth(1).boundingBox();
+    if (from === null || to === null) throw new Error("칸이 보이지 않습니다");
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(2);
+    await expect(bar).toHaveCount(0);
+    await page.mouse.up();
+    await expect(bar).toBeVisible();
+    const barBox = await bar.boundingBox();
+    if (barBox === null) throw new Error("막대가 보이지 않습니다");
+    expect(Math.abs(barBox.x - from.x)).toBeLessThan(2);
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(from.y);
+
+    await bar.getByRole("button", { name: "가운데 정렬" }).click();
+    await expect(bar.getByRole("button", { name: "가운데 정렬" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "배경색" }).click();
+    await bar.getByRole("menu", { name: "배경색" }).getByRole("menuitemradio", { name: "배경 노랑" }).click();
+    await expect.poll(() => readText(noteFile(vault, "막대.html")), { timeout: 6000 }).toMatch(
+      /<td data-align="center" data-bg="yellow">가<\/td>\s*<td data-align="center" data-bg="yellow"><\/td>/,
+    );
+
+    await bar.getByRole("button", { name: "셀 합치기" }).click();
+    await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(1);
+    await bar.getByRole("button", { name: "셀 나누기" }).click();
+    await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(0);
+
+    await cells.last().click();
+    await expect(bar).toHaveCount(0);
+  });
+
+  test("Ctrl+클릭은 그 칸 하나를 고르고 막대를 띄운다. 링크 글자 위 Ctrl+클릭은 링크를 연다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '한 칸'); await v.createNote('', '대상 노트');");
+    await openNote(page, "한 칸");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+
+    const cells = editorBody(page).locator("td");
+    await cells.nth(0).click();
+    await page.keyboard.type("앞 글");
+    await cells.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
+    await expect(cells.nth(2)).toHaveClass(/selectedCell/);
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "셀 합치기" })).toBeDisabled();
+
+    await cells.nth(1).click();
+    await insertNoteLink(page, "대상", "대상 노트");
+    await editorBody(page).locator("td a[href^='note://']").click({ modifiers: ["ControlOrMeta"] });
+    await expect(page.locator(".note-title")).toHaveValue("대상 노트");
+  });
+
+  test("여러 행·열을 고르고 우클릭하면 메뉴에 개수가 보이고, 그만큼 넣으며 되돌리기 한 번에 돌아간다", async ({ page }) => {
+    // 표를 넣는 동작과 같은 되돌리기 묶음에 들지 않게 표가 든 노트로 시작한다
+    await seed(
+      page,
+      "const r = await v.createNote('', '개수'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id=\"' + n.id + '\"><h1>개수</h1><table><thead><tr><th>가</th><th>나</th><th>다</th></tr></thead><tbody><tr><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr></tbody></table></article>');",
+    );
+    await openNote(page, "개수");
+
+    const cells = editorBody(page).locator("td");
+    await cells.nth(0).click();
+    await cells.nth(4).click({ modifiers: ["Shift"] });
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(4);
+    await cells.nth(0).click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "표" });
+    await expect(menu.getByRole("menuitem", { name: "위에 행 2개 추가" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "왼쪽에 열 2개 추가" })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "아래에 행 2개 추가" }).click();
+    const rows = editorBody(page).locator("tr");
+    await expect(rows).toHaveCount(5);
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(rows).toHaveCount(3);
+
+    // 되돌리기는 고른 칸도 되살린다. 한 칸을 눌러 커서만 둔 뒤 연다
+    await cells.nth(0).click();
+    await cells.nth(0).click({ button: "right" });
+    await expect(menu.getByRole("menuitem", { name: "위에 행 추가", exact: true })).toBeVisible();
+  });
+
+  test("표가 화면 맨 위에 붙어 고른 영역 위에 자리가 없으면 막대를 영역 아래에 띄운다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '맨 위');");
+    await openNote(page, "맨 위");
+    await editorBody(page).click();
+    for (let line = 0; line < 40; line += 1) await page.keyboard.press("Enter");
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+    for (let line = 0; line < 40; line += 1) await page.keyboard.press("Enter");
+
+    const headers = editorBody(page).locator("th");
+    await headers.nth(0).click();
+    await headers.nth(1).click({ modifiers: ["Shift"] });
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await expect(bar).toBeVisible();
+
+    await editorBody(page).locator("table").evaluate((table) => table.scrollIntoView({ block: "start" }));
+    await expect.poll(async () => {
+      const [barBox, cellBox] = await Promise.all([bar.boundingBox(), headers.nth(0).boundingBox()]);
+      return barBox !== null && cellBox !== null && barBox.y >= cellBox.y + cellBox.height;
+    }).toBe(true);
   });
 
   test("우클릭 메뉴로 셀을 합치고, 정렬·배경색을 입히고, 표를 지운다", async ({ page, vault }) => {

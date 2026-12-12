@@ -1208,6 +1208,73 @@ body.table-column-dragging {
   user-select: none;
 }
 
+/* 고른 칸 막대: 고른 영역 왼쪽 위(자리가 없으면 아래). 높이는 TableSelectionBar BAR_HEIGHT 와 같다 */
+.table-bar {
+  position: absolute;
+  z-index: 6;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+}
+
+.table-bar-button {
+  height: 26px;
+  min-width: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.table-bar-button:hover:not(:disabled),
+.table-bar-button:focus-visible,
+.table-bar-button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+  outline: none;
+}
+
+.table-bar-button.active {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.table-bar-button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.table-bar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+.table-bar-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
 /* 표 우클릭 메뉴 */
 .table-menu {
   position: fixed;

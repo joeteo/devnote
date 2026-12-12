@@ -4,7 +4,8 @@ import { CellSelection } from "@tiptap/pm/tables";
 
 /**
  * 표 칸 누르기. 칸 여백(글 아래·오른쪽 끝)을 눌러도 그 칸에 커서를 둔다 — 브라우저는 누르는 순간 그 자리를 다음 칸으로 읽는다.
- * 칸을 세 번 누르면 그 칸 하나를 고른다(여러 칸은 끌기·Shift+클릭). 칸 여백을 세 번 눌러도 고르도록 누르는 순간에 받는다 —
+ * Ctrl+클릭(macOS Cmd+클릭)이나 세 번 누르기는 그 칸 하나를 고른다(여러 칸은 끌기·Shift+클릭). 링크 글자 위 Ctrl+클릭은 링크 열기다.
+ * 칸 여백을 세 번 눌러도 고르도록 누르는 순간에 받는다 —
  * 편집기의 세 번 누르기 처리는 글자 자리를 찾지 못하는 여백에서는 불리지 않는다.
  */
 export function tablePointer(): Plugin {
@@ -13,10 +14,12 @@ export function tablePointer(): Plugin {
     props: {
       handleDOMEvents: {
         mousedown(view, event) {
-          if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return false;
+          if (event.button !== 0 || event.shiftKey) return false;
           const cell = cellOf(view, event);
           if (cell === null) return false;
-          if (event.detail === 3) {
+          const modified = event.ctrlKey || event.metaKey;
+          if (modified && event.target instanceof Element && event.target.closest("a[href]") !== null) return false;
+          if (modified || event.detail === 3) {
             event.preventDefault();
             view.dispatch(view.state.tr.setSelection(CellSelection.create(view.state.doc, cell.before)));
             view.focus();
