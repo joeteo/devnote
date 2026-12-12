@@ -17,6 +17,7 @@ interface SavedElement {
   readonly startBinding?: { elementId: string } | null;
   readonly endBinding?: { elementId: string } | null;
   readonly fileId?: string;
+  readonly strokeColor?: string;
   readonly angle?: number;
   readonly scale?: number[];
   readonly customData?: { readonly connector?: string; readonly sides?: (string | null)[]; readonly curve?: number[][]; readonly bends?: unknown[]; readonly pictureSource?: string; readonly removalMarks?: number[][] };
@@ -226,8 +227,9 @@ test.describe("캔버스", () => {
     expect(curved?.customData?.curve ?? []).toEqual([]);
   });
 
-  test("캔버스에서 도형·연결선을 그린 뒤 바로 글자를 치면 그 안에 들어간다. 있던 글자는 친 글자로 바뀐다", async ({ page, vault }) => {
+  test("캔버스에서 도형·연결선을 그린 뒤 바로 글자를 치면 그 안에 들어간다. 있던 글자는 친 글자로 바뀐다. 글자 색은 선 색과 따로 고른다", async ({ page, vault }) => {
     await insertCanvas(page, "바로 치기");
+    const editor = await imageEditorDialog(page);
     const box = await imageBox(page, [1600, 900]);
     await clickTool(page, "r");
     await drag(page, box, [0.1, 0.4], [0.25, 0.6]);
@@ -246,6 +248,8 @@ test.describe("캔버스", () => {
     await page.keyboard.type("Codec");
     await page.keyboard.press("Escape");
     await settled(page);
+    await editor.getByRole("radiogroup", { name: "글자 색" }).getByRole("radio", { name: "파랑" }).click();
+    await settled(page);
     await page.keyboard.press("Escape");
     await settled(page);
     await clickTool(page, "a");
@@ -259,6 +263,11 @@ test.describe("캔버스", () => {
     const all = await elements();
     const arrow = all.find((element) => element.type === "arrow");
     expect(all.find((element) => element.text === "analog")?.containerId).toBe(arrow?.id);
+    // 글자만 파랑이 되고 도형 테두리는 그대로다
+    const codec = all.find((element) => element.text === "Codec");
+    const codecBox = all.find((element) => element.id === codec?.containerId);
+    expect(codec?.strokeColor).toBe("#1c7ed6");
+    expect(codecBox?.strokeColor).not.toBe("#1c7ed6");
   });
 
   test("선은 누른 자리의 연결점에 붙는다. 꺾인 선은 가운데 마디의 노란 점을 끌어 그 마디를 통째로 옮기고, 도형을 옮겨도 그 자리를 지킨다. 직선은 양 끝 손잡이만 있다", async ({ page, vault }) => {

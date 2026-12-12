@@ -185,6 +185,11 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
   // 도형·연결선 안 글자. 새로 그릴 때나 글자가 있는 것을 골랐을 때 보인다
   const labelText = (
     <>
+      {traits.labeled && (
+        <Section label={text.textColor}>
+          <ColorPicker label={text.textColor} value={style.labelColor} recent={recent} onPick={(labelColor) => labelColor !== null && onChange({ labelColor })} />
+        </Section>
+      )}
       <Section label={text.size}>
         <Stepper label={text.fontSize} value={style.textSize} min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} onStep={(direction) => onChange({ textSize: stepTextSize(style.textSize, direction) })} onPick={(textSize) => onChange({ textSize })} />
       </Section>

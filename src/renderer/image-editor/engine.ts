@@ -680,11 +680,11 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         fill: element.backgroundColor === "transparent" ? "none" : isTranslucent(element.backgroundColor) ? "translucent" : "solid",
         ...(element.backgroundColor === "transparent" ? {} : { fillColor: element.backgroundColor.slice(0, 7) }),
         ...(element.type === "ellipse" ? {} : { rounded: element.roundness !== null }),
-        ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
+        ...(text === undefined ? {} : { labelColor: text.strokeColor, textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
       };
     case "line": {
       const kind = connectorOf(element)?.kind;
-      return { color: element.strokeColor, lineWidth: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle, ...(kind === undefined ? {} : { lineKind: kind }), ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale) }) };
+      return { color: element.strokeColor, lineWidth: levelOf("width", element.strokeWidth, scale), lineStyle: element.strokeStyle, ...(kind === undefined ? {} : { lineKind: kind }), ...(text === undefined ? {} : { labelColor: text.strokeColor, textSize: Math.round(text.fontSize / scale) }) };
     }
     case "pen":
       return { color: element.strokeColor, penWidth: levelOf("width", element.strokeWidth * PEN_WIDTH_FACTOR, scale) };
@@ -696,7 +696,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         arrowWidth: levelOf("width", element.strokeWidth, scale),
         lineStyle: element.strokeStyle,
         ...(kind === undefined ? {} : { arrowKind: kind }),
-        ...(text === undefined ? {} : { textSize: Math.round(text.fontSize / scale) }),
+        ...(text === undefined ? {} : { labelColor: text.strokeColor, textSize: Math.round(text.fontSize / scale) }),
         arrowEnds: arrow.startArrowhead === null ? "end" : "both",
         arrowHead: arrow.endArrowhead === "circle" || arrow.startArrowhead === "circle" ? "circle" : arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
       };
@@ -733,6 +733,13 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
 
 /** 바뀐 스타일을 고른 개체에 입힌다 */
 /** 선 글자의 크기를 바꾸고 글자 상자를 다시 잰다(엔진은 이 상자 크기로 선을 비운다). 가운데는 그대로 */
+/** 도형·선 안 글자의 새 색: 글자 색을 고르면 그 색, 선 색을 바꾸면 선 색과 같던 글자만 따라간다 */
+function labelColorOf(text: Element, owner: Element, patch: Partial<EditorStyle>, style: EditorStyle): string {
+  if ("labelColor" in patch) return style.labelColor;
+  if ("color" in patch && text.strokeColor === owner.strokeColor) return style.color;
+  return text.strokeColor;
+}
+
 function resizedLineLabel(text: ExcalidrawTextElement, color: string, fontSize: number): ExcalidrawTextElement {
   // 선에 묶인 글은 restoreElements 로는 다시 재지 않아 묶이지 않은 같은 글로 잰다
   const [measured] = convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: text.originalText, fontSize, fontFamily: text.fontFamily, lineHeight: text.lineHeight } as never]);
@@ -760,9 +767,9 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           backgroundColor: fillOf(style),
           ...("rounded" in patch && element.type !== "ellipse" ? { roundness: style.rounded ? { type: element.type === "diamond" ? 2 : 3 } : null } : {}),
         } as never);
-        // 도형 안 글자: 색은 선 색을 따르고, 크기·정렬은 글자 칸에서 바꾼다
-        if (text !== undefined && ("color" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
-          const updated = newElementWith(text, { strokeColor: style.color, fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
+        // 도형 안 글자: 색·크기·정렬은 글자 칸에서 바꾼다
+        if (text !== undefined && ("color" in patch || "labelColor" in patch || "textSize" in patch || "textAlign" in patch || "textVerticalAlign" in patch)) {
+          const updated = newElementWith(text, { strokeColor: labelColorOf(text, element, patch, style), fontSize: textPx(style, scale), textAlign: style.textAlign, verticalAlign: style.textVerticalAlign } as never) as ExcalidrawTextElement;
           const fitted = fitBoundText(shape, updated);
           changed.push(fitted.container);
           texts.push(fitted.text);
@@ -772,7 +779,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
       case "line": {
         const line = newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.lineWidth, scale), strokeStyle: style.lineStyle } as never);
         changed.push("lineKind" in patch && element.type === "arrow" ? withKind(line, style.lineKind) : line);
-        if (text !== undefined && ("color" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, style.color, textPx(style, scale)));
+        if (text !== undefined && ("color" in patch || "labelColor" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, labelColorOf(text, element, patch, style), textPx(style, scale)));
         break;
       }
       case "pen":
@@ -787,7 +794,7 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
           endArrowhead: style.arrowHead,
         } as never);
         changed.push("arrowKind" in patch ? withKind(arrow, style.arrowKind) : arrow);
-        if (text !== undefined && ("color" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, style.color, textPx(style, scale)));
+        if (text !== undefined && ("color" in patch || "labelColor" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, labelColorOf(text, element, patch, style), textPx(style, scale)));
         break;
       }
       case "highlight":

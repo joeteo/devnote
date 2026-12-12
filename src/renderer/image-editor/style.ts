@@ -20,6 +20,8 @@ export type ArrowHead = "arrow" | "triangle" | "circle";
 export interface EditorStyle {
   /** 선 색 · 글자 색 · 번호 색 */
   readonly color: string;
+  /** 도형·선 안 글자 색. 선 색과 같은 글자는 선 색을 바꾸면 따라간다 */
+  readonly labelColor: string;
   readonly fill: FillMode;
   readonly fillColor: string;
   /** 굵기 단계 0~4. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
@@ -77,6 +79,7 @@ export const HIGHLIGHT_COLORS: readonly { readonly id: HighlightColorId; readonl
 
 export const DEFAULT_STYLE: EditorStyle = {
   color: RED,
+  labelColor: RED,
   fill: "none",
   fillColor: RED,
   width: 1,
