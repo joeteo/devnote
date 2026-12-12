@@ -60,19 +60,37 @@ mark {
   content: "\00a0";
 }
 
-/* 빈 줄은 앞뒤 블록의 여백을 대신한다. 어느 블록 옆이든 빈 줄 한 칸은 한 줄 높이다. 블록 여백은 빈 줄이 없을 때만 쓴다 */
+/* 빈 줄은 앞뒤 블록의 여백을 대신한다. 어느 블록 옆이든 빈 줄 한 칸은 한 줄 높이다. 블록 여백은 빈 줄이 없을 때만 쓴다.
+   구분선은 높이가 없어 여백을 남긴다(여백이 없으면 옆 빈 줄에 가려 누를 수 없다) */
 .note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) {
   margin-top: 0;
   margin-bottom: 0;
 }
 
-.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + *,
-.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + * > :first-child {
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + :not(h2, h3, h4, hr),
+.note-body :is(.note-content, .callout-content, .details-content) > :is(p:empty, p:has(> br.ProseMirror-trailingBreak:only-child)) + :not(h2, h3, h4, hr) > :first-child {
   margin-top: 0;
 }
 
-.note-body :is(.note-content, .callout-content, .details-content) > :has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child),
-.note-body :is(.note-content, .callout-content, .details-content) > :has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child) > :last-child {
+/* 제목 앞 간격(Notion 처럼 단계마다). 빈 줄이 있어도 그 위에 더해진다. 노트 맨 위 제목에는 없다 */
+.note-body :is(.note-content, .callout-content, .details-content) > h2 {
+  margin-top: calc(var(--body-size) * 2);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > h3 {
+  margin-top: calc(var(--body-size) * 1.4);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > h4 {
+  margin-top: var(--body-size);
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4):first-child {
+  margin-top: 0;
+}
+
+.note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child),
+.note-body :is(.note-content, .callout-content, .details-content) > :not(hr):has(+ p:empty, + p > br.ProseMirror-trailingBreak:only-child) > :last-child {
   margin-bottom: 0;
 }
 

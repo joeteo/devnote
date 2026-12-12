@@ -53,7 +53,7 @@ highlight <mark data-color="yellow"> (gray, brown, red, orange, yellow, lime, gr
 text color and size <span style="color: #c00000"> (color and font-size only), inline equation <span data-math="I = V/R"></span>.
 
 ## 2. Writing rules (technical documents)
-- Paragraphs (<p>) sit directly under each other with no space between, like lines in a blog editor. Separate text into blocks with an empty paragraph <p></p> wherever the topic shifts; don't run different points together without a break. Headings, lists, tables, code, images, and callouts already have space around them.
+- A <p> is one line, like pressing Enter in a blog editor. Where you'd start a new paragraph, put one empty <p></p>. Headings already have space above them.
 - Prefer bullet points. Organize with lists and tables rather than long prose.
 - Heading levels: Heading 1 (h2) for major topics, then Heading 2 (h3) and Heading 3 (h4).
 - Use callouts only for what really needs to stand out: caution and warning for things that prevent accidents, tip for shortcuts, summary as a single box at the top.
