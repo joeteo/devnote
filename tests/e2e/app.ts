@@ -87,7 +87,8 @@ export const test = base.extend<AppFixtures>({
   page: async ({ app }, use) => {
     const page = await app.firstWindow();
     await fitTestWindow(app);
-    await page.locator(".tree-panel").waitFor();
+    // 앱 화면은 Vault 를 다 열기 전에 뜬다. 트리가 Vault 를 읽고 나야 시험을 시작한다
+    await page.locator('.tree-panel[aria-busy="false"]').waitFor();
     await use(page);
   },
 });

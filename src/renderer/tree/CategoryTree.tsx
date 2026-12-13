@@ -579,7 +579,7 @@ export function CategoryTree() {
   };
 
   return (
-    <nav className="tree-panel" aria-label={text.panelLabel}>
+    <nav className="tree-panel" aria-label={text.panelLabel} aria-busy={root === null && loadError === null}>
       <DndContext
         sensors={sensors}
         collisionDetection={innermostDroppable}
