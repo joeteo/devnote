@@ -27,7 +27,7 @@ async function vaultRootOf(options: VaultAccessOptions): Promise<string> {
   const override = process.env["DEVNOTE_VAULT"];
   if (override !== undefined && override !== "") return resolve(override);
   if (options.pinnedVault !== null) return resolve(options.pinnedVault);
-  if (options.userData === null) throw new ToolError("DevNote doesn't know where the vault is. Reconnect Claude Code in DevNote settings.");
+  if (options.userData === null) throw new ToolError("DevNote doesn't know where the vault is. Reconnect this AI tool in DevNote under Settings → MCP.");
   let chosen: unknown = null;
   try {
     chosen = (JSON.parse(await readFile(join(options.userData, "settings.json"), "utf8")) as Record<string, unknown>)["vaultPath"];

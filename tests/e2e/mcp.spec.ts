@@ -444,8 +444,8 @@ test.describe("읽지 못하는 노트", () => {
   });
 });
 
-test.describe("Claude Code 연결", () => {
-  test("설정에서 연결하면 claude mcp add 로 등록하고, 해제하면 지운다", async () => {
+test.describe("AI 도구 연결", () => {
+  test("설정에서 Claude Code 는 claude mcp add 로, Codex 는 config.toml 구역으로 연결·해제하고, 줄마다 연결 설정을 복사한다", async () => {
     const vault = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     // 가짜 claude: 받은 명령을 파일에 남기고 get 은 등록 여부로 답한다. Windows 는 npm 으로 깐 claude.cmd 와 같은 배치 파일, 그 밖은 셸 스크립트
     const fake = process.platform === "win32" ? join(vault, "claude.cmd") : join(vault, "claude");
@@ -480,20 +480,49 @@ test.describe("Claude Code 연결", () => {
         { mode: 0o755 },
       );
     }
+    // Codex 는 임시 CODEX_HOME 에 다른 서버가 든 설정 파일로, Claude Desktop 은 없는 설정 폴더로 띄운다
+    const codexHome = join(vault, ".codex");
+    await mkdir(codexHome, { recursive: true });
+    const codexConfig = join(codexHome, "config.toml");
+    const otherServer = ["# 내 서버", "[mcp_servers.files]", 'command = "npx"', ""].join("\n");
+    await writeFile(codexConfig, otherServer);
     const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[0] !== "ELECTRON_RENDERER_URL" && entry[1] !== undefined));
     await prepareProfile(join(vault, ".profile"));
     const app = await electron.launch({
       cwd: PROJECT_ROOT,
       args: [".", ...TEST_APP_SWITCHES],
-      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_CLAUDE_CLI: fake, CLAUDE_CONFIG_DIR: join(vault, ".claude") },
+      env: {
+        ...env,
+        DEVNOTE_VAULT: vault,
+        DEVNOTE_USER_DATA: join(vault, ".profile"),
+        DEVNOTE_TRASH: join(vault, ".test-trash"),
+        DEVNOTE_CLAUDE_CLI: fake,
+        CLAUDE_CONFIG_DIR: join(vault, ".claude"),
+        DEVNOTE_CODEX_CLI: "",
+        CODEX_HOME: codexHome,
+        DEVNOTE_CLAUDE_DESKTOP_DIR: join(vault, "no-claude-desktop"),
+      },
     });
+    const clipboardText = (): Promise<string> => app.evaluate(({ clipboard }) => clipboard.readText());
+    // 복사가 끝나기 전에는 앞서 복사한 글(명령·TOML)이 남아 있다. JSON 이 아니면 아직 바뀌지 않은 것으로 본다
+    type ServersJson = { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string> }> };
+    const clipboardJson = async (): Promise<ServersJson | null> => {
+      try {
+        return JSON.parse(await clipboardText()) as ServersJson;
+      } catch {
+        return null;
+      }
+    };
     try {
       const page = await app.firstWindow();
       await fitTestWindow(app);
       await page.locator(".tree-panel").waitFor();
       await page.getByRole("button", { name: "설정" }).click();
-      const dialog = page.getByRole("dialog", { name: "설정" });
-      await dialog.getByRole("button", { name: "MCP", exact: true }).click();
+      const settings = page.getByRole("dialog", { name: "설정" });
+      await settings.getByRole("button", { name: "MCP", exact: true }).click();
+      await expect(settings).toContainText("MCP를 지원하는 AI 도구라면 어디에서나 쓸 수 있습니다.");
+      // 줄은 도구 이름으로 묶여 있다. 묻지 않기 스위치는 Claude Code 줄 아래 따로 있다
+      const dialog = settings.getByRole("group", { name: "Claude Code" });
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       // 연결하면 먼저 "묻지 않기" 를 고르게 한다. 취소하면 연결하지 않는다
       const ask = page.getByRole("alertdialog");
@@ -516,7 +545,7 @@ test.describe("Claude Code 연결", () => {
       // 연결된 뒤에는 스위치로 바꾼다. 켜면 Claude Code 사용자 설정에 허용 규칙이 들어가고 끄면 빠진다
       const claudeSettings = join(vault, ".claude", "settings.json");
       const allowed = async (): Promise<boolean> => existsSync(claudeSettings) && (JSON.parse(await readFile(claudeSettings, "utf8")) as { permissions?: { allow?: string[] } }).permissions?.allow?.includes("mcp__devnote") === true;
-      const autoApprove = dialog.getByRole("switch", { name: "DevNote 도구를 쓸 때 묻지 않기" });
+      const autoApprove = settings.getByRole("switch", { name: "DevNote 도구를 쓸 때 묻지 않기" });
       await expect(autoApprove).toHaveAttribute("aria-checked", "false");
       expect(await allowed()).toBe(false);
       await autoApprove.click();
@@ -541,15 +570,50 @@ test.describe("Claude Code 연결", () => {
       // 연결을 해제하면 허용 규칙도 남기지 않는다
       expect(await allowed()).toBe(false);
 
-      await dialog.getByRole("button", { name: "터미널에서 직접 하기" }).click();
-      await expect(dialog.locator(".settings-command code").first()).toContainText("claude mcp add");
+      // 줄마다 [연결 설정 복사]: Claude Code 는 터미널에 붙일 등록 명령 한 줄
+      await dialog.getByRole("button", { name: "연결 설정 복사" }).click();
+      await expect.poll(clipboardText).toContain("claude mcp add");
+      expect(await clipboardText()).toContain("--scope user devnote --");
+
+      // Claude Desktop 은 설정 폴더가 없으면 설치되지 않음으로 보이고 [설치 안내]를 낸다. 복사는 그대로 된다
+      const desktop = settings.getByRole("group", { name: "Claude Desktop" });
+      await expect(desktop.getByText("설치되지 않음")).toBeVisible();
+      await expect(desktop.getByRole("button", { name: "설치 안내" })).toBeVisible();
+      await desktop.getByRole("button", { name: "연결 설정 복사" }).click();
+      await expect.poll(async () => (await clipboardJson())?.mcpServers?.["devnote"]?.command ?? "").not.toBe("");
+
+      // Codex 는 묻지 않고 바로 연결한다. config.toml 에 devnote 구역이 붙고 다른 서버는 그대로다
+      const codex = settings.getByRole("group", { name: "Codex" });
+      await expect(codex.getByText("연결 안 됨")).toBeVisible();
+      await codex.getByRole("button", { name: "연결", exact: true }).click();
+      await expect(codex.getByText("연결됨", { exact: true })).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      const connected = await readFile(codexConfig, "utf8");
+      expect(connected.startsWith(otherServer)).toBe(true);
+      expect(connected).toContain("[mcp_servers.devnote]");
+      expect(connected).toContain("mcp.js");
+      expect(connected).toContain('ELECTRON_RUN_AS_NODE = "1"');
+      await codex.getByRole("button", { name: "연결 설정 복사" }).click();
+      await expect.poll(clipboardText).toContain("[mcp_servers.devnote]");
+      await codex.getByRole("button", { name: "해제" }).click();
+      await expect(codex.getByText("연결 안 됨")).toBeVisible();
+      expect(await readFile(codexConfig, "utf8")).toBe(otherServer);
+
+      // 다른 AI 도구: mcpServers 로 감싼 JSON 을 복사한다
+      const others = settings.getByRole("group", { name: "다른 AI 도구" });
+      await expect(others.getByRole("button", { name: "안내 보기" })).toBeVisible();
+      await others.getByRole("button", { name: "연결 설정 복사" }).click();
+      await expect.poll(async () => Object.keys((await clipboardJson()) ?? {})).toEqual(["mcpServers"]);
+      const generic = (await clipboardJson())?.mcpServers?.["devnote"];
+      expect(generic?.args).toContain("--user-data");
+      expect(generic?.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
     } finally {
       await app.close().catch(() => undefined);
       await rm(vault, { recursive: true, force: true });
     }
   });
 
-  test("지울 때 부르는 정리(uninstall.js)는 Claude Code 등록과 묻지 않기 허용 규칙을 지우고, 다른 설정은 둔다", async () => {
+  test("지울 때 부르는 정리(uninstall.js)는 Claude Code·Claude Desktop·Codex 의 devnote 등록과 묻지 않기 허용 규칙을 지우고, 다른 설정은 둔다", async () => {
     const folder = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     try {
       const calls = join(folder, "claude-calls.txt");
@@ -559,13 +623,23 @@ test.describe("Claude Code 연결", () => {
       const config = join(folder, ".claude");
       await mkdir(config, { recursive: true });
       await writeFile(join(config, "settings.json"), JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch", "mcp__devnote"] } }));
+      const desktopDir = join(folder, "Claude");
+      await mkdir(desktopDir, { recursive: true });
+      const desktopConfig = join(desktopDir, "claude_desktop_config.json");
+      await writeFile(desktopConfig, JSON.stringify({ mcpServers: { files: { command: "npx" }, devnote: { command: "DevNote.exe" } }, globalShortcut: "" }, null, 2));
+      const codexHome = join(folder, ".codex");
+      await mkdir(codexHome, { recursive: true });
+      const codexConfig = join(codexHome, "config.toml");
+      await writeFile(codexConfig, ['model = "gpt-5"', "", "[mcp_servers.devnote]", "command = 'DevNote.exe'", ""].join("\n"));
       const child = spawn(ELECTRON, [join(PROJECT_ROOT, "out", "main", "uninstall.js")], {
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_CLAUDE_CLI: fake, CLAUDE_CONFIG_DIR: config },
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DEVNOTE_CLAUDE_CLI: fake, CLAUDE_CONFIG_DIR: config, DEVNOTE_CLAUDE_DESKTOP_DIR: desktopDir, CODEX_HOME: codexHome, DEVNOTE_CODEX_CLI: "" },
       });
       const code = await new Promise<number | null>((done) => child.once("exit", done));
       expect(code).toBe(0);
       expect((await readFile(calls, "utf8")).replace(/"/g, "")).toContain("mcp remove --scope user devnote");
       expect(JSON.parse(await readFile(join(config, "settings.json"), "utf8"))).toEqual({ theme: "dark", permissions: { allow: ["WebSearch"] } });
+      expect(JSON.parse(await readFile(desktopConfig, "utf8"))).toEqual({ mcpServers: { files: { command: "npx" } }, globalShortcut: "" });
+      expect(await readFile(codexConfig, "utf8")).toBe('model = "gpt-5"\n');
     } finally {
       await rm(folder, { recursive: true, force: true });
     }

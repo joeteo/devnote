@@ -8,6 +8,7 @@ import type { AppJobResult, ExportJobRequest, MarksViewRequest } from "../app-jo
 import type { AboutInfo, UpdateState } from "../app-update.js";
 import type { LicenseBundle } from "../third-party-notices.js";
 import type { VersionNotes } from "../release-notes.js";
+import type { AiToolId } from "../ai-tools.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -82,23 +83,27 @@ export const CLIPBOARD_CHANNEL = {
   diagramFontCss: "clipboard:diagram-font-css",
 } as const;
 
-/** Claude Code 연결(설계서 11.7절) */
-export const CLAUDE_CODE_CHANNEL = {
-  info: "claude-code:info",
-  connect: "claude-code:connect",
-  disconnect: "claude-code:disconnect",
-  setAutoApprove: "claude-code:set-auto-approve",
+/** AI 도구 연결(설계서 11.7절) */
+export const AI_TOOLS_CHANNEL = {
+  info: "ai-tools:info",
+  connect: "ai-tools:connect",
+  disconnect: "ai-tools:disconnect",
+  setAutoApprove: "ai-tools:set-auto-approve",
+  genericConfig: "ai-tools:generic-config",
 } as const;
 
-/** missing: 이 PC 에서 claude 를 찾지 못했다 */
-export type ClaudeCodeStatus = "missing" | "disconnected" | "connected";
+/** missing: 이 PC 에서 그 도구를 찾지 못했다 */
+export type AiToolStatus = "missing" | "disconnected" | "connected";
 
-export interface ClaudeCodeInfo {
-  readonly status: ClaudeCodeStatus;
-  /** Claude Code 가 DevNote 도구를 묻지 않고 쓰는가(사용자 설정의 허용 규칙) */
+/** 연결 설정을 넣을 곳: 터미널(명령 한 줄) 또는 그 도구의 설정 파일 */
+export type AiToolCopyTarget = { readonly kind: "terminal" } | { readonly kind: "file"; readonly path: string };
+
+export interface AiToolInfo {
+  readonly status: AiToolStatus;
+  /** Claude Code 가 DevNote 도구를 묻지 않고 쓰는가(사용자 설정의 허용 규칙). 다른 도구는 늘 false */
   readonly autoApprove: boolean;
-  /** 터미널에서 직접 할 때 쓰는 명령(등록·확인·삭제) */
-  readonly commands: { readonly add: string; readonly check: string; readonly remove: string };
+  /** [연결 설정 복사]가 복사할 글과 넣을 곳 */
+  readonly copy: { readonly text: string; readonly target: AiToolCopyTarget };
 }
 
 /** 창 없는 일(MCP 가 맡긴 내보내기·표시 그리기). 화면이 할 일을 받고 결과를 돌려준다 */
@@ -462,14 +467,16 @@ export interface DevNoteApi {
     /** 다이어그램을 그림으로 바꿀 때 SVG 에 넣을 @font-face. text 의 글자만 담는다 */
     diagramFontCss(text: string): Promise<string>;
   };
-  readonly claudeCode: {
-    /** 상태 확인에 1~2초 걸린다(등록되어 있으면 Claude Code 가 서버를 한 번 띄워 본다) */
-    info(): Promise<ClaudeCodeInfo>;
-    /** autoApprove: 연결할 때 고른 "DevNote 도구를 쓸 때 묻지 않기" */
-    connect(autoApprove: boolean): Promise<ClaudeCodeInfo>;
-    disconnect(): Promise<ClaudeCodeInfo>;
-    /** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다 */
-    setAutoApprove(allowed: boolean): Promise<ClaudeCodeInfo>;
+  readonly aiTools: {
+    /** Claude Code 는 상태 확인에 1~2초 걸린다(등록되어 있으면 서버를 한 번 띄워 본다) */
+    info(id: AiToolId): Promise<AiToolInfo>;
+    /** autoApprove: Claude Code 를 연결할 때 고른 "DevNote 도구를 쓸 때 묻지 않기". 다른 도구는 무시한다 */
+    connect(id: AiToolId, autoApprove: boolean): Promise<AiToolInfo>;
+    disconnect(id: AiToolId): Promise<AiToolInfo>;
+    /** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다. Claude Code 만 */
+    setAutoApprove(id: AiToolId, allowed: boolean): Promise<AiToolInfo>;
+    /** "다른 AI 도구" 줄이 복사할 연결 설정(mcpServers 로 감싼 JSON) */
+    genericConfig(): Promise<string>;
   };
   /** 창 없는 일 화면만 쓴다 */
   readonly job: {

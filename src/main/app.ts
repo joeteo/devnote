@@ -4,7 +4,7 @@ import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-gua
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
 import { receiveOpenNoteRequest, registerOpenNoteRequestChannel } from "@main/ipc/open-note-request.js";
 import { openNoteHandoffOf, openNoteRequestOf, type OpenNoteHandoff } from "@shared/open-note.js";
-import { registerClaudeCodeChannel } from "@main/ipc/claude-code-bridge.js";
+import { registerAiToolsChannel } from "@main/ipc/ai-tools-bridge.js";
 import { registerAboutChannel } from "@main/ipc/about-bridge.js";
 import { registerClipboardChannel } from "@main/ipc/clipboard-bridge.js";
 import { appSettings, loadAppSettings, registerSettingsChannel, updateAppSettings } from "@main/app-settings.js";
@@ -100,7 +100,7 @@ export function startApp(): void {
     registerOpenNoteRequestChannel();
     registerExternalLinkChannel();
     registerSettingsChannel();
-    registerClaudeCodeChannel();
+    registerAiToolsChannel();
     prepareUpdateOnQuit = registerAboutChannel().prepareQuit;
     registerWhatsNewChannel();
     registerClipboardChannel();

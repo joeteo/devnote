@@ -4,7 +4,7 @@
 
 <p align="center"><b>A local note app for developers</b><br>Notes are saved as HTML files in a folder on your computer, and everything works offline except AI, updates and sync.</p>
 
-<p align="center"><b>Connect Claude Code over MCP, and AI creates, finds and edits your notes directly</b> — <a href="#working-with-ai-mcp">how to connect</a></p>
+<p align="center"><b>Connect Claude Code, Codex or another AI tool over MCP, and AI creates, finds and edits your notes directly</b> — <a href="#working-with-ai-mcp">how to connect</a></p>
 
 <p align="center"><a href="https://devnote-app.pages.dev"><b>Website</b></a> · <a href="https://github.com/joeteo/devnote/releases/latest"><b>Download</b></a></p>
 
@@ -16,10 +16,10 @@
 
 - **Annotate screenshots right in the note** — paste a screenshot with `Ctrl+V` and draw rectangles, arrows, numbers, text, highlights, pixelation and blur. No switching to another program, and the original is kept so you can open it again and change any mark
 - **Edit flowcharts visually** — in flowcharts and sequence diagrams, double-click a box to rename it, connect arrows and add accent colors. Edit the Mermaid code instead and the diagram follows. Diagrams are saved as Mermaid code, so AI can read and edit them too
-- **AI works on your notes directly** — connect Claude Code over MCP and ask in plain words: "Create a note about RS-485 below this note", "Move this document into a DevNote note", "Fix the boot flow diagram"
+- **AI works on your notes directly** — connect an AI tool such as Claude Code or Codex over MCP and ask in plain words: "Create a note about RS-485 below this note", "Move this document into a DevNote note", "Fix the boot flow diagram"
   - Every change AI makes is marked **AI** in version history, so you can undo it
   - Saves go through the same format check as the app, so notes AI writes won't break the app's formatting
-  - Only the notes AI finds or reads are sent to Claude
+  - Only the notes AI finds or reads are sent to that AI service
 - **A WYSIWYG editor you type like Markdown** — type `#`·`-`·`- [ ]`·`` ``` ``·`**bold**`·`==highlight==`·`$math$` and it turns into formatting as you type, with no symbols left behind. Paste Markdown, like an AI answer, and it becomes formatted text. On top of that, you get formatting Markdown doesn't have
   - Tables: merged cells, cell background colors, horizontal and vertical alignment per cell, column widths
   - Text: text colors, superscript and subscript, paragraph alignment
@@ -88,7 +88,7 @@ A vault is a regular folder. Notes are HTML files under `notes`, in the same fol
 
 ## Working with AI (MCP)
 
-If [Claude Code](https://claude.com/claude-code) is installed, click **Settings → MCP → Connect**. New Claude Code sessions can use the DevNote tools from then on.
+In **Settings → MCP**, click **Connect** next to Claude Code, Claude Desktop or Codex. For any other AI tool that supports MCP (VS Code, Cursor, Gemini CLI and more), copy the connection settings from **Other AI tools** and add them to that tool's MCP settings.
 
 | Connect to Claude Code |
 |---|

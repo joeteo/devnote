@@ -2,4 +2,4 @@ import { defineMessages } from "@shared/i18n/index.js";
 import { en } from "./en.js";
 import { ko } from "./ko.js";
 
-export const claudeCodeText = defineMessages({ en, ko });
+export const aiToolsText = defineMessages({ en, ko });

@@ -1,8 +1,8 @@
 ; Windows 설치 파일에 더하는 단계(electron-builder NSIS, 일반 설치 창)
 ; - 설치는 늘 이 사용자 폴더에 한다. "누구에게 설치할까요" 화면을 건너뛴다
 ; - 제거 첫 화면에서 "설정과 캐시도 지우기" 를 고르게 한다(노트(Vault)는 지우지 않는다). 업데이트나 /S 로 조용히 지울 때는 남긴다
-; - 사용자가 지울 때만(업데이트로 옛 판을 지울 때는 하지 않는다) Claude Code 에 남은 DevNote MCP 등록과 "묻지 않기" 허용 규칙을
-;   지운다(설계서 11.7절). 파일을 지우기 전에 앱 실행 파일을 Node 모드로 띄워 앱의 정리 코드(out/main/uninstall.js)를 부른다
+; - 사용자가 지울 때만(업데이트로 옛 판을 지울 때는 하지 않는다) AI 도구(Claude Code·Claude Desktop·Codex)에 남은 DevNote MCP
+;   등록과 Claude Code 의 "묻지 않기" 허용 규칙을 지운다(설계서 11.7절). 파일을 지우기 전에 앱 실행 파일을 Node 모드로 띄워 앱의 정리 코드(out/main/uninstall.js)를 부른다
 ; - 자동 업데이트가 받아 둔 설치 파일(devnote-updater)은 캐시라 묻지 않고 지운다
 ; - 이 PC 의 앱 설정(settings.json)에 언어가 있으면 그 언어로 설치 창을 띄우고 언어 선택 창을 건너뛴다. 없으면(처음 설치,
 ;   0.1 판) OS 언어를 미리 고른 언어 선택 창을 띄운다(영어·한국어가 아니면 영어)
@@ -268,12 +268,12 @@
 
 !macro customUnInstall
   ${ifNot} ${isUpdated}
-    ; 진행 막대 위에 지금 하는 일을 보인다(Claude Code 정리는 몇 초 걸려 막대가 멈춰 보인다)
+    ; 진행 막대 위에 지금 하는 일을 보인다(AI 도구 정리는 몇 초 걸려 막대가 멈춰 보인다)
     SetDetailsPrint textonly
     ${if} $LANGUAGE == 1042
-      DetailPrint "Claude Code 연결을 정리하는 중…"
+      DetailPrint "AI 도구 연결을 정리하는 중…"
     ${else}
-      DetailPrint "Removing the Claude Code connection…"
+      DetailPrint "Removing AI tool connections…"
     ${endIf}
     nsExec::Exec 'cmd /c set "ELECTRON_RUN_AS_NODE=1" && "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\app.asar\out\main\uninstall.js"'
     SetShellVarContext current

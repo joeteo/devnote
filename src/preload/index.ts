@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import {
   APP_CHANNEL,
   APP_EVENT,
-  CLAUDE_CODE_CHANNEL,
+  AI_TOOLS_CHANNEL,
   CLIPBOARD_CHANNEL,
   EXPORT_CHANNEL,
   JOB_CHANNEL,
@@ -173,11 +173,12 @@ const api: DevNoteApi = {
     writePng: (png) => ipcRenderer.invoke(CLIPBOARD_CHANNEL.writePng, png),
     diagramFontCss: (text) => ipcRenderer.invoke(CLIPBOARD_CHANNEL.diagramFontCss, text),
   },
-  claudeCode: {
-    info: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.info),
-    connect: (autoApprove) => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.connect, autoApprove),
-    disconnect: () => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.disconnect),
-    setAutoApprove: (allowed) => ipcRenderer.invoke(CLAUDE_CODE_CHANNEL.setAutoApprove, allowed),
+  aiTools: {
+    info: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.info, id),
+    connect: (id, autoApprove) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.connect, id, autoApprove),
+    disconnect: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.disconnect, id),
+    setAutoApprove: (id, allowed) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.setAutoApprove, id, allowed),
+    genericConfig: () => ipcRenderer.invoke(AI_TOOLS_CHANNEL.genericConfig),
   },
   job: {
     exportRequest: () => ipcRenderer.invoke(JOB_CHANNEL.exportRequest),

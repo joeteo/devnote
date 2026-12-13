@@ -17,14 +17,14 @@ export default defineConfig({
     // 나머지(mermaid·shiki·lucide·parse5·pdf-lib, devDependencies)는 쓰는 코드만 묶는다(설계서 12.2절)
     plugins: [externalizeDepsPlugin(), licenses.main],
     resolve: { alias: sharedAlias },
-    // mcp: Claude Code 가 띄우는 MCP 서버(같은 실행 파일을 Node 모드로). 앱과 같은 main 코드(Vault·검색)를 쓴다
-    // uninstall: Windows 제거 프로그램이 Node 모드로 부르는 Claude Code 정리
+    // mcp: AI 도구가 띄우는 MCP 서버(같은 실행 파일을 Node 모드로). 앱과 같은 main 코드(Vault·검색)를 쓴다
+    // uninstall: Windows 제거 프로그램이 Node 모드로 부르는 AI 도구 연결 정리
     build: {
       lib: {
         entry: {
           index: resolve(__dirname, "src/main/index.ts"),
           mcp: resolve(__dirname, "src/mcp/index.ts"),
-          uninstall: resolve(__dirname, "src/main/claude-code/uninstall-cleanup.ts"),
+          uninstall: resolve(__dirname, "src/main/ai-tools/uninstall-cleanup.ts"),
         },
       },
     },

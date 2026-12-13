@@ -2,9 +2,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { allowRuleOf, hasAllowRule, isAutoApproved, setAutoApproved, withAllowRule } from "@main/claude-code/claude-code-permissions.js";
+import { ALLOW_RULE, hasAllowRule, isAutoApproved, setAutoApproved, withAllowRule } from "@main/ai-tools/claude-code.js";
 
-const RULE = allowRuleOf("devnote");
+const RULE = ALLOW_RULE;
 
 describe("Claude Code 허용 규칙", () => {
   it("규칙만 넣고 빼며, 다른 키와 다른 규칙은 그대로 둔다", () => {
@@ -38,22 +38,22 @@ describe("Claude Code 설정 파일", () => {
   });
 
   it("파일이 없으면 만들어 넣고, 빼면 규칙만 사라진다", async () => {
-    expect(await isAutoApproved("devnote")).toBe(false);
-    await setAutoApproved("devnote", true);
+    expect(await isAutoApproved()).toBe(false);
+    await setAutoApproved(true);
     expect(JSON.parse(await readFile(join(folder, "settings.json"), "utf8"))).toEqual({ permissions: { allow: [RULE] } });
-    expect(await isAutoApproved("devnote")).toBe(true);
-    await setAutoApproved("devnote", false);
+    expect(await isAutoApproved()).toBe(true);
+    await setAutoApproved(false);
     expect(JSON.parse(await readFile(join(folder, "settings.json"), "utf8"))).toEqual({ permissions: { allow: [] } });
   });
 
   it("있는 설정은 보존하고, JSON 이 아닌 파일은 덮어쓰지 않는다", async () => {
     const file = join(folder, "settings.json");
     await writeFile(file, JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch"] } }), "utf8");
-    await setAutoApproved("devnote", true);
+    await setAutoApproved(true);
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ theme: "dark", permissions: { allow: ["WebSearch", RULE] } });
 
     await writeFile(file, "{ 깨진", "utf8");
-    await expect(setAutoApproved("devnote", true)).rejects.toThrow();
+    await expect(setAutoApproved(true)).rejects.toThrow();
     expect(await readFile(file, "utf8")).toBe("{ 깨진");
   });
 });
