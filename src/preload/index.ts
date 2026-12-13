@@ -175,9 +175,8 @@ const api: DevNoteApi = {
   },
   aiTools: {
     info: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.info, id),
-    connect: (id, autoApprove) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.connect, id, autoApprove),
+    connect: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.connect, id),
     disconnect: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.disconnect, id),
-    setAutoApprove: (id, allowed) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.setAutoApprove, id, allowed),
     genericConfig: () => ipcRenderer.invoke(AI_TOOLS_CHANNEL.genericConfig),
   },
   job: {

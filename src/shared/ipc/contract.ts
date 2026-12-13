@@ -88,7 +88,6 @@ export const AI_TOOLS_CHANNEL = {
   info: "ai-tools:info",
   connect: "ai-tools:connect",
   disconnect: "ai-tools:disconnect",
-  setAutoApprove: "ai-tools:set-auto-approve",
   genericConfig: "ai-tools:generic-config",
 } as const;
 
@@ -100,8 +99,6 @@ export type AiToolCopyTarget = { readonly kind: "terminal" } | { readonly kind: 
 
 export interface AiToolInfo {
   readonly status: AiToolStatus;
-  /** Claude Code 가 DevNote 도구를 묻지 않고 쓰는가(사용자 설정의 허용 규칙). 다른 도구는 늘 false */
-  readonly autoApprove: boolean;
   /** [연결 설정 복사]가 복사할 글과 넣을 곳 */
   readonly copy: { readonly text: string; readonly target: AiToolCopyTarget };
 }
@@ -470,11 +467,8 @@ export interface DevNoteApi {
   readonly aiTools: {
     /** Claude Code 는 상태 확인에 1~2초 걸린다(등록되어 있으면 서버를 한 번 띄워 본다) */
     info(id: AiToolId): Promise<AiToolInfo>;
-    /** autoApprove: Claude Code 를 연결할 때 고른 "DevNote 도구를 쓸 때 묻지 않기". 다른 도구는 무시한다 */
-    connect(id: AiToolId, autoApprove: boolean): Promise<AiToolInfo>;
+    connect(id: AiToolId): Promise<AiToolInfo>;
     disconnect(id: AiToolId): Promise<AiToolInfo>;
-    /** 연결된 뒤 "DevNote 도구를 쓸 때 묻지 않기" 를 바꾼다. Claude Code 만 */
-    setAutoApprove(id: AiToolId, allowed: boolean): Promise<AiToolInfo>;
     /** "다른 AI 도구" 줄이 복사할 연결 설정(mcpServers 로 감싼 JSON) */
     genericConfig(): Promise<string>;
   };

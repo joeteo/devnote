@@ -3,7 +3,7 @@ import { useRestoreFocus } from "../ui/use-restore-focus.js";
 import { useConfirmStore } from "./confirm-store.js";
 import { shellText } from "./messages/index.js";
 
-/** askConfirm·askChoice 가 띄우는 확인 창. Enter 는 확인, Esc 는 취소 */
+/** askConfirm 이 띄우는 확인 창. Enter 는 확인, Esc 는 취소 */
 export function ConfirmDialog() {
   const request = useConfirmStore((state) => state.request);
   const answer = useConfirmStore((state) => state.answer);
@@ -32,11 +32,6 @@ export function ConfirmDialog() {
           <button type="button" className="dialog-button" onClick={() => answer("cancel")}>
             {text.cancel}
           </button>
-          {request.alternativeLabel !== undefined && (
-            <button type="button" className="dialog-button" onClick={() => answer("alternative")}>
-              {request.alternativeLabel}
-            </button>
-          )}
           <button ref={primary} type="button" className={request.danger === true ? "dialog-button danger" : "dialog-button primary"} onClick={() => answer("confirm")}>
             {request.confirmLabel}
           </button>

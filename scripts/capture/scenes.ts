@@ -259,14 +259,11 @@ export const mcpConnectScene: Scene = {
     await focusOn(camera, dialog, 20);
     await page.waitForTimeout(500);
     await pointer.click(dialog.getByRole("button", { name: text.mcpSection, exact: true }));
-    await expect(dialog.getByText(text.statusDisconnected)).toBeVisible();
+    const row = dialog.getByRole("group", { name: "Claude Code" });
+    await expect(row.getByText(text.statusDisconnected)).toBeVisible();
     await page.waitForTimeout(1200);
-    await pointer.click(dialog.getByRole("button", { name: text.connect, exact: true }));
-    const dontAsk = page.getByRole("alertdialog").getByRole("button", { name: text.dontAskAgain });
-    await expect(dontAsk).toBeFocused();
-    await page.waitForTimeout(1500);
-    await pointer.click(dontAsk);
-    await expect(dialog.getByText(text.statusConnected, { exact: true })).toBeVisible();
+    await pointer.click(row.getByRole("button", { name: text.connect, exact: true }));
+    await expect(row.getByText(text.statusConnected, { exact: true })).toBeVisible();
     await page.waitForTimeout(1500);
   },
 };

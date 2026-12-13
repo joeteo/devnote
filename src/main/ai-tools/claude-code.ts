@@ -9,7 +9,7 @@ import { aiToolsText } from "./messages/index.js";
 /**
  * Claude Code 연결(설계서 11.7절). CLI(claude mcp add·get·remove)로 DevNote MCP 서버를 사용자 범위에 등록한다.
  * 등록은 설정 파일을 직접 고치지 않는다(등록 형식은 Claude Code 가 정한다).
- * "묻지 않기" 허용 규칙만 CLI 가 없어 사용자 설정(settings.json)의 permissions.allow 에서 넣고 뺀다
+ * 지난 판이 사용자 설정(settings.json)의 permissions.allow 에 넣던 "묻지 않기" 허용 규칙은 연결 해제·앱 제거 때 지운다
  */
 
 const REMOVE_ARGS = ["mcp", "remove", "--scope", "user", MCP_SERVER_NAME];
@@ -35,26 +35,25 @@ export async function claudeCodeConnected(): Promise<boolean> {
   return cli !== null && (await runCli(cli, ["mcp", "get", MCP_SERVER_NAME])).code === 0;
 }
 
-/** 등록한다. 이미 있으면 지금 앱 위치로 다시 등록한다. autoApprove: 연결할 때 고른 "묻지 않기" */
-export async function connectClaudeCode(launch: McpLaunch, autoApprove: boolean): Promise<void> {
+/** 등록한다. 이미 있으면 지금 앱 위치로 다시 등록한다 */
+export async function connectClaudeCode(launch: McpLaunch): Promise<void> {
   const cli = findCli("claude");
   if (cli === null) throw new Error(aiToolsText().notInstalled("Claude Code"));
   await runCli(cli, REMOVE_ARGS);
   const added = await runCli(cli, addArgs(launch));
   if (added.code !== 0) throw new Error(added.output.trim() === "" ? aiToolsText().addFailed : added.output.trim());
-  await setAutoApproved(autoApprove);
 }
 
-/** 등록과 허용 규칙을 지운다. 연결이 없으면 허용 규칙도 남기지 않는다(다시 연결할 때 다시 묻는다) */
+/** 등록과 지난 판의 허용 규칙을 지운다 */
 export async function disconnectClaudeCode(): Promise<void> {
   const cli = findCli("claude");
   const removed = cli === null ? null : await runCli(cli, REMOVE_ARGS);
-  await setAutoApproved(false);
+  await removeAllowRule();
   if (removed === null) throw new Error(aiToolsText().notInstalled("Claude Code"));
   if (await claudeCodeConnected()) throw new Error(removed.output.trim() === "" ? aiToolsText().removeFailed : removed.output.trim());
 }
 
-/** 이 서버의 모든 도구를 허용하는 규칙 */
+/** 지난 판이 넣던, 이 서버의 모든 도구를 허용하는 규칙 */
 export const ALLOW_RULE = `mcp__${MCP_SERVER_NAME}`;
 
 /** Claude Code 사용자 설정 파일. Claude Code 와 같이 CLAUDE_CONFIG_DIR 을 따른다 */
@@ -72,14 +71,12 @@ export function hasAllowRule(settings: unknown, rule: string): boolean {
   return Array.isArray(allow) && allow.includes(rule);
 }
 
-/** 규칙을 넣거나 뺀 새 설정. 다른 키와 다른 규칙의 순서는 그대로다. 설정이 객체가 아니면 고치지 않고 거부한다 */
-export function withAllowRule(settings: unknown, rule: string, allowed: boolean): JsonObject {
+/** 규칙을 뺀 새 설정. 다른 키와 다른 규칙의 순서는 그대로다. 설정이 객체가 아니면 고치지 않고 거부한다 */
+export function withoutAllowRule(settings: unknown, rule: string): JsonObject {
   if (!isObject(settings)) throw new Error(aiToolsText().settingsUnreadable);
   const permissions = isObject(settings["permissions"]) ? settings["permissions"] : {};
   if (permissions["allow"] !== undefined && !Array.isArray(permissions["allow"])) throw new Error(aiToolsText().allowListUnreadable);
-  const current = (permissions["allow"] as unknown[] | undefined) ?? [];
-  const without = current.filter((entry) => entry !== rule);
-  const allow = allowed ? [...without, rule] : without;
+  const allow = ((permissions["allow"] as unknown[] | undefined) ?? []).filter((entry) => entry !== rule);
   return { ...settings, permissions: { ...permissions, allow } };
 }
 
@@ -94,18 +91,10 @@ async function readSettings(file: string): Promise<unknown> {
   }
 }
 
-export async function isAutoApproved(): Promise<boolean> {
-  try {
-    return hasAllowRule(await readSettings(claudeSettingsFile()), ALLOW_RULE);
-  } catch {
-    return false;
-  }
-}
-
-/** 규칙을 넣거나 뺀다. 바꿀 것이 없으면 파일을 건드리지 않는다 */
-export async function setAutoApproved(allowed: boolean): Promise<void> {
+/** 허용 규칙을 뺀다. 규칙이 없으면 파일을 건드리지 않는다 */
+export async function removeAllowRule(): Promise<void> {
   const file = claudeSettingsFile();
   const settings = await readSettings(file);
-  if (hasAllowRule(settings, ALLOW_RULE) === allowed) return;
-  await writeTextAtomic(file, `${JSON.stringify(withAllowRule(settings, ALLOW_RULE, allowed), null, 2)}\n`);
+  if (!hasAllowRule(settings, ALLOW_RULE)) return;
+  await writeTextAtomic(file, `${JSON.stringify(withoutAllowRule(settings, ALLOW_RULE), null, 2)}\n`);
 }

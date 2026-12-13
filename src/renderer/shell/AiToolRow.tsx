@@ -1,17 +1,18 @@
 import { AppWindow, Copy, Plug, SquareTerminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { AiTool } from "@shared/ai-tools.js";
+import type { AiTool, AiToolId } from "@shared/ai-tools.js";
 import type { AiToolInfo } from "@shared/ipc/contract.js";
-import { askChoice } from "./confirm-store.js";
 import { shellText } from "./messages/index.js";
 import { reportError, reportNotice } from "./notice-store.js";
-import { SettingsRow } from "./SettingsRow.js";
 
 /** 연결 상태 → 메시지 항목 */
 const STATUS_MESSAGE = { connected: "statusConnected", disconnected: "statusDisconnected", missing: "statusMissing" } as const;
 
 /** 연결 알림. 그 도구에서 DevNote 가 언제부터 보이는지 알린다 */
 const CONNECTED_MESSAGE = { "claude-code": "connectedClaudeCode", "claude-desktop": "connectedClaudeDesktop", codex: "connectedCodex" } as const;
+
+/** 상태 옆 안내. Codex 는 CLI 와 데스크톱 앱이 설정 파일 하나를 같이 쓴다 */
+const TOOL_NOTE: Partial<Record<AiToolId, "codexCoversBoth">> = { codex: "codexCoversBoth" };
 
 /** 글을 복사하고 상태바에 알린다 */
 export function copyToClipboard(value: string, notice: string): void {
@@ -69,35 +70,14 @@ export function AiToolRow({ tool }: { readonly tool: AiTool }) {
   }, [tool]);
 
   const change = async (connect: boolean): Promise<void> => {
-    // Claude Code 연결은 권한 설정도 바꿀 수 있어 먼저 묻는다. 다른 도구는 그 도구의 허락 화면을 따른다
-    let autoApprove = false;
-    if (connect && tool.id === "claude-code") {
-      // 권하는 쪽은 묻지 않기(기본 단추). 매번 묻게 둘 사람은 옆 단추를 고른다
-      const choice = await askChoice({
-        title: text.autoApproveQuestion,
-        body: text.autoApproveLater,
-        confirmLabel: text.dontAskAgain,
-        alternativeLabel: text.askEveryTime,
-      });
-      if (choice === "cancel") return;
-      autoApprove = choice === "confirm";
-    }
     setBusy(true);
     try {
-      setInfo(await (connect ? window.devnote.aiTools.connect(tool.id, autoApprove) : window.devnote.aiTools.disconnect(tool.id)));
+      setInfo(await (connect ? window.devnote.aiTools.connect(tool.id) : window.devnote.aiTools.disconnect(tool.id)));
       reportNotice({ level: "info", text: connect ? text[CONNECTED_MESSAGE[tool.id]] : text.disconnectedFrom(tool.name) });
     } catch (cause) {
       reportError(connect ? text.couldNotConnect(tool.name) : text.couldNotDisconnect, cause);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const changeAutoApprove = async (allowed: boolean): Promise<void> => {
-    try {
-      setInfo(await window.devnote.aiTools.setAutoApprove(tool.id, allowed));
-    } catch (cause) {
-      reportError(text.couldNotChangeClaudeCodeSetting, cause);
     }
   };
 
@@ -108,12 +88,17 @@ export function AiToolRow({ tool }: { readonly tool: AiTool }) {
   };
 
   const status = info?.status ?? null;
+  const note = TOOL_NOTE[tool.id];
   return (
-    <>
-      <ConnectorRow
+    <ConnectorRow
         name={tool.name}
         icon={tool.kind === "terminal" ? <SquareTerminal size={17} /> : <AppWindow size={17} />}
-        description={<span className={status === "connected" ? "settings-status connected" : "settings-status"}>{status === null ? text.checking : text[STATUS_MESSAGE[status]]}</span>}
+        description={
+          <>
+            <span className={status === "connected" ? "settings-status connected" : "settings-status"}>{status === null ? text.checking : text[STATUS_MESSAGE[status]]}</span>
+            {note !== undefined && <span className="settings-status-note">{text[note]}</span>}
+          </>
+        }
         onCopy={copy}
       >
         {status === "missing" && (
@@ -132,21 +117,6 @@ export function AiToolRow({ tool }: { readonly tool: AiTool }) {
           </button>
         )}
       </ConnectorRow>
-      {tool.id === "claude-code" && status === "connected" && info !== null && (
-        <SettingsRow name={text.autoApprove} description={text.autoApproveDescription}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={info.autoApprove}
-            aria-label={text.autoApprove}
-            className={info.autoApprove ? "settings-switch on" : "settings-switch"}
-            onClick={() => void changeAutoApprove(!info.autoApprove)}
-          >
-            <span className="settings-switch-knob" />
-          </button>
-        </SettingsRow>
-      )}
-    </>
   );
 }
 

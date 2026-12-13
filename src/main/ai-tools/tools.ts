@@ -64,8 +64,8 @@ function findStorePackage(place: Place): string | null {
 export interface AiToolLink {
   installed(): Promise<boolean>;
   connected(): Promise<boolean>;
-  /** 등록한다. 이미 있으면 지금 앱 위치로 다시 쓴다. autoApprove 는 Claude Code 만 */
-  connect(launch: McpLaunch, autoApprove: boolean): Promise<void>;
+  /** 등록한다. 이미 있으면 지금 앱 위치로 다시 쓴다 */
+  connect(launch: McpLaunch): Promise<void>;
   /** 등록을 지운다. 등록이 없으면 아무것도 하지 않는다 */
   disconnect(): Promise<void>;
   /** [연결 설정 복사]가 복사할 글과 넣을 곳 */

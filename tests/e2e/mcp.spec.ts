@@ -445,7 +445,7 @@ test.describe("읽지 못하는 노트", () => {
 });
 
 test.describe("AI 도구 연결", () => {
-  test("설정에서 Claude Code 는 claude mcp add 로, Codex 는 config.toml 구역으로 연결·해제하고, 줄마다 연결 설정을 복사한다", async () => {
+  test("설정에서 Claude Code 는 claude mcp add 로, Codex 는 config.toml 구역으로 묻지 않고 연결·해제하고, 줄마다 연결 설정을 복사한다", async () => {
     const vault = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     // 가짜 claude: 받은 명령을 파일에 남기고 get 은 등록 여부로 답한다. Windows 는 npm 으로 깐 claude.cmd 와 같은 배치 파일, 그 밖은 셸 스크립트
     const fake = process.platform === "win32" ? join(vault, "claude.cmd") : join(vault, "claude");
@@ -521,54 +521,27 @@ test.describe("AI 도구 연결", () => {
       const settings = page.getByRole("dialog", { name: "설정" });
       await settings.getByRole("button", { name: "MCP", exact: true }).click();
       await expect(settings).toContainText("MCP를 지원하는 AI 도구라면 어디에서나 쓸 수 있습니다.");
-      // 줄은 도구 이름으로 묶여 있다. 묻지 않기 스위치는 Claude Code 줄 아래 따로 있다
+      // 줄은 도구 이름으로 묶여 있다. [연결]은 묻지 않고 바로 등록한다(허락은 그 도구가 묻는다)
       const dialog = settings.getByRole("group", { name: "Claude Code" });
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
-      // 연결하면 먼저 "묻지 않기" 를 고르게 한다. 취소하면 연결하지 않는다
-      const ask = page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: "연결", exact: true }).click();
-      await expect(ask).toContainText("허락을 묻지 않게 할까요?");
-      await ask.getByRole("button", { name: "취소" }).click();
-      await expect(dialog.getByText("연결 안 됨")).toBeVisible();
-      expect(existsSync(join(vault, "registered"))).toBe(false);
-      // 기본 단추는 권하는 묻지 않기다. 매번 묻기를 고르면 연결하지만 허용 규칙은 넣지 않는다
-      await dialog.getByRole("button", { name: "연결", exact: true }).click();
-      await expect(ask.getByRole("button", { name: "묻지 않기" })).toBeFocused();
-      await ask.getByRole("button", { name: "매번 묻기" }).click();
       await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       const registered = await readFile(join(vault, "registered"), "utf8");
       expect(registered).toContain("ELECTRON_RUN_AS_NODE=1");
       expect(registered.replace(/"/g, "")).toContain("--scope user devnote --");
       expect(registered).toContain("mcp.js");
       expect(registered).toContain("--user-data");
+      await expect(settings.getByRole("switch")).toHaveCount(0);
 
-      // 연결된 뒤에는 스위치로 바꾼다. 켜면 Claude Code 사용자 설정에 허용 규칙이 들어가고 끄면 빠진다
+      // 해제하면 등록과 함께 지난 판이 넣던 허용 규칙도 지운다. 다른 설정은 둔다
       const claudeSettings = join(vault, ".claude", "settings.json");
-      const allowed = async (): Promise<boolean> => existsSync(claudeSettings) && (JSON.parse(await readFile(claudeSettings, "utf8")) as { permissions?: { allow?: string[] } }).permissions?.allow?.includes("mcp__devnote") === true;
-      const autoApprove = settings.getByRole("switch", { name: "DevNote 도구를 쓸 때 묻지 않기" });
-      await expect(autoApprove).toHaveAttribute("aria-checked", "false");
-      expect(await allowed()).toBe(false);
-      await autoApprove.click();
-      await expect(autoApprove).toHaveAttribute("aria-checked", "true");
-      expect(await allowed()).toBe(true);
-      await autoApprove.click();
-      await expect(autoApprove).toHaveAttribute("aria-checked", "false");
-      expect(await allowed()).toBe(false);
-
-      // 연결할 때 묻지 않기를 고르면 처음부터 허용 규칙이 들어간다
-      await dialog.getByRole("button", { name: "해제" }).click();
-      await expect(dialog.getByText("연결 안 됨")).toBeVisible();
-      await dialog.getByRole("button", { name: "연결", exact: true }).click();
-      await ask.getByRole("button", { name: "묻지 않기" }).click();
-      await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();
-      await expect(autoApprove).toHaveAttribute("aria-checked", "true");
-      expect(await allowed()).toBe(true);
-
+      await mkdir(dirname(claudeSettings), { recursive: true });
+      await writeFile(claudeSettings, JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch", "mcp__devnote"] } }));
       await dialog.getByRole("button", { name: "해제" }).click();
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       expect(existsSync(join(vault, "registered"))).toBe(false);
-      // 연결을 해제하면 허용 규칙도 남기지 않는다
-      expect(await allowed()).toBe(false);
+      expect(JSON.parse(await readFile(claudeSettings, "utf8"))).toEqual({ theme: "dark", permissions: { allow: ["WebSearch"] } });
 
       // 줄마다 [연결 설정 복사]: Claude Code 는 터미널에 붙일 등록 명령 한 줄
       await dialog.getByRole("button", { name: "연결 설정 복사" }).click();
@@ -582,8 +555,9 @@ test.describe("AI 도구 연결", () => {
       await desktop.getByRole("button", { name: "연결 설정 복사" }).click();
       await expect.poll(async () => (await clipboardJson())?.mcpServers?.["devnote"]?.command ?? "").not.toBe("");
 
-      // Codex 는 묻지 않고 바로 연결한다. config.toml 에 devnote 구역이 붙고 다른 서버는 그대로다
+      // Codex 는 CLI 와 데스크톱 앱이 같이 쓴다고 알린다. config.toml 에 devnote 구역이 붙고 다른 서버는 그대로다
       const codex = settings.getByRole("group", { name: "Codex" });
+      await expect(codex).toContainText("CLI와 데스크톱 앱 모두 연결됩니다");
       await expect(codex.getByText("연결 안 됨")).toBeVisible();
       await codex.getByRole("button", { name: "연결", exact: true }).click();
       await expect(codex.getByText("연결됨", { exact: true })).toBeVisible();
@@ -613,7 +587,7 @@ test.describe("AI 도구 연결", () => {
     }
   });
 
-  test("지울 때 부르는 정리(uninstall.js)는 Claude Code·Claude Desktop·Codex 의 devnote 등록과 묻지 않기 허용 규칙을 지우고, 다른 설정은 둔다", async () => {
+  test("지울 때 부르는 정리(uninstall.js)는 Claude Code·Claude Desktop·Codex 의 devnote 등록과 지난 판의 허용 규칙을 지우고, 다른 설정은 둔다", async () => {
     const folder = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     try {
       const calls = join(folder, "claude-calls.txt");
