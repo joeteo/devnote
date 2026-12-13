@@ -438,6 +438,8 @@ test.describe("캔버스", () => {
     await copyDrag(["ControlOrMeta", "Shift"], box.width * 0.4, box.height * 0.05);
     await page.mouse.click(from.x, from.y);
     await page.keyboard.press("ControlOrMeta+c");
+    // 엔진은 클립보드에 비동기로 쓴다. 다 쓰기 전에 붙이면 빈 클립보드를 읽는다
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("excalidraw/clipboard");
     await page.keyboard.press("ControlOrMeta+v");
     await page.keyboard.press("ControlOrMeta+v");
     // 그림 파일 붙여넣기
