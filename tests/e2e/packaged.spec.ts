@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, expect, test } from "@playwright/test";
@@ -26,12 +26,14 @@ async function callMcp(app: string, script: string, vault: string, requests: rea
   child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
   for (const request of requests) child.stdin.write(`${JSON.stringify(request)}\n`);
   const last = (requests[requests.length - 1] as { id?: number }).id;
-  await expect.poll(() => output.includes(`"id":${last}`), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => output.includes(`"id":${last}`), { timeout: 150_000 }).toBe(true);
   child.kill();
   return output;
 }
 
-test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 있고, MCP 서버가 Node 모드로 돈다", async () => {
+test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 있고, MCP 서버가 Node 모드로 돌며 HTML·PDF 로 내보낸다", async () => {
+  // 내보내기는 숨은 창을 띄워 그리고 PDF 는 두 번 찍는다
+  test.setTimeout(180_000);
   const app = executable ?? "";
   const home = await mkdtemp(join(tmpdir(), "devnote-packaged-"));
   try {
@@ -71,10 +73,15 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
         },
       },
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "check_notes", arguments: {} } },
+      // 샘플 노트(다이어그램·코드·수식·이미지)를 내보내 내보내기 부품(글꼴 줄이기·코드 색칠·수식·PDF 목차)이 설치판에 다 있는지 본다
+      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "html", output_path: join(home, "내보내기.html") } } },
+      { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "pdf", output_path: join(home, "내보내기.pdf") } } },
     ]);
     expect(output).toContain("MCP 노트");
     expect(output).toContain("No unreadable notes.");
     expect(output).not.toContain('"isError":true');
+    expect(await readFile(join(home, "내보내기.html"), "utf8")).toContain("<svg");
+    expect((await readFile(join(home, "내보내기.pdf"))).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   } finally {
     await rm(home, { recursive: true, force: true });
   }

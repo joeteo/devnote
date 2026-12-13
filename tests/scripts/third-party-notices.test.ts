@@ -29,7 +29,7 @@ describe("서드파티 라이선스 고지", () => {
   });
 
   it("함께 설치되는 패키지는 의존성까지 담는다", () => {
-    expect(names).toEqual(expect.arrayContaining(["mermaid", "dompurify", "electron-updater", "lazy-val"]));
+    expect(names).toEqual(expect.arrayContaining(["subset-font", "harfbuzzjs", "electron-updater", "lazy-val"]));
   });
 
   it("node_modules 안 파일에서 패키지 폴더를 찾는다", () => {
