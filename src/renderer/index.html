@@ -8,9 +8,42 @@
     />
     <title>DevNote</title>
     <script src="./excalidraw-setup.js"></script>
+    <script src="./startup-skeleton.js"></script>
+    <style>
+      /* 화면 코드가 읽히기 전의 앱 뼈대. 칸 크기는 shell.css 와 같고 React 가 #root 를 그리면 사라진다(설계서 12.2절) */
+      .startup-skeleton {
+        height: 100%;
+        display: grid;
+        grid-template-rows: 38px minmax(0, 1fr);
+        grid-template-columns: var(--skeleton-left, 260px) minmax(0, 1fr) var(--skeleton-right, 248px);
+      }
+      .startup-skeleton-top {
+        grid-column: 1 / -1;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+      }
+      .startup-skeleton-left {
+        border-right: 1px solid var(--border);
+        background: var(--panel);
+      }
+      .startup-skeleton-right {
+        grid-column: 3;
+        border-left: 1px solid var(--border);
+        background: var(--panel);
+      }
+      [data-screen="welcome"] .startup-skeleton {
+        display: none;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="startup-skeleton" aria-hidden="true">
+        <div class="startup-skeleton-top"></div>
+        <div class="startup-skeleton-left"></div>
+        <div class="startup-skeleton-right"></div>
+      </div>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

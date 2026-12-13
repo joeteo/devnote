@@ -5,6 +5,7 @@ import { openVault } from "@main/vault/index.js";
 import { ExportService } from "@main/export/export-service.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { registerExportBridge } from "@main/ipc/export-bridge.js";
+import { registerVaultOpenedChannel } from "@main/ipc/vault-opened.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { activeLocale } from "@shared/i18n/index.js";
 import { registerLocaleChannel } from "@main/locale.js";
@@ -26,7 +27,7 @@ export async function runExportJob(vaultRoot: string, request: ExportJobRequest)
   const service = new ExportService(session, () => window);
   service.approve(request.path);
   // 숨은 창도 사용자의 화면 언어로 그린다(preload 가 언어를 묻는다)
-  const dispose = [registerVaultBridge(session, () => window), registerExportBridge(service), registerLocaleChannel(activeLocale)];
+  const dispose = [registerVaultBridge(session, () => window), registerVaultOpenedChannel(() => Promise.resolve()), registerExportBridge(service), registerLocaleChannel(activeLocale)];
   try {
     const result = await new Promise<AppJobResult>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(jobText().exportTimedOut)), TIMEOUT_MS);

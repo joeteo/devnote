@@ -130,6 +130,8 @@ export const APP_CHANNEL = {
   licenses: "app:licenses",
   /** 열린 Vault 가 있는가, 없으면 첫 화면에 보일 것 */
   startup: "app:startup",
+  /** 시작할 때 여는 Vault 가 열리면 답한다. 열기에 실패하면 그 오류로. preload 가 Vault·검색·내보내기 채널 앞에서 기다린다 */
+  vaultOpened: "app:vault-opened",
   /** 첫 화면의 새 Vault 위치 고르기. 확인 창 없이 폴더만 고른다 */
   pickFolder: "app:pick-folder",
   /** 화면 언어. preload 가 화면을 그리기 전에 동기로 묻는다 */

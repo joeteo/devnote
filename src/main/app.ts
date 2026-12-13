@@ -19,7 +19,8 @@ import { followAppZoom, followSystemTheme, installAppMenu, windowChromeOptions }
 
 let mainWindow: BrowserWindow | null = null;
 
-function createMainWindow(): BrowserWindow {
+/** welcome: 열 Vault 가 없어 첫 화면을 띄운다(index.html 이 앱 뼈대를 그리지 않는다) */
+function createMainWindow(welcome: boolean): BrowserWindow {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -46,7 +47,7 @@ function createMainWindow(): BrowserWindow {
     if (window === mainWindow) mainWindow = null;
   });
 
-  void loadRenderer(window);
+  void loadRenderer(window, welcome ? { screen: "welcome" } : {});
 
   return window;
 }
@@ -89,10 +90,11 @@ export function startApp(): void {
     // 처음 실행: 정한 언어(설치 창에서 고른 언어·OS 언어)를 설정에 적어 둔다. 뒤에 업데이트가 설치 폴더의 표시를 바꿔도 언어가 그대로다
     if (appSettings().language === null) await updateAppSettings({ language: activeLocale() });
     await noteLaunch();
-    // 열 Vault 가 없으면 Vault 없이 창을 띄우고 첫 화면에서 고른다(설계서 13절)
+    // 열 Vault 가 없으면 Vault 없이 창을 띄우고 첫 화면에서 고른다(설계서 13절).
+    // 있으면 여는 동안 창을 먼저 띄운다. 화면은 Vault 채널 앞에서 열기를 기다린다(설계서 12.2절)
     const root = vaultToOpen();
-    if (root !== null) await host.open(root);
-    registerStartupChannel(() => host.current !== null, () => mainWindow);
+    if (root !== null) void host.open(root);
+    registerStartupChannel(() => host.hasVault, () => mainWindow);
     host.registerChannels();
     registerCloseGuardChannel();
     registerOpenNoteRequestChannel();
@@ -103,7 +105,7 @@ export function startApp(): void {
     registerWhatsNewChannel();
     registerClipboardChannel();
 
-    mainWindow = createMainWindow();
+    mainWindow = createMainWindow(root === null);
   });
 
   // 창 하나짜리 앱이라 창을 닫으면 끝낸다(창 닫기 확인도 "DevNote 를 종료할까요?" 로 묻는다). macOS 도 같다
@@ -117,7 +119,7 @@ export function startApp(): void {
       mainWindow.close();
       return;
     }
-    if (host.current !== null) {
+    if (host.hasVault) {
       event.preventDefault();
       void host.close().finally(() => app.quit());
       return;

@@ -17,6 +17,14 @@ import {
   type ExternalChange,
 } from "@shared/ipc/contract.js";
 
+let vaultOpened: Promise<unknown> | null = null;
+
+/** Vault 를 여는 동안 화면이 먼저 뜬다. Vault·검색·내보내기 채널은 열기가 끝난 뒤 부른다(설계서 12.2절) */
+function invokeAfterVaultOpens(channel: string, ...args: unknown[]): Promise<never> {
+  vaultOpened ??= ipcRenderer.invoke(APP_CHANNEL.vaultOpened);
+  return vaultOpened.then(() => ipcRenderer.invoke(channel, ...args) as Promise<never>);
+}
+
 const beforeCloseListeners = new Set<() => Promise<boolean>>();
 
 /** 듣는 쪽 하나라도 false 면 닫지 않는다. 오류는 닫기를 막지 않는다. */
@@ -74,53 +82,53 @@ const api: DevNoteApi = {
     },
   },
   vault: {
-    info: () => ipcRenderer.invoke(VAULT_CHANNEL.info),
-    tree: () => ipcRenderer.invoke(VAULT_CHANNEL.tree),
+    info: () => invokeAfterVaultOpens(VAULT_CHANNEL.info),
+    tree: () => invokeAfterVaultOpens(VAULT_CHANNEL.tree),
     readNote: (categoryPath, fileName) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.readNote, categoryPath, fileName),
-    reveal: (categoryPath, fileName) => ipcRenderer.invoke(VAULT_CHANNEL.reveal, categoryPath, fileName),
+      invokeAfterVaultOpens(VAULT_CHANNEL.readNote, categoryPath, fileName),
+    reveal: (categoryPath, fileName) => invokeAfterVaultOpens(VAULT_CHANNEL.reveal, categoryPath, fileName),
     saveNote: (categoryPath, fileName, html, author: ChangeAuthor = "user") =>
-      ipcRenderer.invoke(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
+      invokeAfterVaultOpens(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
     saveEditedNote: (categoryPath, fileName, html, expected) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.saveEditedNote, categoryPath, fileName, html, expected),
+      invokeAfterVaultOpens(VAULT_CHANNEL.saveEditedNote, categoryPath, fileName, html, expected),
     createNote: (categoryPath, title, author: ChangeAuthor = "user") =>
-      ipcRenderer.invoke(VAULT_CHANNEL.createNote, categoryPath, title, author),
-    copyNote: (fromCategoryPath, fileName, toCategoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.copyNote, fromCategoryPath, fileName, toCategoryPath),
+      invokeAfterVaultOpens(VAULT_CHANNEL.createNote, categoryPath, title, author),
+    copyNote: (fromCategoryPath, fileName, toCategoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.copyNote, fromCategoryPath, fileName, toCategoryPath),
     renameNote: (categoryPath, fileName, title) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.renameNote, categoryPath, fileName, title),
+      invokeAfterVaultOpens(VAULT_CHANNEL.renameNote, categoryPath, fileName, title),
     moveNote: (fromCategoryPath, fileName, toCategoryPath) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.moveNote, fromCategoryPath, fileName, toCategoryPath),
+      invokeAfterVaultOpens(VAULT_CHANNEL.moveNote, fromCategoryPath, fileName, toCategoryPath),
     trashNote: (categoryPath, fileName) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.trashNote, categoryPath, fileName),
+      invokeAfterVaultOpens(VAULT_CHANNEL.trashNote, categoryPath, fileName),
     createCategory: (parentPath, title) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.createCategory, parentPath, title),
+      invokeAfterVaultOpens(VAULT_CHANNEL.createCategory, parentPath, title),
     renameCategory: (categoryPath, title) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.renameCategory, categoryPath, title),
+      invokeAfterVaultOpens(VAULT_CHANNEL.renameCategory, categoryPath, title),
     moveCategory: (categoryPath, toParentPath) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
-    trashCategory: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.trashCategory, categoryPath),
-    setChildOrder: (categoryPath, order) => ipcRenderer.invoke(VAULT_CHANNEL.setChildOrder, categoryPath, order),
-    createFolderNote: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.createFolderNote, categoryPath),
-    removeFolderNote: (categoryPath) => ipcRenderer.invoke(VAULT_CHANNEL.removeFolderNote, categoryPath),
-    versions: (noteId) => ipcRenderer.invoke(VAULT_CHANNEL.versions, noteId),
-    readVersion: (noteId, versionId) => ipcRenderer.invoke(VAULT_CHANNEL.readVersion, noteId, versionId),
-    restoreVersion: (categoryPath, fileName, versionId) => ipcRenderer.invoke(VAULT_CHANNEL.restoreVersion, categoryPath, fileName, versionId),
-    trashEntries: () => ipcRenderer.invoke(VAULT_CHANNEL.trashEntries),
-    restoreTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.restoreTrash, id),
-    deleteTrash: (id) => ipcRenderer.invoke(VAULT_CHANNEL.deleteTrash, id),
-    importImage: (png) => ipcRenderer.invoke(VAULT_CHANNEL.importImage, png),
-    createCanvas: () => ipcRenderer.invoke(VAULT_CHANNEL.createCanvas),
+      invokeAfterVaultOpens(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
+    trashCategory: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.trashCategory, categoryPath),
+    setChildOrder: (categoryPath, order) => invokeAfterVaultOpens(VAULT_CHANNEL.setChildOrder, categoryPath, order),
+    createFolderNote: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.createFolderNote, categoryPath),
+    removeFolderNote: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.removeFolderNote, categoryPath),
+    versions: (noteId) => invokeAfterVaultOpens(VAULT_CHANNEL.versions, noteId),
+    readVersion: (noteId, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.readVersion, noteId, versionId),
+    restoreVersion: (categoryPath, fileName, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreVersion, categoryPath, fileName, versionId),
+    trashEntries: () => invokeAfterVaultOpens(VAULT_CHANNEL.trashEntries),
+    restoreTrash: (id) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreTrash, id),
+    deleteTrash: (id) => invokeAfterVaultOpens(VAULT_CHANNEL.deleteTrash, id),
+    importImage: (png) => invokeAfterVaultOpens(VAULT_CHANNEL.importImage, png),
+    createCanvas: () => invokeAfterVaultOpens(VAULT_CHANNEL.createCanvas),
     beginImageEdit: (imageId, note, referencesInNote) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
-    appearance: () => ipcRenderer.invoke(VAULT_CHANNEL.appearance),
-    updateAppearance: (patch) => ipcRenderer.invoke(VAULT_CHANNEL.updateAppearance, patch),
-    favorites: () => ipcRenderer.invoke(VAULT_CHANNEL.favorites),
-    updateFavorites: (noteIds) => ipcRenderer.invoke(VAULT_CHANNEL.updateFavorites, noteIds),
-    readScene: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.readScene, imageId),
-    restoreComposite: (imageId, compositePng) => ipcRenderer.invoke(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
-    copyImage: (imageId) => ipcRenderer.invoke(VAULT_CHANNEL.copyImage, imageId),
+      invokeAfterVaultOpens(VAULT_CHANNEL.beginImageEdit, imageId, note, referencesInNote),
+    appearance: () => invokeAfterVaultOpens(VAULT_CHANNEL.appearance),
+    updateAppearance: (patch) => invokeAfterVaultOpens(VAULT_CHANNEL.updateAppearance, patch),
+    favorites: () => invokeAfterVaultOpens(VAULT_CHANNEL.favorites),
+    updateFavorites: (noteIds) => invokeAfterVaultOpens(VAULT_CHANNEL.updateFavorites, noteIds),
+    readScene: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.readScene, imageId),
+    restoreComposite: (imageId, compositePng) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
+    copyImage: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.copyImage, imageId),
     saveImageEdit: (imageId, scene, compositePng, pictures) =>
-      ipcRenderer.invoke(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures),
+      invokeAfterVaultOpens(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures),
 
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void) {
       const handler = (_event: unknown, changes: readonly ExternalChange[]): void => {
@@ -143,10 +151,10 @@ const api: DevNoteApi = {
     },
   },
   search: {
-    query: (input, options) => ipcRenderer.invoke(SEARCH_CHANNEL.query, input, options),
-    backlinks: (noteId) => ipcRenderer.invoke(SEARCH_CHANNEL.backlinks, noteId),
-    rebuild: () => ipcRenderer.invoke(SEARCH_CHANNEL.rebuild),
-    unreadable: () => ipcRenderer.invoke(SEARCH_CHANNEL.unreadable),
+    query: (input, options) => invokeAfterVaultOpens(SEARCH_CHANNEL.query, input, options),
+    backlinks: (noteId) => invokeAfterVaultOpens(SEARCH_CHANNEL.backlinks, noteId),
+    rebuild: () => invokeAfterVaultOpens(SEARCH_CHANNEL.rebuild),
+    unreadable: () => invokeAfterVaultOpens(SEARCH_CHANNEL.unreadable),
     onUpdated(listener) {
       const handler = (): void => listener();
       ipcRenderer.on(SEARCH_EVENT.updated, handler);
@@ -156,10 +164,10 @@ const api: DevNoteApi = {
     },
   },
   export: {
-    pickTarget: (format, title) => ipcRenderer.invoke(EXPORT_CHANNEL.pickTarget, format, title),
-    document: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.document, path, request),
-    markdown: (path, request) => ipcRenderer.invoke(EXPORT_CHANNEL.markdown, path, request),
-    reveal: (path) => ipcRenderer.invoke(EXPORT_CHANNEL.reveal, path),
+    pickTarget: (format, title) => invokeAfterVaultOpens(EXPORT_CHANNEL.pickTarget, format, title),
+    document: (path, request) => invokeAfterVaultOpens(EXPORT_CHANNEL.document, path, request),
+    markdown: (path, request) => invokeAfterVaultOpens(EXPORT_CHANNEL.markdown, path, request),
+    reveal: (path) => invokeAfterVaultOpens(EXPORT_CHANNEL.reveal, path),
   },
   clipboard: {
     writePng: (png) => ipcRenderer.invoke(CLIPBOARD_CHANNEL.writePng, png),
