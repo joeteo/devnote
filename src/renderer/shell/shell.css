@@ -853,9 +853,125 @@
   margin-top: 5px;
 }
 
-.settings-status-note {
-  margin-left: 8px;
+/* 도구 줄과 그 아래 [직접 하기] 내용을 한 덩어리로 */
+.settings-connector-block {
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-connector-block > .settings-item {
+  border-bottom: 0;
+}
+
+.settings-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.settings-disclosure:hover {
+  background: var(--hover);
+}
+
+/* 아이콘(34) + 간격(12) 만큼 들여 이름 줄에 맞춘다 */
+.settings-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 16px 46px;
+}
+
+.settings-manual-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* flex 로 두면 번호가 사라진다 */
+.settings-manual-steps > li {
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+
+.settings-manual-steps > li > * + * {
+  margin-top: 6px;
+}
+
+.settings-manual-step {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+
+.settings-commands {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-command {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
+}
+
+.settings-command-label {
+  color: var(--muted);
+}
+
+.settings-command code,
+.settings-code-block pre {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+
+.settings-command code {
+  overflow: hidden;
+  padding: 4px 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-code-block {
+  position: relative;
+}
+
+.settings-code-block pre {
+  overflow-x: auto;
+  margin: 0;
+  padding: 8px 36px 8px 10px;
+  line-height: 1.5;
+}
+
+/* pre 안의 code 는 브라우저 기본 고정폭 글꼴(한국어 Windows 에서 \ 가 ₩)로 돌아가지 않게 */
+.settings-code-block code {
+  font-family: inherit;
+}
+
+.settings-code-block .settings-icon-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.settings-item-name-suffix {
+  margin-left: 6px;
+  font-weight: 400;
   color: var(--muted);
 }
 

@@ -31,6 +31,11 @@ export function findCli(name: CliName): string | null {
   return null;
 }
 
+/** 터미널에 붙여 넣을 명령 한 줄. 빈칸·따옴표가 든 인자는 따옴표로 감싼다 */
+export function commandLine(parts: readonly string[]): string {
+  return parts.map((part) => (/[\s"]/.test(part) ? `"${part}"` : part)).join(" ");
+}
+
 export interface CliResult {
   readonly code: number | null;
   readonly output: string;

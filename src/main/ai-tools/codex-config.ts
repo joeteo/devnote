@@ -19,7 +19,7 @@ export function tomlString(value: string): string {
   return JSON.stringify(value);
 }
 
-/** 넣을 구역 글(줄바꿈 \n, 끝 줄바꿈 없음). [연결 설정 복사]도 이 글을 쓴다 */
+/** 넣을 구역 글(줄바꿈 \n, 끝 줄바꿈 없음). [직접 하기]도 이 글을 보인다 */
 export function codexSection(launch: McpLaunch): string {
   const env = Object.entries(launch.env).map(([key, value]) => `${key} = ${tomlString(value)}`);
   return [

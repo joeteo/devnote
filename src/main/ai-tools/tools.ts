@@ -2,10 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import type { AiToolId } from "@shared/ai-tools.js";
-import type { AiToolCopyTarget } from "@shared/ipc/contract.js";
-import { claudeAddLine, claudeCodeConnected, claudeCodeInstalled, connectClaudeCode, disconnectClaudeCode } from "./claude-code.js";
+import type { AiToolCommands, AiToolManual } from "@shared/ipc/contract.js";
+import { claudeCommands, claudeCodeConnected, claudeCodeInstalled, connectClaudeCode, disconnectClaudeCode } from "./claude-code.js";
 import { desktopServerIn, withDesktopServer } from "./claude-desktop.js";
 import { findCli } from "./cli.js";
+import { codexCommands } from "./codex-cli.js";
 import { codexSection, codexServerIn, withCodexServer } from "./codex-config.js";
 import { readTextIfExists, writeTextAtomic } from "./config-file.js";
 import { mcpServerEntry, mcpServersJson, type McpLaunch } from "./mcp-launch.js";
@@ -24,7 +25,7 @@ export function currentPlace(): Place {
   return { platform: process.platform, env: process.env, home: homedir() };
 }
 
-const pathOf = (place: Place): typeof posix => (place.platform === "win32" ? win32 : posix);
+export const pathOf = (place: Place): typeof posix => (place.platform === "win32" ? win32 : posix);
 
 /**
  * Claude Desktop 설정 파일. storePackage: Microsoft Store 판의 패키지 폴더 이름(%LOCALAPPDATA%\Packages\Claude_*), 없으면 null.
@@ -68,8 +69,10 @@ export interface AiToolLink {
   connect(launch: McpLaunch): Promise<void>;
   /** 등록을 지운다. 등록이 없으면 아무것도 하지 않는다 */
   disconnect(): Promise<void>;
-  /** [연결 설정 복사]가 복사할 글과 넣을 곳 */
-  copy(launch: McpLaunch): { readonly text: string; readonly target: AiToolCopyTarget };
+  /** 설정 파일. CLI 로만 등록하는 도구는 null */
+  readonly configFile: string | null;
+  /** [직접 하기]에 보일 명령과 설정 */
+  manual(launch: McpLaunch): AiToolManual;
 }
 
 const claudeCode: AiToolLink = {
@@ -77,7 +80,8 @@ const claudeCode: AiToolLink = {
   connected: claudeCodeConnected,
   connect: connectClaudeCode,
   disconnect: disconnectClaudeCode,
-  copy: (launch) => ({ text: claudeAddLine(launch), target: { kind: "terminal" } }),
+  configFile: null,
+  manual: (launch) => ({ commands: claudeCommands(launch) }),
 };
 
 /** 설정 파일 하나를 고쳐 등록하는 도구. read: 등록된 항목, write: 항목을 넣은(undefined 면 뺀) 글 */
@@ -87,7 +91,8 @@ function fileLink(options: {
   readonly installed: () => boolean;
   readonly read: (text: string, file: string) => unknown;
   readonly write: (text: string, launch: McpLaunch | undefined, file: string) => string;
-  readonly copyText: (launch: McpLaunch) => string;
+  readonly fileText: (launch: McpLaunch) => string;
+  readonly commands?: (launch: McpLaunch) => AiToolCommands;
 }): AiToolLink {
   const { name, file, read, write } = options;
   const entryIn = async (): Promise<unknown> => {
@@ -106,7 +111,8 @@ function fileLink(options: {
       if (text === null || read(text, file) === undefined) return;
       await writeTextAtomic(file, write(text, undefined, file));
     },
-    copy: (launch) => ({ text: options.copyText(launch), target: { kind: "file", path: file } }),
+    configFile: file,
+    manual: (launch) => ({ ...(options.commands === undefined ? {} : { commands: options.commands(launch) }), file: { path: file, text: options.fileText(launch) } }),
   };
 }
 
@@ -122,7 +128,7 @@ export function aiToolLink(id: AiToolId, place: Place = currentPlace()): AiToolL
         installed: () => existsSync(pathOf(place).dirname(file)),
         read: desktopServerIn,
         write: (text, launch, target) => withDesktopServer(text, launch === undefined ? undefined : mcpServerEntry(launch), target),
-        copyText: mcpServersJson,
+        fileText: mcpServersJson,
       });
     }
     case "codex": {
@@ -133,7 +139,8 @@ export function aiToolLink(id: AiToolId, place: Place = currentPlace()): AiToolL
         installed: () => existsSync(pathOf(place).dirname(file)) || findCli("codex") !== null,
         read: codexServerIn,
         write: withCodexServer,
-        copyText: codexSection,
+        fileText: codexSection,
+        commands: codexCommands,
       });
     }
   }

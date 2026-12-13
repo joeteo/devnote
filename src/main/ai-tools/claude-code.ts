@@ -1,7 +1,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { MCP_SERVER_NAME } from "@shared/ai-tools.js";
-import { findCli, runCli } from "./cli.js";
+import type { AiToolCommands } from "@shared/ipc/contract.js";
+import { commandLine, findCli, runCli } from "./cli.js";
 import { readTextIfExists, writeTextAtomic } from "./config-file.js";
 import type { McpLaunch } from "./mcp-launch.js";
 import { aiToolsText } from "./messages/index.js";
@@ -20,9 +21,13 @@ function addArgs(launch: McpLaunch): string[] {
   return ["mcp", "add", ...env, "--scope", "user", MCP_SERVER_NAME, "--", launch.command, ...launch.args];
 }
 
-/** 사람이 터미널에 붙여 넣을 등록 명령 한 줄. 빈칸이 든 인자는 따옴표로 감싼다 */
-export function claudeAddLine(launch: McpLaunch): string {
-  return ["claude", ...addArgs(launch)].map((part) => (/[\s"]/.test(part) ? `"${part}"` : part)).join(" ");
+/** [직접 하기]에 보일 연결·확인·해제 명령 */
+export function claudeCommands(launch: McpLaunch): AiToolCommands {
+  return {
+    add: commandLine(["claude", ...addArgs(launch)]),
+    check: commandLine(["claude", "mcp", "get", MCP_SERVER_NAME]),
+    remove: commandLine(["claude", ...REMOVE_ARGS]),
+  };
 }
 
 export function claudeCodeInstalled(): boolean {

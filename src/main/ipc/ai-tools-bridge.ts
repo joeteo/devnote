@@ -1,8 +1,12 @@
-import { app, ipcMain } from "electron";
-import { isAiToolId, type AiToolId } from "@shared/ai-tools.js";
+import { mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname } from "node:path";
+import { app, ipcMain, shell } from "electron";
+import { isAiToolId, isOtherAiToolId, type AiToolId } from "@shared/ai-tools.js";
 import { AI_TOOLS_CHANNEL, type AiToolInfo } from "@shared/ipc/contract.js";
-import { mcpLaunch, mcpServersJson, type McpLaunch } from "@main/ai-tools/mcp-launch.js";
-import { aiToolLink } from "@main/ai-tools/tools.js";
+import { mcpLaunch, type McpLaunch } from "@main/ai-tools/mcp-launch.js";
+import { otherToolGuides } from "@main/ai-tools/other-tools.js";
+import { aiToolLink, currentPlace } from "@main/ai-tools/tools.js";
 
 /** 설정 창 "MCP" 의 AI 도구 줄들(설계서 11.7절) */
 
@@ -12,9 +16,8 @@ function launch(): McpLaunch {
 
 async function infoOf(id: AiToolId): Promise<AiToolInfo> {
   const link = aiToolLink(id);
-  const copy = link.copy(launch());
-  if (!(await link.installed())) return { status: "missing", copy };
-  return { status: (await link.connected()) ? "connected" : "disconnected", copy };
+  if (!(await link.installed())) return { status: "missing" };
+  return { status: (await link.connected()) ? "connected" : "disconnected" };
 }
 
 function toolId(value: unknown): AiToolId {
@@ -32,7 +35,15 @@ export function registerAiToolsChannel(): () => void {
     await aiToolLink(toolId(id)).disconnect();
     return infoOf(toolId(id));
   });
-  ipcMain.handle(AI_TOOLS_CHANNEL.genericConfig, () => mcpServersJson(launch()));
+  ipcMain.handle(AI_TOOLS_CHANNEL.manual, (_event, id: unknown) => aiToolLink(toolId(id)).manual(launch()));
+  ipcMain.handle(AI_TOOLS_CHANNEL.revealConfig, async (_event, id: unknown) => {
+    const file = isOtherAiToolId(id) ? otherToolGuides(launch(), currentPlace())[id].path : aiToolLink(toolId(id)).configFile;
+    if (file === null) return;
+    if (existsSync(file)) return shell.showItemInFolder(file);
+    await mkdir(dirname(file), { recursive: true });
+    await shell.openPath(dirname(file));
+  });
+  ipcMain.handle(AI_TOOLS_CHANNEL.otherTools, () => otherToolGuides(launch(), currentPlace()));
   return () => {
     for (const channel of Object.values(AI_TOOLS_CHANNEL)) ipcMain.removeHandler(channel);
   };

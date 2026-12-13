@@ -538,26 +538,30 @@ test.describe("AI 도구 연결", () => {
       const claudeSettings = join(vault, ".claude", "settings.json");
       await mkdir(dirname(claudeSettings), { recursive: true });
       await writeFile(claudeSettings, JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch", "mcp__devnote"] } }));
-      await dialog.getByRole("button", { name: "해제" }).click();
+      await dialog.getByRole("button", { name: "해제", exact: true }).click();
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       expect(existsSync(join(vault, "registered"))).toBe(false);
       expect(JSON.parse(await readFile(claudeSettings, "utf8"))).toEqual({ theme: "dark", permissions: { allow: ["WebSearch"] } });
 
-      // 줄마다 [연결 설정 복사]: Claude Code 는 터미널에 붙일 등록 명령 한 줄
-      await dialog.getByRole("button", { name: "연결 설정 복사" }).click();
+      // [직접 하기]: Claude Code 는 연결·확인·해제 명령을 펼쳐 보이고, 줄마다 복사한다
+      await dialog.getByRole("button", { name: "직접 하기" }).click();
+      await expect(dialog).toContainText("claude mcp get devnote");
+      await dialog.getByRole("button", { name: "연결 명령 복사" }).click();
       await expect.poll(clipboardText).toContain("claude mcp add");
       expect(await clipboardText()).toContain("--scope user devnote --");
 
-      // Claude Desktop 은 설정 폴더가 없으면 설치되지 않음으로 보이고 [설치 안내]를 낸다. 복사는 그대로 된다
+      // Claude Desktop 은 설정 폴더가 없으면 설치되지 않음으로 보이고 [설치 안내]를 낸다. [직접 하기]는 파일 경로와 넣을 JSON 을 보인다
       const desktop = settings.getByRole("group", { name: "Claude Desktop" });
       await expect(desktop.getByText("설치되지 않음")).toBeVisible();
       await expect(desktop.getByRole("button", { name: "설치 안내" })).toBeVisible();
-      await desktop.getByRole("button", { name: "연결 설정 복사" }).click();
+      await desktop.getByRole("button", { name: "직접 하기" }).click();
+      await expect(desktop).toContainText("claude_desktop_config.json");
+      await desktop.getByRole("button", { name: "설정 내용 복사" }).click();
       await expect.poll(async () => (await clipboardJson())?.mcpServers?.["devnote"]?.command ?? "").not.toBe("");
 
       // Codex 는 CLI 와 데스크톱 앱이 같이 쓴다고 알린다. config.toml 에 devnote 구역이 붙고 다른 서버는 그대로다
       const codex = settings.getByRole("group", { name: "Codex" });
-      await expect(codex).toContainText("CLI와 데스크톱 앱 모두 연결됩니다");
+      await expect(codex).toContainText("(CLI · Desktop)");
       await expect(codex.getByText("연결 안 됨")).toBeVisible();
       await codex.getByRole("button", { name: "연결", exact: true }).click();
       await expect(codex.getByText("연결됨", { exact: true })).toBeVisible();
@@ -567,20 +571,32 @@ test.describe("AI 도구 연결", () => {
       expect(connected).toContain("[mcp_servers.devnote]");
       expect(connected).toContain("mcp.js");
       expect(connected).toContain('ELECTRON_RUN_AS_NODE = "1"');
-      await codex.getByRole("button", { name: "연결 설정 복사" }).click();
+      // [직접 하기]는 codex mcp 명령과, CLI 없이 넣을 config.toml 구역을 함께 보인다
+      await codex.getByRole("button", { name: "직접 하기" }).click();
+      await codex.getByRole("button", { name: "연결 명령 복사" }).click();
+      await expect.poll(clipboardText).toContain("codex mcp add devnote --env ELECTRON_RUN_AS_NODE=1 --");
+      await codex.getByRole("button", { name: "설정 내용 복사" }).click();
       await expect.poll(clipboardText).toContain("[mcp_servers.devnote]");
-      await codex.getByRole("button", { name: "해제" }).click();
+      await codex.getByRole("button", { name: "해제", exact: true }).click();
       await expect(codex.getByText("연결 안 됨")).toBeVisible();
       expect(await readFile(codexConfig, "utf8")).toBe(otherServer);
 
-      // 다른 AI 도구: mcpServers 로 감싼 JSON 을 복사한다
+      // 다른 AI 도구: 도구를 고르면 그 도구에 넣는 곳과 꼴을 보인다. VS Code(Copilot)는 type 을 넣는다
       const others = settings.getByRole("group", { name: "다른 AI 도구" });
-      await expect(others.getByRole("button", { name: "안내 보기" })).toBeVisible();
-      await others.getByRole("button", { name: "연결 설정 복사" }).click();
+      await others.getByRole("button", { name: "직접 하기" }).click();
+      await expect(others).toContainText("mcp.json");
+      await others.getByRole("button", { name: "설정 내용 복사" }).click();
       await expect.poll(async () => Object.keys((await clipboardJson()) ?? {})).toEqual(["mcpServers"]);
       const generic = (await clipboardJson())?.mcpServers?.["devnote"];
       expect(generic?.args).toContain("--user-data");
       expect(generic?.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
+      await others.getByRole("button", { name: "도구" }).click();
+      await page.getByRole("option", { name: "VS Code (Copilot)" }).click();
+      await expect(others).toContainText("mcp-config.json");
+      await expect(others).toContainText('"type": "stdio"');
+      await others.getByRole("button", { name: "도구" }).click();
+      await page.getByRole("option", { name: "LM Studio" }).click();
+      await expect(others).toContainText("Edit mcp.json");
     } finally {
       await app.close().catch(() => undefined);
       await rm(vault, { recursive: true, force: true });

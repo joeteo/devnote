@@ -8,7 +8,7 @@ import type { AppJobResult, ExportJobRequest, MarksViewRequest } from "../app-jo
 import type { AboutInfo, UpdateState } from "../app-update.js";
 import type { LicenseBundle } from "../third-party-notices.js";
 import type { VersionNotes } from "../release-notes.js";
-import type { AiToolId } from "../ai-tools.js";
+import type { AiToolId, OtherAiToolId } from "../ai-tools.js";
 
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
@@ -88,19 +88,35 @@ export const AI_TOOLS_CHANNEL = {
   info: "ai-tools:info",
   connect: "ai-tools:connect",
   disconnect: "ai-tools:disconnect",
-  genericConfig: "ai-tools:generic-config",
+  manual: "ai-tools:manual",
+  revealConfig: "ai-tools:reveal-config",
+  otherTools: "ai-tools:other-tools",
 } as const;
 
 /** missing: 이 PC 에서 그 도구를 찾지 못했다 */
 export type AiToolStatus = "missing" | "disconnected" | "connected";
 
-/** 연결 설정을 넣을 곳: 터미널(명령 한 줄) 또는 그 도구의 설정 파일 */
-export type AiToolCopyTarget = { readonly kind: "terminal" } | { readonly kind: "file"; readonly path: string };
+/** 터미널에 붙여 넣을 명령 */
+export interface AiToolCommands {
+  readonly add: string;
+  readonly check: string;
+  readonly remove: string;
+}
+
+/** [직접 하기]: 터미널 명령(commands)과 설정 파일에 넣을 글(file). Codex 는 둘 다, Claude Code 는 명령, Claude Desktop 은 파일 */
+export interface AiToolManual {
+  readonly commands?: AiToolCommands;
+  readonly file?: { readonly path: string; readonly text: string };
+}
+
+/** "다른 AI 도구" 하나의 [직접 하기]: 설정 파일(앱 안 메뉴로만 여는 도구는 null)과 넣을 글 */
+export interface OtherAiToolGuide {
+  readonly path: string | null;
+  readonly text: string;
+}
 
 export interface AiToolInfo {
   readonly status: AiToolStatus;
-  /** [연결 설정 복사]가 복사할 글과 넣을 곳 */
-  readonly copy: { readonly text: string; readonly target: AiToolCopyTarget };
 }
 
 /** 창 없는 일(MCP 가 맡긴 내보내기·표시 그리기). 화면이 할 일을 받고 결과를 돌려준다 */
@@ -469,8 +485,12 @@ export interface DevNoteApi {
     info(id: AiToolId): Promise<AiToolInfo>;
     connect(id: AiToolId): Promise<AiToolInfo>;
     disconnect(id: AiToolId): Promise<AiToolInfo>;
-    /** "다른 AI 도구" 줄이 복사할 연결 설정(mcpServers 로 감싼 JSON) */
-    genericConfig(): Promise<string>;
+    /** [직접 하기]에 보일 명령과 설정. 상태 확인을 기다리지 않는다 */
+    manual(id: AiToolId): Promise<AiToolManual>;
+    /** 설정 파일이 든 폴더를 탐색기에서 연다(파일이 있으면 고른 채) */
+    revealConfig(id: AiToolId | OtherAiToolId): Promise<void>;
+    /** "다른 AI 도구" 줄의 도구별 [직접 하기] */
+    otherTools(): Promise<Record<OtherAiToolId, OtherAiToolGuide>>;
   };
   /** 창 없는 일 화면만 쓴다 */
   readonly job: {
