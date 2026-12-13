@@ -24,6 +24,10 @@ export const en = {
   restoreFailed: "Couldn't restore",
   formatError: "format error",
   restored: (version: string) => `Version restored (${version}).`,
+  changesOnly: "Show changes only",
+  unchangedBlocks: (count: number) => (count === 1 ? "1 unchanged paragraph" : `${count} unchanged paragraphs`),
+  sameAsLastVersion: "Same as the last version.",
+  imageEditsNotKept: "Image edits aren't kept in versions, so images always appear as they are now.",
 
   // 휴지통
   trash: "Trash",

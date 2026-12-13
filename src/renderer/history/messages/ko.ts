@@ -26,6 +26,10 @@ export const ko: Translation<typeof en> = {
   restoreFailed: "되돌리지 못했습니다",
   formatError: "형식 오류",
   restored: (version) => `${version} 버전으로 되돌렸습니다`,
+  changesOnly: "바뀐 곳만 보기",
+  unchangedBlocks: (count) => `변경 없는 문단 ${count}개`,
+  sameAsLastVersion: "마지막 버전과 같습니다.",
+  imageEditsNotKept: "이미지 편집은 버전에 남지 않아 그림은 늘 지금 모습으로 보입니다.",
 
   trash: "휴지통",
   trashRetention: "30일이 지나면 지워집니다",

@@ -21,6 +21,22 @@
 .history-dialog.versions {
   width: min(1080px, calc(100vw - 64px));
   height: min(760px, calc(100vh - 110px));
+  /* 바뀐 곳 색: VS Code diff 와 같다 */
+  --diff-inserted-bg: rgba(156, 204, 44, 0.25);
+  --diff-deleted-bg: rgba(255, 0, 0, 0.2);
+  --diff-inserted-bar: #48985d;
+  --diff-deleted-bar: #e51400;
+  --diff-changed-bar: #2090d3;
+}
+
+@media (prefers-color-scheme: dark) {
+  .history-dialog.versions {
+    --diff-inserted-bg: rgba(156, 204, 44, 0.2);
+    --diff-deleted-bg: rgba(255, 0, 0, 0.2);
+    --diff-inserted-bar: #487e02;
+    --diff-deleted-bar: #f14c4c;
+    --diff-changed-bar: #1b81a8;
+  }
 }
 
 .history-dialog.trash {
@@ -190,10 +206,125 @@
   color: var(--link);
 }
 
+.history-preview-pane {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+}
+
 .history-preview {
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
+}
+
+/* 바뀐 곳만 보기: 미리보기 오른쪽 위. 스크롤해도 그 자리에 있다 */
+.history-diff-toggle {
+  position: absolute;
+  top: 10px;
+  right: 22px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.history-diff-toggle:hover {
+  background: var(--hover);
+}
+
+.history-diff-toggle[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.history-preview-notice {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.history-dialog .diff-inserted {
+  background: var(--diff-inserted-bg);
+}
+
+.history-dialog .diff-deleted {
+  background: var(--diff-deleted-bg);
+  text-decoration: line-through;
+}
+
+/* 블록 통째로: 바탕과 왼쪽 막대. 서식만 바뀐 블록은 막대만 */
+.history-dialog .diff-block {
+  position: relative;
+}
+
+.history-dialog .diff-block::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -14px;
+  width: 3px;
+  border-radius: 1px;
+}
+
+/* 목록 항목은 글머리 기호(목록 들여쓰기 22px + 항목 2px) 바깥에 막대를 둔다 */
+.history-dialog li.diff-block::before {
+  left: -38px;
+}
+
+.history-dialog .diff-block-inserted {
+  background: var(--diff-inserted-bg);
+}
+
+.history-dialog .diff-block-inserted::before {
+  background: var(--diff-inserted-bar);
+}
+
+.history-dialog .diff-block-deleted {
+  background: var(--diff-deleted-bg);
+  text-decoration: line-through;
+}
+
+.history-dialog .diff-block-deleted::before {
+  background: var(--diff-deleted-bar);
+}
+
+.history-dialog .diff-block-changed::before {
+  background: var(--diff-changed-bar);
+}
+
+.history-dialog .diff-folded {
+  display: none !important;
+}
+
+/* 접은 변경 없는 블록. 누르면 펼친다 */
+.history-dialog .diff-fold {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-dialog .diff-fold:hover {
+  background: var(--hover);
+  color: var(--text-soft);
 }
 
 .history-preview-page {

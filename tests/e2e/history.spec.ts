@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, treeRow, typeAtEnd } from "./app.js";
 
 const shotDir = process.env["DEVNOTE_SHOT_DIR"];
@@ -155,6 +156,79 @@ test.describe("버전 기록 미리보기", () => {
     await expect(preview.locator("figure[data-diagram] .figure-resize-handle")).toHaveCount(0);
     await preview.locator(".math-inline").click();
     await expect(page.getByRole("textbox", { name: "LaTeX" })).toHaveCount(0);
+  });
+});
+
+/** 문단 아홉과 그림 하나인 노트를 다른 프로그램이 두 번 고친다. 버전은 고친 뒤 상태 둘이 남는다(빈 노트는 남기지 않는다) */
+async function twoExternalVersions(page: Page, vault: string): Promise<void> {
+  await seed(page, "await v.createNote('', '비교 노트');");
+  await openNote(page, "비교 노트");
+  const file = noteFile(vault, "비교-노트.html");
+  const image = '<figure data-img="img_0123456789ab"><img src="../assets/img_0123456789ab/composite.png" width="1" height="1"><figcaption>보드</figcaption></figure>';
+  const body = (fifth: string): string => ["1", "2", "3", "4", fifth, "6", "7", "8", "9"].map((text) => `<p>문단 ${text}</p>`).join("") + image;
+  const html = await readText(file);
+  const noteId = /data-id="([^"]+)"/.exec(html)?.[1] ?? "";
+  // 다른 프로그램이 고친 버전은 파일이 가라앉은 뒤 남는다. 남을 때까지 기다린다
+  const versionCount = (): Promise<number> => page.evaluate(async (id) => (await window.devnote.vault.versions(id)).length, noteId);
+  await writeFile(file, html.replace(/<\/h1>[\s\S]*<\/article>/, `</h1>${body("5")}</article>`), "utf8");
+  await expect(editorBody(page)).toContainText("문단 9");
+  await expect.poll(versionCount, { timeout: 10_000 }).toBe(1);
+  await writeFile(file, html.replace(/<\/h1>[\s\S]*<\/article>/, `</h1>${body("다섯")}</article>`), "utf8");
+  await expect(editorBody(page)).toContainText("문단 다섯");
+  await expect.poll(versionCount, { timeout: 10_000 }).toBe(2);
+  await treeRow(page, "비교 노트").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "버전 기록" }).click();
+}
+
+test.describe("버전 비교", () => {
+  test("바뀐 곳을 칠하고, 변경 없는 문단을 접고 펴며, 복사에서 지운 글을 뺀다", async ({ page, app, vault }) => {
+    await twoExternalVersions(page, vault);
+    const dialog = page.getByRole("dialog", { name: "버전 기록" });
+    const preview = dialog.locator(".history-preview");
+    await dialog.locator(".history-version", { hasText: "외부 프로그램" }).first().click();
+    await expect(preview.locator(".diff-deleted")).toHaveText("5");
+    await expect(preview.locator(".diff-inserted")).toHaveText("다섯");
+
+    // 기본은 바뀐 곳과 앞뒤 한 문단만 보인다
+    const toggle = dialog.getByRole("button", { name: "바뀐 곳만 보기" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(preview.locator(".diff-fold")).toHaveText(["변경 없는 문단 3개", "변경 없는 문단 4개"]);
+    await expect(preview.getByText("문단 1", { exact: true })).toBeHidden();
+    await expect(preview.getByText("문단 4", { exact: true })).toBeVisible();
+    await preview.locator(".diff-fold").first().click();
+    await expect(preview.getByText("문단 1", { exact: true })).toBeVisible();
+    await expect(preview.locator(".diff-fold")).toHaveCount(1);
+    if (shotDir !== undefined) await dialog.screenshot({ path: `${shotDir}/h-diff.png` });
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(preview.locator(".diff-fold")).toHaveCount(0);
+    await expect(preview.getByText("문단 9", { exact: true })).toBeVisible();
+
+    await preview.locator(".ProseMirror").evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(range);
+    });
+    await page.keyboard.press("ControlOrMeta+c");
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain("문단 다섯");
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).not.toMatch(/문단 5(?!\d)/);
+  });
+
+  test("지금 상태가 마지막 버전과 같으면 알리고, 가장 오래된 버전은 비교 없이 전체를 그린다", async ({ page, vault }) => {
+    await twoExternalVersions(page, vault);
+    const dialog = page.getByRole("dialog", { name: "버전 기록" });
+    const preview = dialog.locator(".history-preview");
+    const toggle = dialog.getByRole("button", { name: "바뀐 곳만 보기" });
+    await expect(preview.locator(".history-preview-notice")).toHaveText("마지막 버전과 같습니다.");
+    await expect(toggle).toHaveCount(0);
+
+    await dialog.locator(".history-version", { hasText: "외부 프로그램" }).last().click();
+    await expect(preview.locator(".history-preview-notice")).toHaveText("이미지 편집은 버전에 남지 않아 그림은 늘 지금 모습으로 보입니다.");
+    await expect(preview.getByText("문단 5", { exact: true })).toBeVisible();
+    await expect(preview.locator(".diff-inserted, .diff-deleted, .diff-block, .diff-fold")).toHaveCount(0);
+    await expect(toggle).toHaveCount(0);
   });
 });
 

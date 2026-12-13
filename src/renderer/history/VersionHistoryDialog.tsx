@@ -1,9 +1,11 @@
+import { createDocument } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { History, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { FoldVertical, History, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NoteVersionSummary } from "@shared/ipc/contract.js";
 import { editorExtensions } from "../editor/extensions.js";
-import { parseNoteDocument } from "../editor/note-document.js";
+import { parseNoteDocument, type NoteDocument } from "../editor/note-document.js";
 import { requestNoteReload } from "../editor/note-reload.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { storedToEditorHtml } from "../editor/schema-bridge.js";
@@ -13,10 +15,12 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { authorLabel, dayLabel, timeLabel, versionName } from "./history-labels.js";
 import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
+import { diffNotes, diffText, type NoteDiff, type TextPart } from "./note-diff.js";
+import { setChangesOnly, showVersionDiff, VersionDiffView } from "./version-diff-view.js";
 import "./history.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
-/** 버전 기록 창(설계서 7.1절). 왼쪽은 날짜별 버전, 오른쪽은 고른 버전을 노트처럼 그린 읽기 전용 화면 */
+/** 버전 기록 창(설계서 7.1절). 왼쪽은 날짜별 버전, 오른쪽은 고른 항목에서 바뀐 곳을 칠해 노트처럼 그린 읽기 전용 화면 */
 export function VersionHistoryDialog() {
   const noteId = useHistoryDialogs((state) => state.versionsOf);
   return noteId === null ? null : <VersionHistory key={noteId} noteId={noteId} />;
@@ -41,6 +45,25 @@ function groupByDay(versions: readonly NoteVersionSummary[]): readonly DayGroup[
 /** 목록 맨 위 "지금" 줄의 선택 값. 버전 ID 와 겹치지 않는다 */
 const CURRENT = "current";
 
+interface Preview {
+  readonly title: readonly TextPart[];
+  /** 바로 아래 항목과의 비교. 가장 오래된 항목이면 null */
+  readonly diff: NoteDiff | null;
+  /** 제목이나 본문이 바뀌었다 */
+  readonly changed: boolean;
+  /** 지난 버전에 그림이 있다(이미지 편집은 버전에 남지 않는다는 안내) */
+  readonly pastImages: boolean;
+}
+
+function hasImage(doc: PmNode): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    if (node.type.name === "figure") found = true;
+    return !found;
+  });
+  return found;
+}
+
 function VersionHistory({ noteId }: { readonly noteId: string }) {
   useRestoreFocus();
   const text = historyText();
@@ -48,9 +71,31 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   const note = useTreeStore((state) => findNoteById(state.index, noteId));
   const [versions, setVersions] = useState<readonly NoteVersionSummary[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [previewTitle, setPreviewTitle] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
-  const editor = useEditor({ extensions: editorExtensions({ interactive: true }), editable: false, content: "" });
+  const changesOnly = useHistoryDialogs((state) => state.changesOnly);
+  const toggleChangesOnly = useHistoryDialogs((state) => state.setChangesOnly);
+  const editor = useEditor({ extensions: [...editorExtensions({ interactive: true }), VersionDiffView], editable: false, content: "" });
+  // 창을 연 동안 읽은 HTML. 버전 하나가 두 비교에 쓰인다
+  const htmlCache = useRef(new Map<string, Promise<string>>());
+  // 트리가 바뀔 때마다 노트 객체가 새로 생기므로 위치 글자로만 따른다
+  const categoryPath = note?.categoryPath ?? null;
+  const fileName = note?.fileName ?? null;
+  const readHtml = useCallback(
+    (id: string): Promise<string> | null => {
+      const cached = htmlCache.current.get(id);
+      if (cached !== undefined) return cached;
+      if (id === CURRENT && (categoryPath === null || fileName === null)) return null;
+      const read =
+        id === CURRENT && categoryPath !== null && fileName !== null
+          ? window.devnote.vault.readNote(categoryPath, fileName)
+          : window.devnote.vault.readVersion(noteId, id);
+      htmlCache.current.set(id, read);
+      read.catch(() => htmlCache.current.delete(id));
+      return read;
+    },
+    [categoryPath, fileName, noteId],
+  );
 
   useEffect(() => {
     let open = true;
@@ -70,16 +115,29 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   }, [noteId, text]);
 
   useEffect(() => {
-    if (selectedId === null || editor === null) return;
-    if (selectedId === CURRENT && note === null) return;
+    if (selectedId === null || editor === null || versions === null) return;
+    const ids = [CURRENT, ...versions.map((version) => version.id)];
+    const olderId = ids[ids.indexOf(selectedId) + 1];
+    const read = readHtml(selectedId);
+    if (read === null) return;
     let current = true;
-    const read = selectedId === CURRENT && note !== null ? window.devnote.vault.readNote(note.categoryPath, note.fileName) : window.devnote.vault.readVersion(noteId, selectedId);
-    void read.then(
-      (html) => {
+    void Promise.all([read, olderId === undefined ? null : readHtml(olderId)]).then(
+      ([newerHtml, olderHtml]) => {
         if (!current) return;
-        const document = parseNoteDocument(html);
-        setPreviewTitle(document?.title ?? "");
-        editor.commands.setContent(document === null ? "" : storedToEditorHtml(document.bodyHtml), { emitUpdate: false });
+        const newer = parseNoteDocument(newerHtml);
+        const older = olderHtml === null ? null : parseNoteDocument(olderHtml);
+        const toDoc = (document: NoteDocument | null): PmNode =>
+          createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema);
+        const newerDoc = toDoc(newer);
+        const diff = older === null || newer === null ? null : diffNotes(toDoc(older), newerDoc);
+        const title = diff === null || older === null ? [{ text: newer?.title ?? "", kind: "same" as const }] : diffText(older.title, newer?.title ?? "");
+        setPreview({
+          title,
+          diff,
+          changed: diff !== null && (diff.marks.length > 0 || title.some((part) => part.kind !== "same")),
+          pastImages: selectedId !== CURRENT && hasImage(newerDoc),
+        });
+        showVersionDiff(editor.view, newerDoc, diff, useHistoryDialogs.getState().changesOnly);
         editor.view.dom.parentElement?.closest(".history-preview")?.scrollTo({ top: 0 });
       },
       (cause: unknown) => reportError(text.versionLoadFailed, cause),
@@ -87,7 +145,11 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     return () => {
       current = false;
     };
-  }, [editor, note, noteId, selectedId, text]);
+  }, [editor, readHtml, selectedId, text, versions]);
+
+  useEffect(() => {
+    if (editor !== null) setChangesOnly(editor.view, changesOnly);
+  }, [changesOnly, editor]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -175,11 +237,37 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
                 </section>
               ))}
             </nav>
-            <div className="history-preview">
-              <div className="history-preview-page">
-                <h1 className="history-preview-title">{previewTitle}</h1>
-                <div className="note-body">
-                  <EditorContent editor={editor} />
+            <div className="history-preview-pane">
+              {preview?.changed === true && (
+                <button
+                  type="button"
+                  className="history-diff-toggle"
+                  aria-pressed={changesOnly}
+                  aria-label={text.changesOnly}
+                  title={text.changesOnly}
+                  onClick={() => toggleChangesOnly(!changesOnly)}
+                >
+                  <FoldVertical size={15} aria-hidden />
+                </button>
+              )}
+              <div className="history-preview">
+                <div className="history-preview-page">
+                  {selectedId === CURRENT && preview !== null && preview.diff !== null && !preview.changed && (
+                    <p className="history-preview-notice">{text.sameAsLastVersion}</p>
+                  )}
+                  {preview?.pastImages === true && <p className="history-preview-notice">{text.imageEditsNotKept}</p>}
+                  <h1 className="history-preview-title">
+                    {preview?.title.map((part, index) =>
+                      part.kind === "same" ? part.text : (
+                        <span key={index} className={`diff-${part.kind}`}>
+                          {part.text}
+                        </span>
+                      ),
+                    )}
+                  </h1>
+                  <div className="note-body">
+                    <EditorContent editor={editor} />
+                  </div>
                 </div>
               </div>
             </div>
