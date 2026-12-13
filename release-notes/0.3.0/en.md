@@ -16,6 +16,7 @@
 - **Installing while an AI tool uses DevNote (Windows).** When an AI tool such as Claude Code is running DevNote's MCP server, the installer and uninstaller ask you to close it instead of leaving old files behind. An update that can't be installed when you quit is postponed and shown as **Install update** in the status bar.
 - **Smaller fixes**
   - Notes with diagrams open faster right after starting DevNote.
+  - The page no longer shifts sideways for a moment while a note's diagrams are drawn.
   - Lines in a paragraph sit together and a blank line separates blocks by one even gap, with heading spacing like Notion.
   - Pressing `Delete` at the end of a list item joins the first sub-item's text to that line, like Google Docs.
   - `Enter` in a diagram caption moves below the diagram, as it does for images.
