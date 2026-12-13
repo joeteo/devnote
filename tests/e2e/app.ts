@@ -89,6 +89,14 @@ export const test = base.extend<AppFixtures>({
     await fitTestWindow(app);
     // 앱 화면은 Vault 를 다 열기 전에 뜬다. 트리가 Vault 를 읽고 나야 시험을 시작한다
     await page.locator('.tree-panel[aria-busy="false"]').waitFor();
+    // 창은 Vault 를 다 열기 전에 뜨므로 앱이 만들 때 준 포커스를 가상 화면(Linux xvfb)이 놓칠 수 있다.
+    // 브라우저 클립보드(캔버스 Ctrl+C)는 문서에 포커스가 있어야 쓴다. 시험이 창 포커스를 다시 맞춘다
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.focus();
+        window.webContents.focus();
+      }
+    });
     await use(page);
   },
 });
