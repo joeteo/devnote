@@ -431,8 +431,9 @@ test.describe("캔버스", () => {
       await page.mouse.up();
       for (const key of [...keys].reverse()) await page.keyboard.up(key);
     };
-    await copyDrag(["Control"], 0, box.height * 0.4);
-    await copyDrag(["Control", "Shift"], box.width * 0.4, box.height * 0.05);
+    // macOS 는 Cmd 로 끈다(Control+누르기는 우클릭이다)
+    await copyDrag(["ControlOrMeta"], 0, box.height * 0.4);
+    await copyDrag(["ControlOrMeta", "Shift"], box.width * 0.4, box.height * 0.05);
     await page.mouse.click(from.x, from.y);
     await page.keyboard.press("ControlOrMeta+c");
     await page.keyboard.press("ControlOrMeta+v");
