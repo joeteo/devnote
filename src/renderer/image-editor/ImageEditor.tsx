@@ -566,8 +566,9 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const markRef = useRef<(spot: readonly [number, number]) => void>(() => {});
   markRef.current = (spot) => {
     const session = removalRef.current;
-    if (session === null || pictureState?.tolerance === null || pictureState?.tolerance === undefined) return;
-    void removePictureBackground(session.id, pictureState.tolerance, spot);
+    if (session === null) return;
+    // 처음 지우기가 끝나기 전(허용 범위가 아직 없다)에 누른 자리도 버리지 않고 그 뒤에 차례로 지운다
+    void removePictureBackground(session.id, pictureState?.tolerance ?? DEFAULT_TOLERANCE, spot);
   };
 
   /** 자르기를 켠다. 틀은 지금 결과 범위(자르기가 없으면 넓힌 캔버스 전체), 자를 수 있는 범위는 자르기 전 캔버스 */

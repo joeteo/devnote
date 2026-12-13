@@ -323,20 +323,22 @@ test.describe("캔버스", () => {
     const box = await imageBox(page, [1600, 900]);
     await panel.getByRole("button", { name: "배경 지우기" }).click();
     await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeVisible();
-    // 가운데 원을 눌러 지웠다가 Ctrl+Z 로 물리고, 이미 지워진 구석을 눌러 되살린다
-    const centerBlue = (): Promise<boolean> =>
+    // 가운데 원을 눌러 지웠다가 Ctrl+Z 로 물리고, 이미 지워진 구석을 눌러 되살린다.
+    // 지운 자리는 캔버스 바탕(흰색)이 보일 때로 본다. 새 그림을 읽는 사이 잠깐 비는 화면은 지운 것이 아니다
+    const centerColor = (): Promise<"blue" | "white" | "other"> =>
       page.evaluate(({ x, y }) => {
         const canvas = document.querySelector(".image-stage canvas.static") as HTMLCanvasElement;
         const rect = canvas.getBoundingClientRect();
         const scale = canvas.width / rect.width;
-        const [r = 0, , b = 0] = (canvas.getContext("2d") as CanvasRenderingContext2D).getImageData((x - rect.left) * scale, (y - rect.top) * scale, 1, 1).data;
-        return b > 150 && r < 100;
+        const [r = 0, g = 0, b = 0] = (canvas.getContext("2d") as CanvasRenderingContext2D).getImageData((x - rect.left) * scale, (y - rect.top) * scale, 1, 1).data;
+        if (b > 150 && r < 100) return "blue";
+        return r > 240 && g > 240 && b > 240 ? "white" : "other";
       }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    await expect.poll(centerBlue).toBe(true);
+    await expect.poll(centerColor).toBe("blue");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect.poll(centerBlue).toBe(false);
+    await expect.poll(centerColor).toBe("white");
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(centerBlue).toBe(true);
+    await expect.poll(centerColor).toBe("blue");
     await page.mouse.click(box.x + (box.width * 610) / 1600, box.y + (box.height * 310) / 900);
     await page.keyboard.press("Enter");
     await expect(panel.getByRole("slider", { name: "지울 범위" })).toBeHidden();
