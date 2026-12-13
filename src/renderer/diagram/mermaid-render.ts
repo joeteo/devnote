@@ -40,6 +40,18 @@ function errorLine(error: unknown): string {
   return message.split("\n").find((line) => line.trim() !== "")?.trim() ?? diagramEditorText().unknownError;
 }
 
+/** Mermaid 가 그리는 동안 쓰는 임시 자리. 문서 흐름 밖(높이 0)에 두어 그리는 동안 창에 스크롤바가 생겨 화면이 밀리지 않게 한다 */
+function drawingArea(): HTMLElement {
+  const existing = document.getElementById("devnote-diagram-drawing");
+  if (existing !== null) return existing;
+  const area = document.createElement("div");
+  area.id = "devnote-diagram-drawing";
+  area.setAttribute("aria-hidden", "true");
+  Object.assign(area.style, { position: "fixed", top: "0", left: "0", width: "100%", height: "0", overflow: "hidden", pointerEvents: "none" });
+  document.body.append(area);
+  return area;
+}
+
 async function draw(source: string): Promise<DiagramRender> {
   const mermaid = await loadMermaid();
   // 편집 화면(Visimer)도 같은 Mermaid 를 쓰므로 그릴 때마다 앱 설정으로 되돌린다
@@ -47,7 +59,7 @@ async function draw(source: string): Promise<DiagramRender> {
   const id = `devnote-diagram-${(renderCount += 1)}`;
   try {
     await mermaid.parse(source);
-    const { svg } = await mermaid.render(id, source);
+    const { svg } = await mermaid.render(id, source, drawingArea());
     return { ok: true, svg: withDrawnSize(svg) };
   } catch (error) {
     return { ok: false, error: errorLine(error) };
