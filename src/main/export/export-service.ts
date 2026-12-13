@@ -13,8 +13,7 @@ import {
 } from "@shared/export.js";
 import { assetFile, COMPOSITE_FILE, ORIGINAL_FILE, type TreeCategory, type VaultSession } from "@main/vault/index.js";
 import { appSettings, updateAppSettings } from "@main/app-settings.js";
-import { buildExportDocument, fillTocPageNumbers, type ExportSources } from "./export-document.js";
-import { destinationPages } from "./pdf-destinations.js";
+import type { ExportSources } from "./export-document.js";
 import { encodeWithNativeImage } from "./native-image-encoder.js";
 import { printHtmlToPdf } from "./export-pdf.js";
 import { exportDocumentText } from "./messages/index.js";
@@ -87,6 +86,8 @@ export class ExportService {
       encodeImage: encodeWithNativeImage,
       appearance: this.vault.config.appearance,
     };
+    // 글꼴 줄이기·코드 색칠·수식 부품은 무거워 처음 내보낼 때 불러온다(설계서 12.2절)
+    const { buildExportDocument } = await import("./export-document.js");
     const built = await buildExportDocument({ ...request, forPrint: request.format === "pdf" }, sources);
     await mkdir(dirname(path), { recursive: true });
     if (request.format === "html") await writeFile(path, built.html, "utf8");
@@ -98,6 +99,7 @@ export class ExportService {
   private async printWithPageNumbers(html: string, tocTargets: readonly string[], request: ExportDocumentRequest): Promise<Uint8Array> {
     const first = await printHtmlToPdf(html, request.title, request.pdfMargin);
     if (tocTargets.length === 0) return first;
+    const [{ destinationPages }, { fillTocPageNumbers }] = await Promise.all([import("./pdf-destinations.js"), import("./export-document.js")]);
     const pages = await destinationPages(first, tocTargets);
     return printHtmlToPdf(fillTocPageNumbers(html, pages), request.title, request.pdfMargin);
   }

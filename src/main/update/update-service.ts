@@ -1,13 +1,11 @@
 import { BrowserWindow, app, dialog, shell } from "electron";
-import electronUpdater, { type ProgressInfo, type UpdateInfo } from "electron-updater";
+import type { AppUpdater, ProgressInfo, UpdateInfo } from "electron-updater";
 import { RELEASES_URL } from "@shared/app-links.js";
 import type { UpdateState } from "@shared/app-update.js";
 import { deferredVersion, forgetInstalledDeferral, rememberDeferred } from "./deferred-update.js";
 import { downloadMacInstaller } from "./mac-installer.js";
 import { countRunningCopies } from "./running-copies.js";
 import { updateText } from "./messages/index.js";
-
-const { autoUpdater } = electronUpdater;
 
 /** 켜 둔 동안 시작하고 조금 뒤 한 번, 그 뒤로 이 간격마다 확인한다 */
 const FIRST_CHECK_MS = 10_000;
@@ -26,31 +24,41 @@ export class UpdateService {
   private manual = false;
   /** [설치] 로 설치 프로그램을 띄웠다. 끌 때 판정을 하지 않는다 */
   private installing = false;
+  /** electron-updater. 무거워 처음 확인할 때 불러온다(설계서 12.2절) */
+  private updater: Promise<AppUpdater> | null = null;
 
   constructor(private readonly publish: (state: UpdateState) => void) {
     this.state = UpdateService.supported() ? { kind: "idle" } : { kind: "unsupported" };
     if (this.state.kind === "unsupported") return;
     void forgetInstalledDeferral();
-    autoUpdater.autoDownload = process.platform !== "darwin";
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.on("checking-for-update", () => this.set({ kind: "checking" }));
-    autoUpdater.on("update-not-available", () => this.set({ kind: "latest" }));
-    autoUpdater.on("update-available", (info: UpdateInfo) => {
-      if (autoUpdater.autoDownload) this.set({ kind: "downloading", version: info.version, percent: 0 });
-      // macOS 는 이 Mac 에 맞는 dmg 를 앱이 직접 받아 둔다
-      else void this.fetchMacInstaller(info.version);
+  }
+
+  /** electron-updater 를 불러와 상태 알림을 잇는다. 한 번만 */
+  private loadUpdater(): Promise<AppUpdater> {
+    this.updater ??= import("electron-updater").then(({ default: { autoUpdater } }) => {
+      autoUpdater.autoDownload = process.platform !== "darwin";
+      autoUpdater.autoInstallOnAppQuit = true;
+      autoUpdater.on("checking-for-update", () => this.set({ kind: "checking" }));
+      autoUpdater.on("update-not-available", () => this.set({ kind: "latest" }));
+      autoUpdater.on("update-available", (info: UpdateInfo) => {
+        if (autoUpdater.autoDownload) this.set({ kind: "downloading", version: info.version, percent: 0 });
+        // macOS 는 이 Mac 에 맞는 dmg 를 앱이 직접 받아 둔다
+        else void this.fetchMacInstaller(info.version);
+      });
+      autoUpdater.on("download-progress", (progress: ProgressInfo) => {
+        if (this.state.kind === "downloading") this.set({ ...this.state, percent: Math.round(progress.percent) });
+      });
+      autoUpdater.on("update-downloaded", (info: UpdateInfo) =>
+        this.set({ kind: "ready", version: info.version, needsPassword: UpdateService.needsPassword(), installer: null, deferred: deferredVersion() === info.version }),
+      );
+      autoUpdater.on("error", (error: Error) => {
+        // 이미 받아 둔 판이 있으면 그 상태를 지킨다
+        if (this.state.kind === "ready") return;
+        this.set(this.manual ? { kind: "error", message: error.message } : { kind: "idle" });
+      });
+      return autoUpdater;
     });
-    autoUpdater.on("download-progress", (progress: ProgressInfo) => {
-      if (this.state.kind === "downloading") this.set({ ...this.state, percent: Math.round(progress.percent) });
-    });
-    autoUpdater.on("update-downloaded", (info: UpdateInfo) =>
-      this.set({ kind: "ready", version: info.version, needsPassword: UpdateService.needsPassword(), installer: null, deferred: deferredVersion() === info.version }),
-    );
-    autoUpdater.on("error", (error: Error) => {
-      // 이미 받아 둔 판이 있으면 그 상태를 지킨다
-      if (this.state.kind === "ready") return;
-      this.set(this.manual ? { kind: "error", message: error.message } : { kind: "idle" });
-    });
+    return this.updater;
   }
 
   /** Linux 패키지(deb)는 시스템에 설치하므로 설치할 때 관리자 비밀번호를 묻는다. AppImage 는 파일만 바꿔 묻지 않는다 */
@@ -92,7 +100,7 @@ export class UpdateService {
     else if (state.kind === "ready") {
       if (process.platform === "win32" && !(await UpdateService.waitForOtherCopies())) return;
       this.installing = true;
-      autoUpdater.quitAndInstall(true, true);
+      (await this.loadUpdater()).quitAndInstall(true, true);
     } else if (state.kind === "available") void this.fetchMacInstaller(state.version);
     else if (state.kind === "handoff") app.quit();
   }
@@ -105,7 +113,7 @@ export class UpdateService {
     if (process.platform !== "win32" || this.state.kind !== "ready" || this.installing) return;
     const copies = await countRunningCopies();
     if (copies === null || copies.total === 0) return;
-    autoUpdater.autoInstallOnAppQuit = false;
+    (await this.loadUpdater()).autoInstallOnAppQuit = false;
     await rememberDeferred(this.state.version);
   }
 
@@ -147,7 +155,7 @@ export class UpdateService {
     if (this.state.kind === "unsupported" || busy) return;
     this.manual = manual;
     try {
-      await autoUpdater.checkForUpdates();
+      await (await this.loadUpdater()).checkForUpdates();
     } catch {
       // error 이벤트가 상태를 정한다
     }

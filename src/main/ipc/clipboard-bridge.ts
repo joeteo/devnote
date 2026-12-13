@@ -1,6 +1,5 @@
 import { ClipboardItem, clipboard, ipcMain } from "electron";
 import { CLIPBOARD_CHANNEL } from "@shared/ipc/contract.js";
-import { embeddedFontCss } from "@main/export/export-fonts.js";
 import { pngSize } from "@main/vault/index.js";
 import { ipcText } from "./messages/index.js";
 
@@ -16,10 +15,12 @@ export function registerClipboardChannel(): () => void {
     if (!(png instanceof Uint8Array)) throw new Error(ipcText().notPngBytes);
     return writePngToClipboard(png);
   });
-  // 그림으로 바꾼 SVG 는 앱에 든 글꼴을 쓰지 못한다. 내보내기처럼 쓴 글자만 담은 글꼴을 넣는다
-  ipcMain.handle(CLIPBOARD_CHANNEL.diagramFontCss, (_event, text: unknown) =>
-    embeddedFontCss({ text: typeof text === "string" ? text : "", codeText: "", bodyFont: null, forPrint: false }),
-  );
+  // 그림으로 바꾼 SVG 는 앱에 든 글꼴을 쓰지 못한다. 내보내기처럼 쓴 글자만 담은 글꼴을 넣는다.
+  // 글꼴 줄이기 부품은 처음 쓸 때 불러온다(설계서 12.2절)
+  ipcMain.handle(CLIPBOARD_CHANNEL.diagramFontCss, async (_event, text: unknown) => {
+    const { embeddedFontCss } = await import("@main/export/export-fonts.js");
+    return embeddedFontCss({ text: typeof text === "string" ? text : "", codeText: "", bodyFont: null, forPrint: false });
+  });
   return () => {
     for (const channel of Object.values(CLIPBOARD_CHANNEL)) ipcMain.removeHandler(channel);
   };
