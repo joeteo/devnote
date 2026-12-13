@@ -15,7 +15,7 @@ export const en = {
   versionList: "Versions",
   currentVersion: "Current version",
   noVersions: "No versions yet.",
-  noVersionsHint: "Versions are saved every 5 minutes while you edit and when you leave a note. When AI or another app changes a note, versions are saved before and after.",
+  noVersionsHint: "Versions are saved every 10 minutes while you edit. When AI or another app changes a note, versions are saved before and after.",
   currentHint: "This is the current content saved in the note.",
   restoreHint: "The current content is kept as a version. The title stays the same.",
   restoreButton: "Restore this version",

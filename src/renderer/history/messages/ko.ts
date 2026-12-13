@@ -17,7 +17,7 @@ export const ko: Translation<typeof en> = {
   versionList: "버전",
   currentVersion: "지금 상태",
   noVersions: "아직 남은 버전이 없습니다.",
-  noVersionsHint: "편집하는 동안 5분 간격으로, 그리고 노트를 떠날 때 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.",
+  noVersionsHint: "편집하는 동안 10분 간격으로 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.",
   currentHint: "노트에 저장된 지금 내용입니다.",
   restoreHint: "지금 내용은 버전으로 남겨 두고 바꿉니다. 제목은 그대로입니다.",
   restoreButton: "이 버전으로 되돌리기",
