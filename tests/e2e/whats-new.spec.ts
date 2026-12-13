@@ -118,7 +118,8 @@ test.describe("새 기능 안내", () => {
       const dialog = page.getByRole("dialog", { name: "설정" });
       await dialog.getByRole("button", { name: "정보" }).click();
       await expect(dialog.getByRole("switch", { name: "업데이트 후 새 기능 보기" })).toHaveAttribute("aria-checked", "false");
-      await dialog.getByRole("button", { name: "보기", exact: true }).click();
+      // 분류 목록의 "보기"(설정 > 보기)가 아니라 정보 화면의 [보기]
+      await dialog.getByRole("main").getByRole("button", { name: "보기", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect(whatsNew(page).getByRole("region", { name: `DevNote ${APP_VERSION}` })).toBeVisible();
 

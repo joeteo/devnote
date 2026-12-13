@@ -161,9 +161,9 @@ test.describe("위첨자·아래첨자", () => {
 
     await page.keyboard.press("End");
     await page.keyboard.insertText(" 2");
-    await page.keyboard.press("ControlOrMeta+Shift+Equal");
+    await page.keyboard.press("ControlOrMeta+Shift+Period");
     await page.keyboard.insertText("10");
-    await page.keyboard.press("ControlOrMeta+Shift+Equal");
+    await page.keyboard.press("ControlOrMeta+Shift+Period");
     await page.keyboard.insertText(" 끝");
     await expect(editorBody(page).locator("sup")).toHaveText("10");
     await expect(page.getByRole("button", { name: "각주" })).toBeVisible();

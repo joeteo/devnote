@@ -106,7 +106,11 @@ test.describe("즐겨찾기", () => {
     await dragFavorite(page, "라", "가");
     await expect(rows).toHaveText(["다", "라", "가", "나"]);
 
-    await favoriteRow(page, "가").click();
+    // 끌기를 놓은 뒤 잠깐(dnd-kit 50ms) 클릭을 삼킨다. 고르기가 "가" 하나로 바뀔 때까지 누른다
+    await expect(async () => {
+      await favoriteRow(page, "가").click();
+      await expect(favoriteRow(page, "라")).toHaveAttribute("aria-pressed", "false", { timeout: 200 });
+    }).toPass();
     await favoriteRow(page, "다").click({ modifiers: ["ControlOrMeta"] });
     await favoriteRow(page, "다").click({ button: "right" });
     await page.getByRole("menuitem", { name: "즐겨찾기 2개 해제" }).click();
