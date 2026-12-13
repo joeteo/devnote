@@ -82,11 +82,15 @@ async function startWaiter(installerProcess: number): Promise<void> {
  */
 export async function deferToRunningInstall(): Promise<boolean> {
   if (process.platform !== "win32" || !app.isPackaged) return false;
+  // 설치 프로그램이 마지막에 띄운 앱이다. 파일은 다 바뀌었으니 기다리지 않고 연다
+  if (process.argv.includes("--updated")) return false;
   const installer = await pendingInstaller();
   if (installer === null || !(await isLocked(installer))) return false;
   const installerProcess = await runningProcessId(basename(installer));
   if (installerProcess === null) return false;
 
+  // 다시 켤 앱이 "하나만" 잠금에 막혀 곧바로 꺼지지 않게, 이 앱이 끝나기 전에 잠금을 놓는다
+  app.releaseSingleInstanceLock();
   await startWaiter(installerProcess);
 
   if (Notification.isSupported()) {
