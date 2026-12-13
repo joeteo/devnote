@@ -1,0 +1,4 @@
+- **Faster start.** The window appears sooner and shows the outline of the panels right away instead of a blank white window. The tree fills in when the vault has opened.
+- **Smaller download.** The Windows installer is 13 MB smaller (143 MB → 130 MB) and the installed app takes 44 MB less space.
+- **Smaller fixes**
+  - In a canvas, a click on the picture right after **Remove background** is no longer ignored while the first pass is still running.
