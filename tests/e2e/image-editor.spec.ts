@@ -248,8 +248,10 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await drag(page, box, [0.2, 0.2], [0.5, 0.6]);
     await page.keyboard.type("ab");
     await expect(page.locator(".image-stage textarea")).toHaveValue("ab");
+    // Esc 한 번은 글쓰기를 마치고 선택 도구로 그 상자를 고른다. 다음 Esc 가 고르기를 푼다(한 번 더면 닫힌다)
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await expect(page.locator(".image-stage textarea")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "이미지 편집" }).getByRole("button", { name: "선택 (V)" })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
     await chooseTool(page, "a");
     await leave(page);

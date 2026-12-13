@@ -613,7 +613,8 @@ test.describe("AI 도구 연결", () => {
       const config = join(folder, ".claude");
       await mkdir(config, { recursive: true });
       await writeFile(join(config, "settings.json"), JSON.stringify({ theme: "dark", permissions: { allow: ["WebSearch", "mcp__devnote"] } }));
-      const desktopDir = join(folder, "Claude");
+      // 가짜 claude 와 이름이 겹치지 않게 한다(macOS 는 대소문자를 가리지 않는다)
+      const desktopDir = join(folder, "Claude Desktop");
       await mkdir(desktopDir, { recursive: true });
       const desktopConfig = join(desktopDir, "claude_desktop_config.json");
       await writeFile(desktopConfig, JSON.stringify({ mcpServers: { files: { command: "npx" }, devnote: { command: "DevNote.exe" } }, globalShortcut: "" }, null, 2));
