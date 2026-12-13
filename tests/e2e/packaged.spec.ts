@@ -31,7 +31,7 @@ async function callMcp(app: string, script: string, vault: string, requests: rea
   return output;
 }
 
-test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 있고, MCP 서버가 Node 모드로 돌며 HTML·PDF 로 내보낸다", async () => {
+test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 있고, MCP 서버가 Node 모드로 돌며 노트를 읽고 표시를 그리고 HTML·PDF 로 내보낸다", async () => {
   // 내보내기는 숨은 창을 띄워 그리고 PDF 는 두 번 찍는다
   test.setTimeout(180_000);
   const app = executable ?? "";
@@ -76,9 +76,21 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
       // 샘플 노트(다이어그램·코드·수식·이미지)를 내보내 내보내기 부품(글꼴 줄이기·코드 색칠·수식·PDF 목차)이 설치판에 다 있는지 본다
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "html", output_path: join(home, "내보내기.html") } } },
       { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "pdf", output_path: join(home, "내보내기.pdf") } } },
+      // 노트 읽기(HTML 해석)와 표시 그리기(앱을 숨은 창으로 하나 더 띄운다)
+      { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "read_note", arguments: { id: "n_c16a4ebf3f61" } } },
+      {
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: {
+          name: "create_note",
+          arguments: { folder: "", title: "표시 노트", body: `<figure data-src="${join(process.cwd(), "resources", "icon.png")}" data-marks='[{"type":"rect","x":10,"y":10,"w":60,"h":40}]'><figcaption>아이콘</figcaption></figure>` },
+        },
+      },
     ]);
     expect(output).toContain("MCP 노트");
     expect(output).toContain("No unreadable notes.");
+    expect(output).toContain("marks drawn");
     expect(output).not.toContain('"isError":true');
     expect(await readFile(join(home, "내보내기.html"), "utf8")).toContain("<svg");
     expect((await readFile(join(home, "내보내기.pdf"))).subarray(0, 5).toString("latin1")).toBe("%PDF-");
