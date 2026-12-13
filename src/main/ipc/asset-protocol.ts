@@ -18,9 +18,14 @@ export function registerAssetScheme(): void {
 
 const notFound = (): Response => new Response(null, { status: 404 });
 
-/** `devnote-asset://<이미지 ID>/<파일>` 을 Vault 의 이미지 폴더에서 읽어 준다(원본·합성·넣은 그림). 그 밖의 경로는 거부한다. */
-export function serveAssets(layout: VaultLayout): () => void {
+/**
+ * `devnote-asset://<이미지 ID>/<파일>` 을 지금 열린 Vault 의 이미지 폴더에서 읽어 준다(원본·합성·넣은 그림). 그 밖의 경로는 거부한다.
+ * 창을 만들기 전에 불러야 한다. 창이 페이지를 연 뒤에 등록한 처리기는 그 창이 모른다(설계서 12.2절).
+ */
+export function serveAssets(layoutOf: () => VaultLayout | null): () => void {
   protocol.handle(ASSET_SCHEME, async (request) => {
+    const layout = layoutOf();
+    if (layout === null) return notFound();
     const url = new URL(request.url);
     const imageId = url.hostname;
     const fileName = url.pathname.slice(1);

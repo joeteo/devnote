@@ -64,7 +64,6 @@ export class VaultHost {
       registerSearchBridge(search, this.windowOf),
       registerExportBridge(new ExportService(session, this.windowOf)),
       session.onChange((paths) => search.notifyChanged(paths)),
-      serveAssets(session.layout),
     ];
   }
 
@@ -83,10 +82,12 @@ export class VaultHost {
     await closing?.close();
   }
 
-  /** 설정 창 "일반" 의 Vault 위치. */
+  /** Vault 에 딸린 앱 채널(열기 기다리기·그림 주소·설정 창 "일반" 의 Vault 위치). 창을 만들기 전에 부른다 */
   registerChannels(): () => void {
     const disposeOpened = registerVaultOpenedChannel(() => this.opening ?? Promise.resolve());
+    const disposeAssets = serveAssets(() => this.session?.layout ?? null);
     ipcMain.handle(APP_CHANNEL.revealVault, async () => {
+      await this.opening?.catch(() => undefined);
       if (this.session !== null) await shell.openPath(this.session.layout.root);
     });
     ipcMain.handle(APP_CHANNEL.pickVaultFolder, async (): Promise<string | null> => {
@@ -118,6 +119,7 @@ export class VaultHost {
     });
     return () => {
       disposeOpened();
+      disposeAssets();
       for (const channel of [APP_CHANNEL.revealVault, APP_CHANNEL.pickVaultFolder, APP_CHANNEL.switchVault]) ipcMain.removeHandler(channel);
     };
   }
