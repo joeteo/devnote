@@ -4,7 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
-import { diffNotes, diffText, type DiffKind, type DiffMark, type NoteDiff } from "../../src/renderer/history/note-diff.js";
+import { diffNotes, type DiffKind, type DiffMark, type NoteDiff } from "../../src/renderer/history/note-diff.js";
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -77,14 +77,6 @@ describe("버전 비교", () => {
     expect(painted(result, "inserted", "word")).toEqual(["다섯 여섯"]);
   });
 
-  it("목록 항목 글을 고치면 그 항목 안에 옛 줄과 새 줄을 둔다", () => {
-    const result = diff("<ul><li>전원</li><li>클럭 설정</li><li>GPIO</li></ul>", "<ul><li>전원</li><li>클럭 설정 확인</li><li>GPIO</li></ul>");
-    expect(painted(result, "deleted", "block")).toEqual(["paragraph:클럭 설정"]);
-    expect(painted(result, "inserted", "block")).toEqual(["paragraph:클럭 설정 확인"]);
-    expect(painted(result, "inserted", "word")).toEqual([" 확인"]);
-    expect(result.doc.childCount).toBe(1);
-  });
-
   it("목록 항목을 더하면 그 항목을 칠한다", () => {
     const result = diff("<ol><li>하나</li><li>둘</li></ol>", "<ol><li>하나</li><li>둘</li><li>셋</li></ol>");
     expect(painted(result, "inserted", "block")).toEqual(["listItem:셋"]);
@@ -144,9 +136,9 @@ describe("버전 비교", () => {
     const texts = (changed: string): string[] => ["1", "2", "3", "4", changed, "6", "7", "8", "9"].map((text) => "문단 " + text);
     const result = diff(paragraphs(texts("5")), paragraphs(texts("다섯")));
     expect(hiddenText(result)).toEqual(["문단 1", "문단 2", "문단 3", "문단 7", "문단 8", "문단 9"]);
-    expect(result.gaps.map((gap) => [gap.pos, gap.label, gap.inCode])).toEqual([
-      [result.hidden[0]!.from, "", false],
-      [result.hidden[3]!.from, "", false],
+    expect(result.gaps).toEqual([
+      { pos: result.hidden[0]!.from },
+      { pos: result.hidden[3]!.from },
     ]);
   });
 
@@ -156,11 +148,23 @@ describe("버전 비교", () => {
     expect(result.gaps).toEqual([]);
   });
 
-  it("구분선에는 뒤에 오는 바뀐 곳이 속한 제목을 적는다", () => {
-    const body = (last: string): string => "<h2>설치</h2>" + paragraphs(["a", "b", "c"]) + "<h2>설정</h2>" + paragraphs(["x", "y", last]);
-    const result = diff(body("z"), body("z 바꿈"));
-    expect(hiddenText(result)).toEqual(["설치", "a", "b", "c", "설정", "x"]);
-    expect(result.gaps.map((gap) => gap.label)).toEqual(["설정"]);
+  it("목록 항목이 바뀌면 옛 항목과 새 항목을 따로 두어 번호가 줄마다 붙는다", () => {
+    const list = (third: string): string => "<ol><li>하나</li><li>" + third + "</li><li>셋</li></ol>";
+    const result = diff(list("BRR 0x1D4C"), list("BRR 0x271"));
+    const items: string[] = [];
+    result.doc.firstChild!.forEach((item) => items.push(item.textContent));
+    expect(items).toEqual(["하나", "BRR 0x1D4C", "BRR 0x271", "셋"]);
+    expect(painted(result, "deleted", "block")).toEqual(["listItem:BRR 0x1D4C"]);
+    expect(painted(result, "inserted", "block")).toEqual(["listItem:BRR 0x271"]);
+    expect(painted(result, "deleted", "word")).toEqual(["0x1D4C"]);
+    expect(painted(result, "inserted", "word")).toEqual(["0x271"]);
+  });
+
+  it("바뀌지 않은 코드 블록은 바뀐 곳 바로 옆이어도 하나만으로도 숨긴다", () => {
+    const code = '<pre><code data-lang="c">int a;\nint b;</code></pre>';
+    const result = diff(code + paragraphs(["바꿀 줄"]), code + paragraphs(["바꾼 줄"]));
+    expect(hiddenText(result)).toEqual(["int a;\nint b;"]);
+    expect(result.gaps).toEqual([{ pos: 0 }]);
   });
 
   it("목록 항목이 모두 숨으면 목록째 숨긴다", () => {
@@ -169,20 +173,11 @@ describe("버전 비교", () => {
     expect(result.hidden.map((range) => result.doc.nodeAt(range.from)?.type.name)).toEqual(["bulletList"]);
   });
 
-  it("코드 블록 안에서는 바뀐 줄 앞뒤 세 줄만 남긴다", () => {
+  it("바뀐 코드 블록과 목록은 통째로 보이고 구분선을 그 안에 두지 않는다", () => {
     const code = (changed: string): string => '<pre><code data-lang="c">' + ["L1", "L2", "L3", "L4", "L5", "L6", changed, "L8", "L9", "L10", "L11", "L12"].join("\n") + "</code></pre>";
-    const result = diff(code("L7"), code("L7 바꿈"));
-    expect(hiddenText(result)).toEqual(["L1\nL2\nL3\n", "\nL11\nL12"]);
-    expect(result.gaps.map((gap) => gap.inCode)).toEqual([true, true]);
-  });
-});
-
-describe("제목 비교", () => {
-  it("단어 단위로 나눈다", () => {
-    expect(diffText("UART 초기화", "UART DMA 초기화")).toEqual([
-      { text: "UART ", kind: "same" },
-      { text: "DMA ", kind: "inserted" },
-      { text: "초기화", kind: "same" },
-    ]);
+    const list = (changed: string): string => "<ul>" + ["하나", "둘", changed, "넷", "다섯"].map((item) => "<li>" + item + "</li>").join("") + "</ul>";
+    const result = diff(code("L7") + list("셋"), code("L7 바꿈") + list("셋 바꿈"));
+    expect(result.hidden).toEqual([]);
+    expect(result.gaps).toEqual([]);
   });
 });

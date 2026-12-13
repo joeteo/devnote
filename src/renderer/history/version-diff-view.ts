@@ -2,7 +2,7 @@ import { Extension, getTextBetween, getTextSerializersFromSchema } from "@tiptap
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import type { DiffGap, DiffMark, NoteDiff } from "./note-diff.js";
+import type { DiffMark, NoteDiff } from "./note-diff.js";
 
 /** 버전 기록 미리보기에만 붙는다: 바뀐 줄 칠하기, 바뀐 곳에서 먼 줄 숨기기, 복사에서 옛 줄 빼기(설계서 7.1절) */
 
@@ -41,7 +41,7 @@ function diffViewPlugin(): Plugin<DiffViewState> {
       apply(tr, value) {
         const diff = tr.getMeta(versionDiffKey) as NoteDiff | null | undefined;
         if (diff === undefined) return value;
-        return diff === null ? { marks: [], decorations: DecorationSet.empty } : { marks: diff.marks, decorations: diffDecorations(tr.doc, diff) };
+        return diff === null ? { marks: [], decorations: DecorationSet.empty } : { marks: diff.marks, decorations: DecorationSet.create(tr.doc, diffDecorations(tr.doc, diff)) };
       },
     },
     props: {
@@ -66,7 +66,7 @@ function diffViewPlugin(): Plugin<DiffViewState> {
   });
 }
 
-function diffDecorations(doc: PmNode, diff: NoteDiff): DecorationSet {
+function diffDecorations(doc: PmNode, diff: NoteDiff): Decoration[] {
   const decorations: Decoration[] = [];
   const codeBlocks = new Set<number>();
   for (const mark of diff.marks) {
@@ -95,12 +95,12 @@ function diffDecorations(doc: PmNode, diff: NoteDiff): DecorationSet {
     return true;
   });
   for (const range of diff.hidden) {
-    decorations.push(range.node ? Decoration.node(range.from, range.to, { class: "diff-hidden" }) : Decoration.inline(range.from, range.to, { class: "diff-hidden" }));
+    decorations.push(Decoration.node(range.from, range.to, { class: "diff-hidden" }));
   }
   diff.gaps.forEach((gap, index) => {
-    decorations.push(Decoration.widget(gap.pos, () => gapLine(gap), { side: -1, ignoreSelection: true, key: "gap-" + index + "-" + gap.label }));
+    decorations.push(Decoration.widget(gap.pos, gapLine, { side: -1, ignoreSelection: true, key: "gap-" + index }));
   });
-  return DecorationSet.create(doc, decorations);
+  return decorations;
 }
 
 function lineBand(kind: DiffMark["kind"]): HTMLElement {
@@ -111,20 +111,10 @@ function lineBand(kind: DiffMark["kind"]): HTMLElement {
 }
 
 /** 숨긴 줄 자리. git diff 의 @@ 줄처럼 뒤에 오는 바뀐 곳이 속한 제목을 적는다 */
-function gapLine(gap: DiffGap): HTMLElement {
-  const line = document.createElement(gap.inCode ? "span" : "div");
+function gapLine(): HTMLElement {
+  const line = document.createElement("div");
   line.className = "diff-gap";
   line.setAttribute("contenteditable", "false");
-  const dots = document.createElement("span");
-  dots.className = "diff-gap-dots";
-  dots.textContent = "\u{22EF}";
-  line.append(dots);
-  if (gap.label !== "") {
-    const label = document.createElement("span");
-    label.className = "diff-gap-label";
-    label.textContent = gap.label;
-    line.append(label);
-  }
   return line;
 }
 

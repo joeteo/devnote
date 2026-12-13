@@ -1,7 +1,7 @@
 import { createDocument } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { Diff, History, X } from "lucide-react";
+import { FileText, GitCompareArrows, History, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NoteVersionSummary } from "@shared/ipc/contract.js";
 import { editorExtensions } from "../editor/extensions.js";
@@ -15,7 +15,7 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { authorLabel, dayLabel, timeLabel, versionName } from "./history-labels.js";
 import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
-import { diffNotes, diffText, type NoteDiff, type TextPart } from "./note-diff.js";
+import { diffNotes, type NoteDiff } from "./note-diff.js";
 import { showVersionDiff, VersionDiffView } from "./version-diff-view.js";
 import "./history.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
@@ -49,33 +49,14 @@ interface Preview {
   /** 고른 항목의 본문 */
   readonly doc: PmNode;
   /** 고른 항목의 제목 */
-  readonly plainTitle: string;
+  readonly title: string;
   /** 바로 아래 항목에서 바뀐 제목. 가장 오래된 항목이면 null */
-  readonly title: readonly TextPart[] | null;
   /** 바로 아래 항목과의 비교. 가장 오래된 항목이면 null */
   readonly diff: NoteDiff | null;
   /** 제목이나 본문이 바뀌었다 */
   readonly changed: boolean;
-  /** 지난 버전에 그림이 있다(이미지 편집은 버전에 남지 않는다는 안내) */
-  readonly pastImages: boolean;
 }
 
-/** 바뀐 제목을 옛 줄과 새 줄로 나눈다 */
-function titleDiffLines(parts: readonly TextPart[]): readonly { readonly kind: "deleted" | "inserted"; readonly parts: readonly TextPart[] }[] {
-  return [
-    { kind: "deleted", parts: parts.filter((part) => part.kind !== "inserted") },
-    { kind: "inserted", parts: parts.filter((part) => part.kind !== "deleted") },
-  ];
-}
-
-function hasImage(doc: PmNode): boolean {
-  let found = false;
-  doc.descendants((node) => {
-    if (node.type.name === "figure") found = true;
-    return !found;
-  });
-  return found;
-}
 
 function VersionHistory({ noteId }: { readonly noteId: string }) {
   useRestoreFocus();
@@ -143,14 +124,11 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
           createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema);
         const newerDoc = toDoc(newer);
         const diff = older === null || newer === null ? null : diffNotes(toDoc(older), newerDoc);
-        const title = older === null ? null : diffText(older.title, newer?.title ?? "");
         setPreview({
           doc: newerDoc,
-          plainTitle: newer?.title ?? "",
-          title,
+          title: newer?.title ?? "",
           diff,
-          changed: diff !== null && (diff.marks.length > 0 || title?.some((part) => part.kind !== "same") === true),
-          pastImages: selectedId !== CURRENT && hasImage(newerDoc),
+          changed: diff !== null && diff.marks.length > 0,
         });
       },
       (cause: unknown) => reportError(text.versionLoadFailed, cause),
@@ -207,7 +185,6 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   const diffMode = showChanges && preview !== null && preview.diff !== null;
   // 바뀐 곳 보기에서 바뀐 것이 없으면 노트를 그리지 않고 한 줄로 알린다
   const unchanged = diffMode && preview?.changed === false;
-  const titleLines = diffMode && preview?.title?.some((part) => part.kind !== "same") === true ? titleDiffLines(preview.title) : null;
 
   return (
     <div className="history-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !busy && close()}>
@@ -262,12 +239,11 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
                 <button
                   type="button"
                   className="history-diff-toggle"
-                  aria-pressed={showChanges}
-                  aria-label={text.showChanges}
-                  title={text.showChanges}
+                  aria-label={showChanges ? text.showFullVersion : text.showChanges}
+                  title={showChanges ? text.showFullVersion : text.showChanges}
                   onClick={() => setShowChanges(!showChanges)}
                 >
-                  <Diff size={15} aria-hidden />
+                  {showChanges ? <FileText size={15} aria-hidden /> : <GitCompareArrows size={15} aria-hidden />}
                 </button>
               )}
               <div className="history-preview">
@@ -275,23 +251,10 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
                   {unchanged && (
                     <p className="history-preview-notice">{selectedId === CURRENT ? text.sameAsLastVersion : text.sameAsPreviousVersion}</p>
                   )}
-                  {preview?.pastImages === true && !unchanged && <p className="history-preview-notice">{text.imageEditsNotKept}</p>}
                   <h1 className="history-preview-title" hidden={unchanged}>
-                    {titleLines === null
-                      ? preview?.plainTitle
-                      : titleLines.map((line) => (
-                          <span key={line.kind} className={`diff-title-line diff-block-${line.kind}`}>
-                            {line.parts.map((part, index) =>
-                              part.kind === "same" ? part.text : (
-                                <span key={index} className={`diff-${part.kind}`}>
-                                  {part.text}
-                                </span>
-                              ),
-                            )}
-                          </span>
-                        ))}
+                    {preview?.title}
                   </h1>
-                  <div className="note-body" hidden={unchanged}>
+                  <div className={diffMode ? "note-body history-diff-body" : "note-body"} hidden={unchanged}>
                     <EditorContent editor={editor} />
                   </div>
                 </div>

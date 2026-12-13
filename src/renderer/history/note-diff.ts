@@ -16,18 +16,15 @@ export interface DiffMark {
   readonly to: number;
 }
 
-/** 숨길 범위. node 면 from 에서 시작하는 노드 전체, 아니면 코드 안의 글(줄바꿈 포함) */
+/** 숨길 맨 바깥 블록 */
 export interface DiffHidden {
   readonly from: number;
   readonly to: number;
-  readonly node: boolean;
 }
 
-/** 숨긴 자리의 구분선. label 은 그 뒤 바뀐 곳이 속한 제목(git diff 의 @@ 줄에 붙는 함수 이름 자리) */
+/** 숨긴 자리의 구분선(git diff 의 @@ 줄 자리) */
 export interface DiffGap {
   readonly pos: number;
-  readonly label: string;
-  readonly inCode: boolean;
 }
 
 export interface NoteDiff {
@@ -39,21 +36,16 @@ export interface NoteDiff {
   readonly gaps: readonly DiffGap[];
 }
 
-export interface TextPart {
-  readonly text: string;
-  readonly kind: "same" | "inserted" | "deleted";
-}
-
 /** 통째로 비교하는 블록 */
 const WHOLE_BLOCKS = new Set(["figure", "diagram", "mathBlock", "pageBreak"]);
+const LIST_ITEMS = new Set(["listItem", "taskItem"]);
 /** 저장하지 않는 속성(이미지 편집 판) */
 const UNSTORED_ATTRS = new Set(["sceneRevision"]);
 /** 옛 줄과 새 줄에서 겹치는 단어가 이보다 적으면 줄 안을 칠하지 않는다 */
 const MIN_WORD_OVERLAP = 0.5;
-/** 바뀐 줄 앞뒤로 남기는 줄 수. 코드는 git 기본값 */
+/** 바뀐 블록 앞뒤로 남기는 글 블록 수 */
 const CONTEXT = 1;
-const CODE_CONTEXT = 3;
-/** 이보다 적은 줄은 숨기지 않는다(구분선이 그 줄을 대신해도 줄어드는 것이 없다) */
+/** 글 블록이 이보다 적게 이어지면 숨기지 않는다(구분선이 그 줄을 대신해도 줄어드는 것이 없다) */
 const MIN_HIDDEN = 2;
 
 /** 글 안의 그림·수식 같은 인라인 개체 자리 */
@@ -67,7 +59,7 @@ interface Token {
 }
 
 interface WordPart {
-  readonly kind: TextPart["kind"];
+  readonly kind: "same" | DiffKind;
   readonly value: readonly string[];
 }
 
@@ -97,11 +89,6 @@ export function diffNotes(older: PmNode, newer: PmNode): NoteDiff {
   const doc = newer.type.create(newer.attrs, diffChildren(childrenOf(older), childrenOf(newer), notes, true), newer.marks);
   const marks = collectMarks(doc, notes);
   return { doc, marks, ...hiddenOf(doc, marks) };
-}
-
-/** 제목처럼 서식 없는 글을 단어 단위로 비교한다 */
-export function diffText(older: string, newer: string): readonly TextPart[] {
-  return wordParts(tokenize(older), tokenize(newer)).map((part) => ({ text: part.value.join(""), kind: part.kind }));
 }
 
 /** 단어 비교. 바뀐 단어 사이의 빈칸은 바뀐 쪽에 넣어 지운 말과 더한 말이 한 덩어리씩 보이게 한다 */
@@ -235,6 +222,7 @@ function mergePair(older: PmNode, newer: PmNode, notes: Annotations): PmNode[] {
   if (newer.type.spec.code === true) return mergeCode(older, newer, notes);
   if (newer.isTextblock) return mergeText(older, newer, notes);
   if (WHOLE_BLOCKS.has(newer.type.name) || newer.isLeaf || !sameAttrs(older, newer)) return replaced(older, newer, notes);
+  if (LIST_ITEMS.has(newer.type.name) && !sameFirstLine(older, newer)) return mergeItem(older, newer, notes);
   // 표는 행 단위로만 맞춘다. 나머지 묶음 블록은 안쪽으로 내려간다
   const children = diffChildren(childrenOf(older), childrenOf(newer), notes, newer.type.name !== "table");
   try {
@@ -242,6 +230,22 @@ function mergePair(older: PmNode, newer: PmNode, notes: Annotations): PmNode[] {
   } catch {
     return replaced(older, newer, notes);
   }
+}
+
+function sameFirstLine(older: PmNode, newer: PmNode): boolean {
+  return older.firstChild !== null && newer.firstChild !== null && older.firstChild.eq(newer.firstChild);
+}
+
+/** 목록 항목: 옛 항목과 새 항목을 위아래로 두어 번호·체크 상자가 줄마다 붙게 한다. 첫 줄끼리는 바뀐 단어를 칠한다 */
+function mergeItem(older: PmNode, newer: PmNode, notes: Annotations): PmNode[] {
+  const oldLine = older.firstChild;
+  const newLine = newer.firstChild;
+  if (oldLine?.isTextblock === true && newLine?.isTextblock === true && oldLine.type === newLine.type && sameAttrs(oldLine, newLine)) {
+    const words = changedWords(tokensOf(oldLine), tokensOf(newLine), oldLine.content.size, newLine.content.size);
+    if (words.older.length > 0) notes.words.set(oldLine, words.older);
+    if (words.newer.length > 0) notes.words.set(newLine, words.newer);
+  }
+  return replaced(older, newer, notes);
 }
 
 /** 글 블록(그림·다이어그램 캡션 포함): 옛 줄과 새 줄을 두고, 줄 안에서 바뀐 단어를 칠한다 */
@@ -313,137 +317,43 @@ function collectMarks(doc: PmNode, notes: Annotations): DiffMark[] {
     for (const range of notes.words.get(node) ?? []) {
       if (range.from < range.to) marks.push({ kind: range.kind, scope: "word", from: pos + 1 + range.from, to: pos + 1 + range.to });
     }
-    return kind === undefined;
+    return true;
   });
   return marks;
 }
 
-/** 줄: 숨기고 남기는 단위. 글 블록·통째 블록·표·칠한 블록은 한 줄, 코드 블록은 코드 한 줄이 한 줄이다 */
-interface Line {
+/** 맨 바깥 블록 하나. 숨기고 남기는 단위다 */
+interface Block {
   readonly from: number;
   readonly to: number;
-  /** 코드 줄이면 그 코드 블록 위치 */
-  readonly code: number | null;
   readonly changed: boolean;
-  readonly heading: string | null;
+  /** 글 블록(문단·제목). 바뀐 블록 옆이면 앞뒤 글로 남긴다. 나머지(목록·코드·표·그림 등)는 바뀌지 않았으면 늘 숨긴다 */
+  readonly prose: boolean;
 }
 
-/** 바뀐 줄 앞뒤만 남기고 나머지 줄을 숨긴다. 줄이 모두 숨은 묶음 블록은 통째로 숨긴다 */
+/** 바뀐 블록과 그 앞뒤 글 블록만 남기고 나머지 맨 바깥 블록을 숨긴다. 구분선은 숨긴 묶음마다 하나, 늘 블록 바깥에 놓인다 */
 function hiddenOf(doc: PmNode, marks: readonly DiffMark[]): { hidden: DiffHidden[]; gaps: DiffGap[] } {
   if (marks.length === 0) return { hidden: [], gaps: [] };
-  const lines = linesOf(doc, marks);
-  const near = (index: number, reach: number, sameBlock: boolean): boolean => {
-    for (let other = Math.max(0, index - reach); other <= Math.min(lines.length - 1, index + reach); other++) {
-      if (lines[other]!.changed && (!sameBlock || lines[other]!.code === lines[index]!.code)) return true;
-    }
-    return false;
-  };
-  const shown = lines.map((line, index) => near(index, CONTEXT, false) || (line.code !== null && near(index, CODE_CONTEXT, true)));
+  const blocks: Block[] = [];
+  doc.forEach((node, pos) => {
+    const to = pos + node.nodeSize;
+    blocks.push({ from: pos, to, changed: marks.some((mark) => mark.from >= pos && mark.from < to), prose: node.isTextblock && node.type.spec.code !== true });
+  });
+  const nearChange = (index: number): boolean => blocks.slice(Math.max(0, index - CONTEXT), index + CONTEXT + 1).some((block) => block.changed);
+  const shown = blocks.map((block, index) => block.changed || (block.prose && nearChange(index)));
 
-  const hiddenLines = new Set<number>();
-  const runs: { start: number; end: number }[] = [];
-  for (let start = 0; start < lines.length; start++) {
+  const hidden: DiffHidden[] = [];
+  const gaps: DiffGap[] = [];
+  for (let start = 0; start < blocks.length; start++) {
     if (shown[start]) continue;
     let end = start;
-    while (end + 1 < lines.length && !shown[end + 1]) end++;
-    if (end - start + 1 >= MIN_HIDDEN) {
-      runs.push({ start, end });
-      for (let index = start; index <= end; index++) hiddenLines.add(index);
+    while (end + 1 < blocks.length && !shown[end + 1]) end++;
+    const run = blocks.slice(start, end + 1);
+    if (run.length >= MIN_HIDDEN || run.some((block) => !block.prose)) {
+      for (const block of run) hidden.push({ from: block.from, to: block.to });
+      gaps.push({ pos: run[0]!.from });
     }
     start = end;
   }
-
-  const hidden: DiffHidden[] = [];
-  /** 숨긴 줄마다 그 줄을 숨긴 범위. 구분선 자리를 찾는다 */
-  const coveredBy = new Map<number, DiffHidden>();
-  const hide = (range: DiffHidden, covered: (index: number) => boolean): void => {
-    hidden.push(range);
-    lines.forEach((_, index) => {
-      if (covered(index) && !coveredBy.has(index)) coveredBy.set(index, range);
-    });
-  };
-  const lineAt = new Map(lines.map((line, index) => [line.from, index]));
-  const allHidden = (from: number, to: number): boolean => lines.every((line, index) => line.from < from || line.from >= to || hiddenLines.has(index));
-  const walk = (node: PmNode, pos: number): void => {
-    const own = lineAt.get(pos);
-    if (own !== undefined && lines[own]!.code === null) {
-      if (hiddenLines.has(own)) hide({ from: pos, to: pos + node.nodeSize, node: true }, (index) => index === own);
-      return;
-    }
-    const end = pos + node.nodeSize;
-    if (allHidden(pos, end)) {
-      hide({ from: pos, to: end, node: true }, (index) => lines[index]!.from >= pos && lines[index]!.from < end);
-      return;
-    }
-    if (node.type.spec.code === true) {
-      for (const run of hiddenCode(lines, hiddenLines, pos, end - 1)) hide(run.range, (index) => run.lines.includes(index));
-      return;
-    }
-    node.forEach((child, offset) => walk(child, pos + 1 + offset));
-  };
-  doc.forEach((child, offset) => walk(child, offset));
-
-  const gaps = runs.map((run): DiffGap => {
-    const range = coveredBy.get(run.start) ?? { from: lines[run.start]!.from, node: true };
-    let label = "";
-    // 뒤에 오는 줄이 제목이면 그 제목이 바로 보이므로 적지 않는다
-    if (run.end + 1 < lines.length && lines[run.end + 1]!.heading === null) {
-      for (let index = run.end; index >= 0; index--) {
-        const heading = lines[index]!.heading;
-        if (heading !== null) {
-          label = heading;
-          break;
-        }
-      }
-    }
-    return { pos: range.from, label, inCode: !range.node };
-  });
   return { hidden, gaps };
-}
-
-function linesOf(doc: PmNode, marks: readonly DiffMark[]): Line[] {
-  const lines: Line[] = [];
-  const blockMarked = new Set(marks.filter((mark) => mark.scope === "block").map((mark) => mark.from));
-  const lineMarked = new Set(marks.filter((mark) => mark.scope === "line").map((mark) => mark.from));
-  const walk = (node: PmNode, pos: number): void => {
-    const marked = blockMarked.has(pos);
-    if (node.type.spec.code === true && !marked) {
-      let from = pos + 1;
-      for (const text of node.textContent.split("\n")) {
-        lines.push({ from, to: from + text.length, code: pos, changed: lineMarked.has(from), heading: null });
-        from += text.length + 1;
-      }
-      return;
-    }
-    if (marked || node.isTextblock || node.isLeaf || WHOLE_BLOCKS.has(node.type.name) || node.type.name === "table") {
-      const to = pos + node.nodeSize;
-      const heading = node.type.name === "heading" && !isDeleted(marks, pos) ? node.textContent : null;
-      lines.push({ from: pos, to, code: null, changed: marked || marks.some((mark) => mark.from >= pos && mark.from < to), heading });
-      return;
-    }
-    node.forEach((child, offset) => walk(child, pos + 1 + offset));
-  };
-  doc.forEach((child, offset) => walk(child, offset));
-  return lines;
-}
-
-function isDeleted(marks: readonly DiffMark[], pos: number): boolean {
-  return marks.some((mark) => mark.scope === "block" && mark.from === pos && mark.kind === "deleted");
-}
-
-/** 코드 블록 안에서 숨긴 줄 범위. 줄바꿈을 함께 숨긴다. 끝까지 숨기면 앞 줄바꿈을 숨긴다 */
-function hiddenCode(lines: readonly Line[], hiddenLines: ReadonlySet<number>, block: number, end: number): { range: DiffHidden; lines: number[] }[] {
-  const ranges: { range: DiffHidden; lines: number[] }[] = [];
-  const own = lines.map((line, index) => ({ line, index })).filter(({ line }) => line.code === block);
-  for (let at = 0; at < own.length; at++) {
-    if (!hiddenLines.has(own[at]!.index)) continue;
-    let last = at;
-    while (last + 1 < own.length && hiddenLines.has(own[last + 1]!.index)) last++;
-    const from = own[at]!.line.from;
-    const to = own[last]!.line.to;
-    const covered = own.slice(at, last + 1).map(({ index }) => index);
-    ranges.push({ range: to >= end ? { from: from - 1, to, node: false } : { from, to: to + 1, node: false }, lines: covered });
-    at = last;
-  }
-  return ranges;
 }

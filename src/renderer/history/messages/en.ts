@@ -17,7 +17,7 @@ export const en = {
   noVersions: "No versions yet.",
   noVersionsHint: "Versions are saved every 10 minutes while you edit. When AI or another app changes a note, versions are saved before and after.",
   currentHint: "This is the current content saved in the note.",
-  restoreHint: "The current content is kept as a version. The title stays the same.",
+  restoreHint: "The current content is kept as a version. Note names and image edits aren't compared.",
   restoreButton: "Restore this version",
   versionsLoadFailed: "Couldn't read the version history",
   versionLoadFailed: "Couldn't read the version",
@@ -25,9 +25,9 @@ export const en = {
   formatError: "format error",
   restored: (version: string) => `Version restored (${version}).`,
   showChanges: "Show changes",
+  showFullVersion: "Show full version",
   sameAsLastVersion: "Same as the last version.",
   sameAsPreviousVersion: "Same as the previous version.",
-  imageEditsNotKept: "Image edits aren't kept in versions, so images always appear as they are now.",
 
   // 휴지통
   trash: "Trash",

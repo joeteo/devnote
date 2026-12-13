@@ -192,8 +192,9 @@ test.describe("버전 비교", () => {
     await expect(preview.locator(".diff-inserted")).toHaveText("다섯");
 
     // 바뀐 줄 앞뒤 한 줄만 보이고, 숨긴 자리마다 구분선이 하나다
-    const toggle = dialog.getByRole("button", { name: "바뀐 곳 보기" });
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const showFull = dialog.getByRole("button", { name: "전체 보기" });
+    const showChanges = dialog.getByRole("button", { name: "바뀐 곳 보기" });
+    await expect(showChanges).toHaveCount(0);
     await expect(preview.locator(".diff-gap")).toHaveCount(2);
     await expect(preview.getByText("문단 1", { exact: true })).toBeHidden();
     await expect(preview.getByText("문단 4", { exact: true })).toBeVisible();
@@ -201,15 +202,15 @@ test.describe("버전 비교", () => {
     if (shotDir !== undefined) await dialog.screenshot({ path: `${shotDir}/h-diff.png` });
 
     // 전체 보기: 칠 없이 그 버전 그대로
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await showFull.click();
+    await expect(showFull).toHaveCount(0);
     await expect(preview.locator(".diff-gap, .diff-block-deleted, .diff-block-inserted, .diff-deleted, .diff-inserted")).toHaveCount(0);
     await expect(preview.getByText("문단 1", { exact: true })).toBeVisible();
     await expect(preview.getByText("문단 다섯", { exact: true })).toBeVisible();
     await expect(preview.getByText("문단 5", { exact: true })).toHaveCount(0);
 
     // 바뀐 곳 보기에서 모두 골라 복사하면 숨긴 줄은 들어가고 옛 줄은 빠진다
-    await toggle.click();
+    await showChanges.click();
     await expect(preview.locator(".diff-gap")).toHaveCount(2);
     await preview.locator(".ProseMirror").evaluate((element) => {
       const range = document.createRange();
@@ -228,19 +229,20 @@ test.describe("버전 비교", () => {
     await twoExternalVersions(page, vault);
     const dialog = page.getByRole("dialog", { name: "버전 기록" });
     const preview = dialog.locator(".history-preview");
-    const toggle = dialog.getByRole("button", { name: "바뀐 곳 보기" });
+    const showFull = dialog.getByRole("button", { name: "전체 보기" });
+    const showChanges = dialog.getByRole("button", { name: "바뀐 곳 보기" });
     await expect(preview.locator(".history-preview-notice")).toHaveText("마지막 버전과 같습니다.");
     await expect(preview.locator(".note-body")).toBeHidden();
-    await toggle.click();
+    await showFull.click();
     await expect(preview.locator(".history-preview-notice")).toHaveCount(0);
     await expect(preview.getByText("문단 다섯", { exact: true })).toBeVisible();
-    await toggle.click();
+    await showChanges.click();
 
     await dialog.locator(".history-version", { hasText: "외부 프로그램" }).last().click();
-    await expect(preview.locator(".history-preview-notice")).toHaveText("이미지 편집은 버전에 남지 않아 그림은 늘 지금 모습으로 보입니다.");
+    await expect(preview.locator(".history-preview-notice")).toHaveCount(0);
     await expect(preview.getByText("문단 5", { exact: true })).toBeVisible();
     await expect(preview.locator(".diff-gap, .diff-block-deleted, .diff-block-inserted, .diff-deleted, .diff-inserted")).toHaveCount(0);
-    await expect(toggle).toHaveCount(0);
+    await expect(showFull.or(showChanges)).toHaveCount(0);
   });
 });
 
