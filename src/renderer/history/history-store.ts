@@ -5,20 +5,20 @@ interface HistoryDialogs {
   /** 버전 기록을 보는 노트 ID */
   readonly versionsOf: string | null;
   readonly trashOpen: boolean;
-  /** 버전 비교에서 바뀐 곳만 보기. 앱을 켜 둔 동안 기억한다 */
-  readonly changesOnly: boolean;
+  /** 버전 비교에서 바뀐 곳 보기(끄면 그 항목 그대로). 앱을 켜 둔 동안 기억한다 */
+  readonly showChanges: boolean;
   showVersions(noteId: string): void;
   showTrash(): void;
   close(): void;
-  setChangesOnly(value: boolean): void;
+  setShowChanges(value: boolean): void;
 }
 
 export const useHistoryDialogs = create<HistoryDialogs>()((set) => ({
   versionsOf: null,
   trashOpen: false,
-  changesOnly: true,
+  showChanges: true,
   showVersions: (noteId) => set({ versionsOf: noteId, trashOpen: false }),
   showTrash: () => set({ versionsOf: null, trashOpen: true }),
   close: () => set({ versionsOf: null, trashOpen: false }),
-  setChangesOnly: (value) => set({ changesOnly: value }),
+  setShowChanges: (value) => set({ showChanges: value }),
 }));

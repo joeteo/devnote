@@ -1,7 +1,7 @@
 import { createDocument } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { FoldVertical, History, X } from "lucide-react";
+import { Diff, History, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NoteVersionSummary } from "@shared/ipc/contract.js";
 import { editorExtensions } from "../editor/extensions.js";
@@ -16,7 +16,7 @@ import { authorLabel, dayLabel, timeLabel, versionName } from "./history-labels.
 import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
 import { diffNotes, diffText, type NoteDiff, type TextPart } from "./note-diff.js";
-import { setChangesOnly, showVersionDiff, VersionDiffView } from "./version-diff-view.js";
+import { showVersionDiff, VersionDiffView } from "./version-diff-view.js";
 import "./history.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
@@ -46,13 +46,26 @@ function groupByDay(versions: readonly NoteVersionSummary[]): readonly DayGroup[
 const CURRENT = "current";
 
 interface Preview {
-  readonly title: readonly TextPart[];
+  /** 고른 항목의 본문 */
+  readonly doc: PmNode;
+  /** 고른 항목의 제목 */
+  readonly plainTitle: string;
+  /** 바로 아래 항목에서 바뀐 제목. 가장 오래된 항목이면 null */
+  readonly title: readonly TextPart[] | null;
   /** 바로 아래 항목과의 비교. 가장 오래된 항목이면 null */
   readonly diff: NoteDiff | null;
   /** 제목이나 본문이 바뀌었다 */
   readonly changed: boolean;
   /** 지난 버전에 그림이 있다(이미지 편집은 버전에 남지 않는다는 안내) */
   readonly pastImages: boolean;
+}
+
+/** 바뀐 제목을 옛 줄과 새 줄로 나눈다 */
+function titleDiffLines(parts: readonly TextPart[]): readonly { readonly kind: "deleted" | "inserted"; readonly parts: readonly TextPart[] }[] {
+  return [
+    { kind: "deleted", parts: parts.filter((part) => part.kind !== "inserted") },
+    { kind: "inserted", parts: parts.filter((part) => part.kind !== "deleted") },
+  ];
 }
 
 function hasImage(doc: PmNode): boolean {
@@ -73,8 +86,8 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
-  const changesOnly = useHistoryDialogs((state) => state.changesOnly);
-  const toggleChangesOnly = useHistoryDialogs((state) => state.setChangesOnly);
+  const showChanges = useHistoryDialogs((state) => state.showChanges);
+  const setShowChanges = useHistoryDialogs((state) => state.setShowChanges);
   const editor = useEditor({ extensions: [...editorExtensions({ interactive: true }), VersionDiffView], editable: false, content: "" });
   // 창을 연 동안 읽은 HTML. 버전 하나가 두 비교에 쓰인다
   const htmlCache = useRef(new Map<string, Promise<string>>());
@@ -130,15 +143,15 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
           createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema);
         const newerDoc = toDoc(newer);
         const diff = older === null || newer === null ? null : diffNotes(toDoc(older), newerDoc);
-        const title = diff === null || older === null ? [{ text: newer?.title ?? "", kind: "same" as const }] : diffText(older.title, newer?.title ?? "");
+        const title = older === null ? null : diffText(older.title, newer?.title ?? "");
         setPreview({
+          doc: newerDoc,
+          plainTitle: newer?.title ?? "",
           title,
           diff,
-          changed: diff !== null && (diff.marks.length > 0 || title.some((part) => part.kind !== "same")),
+          changed: diff !== null && (diff.marks.length > 0 || title?.some((part) => part.kind !== "same") === true),
           pastImages: selectedId !== CURRENT && hasImage(newerDoc),
         });
-        showVersionDiff(editor.view, newerDoc, diff, useHistoryDialogs.getState().changesOnly);
-        editor.view.dom.parentElement?.closest(".history-preview")?.scrollTo({ top: 0 });
       },
       (cause: unknown) => reportError(text.versionLoadFailed, cause),
     );
@@ -148,8 +161,10 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   }, [editor, readHtml, selectedId, text, versions]);
 
   useEffect(() => {
-    if (editor !== null) setChangesOnly(editor.view, changesOnly);
-  }, [changesOnly, editor]);
+    if (editor === null || preview === null) return;
+    showVersionDiff(editor.view, preview.doc, showChanges && preview.changed ? preview.diff : null);
+    editor.view.dom.parentElement?.closest(".history-preview")?.scrollTo({ top: 0 });
+  }, [editor, preview, showChanges]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -188,6 +203,11 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
       setBusy(false);
     }
   };
+
+  const diffMode = showChanges && preview !== null && preview.diff !== null;
+  // 바뀐 곳 보기에서 바뀐 것이 없으면 노트를 그리지 않고 한 줄로 알린다
+  const unchanged = diffMode && preview?.changed === false;
+  const titleLines = diffMode && preview?.title?.some((part) => part.kind !== "same") === true ? titleDiffLines(preview.title) : null;
 
   return (
     <div className="history-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !busy && close()}>
@@ -238,34 +258,40 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
               ))}
             </nav>
             <div className="history-preview-pane">
-              {preview?.changed === true && (
+              {preview !== null && preview.diff !== null && (
                 <button
                   type="button"
                   className="history-diff-toggle"
-                  aria-pressed={changesOnly}
-                  aria-label={text.changesOnly}
-                  title={text.changesOnly}
-                  onClick={() => toggleChangesOnly(!changesOnly)}
+                  aria-pressed={showChanges}
+                  aria-label={text.showChanges}
+                  title={text.showChanges}
+                  onClick={() => setShowChanges(!showChanges)}
                 >
-                  <FoldVertical size={15} aria-hidden />
+                  <Diff size={15} aria-hidden />
                 </button>
               )}
               <div className="history-preview">
                 <div className="history-preview-page">
-                  {selectedId === CURRENT && preview !== null && preview.diff !== null && !preview.changed && (
-                    <p className="history-preview-notice">{text.sameAsLastVersion}</p>
+                  {unchanged && (
+                    <p className="history-preview-notice">{selectedId === CURRENT ? text.sameAsLastVersion : text.sameAsPreviousVersion}</p>
                   )}
-                  {preview?.pastImages === true && <p className="history-preview-notice">{text.imageEditsNotKept}</p>}
-                  <h1 className="history-preview-title">
-                    {preview?.title.map((part, index) =>
-                      part.kind === "same" ? part.text : (
-                        <span key={index} className={`diff-${part.kind}`}>
-                          {part.text}
-                        </span>
-                      ),
-                    )}
+                  {preview?.pastImages === true && !unchanged && <p className="history-preview-notice">{text.imageEditsNotKept}</p>}
+                  <h1 className="history-preview-title" hidden={unchanged}>
+                    {titleLines === null
+                      ? preview?.plainTitle
+                      : titleLines.map((line) => (
+                          <span key={line.kind} className={`diff-title-line diff-block-${line.kind}`}>
+                            {line.parts.map((part, index) =>
+                              part.kind === "same" ? part.text : (
+                                <span key={index} className={`diff-${part.kind}`}>
+                                  {part.text}
+                                </span>
+                              ),
+                            )}
+                          </span>
+                        ))}
                   </h1>
-                  <div className="note-body">
+                  <div className="note-body" hidden={unchanged}>
                     <EditorContent editor={editor} />
                   </div>
                 </div>

@@ -4,7 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
-import { diffNotes, diffText, type DiffKind, type NoteDiff } from "../../src/renderer/history/note-diff.js";
+import { diffNotes, diffText, type DiffKind, type DiffMark, type NoteDiff } from "../../src/renderer/history/note-diff.js";
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -21,88 +21,99 @@ function diff(older: string, newer: string): NoteDiff {
   return diffNotes(docOf(older), docOf(newer));
 }
 
-/** 그 종류로 칠한 범위의 글. 블록이면 블록 이름을 앞에 붙인다 */
-function painted(result: NoteDiff, kind: DiffKind): string[] {
+/** 그 종류·단위로 칠한 범위의 글. 블록이면 블록 이름을 앞에 붙인다 */
+function painted(result: NoteDiff, kind: DiffKind, scope: DiffMark["scope"]): string[] {
   return result.marks
-    .filter((mark) => mark.kind === kind)
+    .filter((mark) => mark.kind === kind && mark.scope === scope)
     .map((mark) => {
       const text = result.doc.textBetween(mark.from, mark.to, "|", "#");
-      return mark.block ? `${result.doc.nodeAt(mark.from)?.type.name}:${text}` : text;
+      return scope === "block" ? result.doc.nodeAt(mark.from)?.type.name + ":" + text : text;
     });
 }
 
+function hiddenText(result: NoteDiff): string[] {
+  return result.hidden.map((range) => result.doc.textBetween(range.from, range.to, "|"));
+}
+
 const IMAGE = (id: string, caption: string): string =>
-  `<figure data-img="${id}"><img src="../../assets/${id}/composite.png" width="820" height="460"><figcaption>${caption}</figcaption></figure>`;
+  '<figure data-img="' + id + '"><img src="../../assets/' + id + '/composite.png" width="820" height="460"><figcaption>' + caption + "</figcaption></figure>";
+const paragraphs = (texts: readonly string[]): string => texts.map((text) => "<p>" + text + "</p>").join("");
 
 describe("버전 비교", () => {
-  it("같은 문서는 칠할 곳도 접을 곳도 없다", () => {
-    const body = "<p>하나</p><p>둘</p><p>셋</p><p>넷</p>";
+  it("같은 문서는 칠할 곳도 숨길 곳도 없다", () => {
+    const body = paragraphs(["하나", "둘", "셋", "넷"]);
     const result = diff(body, body);
     expect(result.marks).toEqual([]);
-    expect(result.folds).toEqual([]);
+    expect(result.hidden).toEqual([]);
+    expect(result.gaps).toEqual([]);
     expect(result.doc.textContent).toBe("하나둘셋넷");
   });
 
-  it("문단을 더하고 지우면 블록 전체를 칠하고, 지운 문단도 제자리에 남는다", () => {
-    const result = diff("<p>하나</p><p>지울 문단</p><p>셋</p>", "<p>하나</p><p>셋</p><p>새 문단</p>");
-    expect(painted(result, "deleted")).toEqual(["paragraph:지울 문단"]);
-    expect(painted(result, "inserted")).toEqual(["paragraph:새 문단"]);
+  it("문단을 더하고 지우면 그 줄을 칠하고, 지운 줄도 제자리에 남는다", () => {
+    const result = diff(paragraphs(["하나", "지울 문단", "셋"]), paragraphs(["하나", "셋", "새 문단"]));
+    expect(painted(result, "deleted", "block")).toEqual(["paragraph:지울 문단"]);
+    expect(painted(result, "inserted", "block")).toEqual(["paragraph:새 문단"]);
     expect(result.doc.textBetween(0, result.doc.content.size, "|")).toBe("하나|지울 문단|셋|새 문단");
   });
 
-  it("단어를 바꾸면 그 단어만 칠한다", () => {
+  it("단어를 바꾸면 옛 줄과 새 줄을 위아래로 두고 줄 안에서 바뀐 단어를 칠한다", () => {
     const result = diff("<p>클럭은 8 MHz 로 둔다</p>", "<p>클럭은 16 MHz 로 둔다</p>");
-    expect(painted(result, "deleted")).toEqual(["8"]);
-    expect(painted(result, "inserted")).toEqual(["16"]);
-    expect(result.doc.textContent).toBe("클럭은 816 MHz 로 둔다");
+    expect(painted(result, "deleted", "block")).toEqual(["paragraph:클럭은 8 MHz 로 둔다"]);
+    expect(painted(result, "inserted", "block")).toEqual(["paragraph:클럭은 16 MHz 로 둔다"]);
+    expect(painted(result, "deleted", "word")).toEqual(["8"]);
+    expect(painted(result, "inserted", "word")).toEqual(["16"]);
   });
 
-  it("겹치는 단어가 절반 미만이면 문단을 통째로 지우고 더한다", () => {
+  it("겹치는 단어가 절반 미만이면 줄 안은 칠하지 않는다", () => {
     const result = diff("<p>첫 번째 초안 문장</p>", "<p>완전히 다른 새 글이 됐다</p>");
-    expect(painted(result, "deleted")).toEqual(["paragraph:첫 번째 초안 문장"]);
-    expect(painted(result, "inserted")).toEqual(["paragraph:완전히 다른 새 글이 됐다"]);
+    expect(painted(result, "deleted", "block")).toEqual(["paragraph:첫 번째 초안 문장"]);
+    expect(painted(result, "inserted", "block")).toEqual(["paragraph:완전히 다른 새 글이 됐다"]);
+    expect(result.marks.filter((mark) => mark.scope === "word")).toEqual([]);
   });
 
-  it("겹치는 단어가 절반이면 단어 단위로 칠한다", () => {
+  it("바뀐 단어 사이 빈칸은 한 덩어리로 칠한다", () => {
     const result = diff("<p>하나 둘 셋 넷</p>", "<p>하나 둘 다섯 여섯</p>");
-    expect(painted(result, "deleted")).toEqual(["셋 넷"]);
-    expect(painted(result, "inserted")).toEqual(["다섯 여섯"]);
+    expect(painted(result, "deleted", "word")).toEqual(["셋 넷"]);
+    expect(painted(result, "inserted", "word")).toEqual(["다섯 여섯"]);
   });
 
-  it("목록 항목 하나를 고치면 그 항목 안만 칠한다", () => {
+  it("목록 항목 글을 고치면 그 항목 안에 옛 줄과 새 줄을 둔다", () => {
     const result = diff("<ul><li>전원</li><li>클럭 설정</li><li>GPIO</li></ul>", "<ul><li>전원</li><li>클럭 설정 확인</li><li>GPIO</li></ul>");
-    expect(painted(result, "inserted")).toEqual([" 확인"]);
-    expect(painted(result, "deleted")).toEqual([]);
+    expect(painted(result, "deleted", "block")).toEqual(["paragraph:클럭 설정"]);
+    expect(painted(result, "inserted", "block")).toEqual(["paragraph:클럭 설정 확인"]);
+    expect(painted(result, "inserted", "word")).toEqual([" 확인"]);
     expect(result.doc.childCount).toBe(1);
   });
 
-  it("목록 항목을 더하면 그 항목 전체를 칠한다", () => {
+  it("목록 항목을 더하면 그 항목을 칠한다", () => {
     const result = diff("<ol><li>하나</li><li>둘</li></ol>", "<ol><li>하나</li><li>둘</li><li>셋</li></ol>");
-    expect(painted(result, "inserted")).toEqual(["listItem:셋"]);
+    expect(painted(result, "inserted", "block")).toEqual(["listItem:셋"]);
   });
 
   it("표는 행 단위로 비교한다", () => {
-    const table = (rows: string): string => `<table><tbody><tr><td>이름</td><td>값</td></tr>${rows}</tbody></table>`;
+    const table = (rows: string): string => "<table><tbody><tr><td>이름</td><td>값</td></tr>" + rows + "</tbody></table>";
     const result = diff(table("<tr><td>baud</td><td>9600</td></tr>"), table("<tr><td>baud</td><td>115200</td></tr><tr><td>parity</td><td>none</td></tr>"));
-    expect(painted(result, "deleted")).toEqual(["tableRow:baud|9600"]);
-    expect(painted(result, "inserted")).toEqual(["tableRow:baud|115200", "tableRow:parity|none"]);
+    expect(painted(result, "deleted", "block")).toEqual(["tableRow:baud|9600"]);
+    expect(painted(result, "inserted", "block")).toEqual(["tableRow:baud|115200", "tableRow:parity|none"]);
   });
 
-  it("코드 블록은 줄 단위로 비교한다", () => {
+  it("코드 블록은 줄 단위로 비교하고 짝지은 줄 안에서 바뀐 글을 칠한다", () => {
     const result = diff('<pre><code data-lang="c">int a = 1;\nint b = 2;\nreturn a;</code></pre>', '<pre><code data-lang="c">int a = 1;\nint b = 3;\nreturn a;</code></pre>');
-    expect(painted(result, "deleted")).toEqual(["int b = 2;\n"]);
-    expect(painted(result, "inserted")).toEqual(["int b = 3;\n"]);
     expect(result.doc.textContent).toBe("int a = 1;\nint b = 2;\nint b = 3;\nreturn a;");
+    expect(painted(result, "deleted", "line")).toEqual(["int b = 2;"]);
+    expect(painted(result, "inserted", "line")).toEqual(["int b = 3;"]);
+    expect(painted(result, "deleted", "word")).toEqual(["2"]);
+    expect(painted(result, "inserted", "word")).toEqual(["3"]);
   });
 
   it("코드 블록 마지막 줄을 바꿔도 줄이 붙지 않는다", () => {
     const result = diff('<pre><code data-lang="c">a\nb</code></pre>', '<pre><code data-lang="c">a\nc</code></pre>');
     expect(result.doc.textContent).toBe("a\nb\nc");
-    expect(painted(result, "deleted")).toEqual(["b\n"]);
-    expect(painted(result, "inserted")).toEqual(["c"]);
+    expect(painted(result, "deleted", "line")).toEqual(["b"]);
+    expect(painted(result, "inserted", "line")).toEqual(["c"]);
   });
 
-  it("그림을 바꾸면 이전과 이후를 위아래로 둔다", () => {
+  it("그림을 바꾸면 옛 그림과 새 그림을 위아래로 둔다", () => {
     const result = diff(IMAGE("img_aaaaaaaaaaaa", "보드"), IMAGE("img_bbbbbbbbbbbb", "보드"));
     expect(result.marks.map((mark) => [mark.kind, result.doc.nodeAt(mark.from)?.attrs["imageId"]])).toEqual([
       ["deleted", "img_aaaaaaaaaaaa"],
@@ -110,38 +121,59 @@ describe("버전 비교", () => {
     ]);
   });
 
-  it("그림 캡션만 바꾸면 캡션의 단어를 칠한다", () => {
+  it("그림 캡션만 바꾸면 옛 그림과 새 그림을 두고 캡션에서 바뀐 단어를 칠한다", () => {
     const result = diff(IMAGE("img_aaaaaaaaaaaa", "보드 앞면"), IMAGE("img_aaaaaaaaaaaa", "보드 뒷면"));
-    expect(painted(result, "deleted")).toEqual(["앞면"]);
-    expect(painted(result, "inserted")).toEqual(["뒷면"]);
+    expect(painted(result, "deleted", "word")).toEqual(["앞면"]);
+    expect(painted(result, "inserted", "word")).toEqual(["뒷면"]);
   });
 
-  it("글은 같고 서식만 바뀌면 변경 표시만 한다", () => {
-    const result = diff("<p>주의 사항</p><p>그대로</p>", "<p><strong>주의</strong> 사항</p><p>그대로</p>");
-    expect(painted(result, "changed")).toEqual(["paragraph:주의 사항"]);
-    expect(painted(result, "inserted")).toEqual([]);
-    expect(painted(result, "deleted")).toEqual([]);
+  it("글은 같고 서식만 바뀌어도 옛 줄과 새 줄을 둔다", () => {
+    const result = diff(paragraphs(["주의 사항", "그대로"]), "<p><strong>주의</strong> 사항</p><p>그대로</p>");
+    expect(painted(result, "deleted", "block")).toEqual(["paragraph:주의 사항"]);
+    expect(painted(result, "inserted", "block")).toEqual(["paragraph:주의 사항"]);
+    expect(result.marks.filter((mark) => mark.scope === "word")).toEqual([]);
   });
 
-  it("제목 단계만 바뀌어도 변경 표시만 한다", () => {
+  it("제목 단계만 바뀌어도 옛 줄과 새 줄을 둔다", () => {
     const result = diff("<h2>설치</h2>", "<h3>설치</h3>");
-    expect(painted(result, "changed")).toEqual(["heading:설치"]);
+    expect(painted(result, "deleted", "block")).toEqual(["heading:설치"]);
+    expect(painted(result, "inserted", "block")).toEqual(["heading:설치"]);
   });
 
-  it("바뀐 곳과 앞뒤 한 블록만 두고 나머지를 접는다", () => {
-    const paragraphs = (changed: string): string => ["1", "2", "3", "4", changed, "6", "7", "8", "9"].map((text) => `<p>문단 ${text}</p>`).join("");
-    const result = diff(paragraphs("5"), paragraphs("다섯"));
-    // 지운 단어가 같은 문단에 남아 블록 수는 그대로다
-    expect(result.doc.childCount).toBe(9);
-    expect(result.folds).toEqual([
-      { start: 0, end: 3 },
-      { start: 6, end: 9 },
+  it("바뀐 줄 앞뒤 한 줄만 남기고 나머지를 숨긴다", () => {
+    const texts = (changed: string): string[] => ["1", "2", "3", "4", changed, "6", "7", "8", "9"].map((text) => "문단 " + text);
+    const result = diff(paragraphs(texts("5")), paragraphs(texts("다섯")));
+    expect(hiddenText(result)).toEqual(["문단 1", "문단 2", "문단 3", "문단 7", "문단 8", "문단 9"]);
+    expect(result.gaps.map((gap) => [gap.pos, gap.label, gap.inCode])).toEqual([
+      [result.hidden[0]!.from, "", false],
+      [result.hidden[3]!.from, "", false],
     ]);
   });
 
-  it("한 블록만 남는 구간은 접지 않는다", () => {
-    const result = diff("<p>가</p><p>나</p><p>다</p>", "<p>가</p><p>나 더</p><p>다</p>");
-    expect(result.folds).toEqual([]);
+  it("한 줄만 남는 구간은 숨기지 않는다", () => {
+    const result = diff(paragraphs(["가", "나", "다"]), paragraphs(["가", "나 더", "다"]));
+    expect(result.hidden).toEqual([]);
+    expect(result.gaps).toEqual([]);
+  });
+
+  it("구분선에는 뒤에 오는 바뀐 곳이 속한 제목을 적는다", () => {
+    const body = (last: string): string => "<h2>설치</h2>" + paragraphs(["a", "b", "c"]) + "<h2>설정</h2>" + paragraphs(["x", "y", last]);
+    const result = diff(body("z"), body("z 바꿈"));
+    expect(hiddenText(result)).toEqual(["설치", "a", "b", "c", "설정", "x"]);
+    expect(result.gaps.map((gap) => gap.label)).toEqual(["설정"]);
+  });
+
+  it("목록 항목이 모두 숨으면 목록째 숨긴다", () => {
+    const list = "<ul><li>하나</li><li>둘</li><li>셋</li></ul>";
+    const result = diff(list + paragraphs(["앞", "바꿀 줄"]), list + paragraphs(["앞", "바꾼 줄"]));
+    expect(result.hidden.map((range) => result.doc.nodeAt(range.from)?.type.name)).toEqual(["bulletList"]);
+  });
+
+  it("코드 블록 안에서는 바뀐 줄 앞뒤 세 줄만 남긴다", () => {
+    const code = (changed: string): string => '<pre><code data-lang="c">' + ["L1", "L2", "L3", "L4", "L5", "L6", changed, "L8", "L9", "L10", "L11", "L12"].join("\n") + "</code></pre>";
+    const result = diff(code("L7"), code("L7 바꿈"));
+    expect(hiddenText(result)).toEqual(["L1\nL2\nL3\n", "\nL11\nL12"]);
+    expect(result.gaps.map((gap) => gap.inCode)).toEqual([true, true]);
   });
 });
 

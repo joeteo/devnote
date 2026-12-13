@@ -21,21 +21,19 @@
 .history-dialog.versions {
   width: min(1080px, calc(100vw - 64px));
   height: min(760px, calc(100vh - 110px));
-  /* 바뀐 곳 색: VS Code diff 와 같다 */
-  --diff-inserted-bg: rgba(156, 204, 44, 0.25);
-  --diff-deleted-bg: rgba(255, 0, 0, 0.2);
-  --diff-inserted-bar: #48985d;
-  --diff-deleted-bar: #e51400;
-  --diff-changed-bar: #2090d3;
+  /* 바뀐 곳 색: 줄 바탕과 줄 안에서 바뀐 글(GitHub diff 와 같은 색) */
+  --diff-inserted-line: rgba(46, 160, 67, 0.13);
+  --diff-inserted-word: rgba(46, 160, 67, 0.34);
+  --diff-deleted-line: rgba(248, 81, 73, 0.12);
+  --diff-deleted-word: rgba(248, 81, 73, 0.32);
 }
 
 @media (prefers-color-scheme: dark) {
   .history-dialog.versions {
-    --diff-inserted-bg: rgba(156, 204, 44, 0.2);
-    --diff-deleted-bg: rgba(255, 0, 0, 0.2);
-    --diff-inserted-bar: #487e02;
-    --diff-deleted-bar: #f14c4c;
-    --diff-changed-bar: #1b81a8;
+    --diff-inserted-line: rgba(46, 160, 67, 0.17);
+    --diff-inserted-word: rgba(46, 160, 67, 0.42);
+    --diff-deleted-line: rgba(248, 81, 73, 0.15);
+    --diff-deleted-word: rgba(248, 81, 73, 0.4);
   }
 }
 
@@ -219,7 +217,7 @@
   overflow-y: auto;
 }
 
-/* 바뀐 곳만 보기: 미리보기 오른쪽 위. 스크롤해도 그 자리에 있다 */
+/* 바뀐 곳 보기 ↔ 전체 보기: 미리보기 오른쪽 위. 스크롤해도 그 자리에 있다 */
 .history-diff-toggle {
   position: absolute;
   top: 10px;
@@ -252,79 +250,110 @@
   font-size: 12.5px;
 }
 
-.history-dialog .diff-inserted {
-  background: var(--diff-inserted-bg);
-}
-
-.history-dialog .diff-deleted {
-  background: var(--diff-deleted-bg);
-  text-decoration: line-through;
-}
-
-/* 블록 통째로: 바탕과 왼쪽 막대. 서식만 바뀐 블록은 막대만 */
-.history-dialog .diff-block {
-  position: relative;
-}
-
-.history-dialog .diff-block::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -14px;
-  width: 3px;
-  border-radius: 1px;
-}
-
-/* 목록 항목은 글머리 기호(목록 들여쓰기 22px + 항목 2px) 바깥에 막대를 둔다 */
-.history-dialog li.diff-block::before {
-  left: -38px;
-}
-
+/* 옛 줄·새 줄: 줄 바탕을 칸 양옆까지 넓혀 칠한다 */
+.history-dialog .diff-block-deleted,
 .history-dialog .diff-block-inserted {
-  background: var(--diff-inserted-bg);
-}
-
-.history-dialog .diff-block-inserted::before {
-  background: var(--diff-inserted-bar);
+  border-radius: 2px;
 }
 
 .history-dialog .diff-block-deleted {
-  background: var(--diff-deleted-bg);
-  text-decoration: line-through;
+  background: var(--diff-deleted-line);
+  box-shadow: -6px 0 0 var(--diff-deleted-line), 6px 0 0 var(--diff-deleted-line);
 }
 
-.history-dialog .diff-block-deleted::before {
-  background: var(--diff-deleted-bar);
+.history-dialog .diff-block-inserted {
+  background: var(--diff-inserted-line);
+  box-shadow: -6px 0 0 var(--diff-inserted-line), 6px 0 0 var(--diff-inserted-line);
 }
 
-.history-dialog .diff-block-changed::before {
-  background: var(--diff-changed-bar);
+/* 표 행은 표 테두리 안만 칠한다 */
+.history-dialog tr.diff-block-deleted,
+.history-dialog tr.diff-block-inserted {
+  box-shadow: none;
 }
 
-.history-dialog .diff-folded {
+/* 줄 안에서 실제로 바뀐 글 */
+.history-dialog .diff-deleted {
+  background: var(--diff-deleted-word);
+  border-radius: 2px;
+}
+
+.history-dialog .diff-inserted {
+  background: var(--diff-inserted-word);
+  border-radius: 2px;
+}
+
+/* 인라인 코드 안에서 바뀐 글: 코드 글자색이 진한 바탕에 묻히지 않게 본문 글자색으로 */
+.history-dialog :not(pre) > code .diff-deleted,
+.history-dialog :not(pre) > code .diff-inserted {
+  color: var(--text);
+}
+
+/* 코드 줄 바탕: 줄 맨 앞의 띠를 코드 칸 폭 전체로 펼쳐 글 뒤에 깐다 */
+.history-dialog .diff-code pre {
+  position: relative;
+  isolation: isolate;
+}
+
+.history-dialog .diff-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 1lh;
+  pointer-events: none;
+}
+
+.history-dialog .diff-line-deleted {
+  background: var(--diff-deleted-line);
+}
+
+.history-dialog .diff-line-inserted {
+  background: var(--diff-inserted-line);
+}
+
+/* 제목이 바뀌면 옛 제목과 새 제목을 두 줄로 */
+.history-dialog .diff-title-line {
+  display: block;
+}
+
+.history-dialog .diff-hidden {
   display: none !important;
 }
 
-/* 접은 변경 없는 블록. 누르면 펼친다 */
-.history-dialog .diff-fold {
-  display: block;
-  width: 100%;
-  margin: 6px 0;
-  padding: 4px 10px;
-  border: 0;
+/* 숨긴 줄 자리(git diff 의 @@ 줄). 뒤에 오는 바뀐 곳의 제목을 적는다 */
+.history-dialog .diff-gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px -6px;
+  padding: 3px 8px;
   border-radius: 3px;
   background: var(--panel);
   color: var(--muted);
-  font: inherit;
+  font-family: var(--font-body);
   font-size: 12px;
-  text-align: left;
-  cursor: pointer;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+  user-select: none;
 }
 
-.history-dialog .diff-fold:hover {
-  background: var(--hover);
-  color: var(--text-soft);
+/* 코드 안: 코드 바탕 위에 옅게 */
+.history-dialog pre .diff-gap {
+  margin: 2px 0;
+  background: rgba(127, 127, 127, 0.16);
+  color: inherit;
+  opacity: 0.65;
+}
+
+.history-dialog .diff-gap-dots {
+  letter-spacing: 1px;
+}
+
+.history-dialog .diff-gap-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .history-preview-page {
