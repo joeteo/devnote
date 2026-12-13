@@ -173,6 +173,8 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const knownIds = useRef(new Set<string>());
   /** 바로 치기로 글쓰기를 여는 중에 친 글자. 열리지 않았으면 null */
   const labelTyping = useRef<string | null>(null);
+  /** 글쓰기가 열리는 중에 Esc 를 눌렀다. 친 글자를 넣은 뒤 글쓰기를 마친다 */
+  const labelEscape = useRef(false);
   /** 앱이 마무리 때 직접 넣은 요소(번호·글상자). 엔진이 그 누르기로 만든 요소를 셀 때 뺀다 */
   const appAddedIds = useRef(new Set<string>());
   const toolAtDown = useRef<ToolId>("select");
@@ -1190,6 +1192,12 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       labelTyping.current += event.key;
       return;
     }
+    if (labelTyping.current !== null && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      labelEscape.current = true;
+      return;
+    }
     const typing =
       target instanceof HTMLTextAreaElement ||
       (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type)) ||
@@ -1278,6 +1286,13 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       labelTyping.current = event.key;
       typeIntoLabel(api, host, () => labelTyping.current ?? "", () => {
         labelTyping.current = null;
+        if (!labelEscape.current) return;
+        labelEscape.current = false;
+        // 글쓰기 칸에서 Esc 를 누른 것과 같이 마치고 그 상자를 골라 둔다
+        const editor = host.querySelector<HTMLTextAreaElement>("textarea.excalidraw-wysiwyg");
+        if (editor === null) return;
+        textEscape.current = true;
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
       });
     } else if (plain && !event.shiftKey && event.key.toUpperCase() === PICTURE_KEY) {
       pictureInput.current?.click();
