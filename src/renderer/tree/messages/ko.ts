@@ -55,6 +55,10 @@ export const ko: Translation<typeof en> = {
 
   addFolderNote: "폴더 노트 추가하기",
   removeFolderNote: "폴더 노트 지우기",
+  openToRight: "우측 분할로 열기",
+  openBelow: "하단 분할로 열기",
+  openSideBySide: "좌우 분할로 열기",
+  openTopAndBottom: "상하 분할로 열기",
   copyNotesMenu: (count) => (count > 1 ? `노트 ${count}개 복사` : "복사"),
   pasteNotesMenu: (count) => (count > 1 ? `노트 ${count}개 붙여넣기` : "붙여넣기"),
   copyId: "ID 복사",

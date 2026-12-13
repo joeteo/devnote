@@ -56,6 +56,10 @@ export const en = {
   // 우클릭 메뉴
   addFolderNote: "Add folder note",
   removeFolderNote: "Remove folder note",
+  openToRight: "Open to the Right",
+  openBelow: "Open Below",
+  openSideBySide: "Open Side by Side",
+  openTopAndBottom: "Open Top and Bottom",
   copyNotesMenu: (count: number) => (count > 1 ? `Copy ${count} notes` : "Copy"),
   pasteNotesMenu: (count: number) => (count > 1 ? `Paste ${count} notes` : "Paste"),
   copyId: "Copy ID",

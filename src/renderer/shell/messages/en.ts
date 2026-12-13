@@ -13,6 +13,8 @@ export const en = {
   keyboardShortcutsCommand: "Keyboard shortcuts",
   toggleOutline: "Toggle outline panel",
   trash: "Trash",
+  closeSplit: "Close Split",
+  toggleSplitDirection: "Toggle Split Direction",
   rebuildSearchIndex: "Rebuild search index",
   goBack: "Go back",
   goForward: "Go forward",

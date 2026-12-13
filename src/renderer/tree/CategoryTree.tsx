@@ -21,7 +21,8 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
-import { selectOnly, selectRange, toggleKey } from "./selection.js";
+import { pickedPair, selectOnly, selectRange, toggleKey } from "./selection.js";
+import { useWorkspaceStore } from "../shell/workspace-store.js";
 import * as actions from "./tree-actions.js";
 import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
@@ -302,6 +303,25 @@ export function CategoryTree() {
     setMenu({ x: event.clientX, y: event.clientY, target });
   };
 
+  /** 분할로 열기: 노트 하나면 반대쪽 칸에, 노트를 꼭 둘 골랐으면 고른 차례로 나란히. 폴더가 섞이면 없다 */
+  const splitMenuItems = (target: TreeNoteNode): readonly ContextMenuEntry[] => {
+    if (!selection.keys.has(keyOf(target)) || selection.keys.size === 1) {
+      const current = useWorkspaceStore.getState().openNoteId === target.id;
+      return [
+        { label: text.openToRight, disabled: current, run: () => actions.openNoteBeside(target, "right") },
+        { label: text.openBelow, disabled: current, run: () => actions.openNoteBeside(target, "below") },
+      ];
+    }
+    const pair = pickedPair(selection);
+    const first = pair === null ? undefined : index.get(pair[0]);
+    const second = pair === null ? undefined : index.get(pair[1]);
+    if (first?.kind !== "note" || second?.kind !== "note") return [];
+    return [
+      { label: text.openSideBySide, run: () => actions.openNotePair(first, second, "right") },
+      { label: text.openTopAndBottom, run: () => actions.openNotePair(first, second, "below") },
+    ];
+  };
+
   /** 묶음: 만들기 · 노트 복사·붙여넣기 · 밖으로(ID·경로 복사, 탐색기, 내보내기)와 버전 기록 · 이름 바꾸기·휴지통 */
   const menuItems = (target: TreeNode | null): readonly ContextMenuEntry[] => {
     const items: ContextMenuEntry[] = [];
@@ -337,6 +357,7 @@ export function CategoryTree() {
         ],
       });
     }
+    if (target !== null && target.kind === "note") items.push(...splitMenuItems(target));
     items.push(MENU_SEPARATOR);
     const copiedCount = useNoteClipboard.getState().notes.length;
     if (target !== null && target.kind === "note") {

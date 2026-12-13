@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SELECTION, pruneSelection, selectMany, selectOnly, selectRange, toggleKey } from "../../src/renderer/tree/selection.js";
+import { EMPTY_SELECTION, pickedPair, pruneSelection, selectMany, selectOnly, selectRange, toggleKey } from "../../src/renderer/tree/selection.js";
 
 describe("트리 선택", () => {
   it("일반 클릭은 하나만 남긴다", () => {
@@ -55,5 +55,13 @@ describe("트리 선택", () => {
   it("빠진 것이 없으면 같은 객체를 돌려준다", () => {
     const selection = selectMany(["a"]);
     expect(pruneSelection(selection, () => true)).toBe(selection);
+  });
+
+  it("둘을 고르면 고른 차례로 [먼저, 나중]: Ctrl+클릭과 Shift 범위 모두 마지막으로 누른 것이 나중", () => {
+    expect(pickedPair(toggleKey(selectOnly("b"), "a"))).toEqual(["b", "a"]);
+    // Shift 범위는 keys 가 트리 순서(a, b)지만 누른 것은 a 다
+    expect(pickedPair(selectRange(selectOnly("b"), ["a", "b", "c"], "a"))).toEqual(["b", "a"]);
+    expect(pickedPair(selectOnly("a"))).toBeNull();
+    expect(pickedPair(selectMany(["a", "b", "c"]))).toBeNull();
   });
 });

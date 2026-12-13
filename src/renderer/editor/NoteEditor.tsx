@@ -1,5 +1,7 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
@@ -74,10 +76,20 @@ import { editorText } from "./messages/index.js";
 
 const AUTOSAVE = { debounceMs: 2000, maxWaitMs: 15000 } as const;
 
-/** 열린 노트를 트리에서 찾아 편집기를 띄운다. 노트는 ID 로 찾으므로 이동·이름 바꾸기에도 그대로 열려 있다. */
-export function NoteEditor() {
-  const openNoteId = useWorkspaceStore((state) => state.openNoteId);
-  const note = useTreeStore((state) => (openNoteId === null ? null : findNoteById(state.index, openNoteId)));
+export interface NotePaneProps {
+  /** 이 칸에 열린 노트 */
+  readonly noteId: string;
+  /** 작업 중인 칸. 툴바·명령·목차가 이 칸을 따른다 */
+  readonly active: boolean;
+  /** 본문이 두 칸으로 나뉘어 있다 */
+  readonly split: boolean;
+  /** 서식 툴바를 그릴 자리(두 칸 위에 하나). 작업 중인 칸만 그린다 */
+  readonly toolbarSlot: HTMLElement | null;
+}
+
+/** 칸 하나의 노트를 트리에서 찾아 편집기를 띄운다. 노트는 ID 로 찾으므로 이동·이름 바꾸기에도 그대로 열려 있다. */
+export function NoteEditor({ noteId, ...pane }: NotePaneProps) {
+  const note = useTreeStore((state) => findNoteById(state.index, noteId));
 
   if (note === null) {
     return (
@@ -86,10 +98,12 @@ export function NoteEditor() {
       </div>
     );
   }
-  return <NoteLoader key={note.id} note={note} />;
+  return <NoteLoader key={note.id} note={note} pane={pane} />;
 }
 
-function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
+type PaneState = Omit<NotePaneProps, "noteId">;
+
+function NoteLoader({ note, pane }: { readonly note: TreeNoteNode; readonly pane: PaneState }) {
   const [loaded, setLoaded] = useState<{ readonly html: string; readonly document: NoteDocument; readonly problem: string | null } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -123,11 +137,12 @@ function NoteLoader({ note }: { readonly note: TreeNoteNode }) {
     );
   }
   if (loaded === null) return <div className="editor-empty" />;
-  return <NoteEditorBody note={note} document={loaded.document} fileHtml={loaded.html} problem={loaded.problem} />;
+  return <NoteEditorBody note={note} pane={pane} document={loaded.document} fileHtml={loaded.html} problem={loaded.problem} />;
 }
 
 interface NoteEditorBodyProps {
   readonly note: TreeNoteNode;
+  readonly pane: PaneState;
   readonly document: NoteDocument;
   /** 처음 읽은 파일 내용 그대로. 바깥 변경과 자기 쓰기를 가린다. */
   readonly fileHtml: string;
@@ -136,9 +151,10 @@ interface NoteEditorBodyProps {
   readonly problem: string | null;
 }
 
-function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: NoteEditorBodyProps) {
+function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProblem }: NoteEditorBodyProps) {
   const text = editorText();
   const noteId = note.id;
+  const { active, split, toolbarSlot } = pane;
   const renaming = useRef(false);
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
   const baseDocument = useRef(document);
@@ -258,12 +274,12 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     };
   }, [scheduler, noteId]);
 
-  useOutline(editor, scrollRef);
+  useOutline(editor, scrollRef, active);
   const editLink = useCallback(() => setLinkEditing(true), []);
   const openNumbering = useCallback(() => {
     if (orderedListAt(editor.state) !== null) setNumberingOpen(true);
   }, [editor]);
-  useEditorCommands(editor, { editLink, openNumbering });
+  useEditorCommands(editor, { editLink, openNumbering }, active);
 
   /** 노트 안 찾기. 열 때 고른 글자(한 줄)로 채운다 */
   const [find, setFind] = useState<{ readonly initial: string; readonly request: number; readonly replacing: boolean } | null>(null);
@@ -278,6 +294,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     requestAnimationFrame(() => editor.view.dom.querySelector(".find-match.current")?.scrollIntoView({ block: "center" }));
   }, [editor, noteId, revealRequest]);
   useEffect(() => {
+    if (!active) return;
     const open = (replacing: boolean) => (): void => {
       const { from, to } = editor.state.selection;
       const picked = editor.state.doc.textBetween(from, to, " ");
@@ -292,7 +309,7 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
     return () => {
       for (const stop of stops) stop();
     };
-  }, [editor, noteId]);
+  }, [editor, noteId, active]);
 
   // 페이지 방향(트리 우클릭·명령 팔레트). 열린 노트는 여기서 바꿔 자동 저장으로 쓴다
   useEffect(() => {
@@ -305,24 +322,26 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
       void scheduler.flush().then(() => useTreeStore.getState().reload());
     };
     const stopHandler = registerOpenNotePage(noteId, apply);
-    const stopCommand = registerCommand(
-      page === "landscape"
-        ? { id: "note.page", title: text.toPortraitPage, run: () => apply("portrait") }
-        : { id: "note.page", title: text.toLandscapePage, run: () => apply("landscape") },
-    );
+    const stopCommand = !active
+      ? () => undefined
+      : registerCommand(
+          page === "landscape"
+            ? { id: "note.page", title: text.toPortraitPage, run: () => apply("portrait") }
+            : { id: "note.page", title: text.toLandscapePage, run: () => apply("landscape") },
+        );
     return () => {
       stopHandler();
       stopCommand();
     };
-  }, [noteId, page, scheduler]);
+  }, [noteId, page, scheduler, active]);
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
   const overlayOpen = imageEditing.session !== null || diagramEditing.session !== null;
   useEffect(() => {
-    useWorkspaceStore.getState().setOverlayOpen(overlayOpen);
-    return () => useWorkspaceStore.getState().setOverlayOpen(false);
-  }, [overlayOpen]);
+    useWorkspaceStore.getState().setOverlayOpen(noteId, overlayOpen);
+    return () => useWorkspaceStore.getState().setOverlayOpen(noteId, false);
+  }, [noteId, overlayOpen]);
   editDiagramRef.current = (pos) => {
     setViewingDiagram(null);
     diagramEditing.begin(pos);
@@ -469,8 +488,29 @@ function NoteEditorBody({ note, document, fileHtml, problem: initialProblem }: N
   };
 
   return (
-    <div className="editor-pane">
-      <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} numberingOpen={numberingOpen} onNumberingOpenChange={setNumberingOpen} />
+    <div
+      className={split ? (active ? "editor-pane split active" : "editor-pane split") : "editor-pane"}
+      // 누르거나 초점이 들면 작업 중인 칸이 된다. 툴바를 눌러 초점이 빠져도 그대로다
+      onMouseDownCapture={() => useWorkspaceStore.getState().activate(noteId)}
+      onFocusCapture={() => useWorkspaceStore.getState().activate(noteId)}
+    >
+      {active &&
+        toolbarSlot !== null &&
+        createPortal(
+          <EditorToolbar editor={editor} onEditLink={() => setLinkEditing(true)} numberingOpen={numberingOpen} onNumberingOpenChange={setNumberingOpen} />,
+          toolbarSlot,
+        )}
+      {split && (
+        <button
+          type="button"
+          className="pane-close"
+          aria-label={text.closePane}
+          title={text.closePane}
+          onClick={() => useWorkspaceStore.getState().closeNotes(new Set([noteId]))}
+        >
+          <X size={15} aria-hidden />
+        </button>
+      )}
       {find !== null && (
         <FindBar editor={editor} initial={find.initial} focusRequest={find.request} replacing={find.replacing} onClose={() => setFind(null)} />
       )}

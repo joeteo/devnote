@@ -48,6 +48,17 @@ export function selectRange(selection: TreeSelection, rows: readonly TreeKey[], 
   return { keys, focus: target, anchor };
 }
 
+/**
+ * 꼭 둘을 골랐으면 고른 차례로 [먼저, 나중]. 나중은 마지막으로 누른 항목(focus)이다.
+ * Shift 범위는 keys 에 트리 순서로 들어가므로 keys 차례로 가리지 않는다
+ */
+export function pickedPair(selection: TreeSelection): readonly [TreeKey, TreeKey] | null {
+  const second = selection.focus;
+  if (selection.keys.size !== 2 || second === null || !selection.keys.has(second)) return null;
+  const first = [...selection.keys].find((key) => key !== second);
+  return first === undefined ? null : [first, second];
+}
+
 /** 트리를 다시 읽은 뒤 사라진 항목을 선택에서 뺀다. */
 export function pruneSelection(
   selection: TreeSelection,

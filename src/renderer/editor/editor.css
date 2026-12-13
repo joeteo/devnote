@@ -4,6 +4,37 @@
   place-items: center;
 }
 
+/* 본문 칸: 서식 툴바 하나 아래에 노트 칸 하나 또는 둘 */
+.editor-area {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.editor-panes[data-split="below"] {
+  flex-direction: column;
+}
+
+.editor-panes > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.editor-panes[data-split="right"] > * + * {
+  border-left: 1px solid var(--border);
+}
+
+.editor-panes[data-split="below"] > * + * {
+  border-top: 1px solid var(--border);
+}
+
 .editor-pane {
   position: relative;
   min-height: 0;
@@ -11,10 +42,42 @@
   flex-direction: column;
 }
 
+/* 나뉜 동안 작업 중인 칸. 본문 위에 겹쳐 그려 배치를 밀지 않는다 */
+.editor-pane.split.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  border: 1px solid color-mix(in srgb, var(--link) 45%, transparent);
+  pointer-events: none;
+}
+
+.pane-close {
+  position: absolute;
+  top: 8px;
+  right: 20px;
+  z-index: 26;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pane-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
 /* 노트 안 찾기. VS Code 찾기 상자처럼 편집 화면 오른쪽 위에 뜬다 */
 .find-bar {
   position: absolute;
-  top: 48px;
+  top: 8px;
   right: 18px;
   z-index: 30;
   display: flex;
@@ -50,6 +113,23 @@
 
 .find-bar.replacing .find-toggle svg {
   transform: rotate(90deg);
+}
+
+/* 나뉜 칸에서는 닫기 단추 왼쪽에 두고, 칸이 좁으면 찾기 칸을 줄인다 */
+.editor-pane.split .find-bar {
+  right: 52px;
+  max-width: calc(100% - 64px);
+}
+
+.editor-pane.split .find-rows,
+.editor-pane.split .find-row {
+  min-width: 0;
+}
+
+.editor-pane.split .find-bar input {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 48px;
 }
 
 .find-bar input {

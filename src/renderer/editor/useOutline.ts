@@ -24,9 +24,10 @@ function sameHeadings(a: readonly OutlineHeading[] | null, b: readonly OutlineHe
   });
 }
 
-/** 편집기의 제목을 목차 스토어에 올리고, 스크롤 위치로 지금 구간을 따라간다. */
-export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement | null>): void {
+/** 편집기의 제목을 목차 스토어에 올리고, 스크롤 위치로 지금 구간을 따라간다. 작업 중인 칸(active)만 올린다 */
+export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement | null>, active: boolean): void {
   useEffect(() => {
+    if (!active) return;
     const store = useOutlineStore.getState();
 
     const headingElement = (index: number): HTMLElement | null => {
@@ -80,5 +81,5 @@ export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement |
       useOutlineStore.getState().publish(null, null);
       useOutlineStore.getState().setActive(-1);
     };
-  }, [editor, scrollRef]);
+  }, [editor, scrollRef, active]);
 }

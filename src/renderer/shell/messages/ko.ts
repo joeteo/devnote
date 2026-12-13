@@ -17,6 +17,8 @@ export const ko: Translation<typeof en> = {
   keyboardShortcutsCommand: "단축키 목록",
   toggleOutline: "목차 패널 접기·펼치기",
   trash: "휴지통",
+  closeSplit: "분할 닫기",
+  toggleSplitDirection: "분할 방향 바꾸기",
   rebuildSearchIndex: "검색 색인 다시 만들기",
   goBack: "뒤로",
   goForward: "앞으로",

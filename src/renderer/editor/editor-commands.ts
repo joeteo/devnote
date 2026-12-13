@@ -14,10 +14,11 @@ interface EditorCommandHooks {
 
 /**
  * 편집기 기능을 명령 팔레트에 올린다. 단축키는 편집기 확장이 받으므로 여기서는 이름·단축키 표시와 실행만 맡는다.
- * 편집기가 떠 있는 동안만 등록된다.
+ * 작업 중인 칸(active)의 편집기가 떠 있는 동안만 등록된다.
  */
-export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): void {
+export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks, active: boolean): void {
   useEffect(() => {
+    if (!active) return;
     // 팔레트에서 실행하면 초점이 팔레트에 있다. 편집기로 바로 옮겨 이어 치는 키가 편집기로 가게 한다
     const chain = () => {
       editor.view.focus();
@@ -61,5 +62,5 @@ export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks): vo
     return () => {
       for (const stop of unregister) stop();
     };
-  }, [editor, hooks.editLink, hooks.openNumbering]);
+  }, [editor, hooks.editLink, hooks.openNumbering, active]);
 }

@@ -33,6 +33,16 @@
   outline: none;
 }
 
+.context-menu-item:disabled {
+  color: var(--faint);
+  background: transparent;
+  cursor: default;
+}
+
+.context-menu-item:disabled kbd {
+  color: var(--faint);
+}
+
 .context-menu-item.open {
   background: var(--hover);
 }

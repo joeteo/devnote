@@ -5,7 +5,7 @@ import { placeInOrder } from "@shared/vault-model/child-order.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
-import { useWorkspaceStore, type NoteReveal } from "../shell/workspace-store.js";
+import { useWorkspaceStore, type NoteReveal, type SplitDirection } from "../shell/workspace-store.js";
 import { selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
@@ -38,8 +38,7 @@ function childOrderOf(path: string): readonly string[] {
 
 /** 열려 있으면 닫는다. 휴지통으로 보내기 전에 부른다 */
 function closeIfOpen(noteIds: ReadonlySet<string>): void {
-  const workspace = useWorkspaceStore.getState();
-  if (workspace.openNoteId !== null && noteIds.has(workspace.openNoteId)) workspace.close();
+  useWorkspaceStore.getState().closeNotes(noteIds);
 }
 
 /** 되돌리기: 만든 노트들을 휴지통으로 보낸다. 하나도 남아 있지 않으면 false */
@@ -83,6 +82,16 @@ function reportPathLength(report: PathLengthReport): void {
 
 export function openNote(note: TreeNoteNode): void {
   useWorkspaceStore.getState().open(note.id);
+}
+
+/** 반대쪽 칸에 연다(우측·하단 분할로 열기) */
+export function openNoteBeside(note: TreeNoteNode, direction: SplitDirection): void {
+  useWorkspaceStore.getState().openBeside(note.id, direction);
+}
+
+/** 두 노트를 나란히 연다. first 가 왼쪽(위) */
+export function openNotePair(first: TreeNoteNode, second: TreeNoteNode, direction: SplitDirection): void {
+  useWorkspaceStore.getState().openPair(first.id, second.id, direction);
 }
 
 /** 트리에서 그 노트가 보이게 펼치고 골라 둔다. */
@@ -134,7 +143,7 @@ export async function removeFolderNote(category: TreeCategoryNode): Promise<void
   try {
     await flushAllPendingSaves();
     const intro = introNoteOf(category);
-    if (intro !== null && useWorkspaceStore.getState().openNoteId === intro.id) useWorkspaceStore.getState().close();
+    if (intro !== null) useWorkspaceStore.getState().closeNotes(new Set([intro.id]));
     const entry = await vault().removeFolderNote(category.path);
     await store().reload();
     reportNotice({ level: "info", text: text.folderNoteTrashed(category.title) });
@@ -336,11 +345,10 @@ export async function trashItems(items: TreeItems): Promise<void> {
     const confirmed = await askConfirm({ title: question, body: text.trashConfirmBody, confirmLabel: text.trashConfirm });
     if (!confirmed) return;
   }
-  const workspace = useWorkspaceStore.getState();
   const trashedIds = new Set([...items.notes, ...items.categories.flatMap(notesUnder)].map((note) => note.id));
 
   await flushAllPendingSaves();
-  if (workspace.openNoteId !== null && trashedIds.has(workspace.openNoteId)) workspace.close();
+  useWorkspaceStore.getState().closeNotes(trashedIds);
   const entries: string[] = [];
   try {
     for (const category of items.categories) entries.push((await vault().trashCategory(category.path)).id);

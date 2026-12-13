@@ -196,6 +196,7 @@ export const en = {
 
   // 노트 화면
   noNoteOpen: "Select a note in the sidebar or create a new one.",
+  closePane: "Close this note",
   noteFormatUnreadable: "Unrecognized note format",
   openNoteFailed: (reason: string) => `Couldn't open the note: ${reason}`,
   bodyPlaceholder: "Start writing, or type / to insert a table, code, or image",

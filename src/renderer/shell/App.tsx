@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { NoteEditor } from "../editor/NoteEditor.js";
+import { EditorPanes } from "../editor/EditorPanes.js";
+import { useWorkspaceStore } from "./workspace-store.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import { registerCommand, useCommandShortcuts } from "./commands.js";
@@ -72,6 +73,18 @@ export function App() {
       registerCommand({ id: "app.whatsNew", title: text.showWhatsNewCommand, run: () => void showLatestWhatsNew() }),
       registerCommand({ id: "app.trash", title: text.trash, run: () => useHistoryDialogs.getState().showTrash() }),
       registerCommand({
+        id: "split.close",
+        title: text.closeSplit,
+        available: () => useWorkspaceStore.getState().split !== null,
+        run: () => useWorkspaceStore.getState().closeSplit(),
+      }),
+      registerCommand({
+        id: "split.toggleDirection",
+        title: text.toggleSplitDirection,
+        available: () => useWorkspaceStore.getState().split !== null,
+        run: () => useWorkspaceStore.getState().toggleSplitDirection(),
+      }),
+      registerCommand({
         id: "search.rebuild",
         title: text.rebuildSearchIndex,
         run: () => {
@@ -136,7 +149,7 @@ export function App() {
           onResize={setLeftWidth}
         />
         <main className="shell-center">
-          <NoteEditor />
+          <EditorPanes />
           <StatusBar />
         </main>
         {rightShown && (

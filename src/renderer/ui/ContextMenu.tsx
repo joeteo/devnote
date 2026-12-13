@@ -11,7 +11,7 @@ export const MENU_SEPARATOR = "separator";
 export type ContextMenuEntry = ContextMenuItem | typeof MENU_SEPARATOR;
 
 export type ContextMenuItem =
-  | { readonly label: string; readonly shortcut?: string; readonly run: () => void }
+  | { readonly label: string; readonly shortcut?: string; readonly run: () => void; readonly disabled?: boolean }
   | { readonly label: string; readonly submenu: readonly ContextMenuEntry[] };
 
 interface ContextMenuProps {
@@ -229,6 +229,7 @@ function MenuList({ listRef, items, place, focusFirst, onRun, onDismiss, onBack 
             role="menuitem"
             data-at={at}
             className="context-menu-item"
+            disabled={entry.disabled === true}
             onPointerEnter={closeSoon}
             onClick={() => onRun(entry.run)}
           >
@@ -272,7 +273,7 @@ function SubMenu({ parent, at, items, focusFirst, onRun, onDismiss, onBack, onEn
 }
 
 function buttonsOf(menu: HTMLDivElement | null): HTMLButtonElement[] {
-  return Array.from(menu?.querySelectorAll<HTMLButtonElement>(":scope > button") ?? []);
+  return Array.from(menu?.querySelectorAll<HTMLButtonElement>(":scope > button:not(:disabled)") ?? []);
 }
 
 function tidySeparators(entries: readonly ContextMenuEntry[]): readonly ContextMenuEntry[] {
