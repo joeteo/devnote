@@ -136,7 +136,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const [api, setApi] = useState<Api | null>(null);
   const [tool, setTool] = useState<ToolId>("select");
   const [style, setStyle] = useState<EditorStyle>(loadStyle);
-  const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly count: number }>({ kind: null, count: 0 });
+  const [selection, setSelection] = useState<{ readonly kind: PanelKind | null; readonly kinds: readonly PanelKind[]; readonly count: number }>({ kind: null, kinds: [], count: 0 });
   /** 하나만 고른 넣은 그림의 상태(패널의 그림 칸) */
   const [pictureState, setPictureState] = useState<{ readonly id: string; readonly cropping: boolean; readonly tolerance: number | null } | null>(null);
   /** 배경 지우기 모드: 그 그림, 들어올 때의 그림(취소하면 돌아간다), 그림을 누르면 할 일 */
@@ -889,7 +889,8 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         const picked = ids === "" ? [] : selectedElements(api).filter((element) => element.id !== BASE_ID);
         const live = liveElements(api);
         const first = picked[0];
-        setSelection({ kind: first === undefined ? null : kindOf(first, live), count: picked.length });
+        const kinds = [...new Set(picked.map((element) => kindOf(element, live)).filter((kind): kind is PanelKind => kind !== null))];
+        setSelection({ kind: first === undefined ? null : kindOf(first, live), kinds, count: picked.length });
         setShapeTraits({
           labeled: first !== undefined && live.some((element) => element.type === "text" && element.containerId === first.id),
           roundable: first === undefined ? toolRef.current !== "ellipse" : picked.every((element) => element.type !== "ellipse"),
@@ -1186,7 +1187,11 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       styleRef.current = next;
       if (api === null) return;
       const targets = styleTargets(api);
-      if (targets.length > 0) applyStyle(api, targets, patch, next, scale);
+      // 개체마다 제 설정에 바꾼 것만 얹는다. 여럿을 골라도 바꾸지 않은 설정(굵기·채우기 등)은 저마다 그대로다
+      if (targets.length > 0) {
+        const live = liveElements(api);
+        applyStyle(api, targets, patch, (element) => ({ ...next, ...styleOf(element, live, scale), ...patch }), scale);
+      }
       if (toolRef.current !== "select" && toolRef.current !== "crop") api.updateScene({ appState: toolAppState(toolRef.current, next, scale) as AppState, captureUpdate: CaptureUpdateAction.NEVER });
     },
     [api, scale],
@@ -1508,6 +1513,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         {askClose !== null && <QuitEditorDialog message={askClose.changed ? text.quitSavesEdits : text.quitEditorOpen} onChoose={askClose.answer} />}
         <StylePanel
           kind={panelKind}
+          selectedKinds={selection.count > 0 ? selection.kinds : []}
           tool={tool}
           selectedCount={selection.count}
           style={style}

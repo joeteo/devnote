@@ -739,7 +739,6 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
   }
 }
 
-/** 바뀐 스타일을 고른 개체에 입힌다 */
 /** 선 글자의 크기를 바꾸고 글자 상자를 다시 잰다(엔진은 이 상자 크기로 선을 비운다). 가운데는 그대로 */
 /** 도형·선 안 글자의 새 색: 글자 색을 고르면 그 색, 선 색을 바꾸면 선 색과 같던 글자만 따라간다 */
 function labelColorOf(text: Element, owner: Element, patch: Partial<EditorStyle>, style: EditorStyle): string {
@@ -758,12 +757,14 @@ function resizedLineLabel(text: ExcalidrawTextElement, color: string, fontSize: 
   return newElementWith(text, { strokeColor: color, fontSize, width, height, x: centerX - width / 2, y: centerY - height / 2 } as never);
 }
 
-export function applyStyle(api: Api, targets: readonly Element[], patch: Partial<EditorStyle>, style: EditorStyle, scale: number): void {
+/** 바꾼 설정(patch)을 고른 개체에 입힌다. styleFor 는 그 개체에 입힐 전체 설정이다 */
+export function applyStyle(api: Api, targets: readonly Element[], patch: Partial<EditorStyle>, styleFor: (element: Element) => EditorStyle, scale: number): void {
   const elements = liveElements(api);
   const changed: Element[] = [];
   const texts: Element[] = [];
   const lineLabels: Element[] = [];
   for (const element of targets) {
+    const style = styleFor(element);
     const kind = kindOf(element, elements);
     const text = boundTextOf(elements, element);
     switch (kind) {

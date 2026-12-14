@@ -99,6 +99,13 @@ function Level({ label, value, onPick, preview }: { readonly label: string; read
   );
 }
 
+/** 선 색·굵기·선 종류를 함께 쓰는 종류 */
+const STROKE_KINDS = ["shape", "line", "arrow", "pen"] as const;
+
+function isStrokeKind(kind: PanelKind): kind is (typeof STROKE_KINDS)[number] {
+  return (STROKE_KINDS as readonly PanelKind[]).includes(kind);
+}
+
 function Section({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <section>
@@ -111,6 +118,8 @@ function Section({ label, children }: { readonly label: string; readonly childre
 interface StylePanelProps {
   /** 패널이 다룰 것: 고른 개체의 종류, 없으면 지금 도구 */
   readonly kind: PanelKind | null;
+  /** 고른 개체들의 종류. 둘 이상이면 모두에게 있는 설정만 보인다 */
+  readonly selectedKinds: readonly PanelKind[];
   readonly tool: ToolId;
   readonly selectedCount: number;
   readonly style: EditorStyle;
@@ -129,13 +138,17 @@ interface StylePanelProps {
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture, objects }: StylePanelProps) {
+export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture, objects }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
   const showCanvas = canvas !== null && selectedCount === 0 && tool === "select" && crop === null;
   // 배경 지우기 중에는 그 모드 이름이 제목이다
   const title = kind === "picture" && selectedCount === 1 && picture?.removal != null ? text.removeBackground : selectedCount > 0 && kind !== null ? (selectedCount > 1 ? text.selectionTitle(text.panelKindName(kind), selectedCount - 1) : text.panelKindName(kind)) : showCanvas ? text.canvas : text.toolName(info.id);
+  // 종류가 섞인 선택은 공통 설정만 보인다. 도형·선·화살표·펜끼리는 선 색·굵기·선 종류가 공통이다
+  const mixed = selectedKinds.length > 1;
+  const shown = mixed ? null : kind;
+  const strokeMix = mixed && selectedKinds.every(isStrokeKind);
   const recent = style.recentColors;
   const highlightColors = HIGHLIGHT_COLORS.map((color) => ({ name: text.highlightColorName(color.id), hex: color.hex }));
   // 굵기는 도구마다 따로 기억한다
@@ -266,7 +279,17 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         </section>
       )}
 
-      {(kind === "shape" || kind === "line" || kind === "arrow" || kind === "pen") && (
+      {strokeMix && (
+        <>
+          <Section label={text.strokeColor}>
+            <ColorPicker label={text.strokeColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
+          </Section>
+          <Level label={text.thickness} value={widthLevel} onPick={(level) => onChange(Object.fromEntries(selectedKinds.filter(isStrokeKind).map((one) => [widthKeyOf(one), level])) as Partial<EditorStyle>)} preview={widthPreview} />
+          {!selectedKinds.includes("pen") && lineStyle}
+        </>
+      )}
+
+      {(shown === "shape" || shown === "line" || shown === "arrow" || shown === "pen") && (
         <>
           <Section label={text.strokeColor}>
             <ColorPicker label={text.strokeColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
@@ -317,7 +340,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         </>
       )}
 
-      {kind === "highlight" && (
+      {shown === "highlight" && (
         <>
           <Section label={text.highlightColor}>
             <ColorPicker label={text.highlightColor} value={style.highlightColor} recent={recent} colors={highlightColors} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
@@ -326,7 +349,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         </>
       )}
 
-      {kind === "text" && (
+      {shown === "text" && (
         <>
           <Section label={text.textColor}>
             <ColorPicker label={text.textColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
@@ -368,7 +391,7 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         </>
       )}
 
-      {kind === "counter" && (
+      {shown === "counter" && (
         <>
           {(selectedCount === 0 || tool === "counter") && (
             <Section label={text.nextNumber}>
@@ -388,8 +411,8 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         </>
       )}
 
-      {(kind === "mosaic" || kind === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
-      {kind === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
+      {(shown === "mosaic" || shown === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
+      {shown === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
 

@@ -19,6 +19,7 @@ interface SavedElement {
   readonly type: string;
   readonly text?: string;
   readonly strokeColor: string;
+  readonly strokeWidth?: number;
   readonly backgroundColor: string;
   readonly customData?: { readonly devnote?: string };
   readonly groupIds?: readonly string[];
@@ -377,18 +378,24 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     expect(rect?.width).toBeGreaterThan(140);
   });
 
-  test("빈 곳에서 끌어 여러 개를 고르고 패널에서 색을 바꾸면 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
+  test("빈 곳에서 끌어 여러 개를 고르면 공통 설정만 보이고, 색을 바꾸면 색만 모두 바뀐다. Delete 로 지우고 Ctrl+Z 로 되살린다", async ({ page, vault }) => {
     await pastedNote(page, "고르기");
     await openImageEditor(page);
+    const panel = page.getByRole("complementary", { name: "설정" });
     await clickTool(page, "r");
     const box = await imageBox(page, [400, 200]);
     await drag(page, box, [0.1, 0.2], [0.3, 0.5]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.35, 0.2], [0.45, 0.5]);
+    // 방금 그린 두 번째 사각형만 굵게
+    await panel.getByRole("slider", { name: "굵기" }).fill("4");
     await clickTool(page, "a");
     await drag(page, box, [0.5, 0.2], [0.8, 0.6]);
     await clickTool(page, "v");
     await drag(page, box, [0.02, 0.05], [0.95, 0.9]);
-    const panel = page.getByRole("complementary", { name: "설정" });
-    await expect(panel.getByRole("heading")).toContainText("외 1개");
+    await expect(panel.getByRole("heading")).toContainText("외 2개");
+    // 종류가 섞이면 공통 설정만 보인다
+    await expect(panel.locator(".image-panel-label")).toHaveText(["선 색", "굵기", "선 종류"]);
     await panel.getByRole("radio", { name: "파랑" }).first().click();
     await page.keyboard.press("Delete");
     await page.keyboard.press("ControlOrMeta+z");
@@ -396,8 +403,12 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const [folder = ""] = await imageFolders(vault);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.type, element.strokeColor])).toEqual([
       ["rectangle", "#1c7ed6"],
+      ["rectangle", "#1c7ed6"],
       ["arrow", "#1c7ed6"],
     ]);
+    // 색만 바꿨으니 굵기는 저마다 그대로다
+    const [thin, thick] = (await savedScene(vault, folder)).elements.map((element) => element.strokeWidth ?? 0);
+    expect(thick).toBeGreaterThan(thin ?? 0);
   });
 
   test("번호를 고르고 Esc 로 고르기를 풀면 묶음 점선도 사라진다", async ({ page }) => {
