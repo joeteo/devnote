@@ -478,7 +478,8 @@ describe("휴지통", () => {
         if (path.endsWith(stuck.fileName)) throw new Error("경로가 너무 길다");
       },
     });
-    await expect.poll(() => vault.trashEntries().then((entries) => entries.map((entry) => entry.id))).toEqual([stuckEntry.id]);
+    // 정리는 열린 뒤 뒤에서 돈다. 시험을 한꺼번에 돌려 느려져도 끝날 때까지 기다린다
+    await expect.poll(() => vault.trashEntries().then((entries) => entries.map((entry) => entry.id)), { timeout: 10_000 }).toEqual([stuckEntry.id]);
   });
 });
 
