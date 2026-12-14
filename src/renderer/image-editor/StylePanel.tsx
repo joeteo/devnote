@@ -123,15 +123,13 @@ interface StylePanelProps {
   readonly crop: { readonly onApply: () => void; readonly onCancel: () => void; readonly onReset: () => void } | null;
   /** 캔버스 그림이면 크기·배경. 선택 도구로 아무것도 고르지 않았을 때 보인다 */
   readonly canvas: CanvasSettings | null;
-  /** 캔버스에서 고른 것을 묶고 푼다. 캔버스가 아니면 null */
-  readonly grouping: { readonly canGroup: boolean; readonly canUngroup: boolean; readonly onGroup: () => void; readonly onUngroup: () => void } | null;
   /** 넣은 그림 하나를 골랐을 때 그 그림 */
   readonly picture: PictureSettings | null;
   readonly objects: ObjectListProps | null;
 }
 
 /** 오른쪽 설정 패널(설계서 5.3). 고른 개체가 있으면 그 개체, 없으면 지금 도구의 설정을 보인다 */
-export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, grouping, picture, objects }: StylePanelProps) {
+export function StylePanel({ kind, tool, selectedCount, style, onChange, counter, crop, traits, canvas, picture, objects }: StylePanelProps) {
   const text = imageEditorText();
   const info = toolInfo(tool);
   const [showKeys, setShowKeys] = useState(false);
@@ -251,23 +249,6 @@ export function StylePanel({ kind, tool, selectedCount, style, onChange, counter
         <h2>{title}</h2>
         {selectedCount === 0 && !showCanvas && <kbd>{info.key}</kbd>}
       </div>
-
-      {grouping !== null && selectedCount > 0 && crop === null && (grouping.canGroup || grouping.canUngroup) && (
-        <section>
-          <div className="image-panel-actions">
-            {grouping.canGroup && (
-              <button type="button" onClick={grouping.onGroup}>
-                {text.group} <kbd>{shortcutHint("Ctrl+G")}</kbd>
-              </button>
-            )}
-            {grouping.canUngroup && (
-              <button type="button" onClick={grouping.onUngroup}>
-                {text.ungroup} <kbd>{shortcutHint("Ctrl+Shift+G")}</kbd>
-              </button>
-            )}
-          </div>
-        </section>
-      )}
 
       {crop !== null && (
         <section>

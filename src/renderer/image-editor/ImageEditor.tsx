@@ -221,13 +221,12 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const [siteHover, setSiteHover] = useState<ShapeSite | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
   /** 그림판 우클릭 메뉴: 곡선 점 항목(곡선을 눌렀을 때)과 앞뒤 순서 항목(고른 것이 있을 때) */
-  const [stageMenu, setStageMenu] = useState<{ readonly x: number; readonly y: number; readonly curve: { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null; readonly order: boolean } | null>(null);
+  const [stageMenu, setStageMenu] = useState<{ readonly x: number; readonly y: number; readonly curve: { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null; readonly order: boolean; readonly grouping: { readonly canGroup: boolean; readonly canUngroup: boolean } } | null>(null);
   /** 캔버스 배경색. 저장·바탕 그리기가 같은 값을 읽도록 ref 에도 둔다 */
   const [background, setBackground] = useState(() => backgroundOf(initial));
   const backgroundRef = useRef(background);
   /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
   const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
-  const [grouping, setGrouping] = useState<{ readonly canGroup: boolean; readonly canUngroup: boolean }>({ canGroup: false, canUngroup: false });
 
   /** 바탕(원본·자르기 틀). 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다 */
   const sceneFrame = useCallback(
@@ -640,7 +639,8 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       if (api === null) return;
       const curve = curveMenuAt(clientX, clientY);
       const order = selectedElements(api).some((element) => !isFrameElement(element));
-      if (curve !== null || order) setStageMenu({ x: clientX, y: clientY, curve, order });
+      const grouping = groupingOf(selectedElements(api).filter((element) => element.id !== BASE_ID));
+      if (curve !== null || order) setStageMenu({ x: clientX, y: clientY, curve, order, grouping });
     }, 0);
   };
 
@@ -663,7 +663,11 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
           { label: text.sendToBack, shortcut: "Ctrl+Shift+[", run: () => orderSelection("back") },
         ]
       : [];
-    return [...curveItems, MENU_SEPARATOR, ...orderItems];
+    const groupItems: ContextMenuEntry[] = [
+      ...(menu.grouping.canGroup ? [{ label: text.group, shortcut: "Ctrl+G", run: () => regroup("group") }] : []),
+      ...(menu.grouping.canUngroup ? [{ label: text.ungroup, shortcut: "Ctrl+Shift+G", run: () => regroup("ungroup") }] : []),
+    ];
+    return [...curveItems, MENU_SEPARATOR, ...groupItems, MENU_SEPARATOR, ...orderItems];
   };
 
   /** 고른 개체의 앞뒤 순서를 바꾼다(되돌리기에 남는다) */
@@ -886,7 +890,6 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         const live = liveElements(api);
         const first = picked[0];
         setSelection({ kind: first === undefined ? null : kindOf(first, live), count: picked.length });
-        setGrouping(groupingOf(picked));
         setShapeTraits({
           labeled: first !== undefined && live.some((element) => element.type === "text" && element.containerId === first.id),
           roundable: first === undefined ? toolRef.current !== "ellipse" : picked.every((element) => element.type !== "ellipse"),
@@ -1537,7 +1540,6 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
                 }
               : null
           }
-          grouping={isCanvas ? { ...grouping, onGroup: () => regroup("group"), onUngroup: () => regroup("ungroup") } : null}
           onChange={changeStyle}
           counter={{
             next: counterNext ?? autoCounterNext,

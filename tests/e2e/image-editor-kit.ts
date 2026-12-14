@@ -100,3 +100,15 @@ export async function leave(page: Page): Promise<void> {
   if ((await editor.count()) > 0) await page.keyboard.press("ControlOrMeta+Enter");
   await expect(editor).toHaveCount(0);
 }
+
+/** 그 자리를 우클릭한 메뉴에 [묶기]·[풀기] 중 무엇이 있는지 보고 Esc 로 닫는다 */
+export async function groupingOffered(page: Page, point: { readonly x: number; readonly y: number }): Promise<string[]> {
+  const text = await textOf(page);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const labels = await menu.getByRole("menuitem").locator("span").allTextContents();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  return labels.filter((label) => label === text.group || label === text.ungroup);
+}

@@ -2,7 +2,7 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test } from "./app.js";
-import { chooseTool, click, clickTool, drag, imageBox, leave, openImageEditor, settled } from "./image-editor-kit.js";
+import { chooseTool, click, clickTool, drag, groupingOffered, imageBox, leave, openImageEditor, settled } from "./image-editor-kit.js";
 
 const imageFolders = async (vault: string): Promise<string[]> => (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
 
@@ -21,6 +21,7 @@ interface SavedElement {
   readonly strokeColor: string;
   readonly backgroundColor: string;
   readonly customData?: { readonly devnote?: string };
+  readonly groupIds?: readonly string[];
 }
 
 async function savedScene(vault: string, folder: string): Promise<{ version: number; crop: { w: number } | null; elements: SavedElement[] }> {
@@ -429,6 +430,30 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await expect(page.locator(".image-tool-panel h2")).not.toContainText("번호");
     await expect.poll(selectionInk).toBe(bare);
     await leave(page);
+  });
+
+  test("이미지 편집에서도 둘 이상 골라 우클릭하면 [묶기], 묶음을 우클릭하면 [풀기]가 있다", async ({ page, vault }) => {
+    await pastedNote(page, "번호 묶기");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await clickTool(page, "n");
+    await click(page, box, [0.2, 0.5]);
+    await click(page, box, [0.6, 0.5]);
+    await clickTool(page, "v");
+    const counter = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.5 };
+    await click(page, box, [0.2, 0.5]);
+    expect(await groupingOffered(page, counter)).toEqual([]);
+    await drag(page, box, [0.02, 0.05], [0.95, 0.9]);
+    expect(await groupingOffered(page, counter)).toEqual(["묶기"]);
+    await page.mouse.click(counter.x, counter.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "묶기" }).click();
+    expect(await groupingOffered(page, counter)).toEqual(["풀기"]);
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    // 번호마다 제 묶음(동그라미+숫자) 바깥에 새 묶음 하나를 함께 둔다
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.groupIds?.length)).toEqual([2, 2, 2, 2]);
+    const outer = new Set((await savedScene(vault, folder)).elements.map((element) => element.groupIds?.at(-1)));
+    expect(outer.size).toBe(1);
   });
 
   test("번호: 쉬지 않고 빠르게 세 번 찍어도 1·2·3 이 모두 제자리에 생긴다", async ({ page, vault }) => {

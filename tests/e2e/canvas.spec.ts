@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorBody, expect, openNote, seed, test } from "./app.js";
-import { clickTool, click, drag, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "./image-editor-kit.js";
+import { clickTool, click, drag, groupingOffered, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "./image-editor-kit.js";
 
 interface SavedElement {
   readonly id: string;
@@ -492,10 +492,10 @@ test.describe("캔버스", () => {
     // 뒤로 보낸 사각형(오른쪽 아래, x 가 큰 것)이 아래(앞 자리)다
     expect(first).toBeGreaterThan(second);
   });
-  test("PPT 처럼 묶는다: Ctrl+클릭으로 고른 것을 더하고 빼며, [묶기]로 묶은 것은 함께 옮겨지고 Ctrl+Shift+G 로 푼다", async ({ page, vault }) => {
+  test("PPT 처럼 묶는다: Ctrl+클릭으로 고른 것을 더하고 빼며, 우클릭 [묶기]로 묶은 것은 함께 옮겨지고 Ctrl+Shift+G 로 푼다", async ({ page, vault }) => {
     await insertCanvas(page, "묶기");
     const editor = await imageEditorDialog(page);
-    const panel = editor.getByRole("complementary");
+    const heading = editor.getByRole("complementary").getByRole("heading");
     const box = await imageBox(page, [1600, 900]);
     await clickTool(page, "r");
     await drag(page, box, [0.1, 0.1], [0.3, 0.3]);
@@ -512,15 +512,17 @@ test.describe("캔버스", () => {
     const first = at(0.17, 0.1);
     const second = at(0.57, 0.1);
     await page.mouse.click(first.x, first.y);
-    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+    expect(await groupingOffered(page, first)).toEqual([]);
     await ctrlClick(second);
-    await expect(panel.getByRole("button", { name: /^묶기/ })).toBeVisible();
+    await expect(heading).toContainText("외 1개");
+    expect(await groupingOffered(page, second)).toEqual(["묶기"]);
     await ctrlClick(second);
-    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+    await expect(heading).not.toContainText("외 1개");
     await ctrlClick(second);
-    await panel.getByRole("button", { name: /^묶기/ }).click();
-    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+    await expect(heading).toContainText("외 1개");
+    await page.mouse.click(second.x, second.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "묶기" }).click();
+    expect(await groupingOffered(page, second)).toEqual(["풀기"]);
 
     // 빈 곳을 눌러 풀고 한쪽만 눌러도 묶음 전체가 골라져 함께 옮겨진다
     await page.mouse.click(at(0.9, 0.8).x, at(0.9, 0.8).y);
@@ -528,13 +530,13 @@ test.describe("캔버스", () => {
     await page.mouse.down();
     for (let step = 1; step <= 8; step += 1) await page.mouse.move(first.x, first.y + (box.height * 0.4 * step) / 8);
     await page.mouse.up();
-    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
+    await expect(heading).toContainText("외 1개");
 
+    const moved = at(0.17, 0.5);
     await page.keyboard.press("ControlOrMeta+Shift+G");
-    await expect(panel.getByRole("button", { name: /^묶기/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^풀기/ })).toHaveCount(0);
+    expect(await groupingOffered(page, moved)).toEqual(["묶기"]);
     await page.keyboard.press("ControlOrMeta+G");
-    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
+    expect(await groupingOffered(page, moved)).toEqual(["풀기"]);
     await leave(page);
 
     const folder = await canvasFolder(vault);
