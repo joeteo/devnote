@@ -6,8 +6,7 @@ import type { AppState, BinaryFileData, BinaryFiles, ExcalidrawInitialDataState 
 import { Check, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import type { Scene, ScenePicture, SceneRect, SceneV2 } from "@shared/scene/index.js";
-import { loadOriginal, loadPictures, renderComposite } from "./composite.js";
-import { fittedSize, isPicture, pictureSpot, newPictures, type PictureMark, pictureElement, pictureFile, pictureFilesOf, pictureFromImageData, pictureImageData, pictureLimit, pictureRemoval, readPicture } from "./pictures.js";
+import { loadOriginal, loadPictures, renderComposite } from "./composite.js";import { fittedSize, isPicture, pictureSpot, newPictures, type PictureMark, pictureElement, pictureFile, pictureFilesOf, pictureFromImageData, pictureImageData, pictureLimit, pictureRemoval, readPicture } from "./pictures.js";
 import { DEFAULT_TOLERANCE, removeEdgeBackground } from "./background-removal.js";
 import { bakeEffects, canvasDataUrl, effectRegions, effectsKey, roleOf } from "./effects.js";
 import { pastScenes, rememberEdit } from "./edit-history.js";
@@ -71,8 +70,6 @@ import { CANVAS_MAX } from "@shared/scene/index.js";
 const CURVE_HANDLE_REACH = 8;
 /** 내용에 맞출 때 둘레 여백(원본 720px 기준) */
 const CANVAS_MARGIN = 40;
-/** Ctrl+클릭이 끌기가 되는 거리(화면 px) */
-const TOGGLE_SLOP_PX = 4;
 import { loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { imageScale } from "@shared/scene/mark-units.js";
 import { ToolRail } from "./ToolRail.js";
@@ -1019,43 +1016,16 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     window.addEventListener("pointerdown", steadyPen, true);
     window.addEventListener("pointermove", steadyPen, true);
     // PPT 처럼 Ctrl 을 누른 채 끌면 사본을 끌어 놓는다(Shift 를 더하면 가로·세로로만). 엔진은 Alt 로 사본을 만드니 Alt 로 넘긴다
-    // 끌지 않고 Ctrl+클릭만 하면 누른 개체를 고른 것에 더하거나 뺀다(PPT). 엔진이 누른 개체를 고른 뒤에 앞서 고른 것과 합친다
+    // 끌지 않고 Ctrl+클릭만 하면 누른 개체를 고른 것에 더하거나 뺀다(PPT). 엔진의 Shift+클릭이 같은 일을 하니 누르기·놓기는 Shift 로도 넘긴다.
+    // 끄는 동안의 Shift 는 사용자가 누른 그대로 둔다(가로·세로로만)
     let copyDrag = false;
-    let toggle: { readonly x: number; readonly y: number; readonly before: ReadonlySet<string> } | null = null;
-    const pickedNow = (): Set<string> => {
-      const ids = api.getAppState().selectedElementIds;
-      return new Set(Object.keys(ids).filter((id) => ids[id]));
-    };
-    /** 엔진이 고르기를 마친 뒤에 합칠 일. 그 전에 다음 누르기가 오면 먼저 끝낸다(빠른 연속 Ctrl+클릭) */
-    let pendingToggle: (() => void) | null = null;
-    const finishToggle = (): void => {
-      if (toggle === null) return;
-      const { before } = toggle;
-      toggle = null;
-      const merge = (): void => {
-        pendingToggle = null;
-        const hit = [...pickedNow()];
-        const removing = hit.length > 0 && hit.every((id) => before.has(id));
-        selectElements(api, removing ? [...before].filter((id) => !hit.includes(id)) : [...new Set([...before, ...hit])]);
-      };
-      pendingToggle = merge;
-      window.setTimeout(() => {
-        if (pendingToggle === merge) merge();
-      }, 0);
-    };
     const ctrlToCopy = (event: PointerEvent): void => {
       // PPT 처럼 끄는 도중에 Ctrl 을 눌러도 사본이 된다(누르는 순간이 아니어도)
-      if (event.type === "pointerdown") pendingToggle?.();
       if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
       if (!copyDrag) return;
-      if (event.type === "pointerdown") toggle = event.ctrlKey || event.metaKey ? { x: event.clientX, y: event.clientY, before: pickedNow() } : null;
-      else if (event.type === "pointermove" && toggle !== null && Math.hypot(event.clientX - toggle.x, event.clientY - toggle.y) > TOGGLE_SLOP_PX) toggle = null;
-      if (event.type === "pointerup") {
-        copyDrag = false;
-        if (event.ctrlKey || event.metaKey) finishToggle();
-        toggle = null;
-      }
+      if (event.type === "pointerup") copyDrag = false;
       if (!event.ctrlKey && !event.metaKey) return;
+      if (event.type !== "pointermove") Object.defineProperty(event, "shiftKey", { value: true });
       Object.defineProperty(event, "altKey", { value: true });
       Object.defineProperty(event, "ctrlKey", { value: false });
       Object.defineProperty(event, "metaKey", { value: false });
