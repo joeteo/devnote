@@ -128,6 +128,26 @@ function camelCase(property: string): string {
   return property.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
+/** 인라인 코드. 코드 끝에서 → 는 커서를 두고 서식에서만 빠진다(이어 친 글은 일반 글). 엔진의 → 는 줄 끝에서만 되고 공백을 넣어 쓰지 않는다 */
+const InlineCode = Code.extend({
+  exitable: false,
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      ArrowRight: () => {
+        const { state, view } = this.editor;
+        const { selection } = state;
+        if (!selection.empty) return false;
+        const inCode = this.type.isInSet(state.storedMarks ?? selection.$from.marks()) !== undefined;
+        const after = selection.$from.nodeAfter;
+        if (!inCode || (after !== null && this.type.isInSet(after.marks) !== undefined)) return false;
+        view.dispatch(state.tr.removeStoredMark(this.type));
+        return true;
+      },
+    };
+  },
+});
+
 /** mark[data-color]. 색 이름만 저장하고 실제 색은 CSS 가 정한다. */
 const NamedHighlight = Highlight.extend({
   addAttributes() {
@@ -337,8 +357,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Superscript,
     Subscript,
     ScriptShortcuts,
-    // 끝에서 이어 친 글은 일반 글이다(코드는 대개 단어 하나를 감싼다)
-    Code.extend({ inclusive: false }),
+    InlineCode,
     Blockquote,
     ColoredRule,
     PageBreak,
