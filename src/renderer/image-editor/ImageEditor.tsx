@@ -1239,6 +1239,8 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   keyHandler.current = (event: KeyboardEvent): void => {
     if (!event.isTrusted || api === null || askingClose.current) return;
     const target = event.target as HTMLElement | null;
+    // 열린 우클릭 메뉴의 키(Esc·방향키·Enter)는 메뉴가 받는다
+    if (target?.closest("[role='menu']") != null) return;
     // 글을 치는 칸(글상자·숫자 칸)에서만 키를 넘긴다. 슬라이더·버튼에 포커스가 있어도 도구 단축키는 먹는다
     if (labelTyping.current !== null && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       // 바로 치기로 글쓰기가 열리는 동안 친 글자는 모았다가 함께 넣는다(열린 칸에 먼저 들어가면 넣을 때 지워진다)
