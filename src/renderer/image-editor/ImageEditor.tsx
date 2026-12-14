@@ -1026,18 +1026,26 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       const ids = api.getAppState().selectedElementIds;
       return new Set(Object.keys(ids).filter((id) => ids[id]));
     };
+    /** 엔진이 고르기를 마친 뒤에 합칠 일. 그 전에 다음 누르기가 오면 먼저 끝낸다(빠른 연속 Ctrl+클릭) */
+    let pendingToggle: (() => void) | null = null;
     const finishToggle = (): void => {
       if (toggle === null) return;
       const { before } = toggle;
       toggle = null;
-      window.setTimeout(() => {
+      const merge = (): void => {
+        pendingToggle = null;
         const hit = [...pickedNow()];
         const removing = hit.length > 0 && hit.every((id) => before.has(id));
         selectElements(api, removing ? [...before].filter((id) => !hit.includes(id)) : [...new Set([...before, ...hit])]);
+      };
+      pendingToggle = merge;
+      window.setTimeout(() => {
+        if (pendingToggle === merge) merge();
       }, 0);
     };
     const ctrlToCopy = (event: PointerEvent): void => {
       // PPT 처럼 끄는 도중에 Ctrl 을 눌러도 사본이 된다(누르는 순간이 아니어도)
+      if (event.type === "pointerdown") pendingToggle?.();
       if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
       if (!copyDrag) return;
       if (event.type === "pointerdown") toggle = event.ctrlKey || event.metaKey ? { x: event.clientX, y: event.clientY, before: pickedNow() } : null;
