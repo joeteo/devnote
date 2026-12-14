@@ -90,6 +90,7 @@ export const ko: Translation<typeof en> = {
   insertPicture: "그림 넣기",
   objects: "개체",
   pictureObject: "그림",
+  objectGroup: (count) => `묶음 (${count}개)`,
   pictureReadFailed: "그림을 읽지 못했습니다.",
   cropPictureTitle: "자르기(그림을 두 번 눌러도 됩니다)",
   cropPicture: "자르기",

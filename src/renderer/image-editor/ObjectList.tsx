@@ -1,4 +1,4 @@
-import { ChevronDown, Circle, Diamond, Droplets, Grid3x3, Hash, Highlighter, Image, Layers, Minus, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { ChevronDown, Circle, Diamond, Droplets, Grid3x3, Group, Hash, Highlighter, Image, Layers, Minus, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { imageEditorText } from "./messages/index.js";
 import type { ObjectItem, ObjectKind } from "./object-list.js";
@@ -16,6 +16,7 @@ const ICONS: Readonly<Record<ObjectKind, LucideIcon>> = {
   mosaic: Grid3x3,
   blur: Droplets,
   picture: Image,
+  group: Group,
 };
 
 /** 편집기를 다시 열어도 펼침 상태를 잇는다 */
@@ -28,7 +29,7 @@ export interface ObjectListProps {
   readonly onMove: (draggedId: string, anchorId: string, side: "front" | "back") => void;
 }
 
-/** 개체 목록(PPT 선택 창). 맨 위가 맨 앞이다. 누르면 고르고, 끌어 놓으면 그리는 순서가 바뀐다 */
+/** 개체 목록(PPT 선택 창). 맨 위가 맨 앞이다. 누르면 고르고, 끌어 놓으면 그리는 순서가 바뀐다. 묶음은 한 줄로 함께 움직인다 */
 export function ObjectList({ items, picked, onPick, onMove }: ObjectListProps) {
   const text = imageEditorText();
   const [shown, setShown] = useState(objectsShown);
@@ -57,7 +58,7 @@ export function ObjectList({ items, picked, onPick, onMove }: ObjectListProps) {
         <ul className="image-object-list" role="listbox" aria-label={text.objects} aria-multiselectable>
           {items.map((item) => {
             const Icon = ICONS[item.kind];
-            const name = item.text ?? (item.kind === "picture" ? text.pictureObject : text.toolName(item.kind));
+            const name = item.kind === "group" ? text.objectGroup(item.parts) : (item.text ?? (item.kind === "picture" ? text.pictureObject : text.toolName(item.kind)));
             const selected = item.memberIds.some((id) => picked.has(id));
             return (
               <li

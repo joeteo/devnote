@@ -93,6 +93,7 @@ export const en = {
   insertPicture: "Insert picture",
   objects: "Objects",
   pictureObject: "Picture",
+  objectGroup: (count: number) => `Group (${count})`,
   pictureReadFailed: "Couldn't read the picture.",
   cropPictureTitle: "Crop (or double-click the picture)",
   cropPicture: "Crop",

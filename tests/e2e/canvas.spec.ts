@@ -549,7 +549,7 @@ test.describe("캔버스", () => {
     for (const rect of rects) expect(rect.y).toBeGreaterThan(300);
   });
 
-  test("묶으면 PPT 처럼 아래 있던 것이 맨 위 개체 자리로 올라와 붙고, 다른 개체는 묶음을 한 칸으로 건너뛴다", async ({ page, vault }) => {
+  test("묶으면 PPT 처럼 아래 있던 것이 맨 위 개체 자리로 올라와 붙고, 다른 개체는 묶음을 한 칸으로 건너뛴다. 개체 목록에서 묶음은 한 줄이다", async ({ page, vault }) => {
     await insertCanvas(page, "묶음 순서");
     const editor = await imageEditorDialog(page);
     const heading = editor.getByRole("complementary").getByRole("heading");
@@ -572,6 +572,12 @@ test.describe("캔버스", () => {
     await page.mouse.click(edge(d).x, edge(d).y);
     await expect(heading).not.toContainText("외");
     await page.keyboard.press("ControlOrMeta+BracketLeft");
+    // 개체 목록에서 묶음은 한 줄이고, 누르면 묶음째 골라진다
+    await editor.getByRole("button", { name: "개체", exact: true }).click();
+    const list = editor.getByRole("listbox", { name: "개체" });
+    await expect(list.getByRole("option")).toHaveText(["묶음 (2개)", "사각형", "사각형"]);
+    await list.getByRole("option", { name: "묶음 (2개)" }).click();
+    await expect(heading).toContainText("외 1개");
     await leave(page);
     // 아래부터 그린 순서. 왼쪽부터 A·B·C·D 라 x 의 순위가 곧 이름이다
     const order = async (): Promise<number[]> => {

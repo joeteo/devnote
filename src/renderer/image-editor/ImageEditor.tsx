@@ -674,15 +674,14 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   /** 개체 목록에서 고른다. Ctrl·Shift 는 더하거나 뺀다 */
   const pickObject = (item: ObjectItem, additive: boolean): void => {
     if (api === null) return;
-    const own = item.kind === "counter" ? item.memberIds : [item.id];
     if (!additive) {
-      selectElements(api, own);
+      selectElements(api, item.pickIds);
       return;
     }
     const current = new Set(Object.keys(api.getAppState().selectedElementIds).filter((id) => api.getAppState().selectedElementIds[id]));
     const picked = item.memberIds.some((id) => current.has(id));
     for (const id of item.memberIds) current.delete(id);
-    selectElements(api, picked ? [...current] : [...current, ...own]);
+    selectElements(api, picked ? [...current] : [...current, ...item.pickIds]);
   };
 
   /** 개체 목록에서 끌어 놓은 개체(고른 것 중 하나면 고른 것 모두)를 기준 개체 앞이나 뒤로 옮긴다 */
@@ -696,7 +695,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     const draggedPicked = dragged.memberIds.some((id) => current.has(id));
     const moving = draggedPicked ? items.filter((item) => item.memberIds.some((id) => current.has(id))) : [dragged];
     api.updateScene({ elements: placeBeside(all, new Set(moving.flatMap((item) => item.memberIds)), anchorId, side, isObjectFloor), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-    if (!draggedPicked) selectElements(api, dragged.kind === "counter" ? dragged.memberIds : [dragged.id]);
+    if (!draggedPicked) selectElements(api, dragged.pickIds);
   };
 
   const orderSelection = (move: OrderMove): void => {
@@ -876,7 +875,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       }
       // 개체 목록은 줄이 바뀔 때만 다시 그린다
       const items = objectItems(api.getSceneElementsIncludingDeleted(), isObjectFloor);
-      const nextObjectsKey = items.map((item) => `${item.id}:${item.kind}:${item.text ?? ""}:${item.color ?? ""}`).join("|");
+      const nextObjectsKey = items.map((item) => `${item.id}:${item.kind}:${item.text ?? ""}:${item.color ?? ""}:${item.parts}`).join("|");
       if (nextObjectsKey !== objectsKey.current) {
         objectsKey.current = nextObjectsKey;
         setObjects(items);
