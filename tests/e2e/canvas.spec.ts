@@ -549,6 +549,40 @@ test.describe("캔버스", () => {
     for (const rect of rects) expect(rect.y).toBeGreaterThan(300);
   });
 
+  test("묶으면 PPT 처럼 아래 있던 것이 맨 위 개체 자리로 올라와 붙고, 다른 개체는 묶음을 한 칸으로 건너뛴다", async ({ page, vault }) => {
+    await insertCanvas(page, "묶음 순서");
+    const editor = await imageEditorDialog(page);
+    const heading = editor.getByRole("complementary").getByRole("heading");
+    const box = await imageBox(page, [1600, 900]);
+    const lefts = [0.05, 0.3, 0.55, 0.8];
+    for (const left of lefts) {
+      await clickTool(page, "r");
+      await drag(page, box, [left, 0.1], [left + 0.15, 0.3]);
+    }
+    await clickTool(page, "v");
+    // 윗변의 손잡이를 피한 자리
+    const edge = (left: number): { x: number; y: number } => ({ x: box.x + box.width * (left + 0.05), y: box.y + box.height * 0.1 });
+    const [a = 0, , c = 0, d = 0] = lefts;
+    await page.mouse.click(edge(a).x, edge(a).y);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(edge(c).x, edge(c).y);
+    await page.keyboard.up("Shift");
+    await expect(heading).toContainText("외 1개");
+    await page.keyboard.press("ControlOrMeta+G");
+    await page.mouse.click(edge(d).x, edge(d).y);
+    await expect(heading).not.toContainText("외");
+    await page.keyboard.press("ControlOrMeta+BracketLeft");
+    await leave(page);
+    // 아래부터 그린 순서. 왼쪽부터 A·B·C·D 라 x 의 순위가 곧 이름이다
+    const order = async (): Promise<number[]> => {
+      const xs = (await savedScene(vault, await canvasFolder(vault))).elements.filter((element) => element.type === "rectangle").map((element) => element.x);
+      const sorted = [...xs].sort((left, right) => left - right);
+      return xs.map((x) => sorted.indexOf(x));
+    };
+    // 아래부터 B · D · A · C: A·C 묶음이 C 자리로 모였고, D 가 묶음을 한 번에 건너뛰었다
+    await expect.poll(order, { timeout: 6000 }).toEqual([1, 3, 0, 2]);
+  });
+
   test("PPT 처럼 고른 도형의 테두리를 끌면 옮겨지고, 변 가운데 손잡이를 끌면 그 변만 늘어난다", async ({ page, vault }) => {
     await insertCanvas(page, "테두리");
     await imageEditorDialog(page);

@@ -62,7 +62,7 @@ import { ConnectionSites, ConnectorHandles } from "./ConnectorHandles.js";
 import type { Side } from "@shared/scene/marks.js";
 import { type ShapeSite, connectorOf, curveHandles } from "./connectors.js";
 import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
-import { placeBeside, reorder, type OrderMove } from "./z-order.js";
+import { placeBeside, reorder, stacked, type OrderMove } from "./z-order.js";
 import { objectItems, type ObjectItem } from "./object-list.js";
 import { effectOverlayElement, effectTargetKey, effectTargets, renderEffectOverlay, type EffectTarget } from "./picture-effects.js";
 import { CANVAS_MAX } from "@shared/scene/index.js";
@@ -715,11 +715,13 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     const all = api.getSceneElementsIncludingDeleted();
     const pickedIds = new Set(picked.map((element) => element.id));
     const changes = action === "group" ? groupedIds(all, pickedIds, crypto.randomUUID()) : ungroupedIds(all, pickedIds);
+    const regrouped = all.map((element) => {
+      const groupIds = changes.get(element.id);
+      return groupIds === undefined ? element : newElementWith(element, { groupIds: [...groupIds] });
+    });
+    // 묶으면 안의 개체가 맨 위 개체 자리로 모이고, 풀면 그 자리에 남는다(PPT)
     api.updateScene({
-      elements: all.map((element) => {
-        const groupIds = changes.get(element.id);
-        return groupIds === undefined ? element : newElementWith(element, { groupIds: [...groupIds] });
-      }),
+      elements: action === "group" ? stacked(regrouped.filter((element) => !isEffectOverlay(element)), isFrameElement) : regrouped,
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     // 푼 뒤에도 같은 것을 골라 둔다. 도형 안 글은 도형이 데려간다

@@ -5,7 +5,7 @@ export type OrderMove = "front" | "forward" | "backward" | "back";
 
 /**
  * 고른 개체의 그리는 순서를 바꾼 장면을 돌려준다. 바탕(isFloor: 원본·캔버스·자르기 틀)은 늘 맨 아래에 둔다.
- * 도형 안 글은 도형과 한 덩이로 옮긴다. 앞으로·뒤로는 고르지 않은 덩이 하나를 건너뛴다
+ * 묶음·번호·도형과 그 안 글은 한 덩이로 옮긴다. 앞으로·뒤로는 고르지 않은 덩이 하나를 건너뛴다
  */
 export function reorder(elements: readonly ExcalidrawElement[], selected: ReadonlySet<string>, move: OrderMove, isFloor: (element: ExcalidrawElement) => boolean): ExcalidrawElement[] {
   const floor = elements.filter(isFloor);
@@ -44,16 +44,35 @@ export function placeBeside(elements: readonly ExcalidrawElement[], selected: Re
   return [...floor, ...rest.flat()];
 }
 
+/** 묶음마다 안의 개체를 맨 위 개체 자리로 모은 장면(PPT 의 묶기). 묶음 안 순서와 다른 개체의 순서는 그대로다 */
+export function stacked(elements: readonly ExcalidrawElement[], isFloor: (element: ExcalidrawElement) => boolean): ExcalidrawElement[] {
+  return [...elements.filter(isFloor), ...unitsOf(elements.filter((element) => !isFloor(element))).flat()];
+}
+
 type Unit = readonly ExcalidrawElement[];
 
-/** 개체와 그 안 글(containerId 로 묶인 글)을 한 덩이로 */
+/**
+ * 한 덩이로 움직이는 개체들: 가장 바깥 묶음(사용자 묶음·번호), 도형과 그 안 글(containerId), 아니면 개체 하나.
+ * 덩이는 보이는 개체 중 맨 위 것의 자리에 선다. 덩이 안 순서는 지킨다
+ */
 function unitsOf(elements: readonly ExcalidrawElement[]): Unit[] {
-  const ids = new Set(elements.map((element) => element.id));
-  const inner = new Map<string, ExcalidrawElement[]>();
-  for (const element of elements) {
+  const byId = new Map(elements.map((element) => [element.id, element]));
+  const keyOf = (element: ExcalidrawElement): string => {
     const container = "containerId" in element ? element.containerId : null;
-    if (typeof container === "string" && ids.has(container)) inner.set(container, [...(inner.get(container) ?? []), element]);
-  }
-  const contained = new Set([...inner.values()].flat().map((element) => element.id));
-  return elements.filter((element) => !contained.has(element.id)).map((element) => [element, ...(inner.get(element.id) ?? [])]);
+    const owner = typeof container === "string" ? byId.get(container) : undefined;
+    if (owner !== undefined && owner !== element) return keyOf(owner);
+    const group = element.groupIds.at(-1);
+    return group === undefined ? `element:${element.id}` : `group:${group}`;
+  };
+  const units = new Map<string, { members: ExcalidrawElement[]; at: number; seen: boolean }>();
+  elements.forEach((element, index) => {
+    const key = keyOf(element);
+    const unit = units.get(key) ?? { members: [], at: index, seen: false };
+    unit.members.push(element);
+    // 지운 개체는 보이지 않으므로 자리를 정하지 않는다(모두 지운 덩이는 마지막 개체 자리)
+    if (!element.isDeleted || !unit.seen) unit.at = index;
+    if (!element.isDeleted) unit.seen = true;
+    units.set(key, unit);
+  });
+  return [...units.values()].sort((left, right) => left.at - right.at).map((unit) => unit.members);
 }
