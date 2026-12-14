@@ -1,4 +1,5 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { counterGroupOf } from "./counter-shape.js";
 import { roleOf } from "./effects.js";
 
 /** 개체 목록에 보이는 종류(도구 이름을 그대로 쓴다. picture 는 넣은 그림) */
@@ -24,15 +25,15 @@ export function objectItems(elements: readonly ExcalidrawElement[], isFloor: (el
   }
   const counterGroups = new Map<string, ExcalidrawElement[]>();
   for (const element of live) {
-    const group = element.groupIds.at(-1);
-    if (roleOf(element) === "counter" && group !== undefined) counterGroups.set(group, [...(counterGroups.get(group) ?? []), element]);
+    const group = counterGroupOf(element);
+    if (group !== undefined) counterGroups.set(group, [...(counterGroups.get(group) ?? []), element]);
   }
   const items: ObjectItem[] = [];
   for (const element of live) {
     if (element.type === "text" && element.containerId !== null && ids.has(element.containerId)) continue;
     const kind = kindOf(element);
     if (kind === null) continue;
-    const group = element.groupIds.at(-1);
+    const group = counterGroupOf(element);
     const counterMembers = kind === "counter" && group !== undefined ? (counterGroups.get(group) ?? []) : [];
     // 번호는 동그라미 한 줄로 보인다(글은 그 줄에 든다)
     if (roleOf(element) === "counter" && element.type === "text" && counterMembers.some((member) => member.type !== "text")) continue;

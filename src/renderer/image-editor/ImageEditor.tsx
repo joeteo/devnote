@@ -46,7 +46,8 @@ import { focusEngine,
   type PanelKind,
 } from "./engine.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
-import { nextCounterNumber } from "./counter-labels.js";
+import { counterGroupOf, nextCounterNumber } from "./counter-labels.js";
+import { groupedIds, groupingOf, ungroupedIds } from "./grouping.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
@@ -69,6 +70,8 @@ import { CANVAS_MAX } from "@shared/scene/index.js";
 const CURVE_HANDLE_REACH = 8;
 /** 내용에 맞출 때 둘레 여백(원본 720px 기준) */
 const CANVAS_MARGIN = 40;
+/** Ctrl+클릭이 끌기가 되는 거리(화면 px) */
+const TOGGLE_SLOP_PX = 4;
 import { loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { imageScale } from "@shared/scene/mark-units.js";
 import { ToolRail } from "./ToolRail.js";
@@ -223,6 +226,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const backgroundRef = useRef(background);
   /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
   const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
+  const [grouping, setGrouping] = useState<{ readonly canGroup: boolean; readonly canUngroup: boolean }>({ canGroup: false, canUngroup: false });
 
   /** 바탕(원본·자르기 틀). 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다 */
   const sceneFrame = useCallback(
@@ -697,6 +701,30 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     api.updateScene({ elements: reorder(api.getSceneElementsIncludingDeleted().filter((element) => !isEffectOverlay(element)), selected, move, isFrameElement), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
   };
 
+  /** 고른 것을 한 묶음으로 묶거나, 고른 묶음을 한 겹 푼다(PPT). 번호 자체의 묶음은 풀지 않는다 */
+  const regroup = (action: "group" | "ungroup"): void => {
+    if (api === null) return;
+    const picked = selectedElements(api).filter((element) => element.id !== BASE_ID);
+    const { canGroup, canUngroup } = groupingOf(picked);
+    if (action === "group" ? !canGroup : !canUngroup) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    const pickedIds = new Set(picked.map((element) => element.id));
+    const changes = action === "group" ? groupedIds(all, pickedIds, crypto.randomUUID()) : ungroupedIds(all, pickedIds);
+    api.updateScene({
+      elements: all.map((element) => {
+        const groupIds = changes.get(element.id);
+        return groupIds === undefined ? element : newElementWith(element, { groupIds: [...groupIds] });
+      }),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    // 푼 뒤에도 같은 것을 골라 둔다. 도형 안 글은 도형이 데려간다
+    const unbound = (id: string): boolean => {
+      const element = all.find((candidate) => candidate.id === id);
+      return element !== undefined && !(element.type === "text" && element.containerId !== null);
+    };
+    selectElements(api, [...new Set([...pickedIds, ...changes.keys()])].filter(unbound));
+  };
+
   /** 캔버스 크기를 정한다. 왼쪽 위는 그대로다 */
   const resizeCanvas = (width: number, height: number): void => {
     if (api === null) return;
@@ -848,13 +876,16 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       }
       // 고른 개체가 바뀌면 패널이 그 개체의 설정을 보인다
       const ids = Object.keys(appState.selectedElementIds).filter((id) => appState.selectedElementIds[id]).sort().join(",");
-      if (ids !== selectionKey.current) {
-        selectionKey.current = ids;
+      // 묶거나 풀면 고른 요소는 그대로고 고른 묶음만 바뀐다
+      const groupsKey = Object.keys(appState.selectedGroupIds).filter((id) => appState.selectedGroupIds[id]).sort().join(",");
+      if (`${ids}|${groupsKey}` !== selectionKey.current) {
+        selectionKey.current = `${ids}|${groupsKey}`;
         setPickedIds(new Set(ids === "" ? [] : ids.split(",")));
         const picked = ids === "" ? [] : selectedElements(api).filter((element) => element.id !== BASE_ID);
         const live = liveElements(api);
         const first = picked[0];
         setSelection({ kind: first === undefined ? null : kindOf(first, live), count: picked.length });
+        setGrouping(groupingOf(picked));
         setShapeTraits({
           labeled: first !== undefined && live.some((element) => element.type === "text" && element.containerId === first.id),
           roundable: first === undefined ? toolRef.current !== "ellipse" : picked.every((element) => element.type !== "ellipse"),
@@ -982,12 +1013,34 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     window.addEventListener("pointerdown", steadyPen, true);
     window.addEventListener("pointermove", steadyPen, true);
     // PPT 처럼 Ctrl 을 누른 채 끌면 사본을 끌어 놓는다(Shift 를 더하면 가로·세로로만). 엔진은 Alt 로 사본을 만드니 Alt 로 넘긴다
+    // 끌지 않고 Ctrl+클릭만 하면 누른 개체를 고른 것에 더하거나 뺀다(PPT). 엔진이 누른 개체를 고른 뒤에 앞서 고른 것과 합친다
     let copyDrag = false;
+    let toggle: { readonly x: number; readonly y: number; readonly before: ReadonlySet<string> } | null = null;
+    const pickedNow = (): Set<string> => {
+      const ids = api.getAppState().selectedElementIds;
+      return new Set(Object.keys(ids).filter((id) => ids[id]));
+    };
+    const finishToggle = (): void => {
+      if (toggle === null) return;
+      const { before } = toggle;
+      toggle = null;
+      window.setTimeout(() => {
+        const hit = [...pickedNow()];
+        const removing = hit.length > 0 && hit.every((id) => before.has(id));
+        selectElements(api, removing ? [...before].filter((id) => !hit.includes(id)) : [...new Set([...before, ...hit])]);
+      }, 0);
+    };
     const ctrlToCopy = (event: PointerEvent): void => {
       // PPT 처럼 끄는 도중에 Ctrl 을 눌러도 사본이 된다(누르는 순간이 아니어도)
       if (event.type === "pointerdown") copyDrag = toolRef.current === "select" && event.target instanceof HTMLCanvasElement && host !== null && host.contains(event.target);
       if (!copyDrag) return;
-      if (event.type === "pointerup") copyDrag = false;
+      if (event.type === "pointerdown") toggle = event.ctrlKey || event.metaKey ? { x: event.clientX, y: event.clientY, before: pickedNow() } : null;
+      else if (event.type === "pointermove" && toggle !== null && Math.hypot(event.clientX - toggle.x, event.clientY - toggle.y) > TOGGLE_SLOP_PX) toggle = null;
+      if (event.type === "pointerup") {
+        copyDrag = false;
+        if (event.ctrlKey || event.metaKey) finishToggle();
+        toggle = null;
+      }
       if (!event.ctrlKey && !event.metaKey) return;
       Object.defineProperty(event, "altKey", { value: true });
       Object.defineProperty(event, "ctrlKey", { value: false });
@@ -1253,6 +1306,13 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     // 점 편집 중에는 Esc·Ctrl+Enter 로 엔진이 점 편집을 마친다
     const appNow = api.getAppState();
     if ((appNow.editingLinearElement !== null || appNow.multiElement !== null) && (event.key === "Escape" || event.key === "Enter")) return;
+    // 묶기·풀기(PPT 단축키). 엔진 것을 쓰지 않는다(번호의 동그라미·숫자 묶음까지 푼다)
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === "KeyG") {
+      event.preventDefault();
+      event.stopPropagation();
+      regroup(event.shiftKey ? "ungroup" : "group");
+      return;
+    }
     // 앞뒤 순서(PPT 단축키). 엔진 것을 쓰지 않는다(바탕 밑으로 보내면 안 보인다)
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "BracketRight" || event.code === "BracketLeft")) {
       event.preventDefault();
@@ -1277,7 +1337,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       if (toolRef.current !== "select") chooseTool("select");
       else if (picked.length > 0) api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
       else void leave();
-    } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => element.groupIds.at(-1))).size === 1 && picked[0] !== undefined) {
+    } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => counterGroupOf(element))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때
       setCounterNumber(api, picked[0], Number(event.key));
     } else if (plain && event.key.length === 1 && event.key !== " " && picked.length === 1 && picked[0] !== undefined && takesLabel(picked[0]) && host !== null) {
@@ -1474,6 +1534,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
                 }
               : null
           }
+          grouping={isCanvas ? { ...grouping, onGroup: () => regroup("group"), onUngroup: () => regroup("ungroup") } : null}
           onChange={changeStyle}
           counter={{
             next: counterNext ?? autoCounterNext,

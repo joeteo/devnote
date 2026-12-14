@@ -1,7 +1,7 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, isLinearElement, newElementWith, restoreElements, sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { centerCounterLabels, centered, counterCircleStyle, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
+import { centerCounterLabels, centered, counterCircleStyle, counterGroupOf, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
@@ -153,7 +153,7 @@ export function addCounter(api: Api, x: number, y: number, style: EditorStyle, s
 /** 고른 번호의 숫자를 바꾼다 */
 export function setCounterNumber(api: Api, counter: Element, value: number): void {
   const elements = liveElements(api);
-  const circle = counter.type === "ellipse" ? counter : elements.find((element) => element.type === "ellipse" && roleOf(element) === "counter" && element.groupIds.some((group) => counter.groupIds.includes(group)));
+  const circle = counter.type === "ellipse" ? counter : elements.find((element) => element.type === "ellipse" && counterGroupOf(element) !== undefined && counterGroupOf(element) === counterGroupOf(counter));
   if (circle === undefined) return;
   const label = counterLabelOf(elements, circle);
   if (label === undefined) return;
@@ -710,7 +710,7 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         ...(element.type === "text" ? {} : { textBackground: element.backgroundColor === "transparent" ? null : element.backgroundColor, textBorder: element.strokeColor === "transparent" ? null : element.strokeColor, rounded: element.roundness !== null }),
       };
     case "counter": {
-      const circle = element.type === "ellipse" ? element : elements.find((candidate) => candidate.type === "ellipse" && roleOf(candidate) === "counter" && candidate.groupIds.some((group) => element.groupIds.includes(group)));
+      const circle = element.type === "ellipse" ? element : elements.find((candidate) => candidate.type === "ellipse" && counterGroupOf(candidate) !== undefined && counterGroupOf(candidate) === counterGroupOf(element));
       const label = circle === undefined ? undefined : counterLabelOf(elements, circle);
       return circle === undefined
         ? {}

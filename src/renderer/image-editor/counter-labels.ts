@@ -2,7 +2,9 @@ import { newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import { roleOf } from "./effects.js";
 
-export { counterCircleStyle, counterSkeletons } from "./counter-shape.js";
+import { counterGroupOf } from "./counter-shape.js";
+
+export { counterCircleStyle, counterGroupOf, counterSkeletons } from "./counter-shape.js";
 
 type Element = ExcalidrawElement;
 
@@ -11,8 +13,8 @@ type Element = ExcalidrawElement;
  * 둘 다 customData.devnote 가 "counter" 다.
  */
 export function counterLabelOf(elements: readonly Element[], counter: Element): ExcalidrawTextElement | undefined {
-  const group = counter.groupIds.at(-1);
-  return elements.find((element): element is ExcalidrawTextElement => element.type === "text" && roleOf(element) === "counter" && group !== undefined && element.groupIds.includes(group));
+  const group = counterGroupOf(counter);
+  return elements.find((element): element is ExcalidrawTextElement => element.type === "text" && group !== undefined && counterGroupOf(element) === group);
 }
 
 /** 숫자를 동그라미 가운데에 둔다 */
@@ -35,8 +37,8 @@ export function nextCounterNumber(elements: readonly Element[]): number {
 export function centerCounterLabels(elements: readonly Element[]): Element[] {
   return elements.map((element) => {
     if (element.type !== "text" || roleOf(element) !== "counter") return element;
-    const group = element.groupIds.at(-1);
-    const circle = elements.find((candidate) => candidate.type === "ellipse" && roleOf(candidate) === "counter" && group !== undefined && candidate.groupIds.includes(group));
+    const group = counterGroupOf(element);
+    const circle = elements.find((candidate) => candidate.type === "ellipse" && group !== undefined && counterGroupOf(candidate) === group);
     return circle === undefined ? element : centered(element, circle);
   });
 }

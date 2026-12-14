@@ -7,6 +7,7 @@ import { clickTool, click, drag, imageBox, imageEditorDialog, leave, openImageEd
 interface SavedElement {
   readonly id: string;
   readonly type: string;
+  readonly groupIds?: readonly string[];
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -491,6 +492,61 @@ test.describe("캔버스", () => {
     // 뒤로 보낸 사각형(오른쪽 아래, x 가 큰 것)이 아래(앞 자리)다
     expect(first).toBeGreaterThan(second);
   });
+  test("PPT 처럼 묶는다: Ctrl+클릭으로 고른 것을 더하고 빼며, [묶기]로 묶은 것은 함께 옮겨지고 Ctrl+Shift+G 로 푼다", async ({ page, vault }) => {
+    await insertCanvas(page, "묶기");
+    const editor = await imageEditorDialog(page);
+    const panel = editor.getByRole("complementary");
+    const box = await imageBox(page, [1600, 900]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.1, 0.1], [0.3, 0.3]);
+    await clickTool(page, "r");
+    await drag(page, box, [0.5, 0.1], [0.7, 0.3]);
+    await clickTool(page, "v");
+    const at = (x: number, y: number): { x: number; y: number } => ({ x: box.x + box.width * x, y: box.y + box.height * y });
+    const ctrlClick = async (point: { x: number; y: number }): Promise<void> => {
+      await page.keyboard.down("ControlOrMeta");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("ControlOrMeta");
+    };
+    // 윗변의 손잡이를 피한 자리
+    const first = at(0.17, 0.1);
+    const second = at(0.57, 0.1);
+    await page.mouse.click(first.x, first.y);
+    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+    await ctrlClick(second);
+    await expect(panel.getByRole("button", { name: /^묶기/ })).toBeVisible();
+    await ctrlClick(second);
+    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+    await ctrlClick(second);
+    await panel.getByRole("button", { name: /^묶기/ }).click();
+    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^묶기/ })).toHaveCount(0);
+
+    // 빈 곳을 눌러 풀고 한쪽만 눌러도 묶음 전체가 골라져 함께 옮겨진다
+    await page.mouse.click(at(0.9, 0.8).x, at(0.9, 0.8).y);
+    await page.mouse.move(first.x, first.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 8; step += 1) await page.mouse.move(first.x, first.y + (box.height * 0.4 * step) / 8);
+    await page.mouse.up();
+    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+Shift+G");
+    await expect(panel.getByRole("button", { name: /^묶기/ })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^풀기/ })).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+G");
+    await expect(panel.getByRole("button", { name: /^풀기/ })).toBeVisible();
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "rectangle").length, { timeout: 6000 }).toBe(2);
+    const rects = (await savedScene(vault, folder)).elements.filter((element) => element.type === "rectangle");
+    const [groupA, groupB] = rects.map((element) => element.groupIds ?? []);
+    expect(groupA).toHaveLength(1);
+    expect(groupB).toEqual(groupA);
+    // 둘 다 아래로 옮겨졌다(그린 자리 y = 900 × 0.1)
+    for (const rect of rects) expect(rect.y).toBeGreaterThan(300);
+  });
+
   test("PPT 처럼 고른 도형의 테두리를 끌면 옮겨지고, 변 가운데 손잡이를 끌면 그 변만 늘어난다", async ({ page, vault }) => {
     await insertCanvas(page, "테두리");
     await imageEditorDialog(page);

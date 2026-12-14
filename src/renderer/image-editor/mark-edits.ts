@@ -5,7 +5,7 @@ import { SCENE_VERSION, type Scene, type SceneElement, type SceneSize, type Scen
 import { markViews, nextCounterValue, partsOf, resolveTarget, type MarkView } from "@shared/scene/mark-views.js";
 import { MarkProblems, readMark, type Mark, type MarkEdits, type MarkOrder, type MarkPatch } from "@shared/scene/marks.js";
 import { placeBeside, reorder } from "./z-order.js";
-import { centerCounterLabels } from "./counter-labels.js";
+import { centerCounterLabels, counterGroupOf } from "./counter-labels.js";
 import { fitBoundText, placeBoundText } from "./engine.js";
 import { sceneElements } from "./excalidraw-scene.js";
 import { BOUND_TEXT_PADDING, isConnectorMark, markSkeletons } from "./mark-skeletons.js";
@@ -190,11 +190,10 @@ class Editing {
     const parts = find(item.target, `${path}.target`);
     if (parts === null) return;
     const selected = new Set(parts.map((element) => element.id));
-    const groupOf = (element: Element): string | undefined => element.groupIds.at(-1);
     // 번호(동그라미+숫자)는 묶음 전체를 고른다
     for (const element of parts) {
-      const group = groupOf(element);
-      if (group !== undefined) for (const other of this.elements) if (groupOf(other) === group) selected.add(other.id);
+      const group = counterGroupOf(element);
+      if (group !== undefined) for (const other of this.elements) if (counterGroupOf(other) === group) selected.add(other.id);
     }
     const notFloor = (): boolean => false;
     if (item.to !== undefined) {
