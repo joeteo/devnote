@@ -65,6 +65,22 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await expect.poll(() => readText(noteFile(vault, "코드.html")), { timeout: 6000 }).toContain("<p><code>wsl</code></p>");
   });
 
+  test("인라인 코드 끝에서 이어 친 글은 일반 글이고, 안쪽에 친 글은 코드가 된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '코드끝');");
+    await openNote(page, "코드끝");
+    await typeAtEnd(page, "wsl");
+    await page.keyboard.press(caretKeys.selectToLineStart);
+    await page.getByRole("button", { name: "인라인 코드" }).click();
+    await page.keyboard.press(caretKeys.documentEnd);
+    await page.keyboard.type(" 명령");
+    await expect(editorBody(page).locator("code")).toHaveText("wsl");
+
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.type("x");
+    await expect(editorBody(page).locator("code")).toHaveText("wsxl");
+    await expect.poll(() => readText(noteFile(vault, "코드끝.html")), { timeout: 6000 }).toContain("<p><code>wsxl</code> 명령</p>");
+  });
+
   test("Ctrl+Shift+V 는 서식 없이 붙여넣는다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '붙여넣기');");
     await openNote(page, "붙여넣기");

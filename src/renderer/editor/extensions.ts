@@ -337,7 +337,8 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     Superscript,
     Subscript,
     ScriptShortcuts,
-    Code,
+    // 끝에서 이어 친 글은 일반 글이다(코드는 대개 단어 하나를 감싼다)
+    Code.extend({ inclusive: false }),
     Blockquote,
     ColoredRule,
     PageBreak,
