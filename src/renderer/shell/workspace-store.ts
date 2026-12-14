@@ -6,6 +6,11 @@ const HISTORY_LIMIT = 100;
 /** 본문을 나눈 방향. right: 좌우, below: 상하 */
 export type SplitDirection = "right" | "below";
 
+/** 본문 칸 하나에 열린 노트. null 은 분할 버튼으로 만든 빈 칸 */
+export type PaneNote = string | null;
+
+const isNote = (paneNote: PaneNote): paneNote is string => paneNote !== null;
+
 export interface NoteReveal {
   readonly needles: readonly string[];
   /** 찾아갈 줄. 없으면 첫 결과 */
@@ -15,11 +20,11 @@ export interface NoteReveal {
 }
 
 interface WorkspaceState {
-  /** 본문 칸에 열린 노트들(왼쪽·위가 먼저). 둘까지이고 같은 노트는 한 번만 든다 */
-  readonly panes: readonly string[];
+  /** 본문 칸에 열린 노트들(왼쪽·위가 먼저). 둘까지이고 같은 노트는 한 번만 든다. 빈 칸(null)은 노트 칸과 함께일 때만 있다 */
+  readonly panes: readonly PaneNote[];
   /** 칸이 둘일 때 나눈 방향. 하나 이하면 null */
   readonly split: SplitDirection | null;
-  /** 작업 중인 칸의 노트. 툴바·명령·목차가 이 노트를 따른다. 이동해도 바뀌지 않도록 ID 로 가리킨다. */
+  /** 작업 중인 칸의 노트. 툴바·명령·목차가 이 노트를 따른다. 이동해도 바뀌지 않도록 ID 로 가리킨다. 빈 칸이 작업 중이면 null */
   readonly openNoteId: string | null;
   /** 방금 만들어 아직 제목을 받지 않은 노트. 편집기 제목 칸이 비어 있고 커서가 거기 있다. */
   readonly untitledNoteId: string | null;
@@ -49,9 +54,14 @@ interface WorkspaceState {
   openPair(first: string, second: string, direction: SplitDirection): void;
   /** 그 노트가 열린 칸을 작업 중인 칸으로 */
   activate(noteId: string): void;
+  /** 빈 칸을 작업 중인 칸으로 */
+  activateEmptyPane(): void;
+  /** 분할 버튼. 나뉘지 않았으면 그 방향에 빈 칸을 만들고, 다른 방향이면 방향만 바꾸고, 같은 방향이면 닫는다 */
+  toggleSplit(direction: SplitDirection): void;
+  closeEmptyPane(): void;
   /** 그 노트들이 열린 칸을 닫는다. 칸이 하나 남으면 한 화면이 된다 */
   closeNotes(noteIds: ReadonlySet<string>): void;
-  /** 작업 중인 칸만 남긴다 */
+  /** 빈 칸이 있으면 빈 칸을, 없으면 작업 중이 아닌 칸을 닫는다 */
   closeSplit(): void;
   /** 좌우 ↔ 상하 */
   toggleSplitDirection(): void;
@@ -68,10 +78,10 @@ function pushed(state: WorkspaceState, noteId: string): Pick<WorkspaceState, "hi
   return { history, historyIndex: history.length - 1 };
 }
 
-/** 작업 중인 칸에 둔다. 다른 칸에 이미 있으면 그 칸으로 옮겨 가기만 한다 */
+/** 작업 중인 칸(빈 칸 포함)에 둔다. 다른 칸에 이미 있으면 그 칸으로 옮겨 가기만 한다 */
 export function placedInActivePane(state: Placement, noteId: string): Placement {
   if (state.panes.includes(noteId)) return { panes: state.panes, split: state.split, openNoteId: noteId };
-  const panes = state.openNoteId === null ? [noteId] : state.panes.map((paneNoteId) => (paneNoteId === state.openNoteId ? noteId : paneNoteId));
+  const panes = state.panes.length === 0 ? [noteId] : state.panes.map((paneNote) => (paneNote === state.openNoteId ? noteId : paneNote));
   return { panes, split: state.split, openNoteId: noteId };
 }
 
@@ -84,12 +94,28 @@ export function placedBeside(state: Placement, noteId: string, direction: SplitD
   return { panes, split: direction, openNoteId: noteId };
 }
 
-/** 그 노트들의 칸을 뺀다. 작업 중인 칸이 빠지면 남은 칸이 작업 중인 칸이 된다 */
+/** 그 노트들의 칸을 뺀다. 작업 중인 칸이 빠지면 남은 노트 칸이 작업 중인 칸이 된다. 빈 칸만 남으면 다 닫는다 */
 export function withoutNotes(state: Placement, noteIds: ReadonlySet<string>): Placement {
-  const panes = state.panes.filter((paneNoteId) => !noteIds.has(paneNoteId));
-  if (panes.length === state.panes.length) return state;
-  const openNoteId = state.openNoteId !== null && panes.includes(state.openNoteId) ? state.openNoteId : (panes[0] ?? null);
+  const remaining = state.panes.filter((paneNote) => paneNote === null || !noteIds.has(paneNote));
+  if (remaining.length === state.panes.length) return state;
+  const panes = remaining.some(isNote) ? remaining : [];
+  const openNoteId = panes.includes(state.openNoteId) ? state.openNoteId : (panes.find(isNote) ?? null);
   return { panes, split: panes.length < 2 ? null : state.split, openNoteId };
+}
+
+/** 분할 버튼을 누른 뒤. 새 빈 칸이 작업 중인 칸이 된다 */
+export function toggledSplit(state: Placement, direction: SplitDirection): Placement {
+  if (state.panes.length === 0) return state;
+  if (state.split === null) return { panes: [...state.panes, null], split: direction, openNoteId: null };
+  if (state.split !== direction) return { panes: state.panes, split: direction, openNoteId: state.openNoteId };
+  return withSplitClosed(state);
+}
+
+/** 한 칸만 남긴다. 빈 칸이 있으면 노트 칸을, 없으면 작업 중인 칸을 남긴다 */
+export function withSplitClosed(state: Placement): Placement {
+  if (state.panes.length < 2) return state;
+  const kept = state.panes.includes(null) ? state.panes.find(isNote) : state.openNoteId;
+  return kept === undefined || kept === null ? state : { panes: [kept], split: null, openNoteId: kept };
 }
 
 export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
@@ -132,6 +158,9 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   openPair: (first, second, direction) =>
     set((state) => (first === second ? {} : { panes: [first, second], split: direction, openNoteId: second, untitledNoteId: null, ...pushed(state, second) })),
   activate: (noteId) => set((state) => (state.panes.includes(noteId) && state.openNoteId !== noteId ? { openNoteId: noteId } : {})),
+  activateEmptyPane: () => set((state) => (state.panes.includes(null) && state.openNoteId !== null ? { openNoteId: null } : {})),
+  toggleSplit: (direction) => set((state) => toggledSplit(state, direction)),
+  closeEmptyPane: () => set((state) => (state.panes.includes(null) ? withSplitClosed(state) : {})),
   closeNotes: (noteIds) =>
     set((state) => {
       const next = withoutNotes(state, noteIds);
@@ -139,8 +168,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
       const untitledNoteId = state.untitledNoteId !== null && noteIds.has(state.untitledNoteId) ? null : state.untitledNoteId;
       return { ...next, untitledNoteId };
     }),
-  closeSplit: () =>
-    set((state) => (state.openNoteId === null || state.panes.length < 2 ? {} : { panes: [state.openNoteId], split: null })),
+  closeSplit: () => set((state) => withSplitClosed(state)),
   toggleSplitDirection: () => set((state) => (state.split === null ? {} : { split: state.split === "right" ? "below" : "right" })),
   step(direction, exists) {
     const { history, historyIndex } = get();

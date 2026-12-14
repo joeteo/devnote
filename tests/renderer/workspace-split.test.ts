@@ -81,4 +81,55 @@ describe("본문 나눠 열기", () => {
     store().setOverlayOpen("b", false);
     expect(store().overlayOpen).toBe(false);
   });
+  it("분할 버튼은 빈 칸을 만들고 그 칸에 다음 노트를 연다", () => {
+    store().open("a");
+    store().toggleSplit("right");
+    expect(layout()).toEqual({ panes: ["a", null], split: "right", active: null });
+    store().open("b");
+    expect(layout()).toEqual({ panes: ["a", "b"], split: "right", active: "b" });
+    store().open("c");
+    expect(layout()).toEqual({ panes: ["a", "c"], split: "right", active: "c" });
+  });
+
+  it("빈 칸이 작업 중일 때 다른 칸에 열린 노트를 고르면 그 칸으로 옮겨 가기만 한다", () => {
+    store().open("a");
+    store().toggleSplit("below");
+    store().open("a");
+    expect(layout()).toEqual({ panes: ["a", null], split: "below", active: "a" });
+    store().activateEmptyPane();
+    expect(layout()).toEqual({ panes: ["a", null], split: "below", active: null });
+  });
+
+  it("다른 방향 분할 버튼은 방향만 바꾸고 같은 방향은 닫는다", () => {
+    store().open("a");
+    store().toggleSplit("right");
+    store().toggleSplit("below");
+    expect(layout()).toEqual({ panes: ["a", null], split: "below", active: null });
+    store().toggleSplit("below");
+    expect(layout()).toEqual({ panes: ["a"], split: null, active: "a" });
+  });
+
+  it("두 칸에 노트가 있으면 분할을 닫을 때 작업 중인 칸을 남긴다", () => {
+    store().open("a");
+    store().toggleSplit("right");
+    store().open("b");
+    store().activate("a");
+    store().toggleSplit("right");
+    expect(layout()).toEqual({ panes: ["a"], split: null, active: "a" });
+  });
+
+  it("노트 칸을 닫아 빈 칸만 남으면 다 닫고, 빈 칸을 닫으면 노트 칸이 남는다", () => {
+    store().open("a");
+    store().toggleSplit("right");
+    store().closeEmptyPane();
+    expect(layout()).toEqual({ panes: ["a"], split: null, active: "a" });
+    store().toggleSplit("right");
+    store().closeNotes(new Set(["a"]));
+    expect(layout()).toEqual({ panes: [], split: null, active: null });
+  });
+
+  it("노트가 없으면 분할 버튼은 아무것도 하지 않는다", () => {
+    store().toggleSplit("right");
+    expect(layout()).toEqual({ panes: [], split: null, active: null });
+  });
 });

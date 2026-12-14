@@ -194,6 +194,10 @@ export const ko: Translation<typeof en> = {
 
   noNoteOpen: "트리에서 노트를 선택하거나 새 노트를 만드세요.",
   closePane: "이 노트 닫기",
+  closeEmptyPane: "이 칸 닫기",
+  emptyPane: "트리에서 노트를 선택하세요.",
+  splitRight: "좌우 분할",
+  splitDown: "상하 분할",
   noteFormatUnreadable: "노트 형식을 읽을 수 없습니다",
   openNoteFailed: (reason) => `노트를 열지 못했습니다: ${reason}`,
   bodyPlaceholder: "내용을 입력하세요. / 로 표·코드·이미지를 넣습니다",

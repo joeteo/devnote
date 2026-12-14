@@ -140,6 +140,53 @@ test.describe("노트 나란히 열기", () => {
     await expect(outline.getByRole("button")).toHaveText(["둘째 제목"]);
   });
 
+  test("분할 버튼은 빈 칸을 만들어 초점을 주고, 다시 누르면 닫으며, 다른 방향 버튼은 방향만 바꾼다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '첫째'); await v.createNote('', '둘째'); await v.createNote('', '셋째');");
+    const splitRight = page.getByRole("button", { name: "좌우 분할" });
+    const splitDown = page.getByRole("button", { name: "상하 분할" });
+    await openNote(page, "첫째");
+    await expect(splitRight).toHaveAttribute("aria-pressed", "false");
+
+    // 빈 칸이 오른쪽에 생기고 초점을 받는다. 빈 칸에는 서식 툴바가 없다
+    await splitRight.click();
+    await expect(panes(page)).toHaveCount(2);
+    await expect(splitRight).toHaveAttribute("aria-pressed", "true");
+    await expect(panes(page).nth(1)).toHaveClass(/empty-pane/);
+    await expect(panes(page).nth(1)).toHaveClass(/active/);
+    await expect(panes(page).nth(1)).toBeFocused();
+    await expect(page.locator(".editor-toolbar")).toHaveCount(0);
+    expect((await boxOf(page, 1)).x).toBeGreaterThan((await boxOf(page, 0)).x);
+
+    // 트리에서 고른 노트는 작업 중인 칸에 열린다
+    await treeRow(page, "둘째").click();
+    await expect(paneTitle(page, 0)).toHaveValue("첫째");
+    await expect(paneTitle(page, 1)).toHaveValue("둘째");
+    await expect(page.locator(".editor-toolbar")).toHaveCount(1);
+    await paneBody(page, 0).click();
+    await treeRow(page, "셋째").click();
+    await expect(paneTitle(page, 0)).toHaveValue("셋째");
+    await expect(paneTitle(page, 1)).toHaveValue("둘째");
+
+    // 다른 방향 버튼은 방향만 바꾼다
+    await splitDown.click();
+    await expect(page.locator(".editor-panes")).toHaveAttribute("data-split", "below");
+    await expect(panes(page)).toHaveCount(2);
+    await expect(splitRight).toHaveAttribute("aria-pressed", "false");
+    await expect(splitDown).toHaveAttribute("aria-pressed", "true");
+
+    // 같은 방향을 다시 누르면 작업 중인 칸만 남는다
+    await splitDown.click();
+    await expect(panes(page)).toHaveCount(1);
+    await expect(paneTitle(page, 0)).toHaveValue("셋째");
+
+    // 빈 칸의 닫기 단추로 닫으면 노트 칸이 남는다
+    await splitDown.click();
+    await expect(panes(page).nth(1)).toHaveClass(/empty-pane/);
+    await panes(page).nth(1).getByRole("button", { name: "이 칸 닫기" }).click();
+    await expect(panes(page)).toHaveCount(1);
+    await expect(paneTitle(page, 0)).toHaveValue("셋째");
+  });
+
   test("나뉜 칸의 노트를 휴지통으로 보내면 남은 노트로 한 화면이 된다", async ({ page }) => {
     await seed(page, "await v.createNote('', '남길 노트'); await v.createNote('', '지울 노트');");
     await openNote(page, "남길 노트");
