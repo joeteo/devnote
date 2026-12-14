@@ -68,7 +68,11 @@ test.describe("이미지 나란히 배치", () => {
     const figures = editorBody(page).locator("div[data-figgroup] figure");
     await expect(figures).toHaveCount(3);
     for (const index of [0, 1, 2]) {
-      await figures.nth(index).locator("img").click();
+      // 좁은 그림은 가운데를 마우스를 올리면 뜨는 단추(크게 보기)가 덮는다. 단추가 없는 왼쪽 아래를 누른다
+      const image = figures.nth(index).locator("img");
+      const size = await image.boundingBox();
+      if (size === null) throw new Error("그림이 보이지 않는다");
+      await image.click({ position: { x: 8, y: size.height - 8 } });
       const caption = await figures.nth(index).locator("figcaption").boundingBox();
       if (caption === null) throw new Error("캡션 안내가 보이지 않는다");
       await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
