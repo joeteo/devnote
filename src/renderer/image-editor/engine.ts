@@ -635,6 +635,14 @@ export function selectElements(api: Api, ids: readonly string[]): void {
   });
 }
 
+/** 고르기를 푼다. 고른 묶음·들어가 있던 묶음도 비워 묶음 점선이 남지 않는다 */
+export function clearSelection(api: Api): void {
+  api.updateScene({
+    appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null, selectedLinearElement: null } as unknown as AppState,
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
+
 /** 크기 손잡이가 테두리 밖으로 나온 만큼(화면 px) */
 const HANDLE_REACH = 16;
 

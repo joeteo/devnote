@@ -25,6 +25,7 @@ import { focusEngine,
   finishNewElements,
   hitsSelection,
   selectElements,
+  clearSelection,
   kindOf,
   liveElements,
   removeElements,
@@ -395,7 +396,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         if (cropModeRef.current === null) startCrop();
         return;
       }
-      api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+      clearSelection(api);
       lastDrawn.current = null;
       activateTool(api, next, styleRef.current, scale);
       setTool(next);
@@ -583,7 +584,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     const current = cropOf(all);
     const rect = current === null ? bounds : intersect(current, bounds) ?? bounds;
     api.setActiveTool({ type: "selection" });
-    api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+    clearSelection(api);
     setCropMode({ rect, bounds });
     setTool("crop");
   };
@@ -1335,7 +1336,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     } else if (event.key === "Escape") {
       // 도구 → 선택 풀기 → 닫기([완료]와 같이 저장한다)
       if (toolRef.current !== "select") chooseTool("select");
-      else if (picked.length > 0) api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
+      else if (picked.length > 0) clearSelection(api);
       else void leave();
     } else if (plain && /^[1-9]$/.test(event.key) && picked.length > 0 && picked.every((element) => roleOf(element) === "counter") && new Set(picked.map((element) => counterGroupOf(element))).size === 1 && picked[0] !== undefined) {
       // 번호 하나(동그라미와 숫자 한 묶음)를 골랐을 때

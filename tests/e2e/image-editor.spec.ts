@@ -399,6 +399,38 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     ]);
   });
 
+  test("번호를 고르고 Esc 로 고르기를 풀면 묶음 점선도 사라진다", async ({ page }) => {
+    await pastedNote(page, "번호 풀기");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    // 엔진이 개체 위에 그린 고르기 표시(점선·손잡이)의 칠한 점 수
+    const selectionInk = (): Promise<number> =>
+      page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>("canvas.excalidraw__canvas.interactive");
+        const context = canvas?.getContext("2d");
+        if (canvas === null || canvas === undefined || context === null || context === undefined) return -1;
+        const alpha = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let inked = 0;
+        for (let index = 3; index < alpha.length; index += 4) if ((alpha[index] ?? 0) > 0) inked += 1;
+        return inked;
+      });
+    const away = (): Promise<void> => page.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.95);
+    await away();
+    await settled(page);
+    const bare = await selectionInk();
+    await clickTool(page, "n");
+    await click(page, box, [0.5, 0.5]);
+    await clickTool(page, "v");
+    await click(page, box, [0.5, 0.5]);
+    await expect(page.locator(".image-tool-panel h2")).toContainText("번호");
+    await away();
+    await expect.poll(selectionInk).toBeGreaterThan(bare);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".image-tool-panel h2")).not.toContainText("번호");
+    await expect.poll(selectionInk).toBe(bare);
+    await leave(page);
+  });
+
   test("번호: 쉬지 않고 빠르게 세 번 찍어도 1·2·3 이 모두 제자리에 생긴다", async ({ page, vault }) => {
     await pastedNote(page, "빠른 번호");
     await openImageEditor(page);
