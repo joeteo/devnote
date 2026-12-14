@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, type RefObject } from "react";
 import { revealDetails } from "./details.js";
 import { useOutlineStore, type OutlineHeading } from "./outline-store.js";
@@ -71,12 +72,17 @@ export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement |
       trackActive();
     };
 
+    // emitUpdate 없이 바꾼 내용(밖에서 고친 노트·버전 되돌리기)도 따라간다
+    const publishOnChange = ({ transaction }: { transaction: Transaction }): void => {
+      if (transaction.docChanged) publish();
+    };
+
     publish();
-    editor.on("update", publish);
+    editor.on("transaction", publishOnChange);
     const container = scrollRef.current;
     container?.addEventListener("scroll", trackActive, { passive: true });
     return () => {
-      editor.off("update", publish);
+      editor.off("transaction", publishOnChange);
       container?.removeEventListener("scroll", trackActive);
       useOutlineStore.getState().publish(null, null);
       useOutlineStore.getState().setActive(-1);
