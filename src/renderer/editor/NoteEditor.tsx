@@ -11,6 +11,9 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { AutosaveScheduler } from "./autosave.js";
 import { Breadcrumb } from "./Breadcrumb.js";
 import { CloseConflictDialog, type CloseConflictChoice } from "./CloseConflictDialog.js";
+import { RiskyFileDialog, type RiskyFileChoice } from "./RiskyFileDialog.js";
+import type { FileLinkServices } from "./file-link.js";
+import { absolutePathOfLink } from "./file-link-status.js";
 import { EditorToolbar } from "./EditorToolbar.js";
 import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
@@ -173,6 +176,11 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const [numberingOpen, setNumberingOpen] = useState(false);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
+  /** 파일 링크 우클릭 메뉴 */
+  const [fileMenu, setFileMenu] = useState<{ readonly x: number; readonly y: number; readonly file: string } | null>(null);
+  /** 열기 전에 물을 파일 링크(허용 목록 밖의 종류) */
+  const [riskyFile, setRiskyFile] = useState<string | null>(null);
+  const [fileLinks] = useState(() => createFileLinkServices(setRiskyFile));
   const index = useTreeStore((state) => state.index);
   // 폴더 노트는 제목이 곧 그 폴더 이름이라 위치 표시는 부모 폴더까지만 보인다(같은 이름이 두 줄 보이지 않게)
   const trail = useMemo(() => {
@@ -205,6 +213,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       placeholder: text.bodyPlaceholder,
       interactive: true,
       noteLinks,
+      fileLinks,
       editFootnote: setFootnoteAt,
       editMath: setMathAt,
       copyMarkdown,
@@ -540,6 +549,14 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             editor={editor}
             className="note-body"
             onContextMenu={(event) => {
+              // 파일 링크: 폴더에서 보기·경로 복사
+              const fileAnchor = event.target instanceof Element ? event.target.closest("a[data-file]") : null;
+              const file = fileAnchor?.getAttribute("data-file");
+              if (file !== null && file !== undefined) {
+                event.preventDefault();
+                setFileMenu({ x: event.clientX, y: event.clientY, file });
+                return;
+              }
               const anchor = tableMenuAnchor(editor, event.nativeEvent);
               if (anchor !== null) {
                 event.preventDefault();
@@ -603,6 +620,28 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
           ]}
           onClose={() => setFigureMenu(null)}
+        />
+      )}
+      {fileMenu !== null && (
+        <ContextMenu
+          x={fileMenu.x}
+          y={fileMenu.y}
+          items={[
+            { label: text.revealInFolder, run: () => revealFileLink(fileMenu.file) },
+            { label: text.copyPath, run: () => copyReference(absolutePathOfLink(fileMenu.file)) },
+          ]}
+          onClose={() => setFileMenu(null)}
+        />
+      )}
+      {riskyFile !== null && (
+        <RiskyFileDialog
+          path={absolutePathOfLink(riskyFile)}
+          onChoose={(choice: RiskyFileChoice) => {
+            const file = riskyFile;
+            setRiskyFile(null);
+            if (choice === "open") openFileLink(file, true, setRiskyFile);
+            else if (choice === "reveal") revealFileLink(file);
+          }}
         />
       )}
       {ruleMenu !== null && (
@@ -692,6 +731,30 @@ function createNoteLinkServices(editLink: () => void): NoteLinkServices {
     },
     editLink,
   };
+}
+
+/** 파일 링크를 연다. 허용 목록 밖의 종류면 askRisky 로 물을 파일을 넘긴다 */
+function openFileLink(file: string, confirmed: boolean, askRisky: (file: string) => void): void {
+  window.devnote.files
+    .open(file, confirmed)
+    .then((outcome) => {
+      if (outcome === "missing") reportNotice({ level: "info", text: editorText().fileMissing });
+      else if (outcome === "confirm") askRisky(file);
+    })
+    .catch((cause: unknown) => reportError(editorText().openFileFailed, cause));
+}
+
+function revealFileLink(file: string): void {
+  window.devnote.files
+    .reveal(file)
+    .then((found) => {
+      if (!found) reportNotice({ level: "info", text: editorText().fileMissing });
+    })
+    .catch((cause: unknown) => reportError(editorText().openFileFailed, cause));
+}
+
+function createFileLinkServices(askRisky: (file: string) => void): FileLinkServices {
+  return { open: (file) => openFileLink(file, false, askRisky) };
 }
 
 /** 붙여넣거나 고른 이미지 파일을 Vault 에 넣는다. 실패하면 알리고 그 파일만 건너뛴다. */

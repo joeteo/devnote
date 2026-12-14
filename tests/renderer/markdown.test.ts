@@ -25,6 +25,14 @@ function exported(storedBody: string): ReturnType<typeof toMarkdown> {
   return toMarkdown(editor.state.doc.content);
 }
 
+describe("파일 링크 마크다운", () => {
+  it("파일 링크는 file 주소 링크로 쓴다", () => {
+    const result = exported('<p><a data-file="D:\\HW\\회로도 v2.pdf" href="file:///D:/HW/x.pdf">회로도</a></p>');
+    expect(result.markdown).toBe("[회로도](file:///D:/HW/%ED%9A%8C%EB%A1%9C%EB%8F%84%20v2.pdf)");
+    expect(result.losses).toEqual([]);
+  });
+});
+
 describe("마크다운 붙여넣기", () => {
   it("마크다운처럼 보이는 글만 바꾼다", () => {
     expect(looksLikeMarkdown("# 제목\n본문")).toBe(true);

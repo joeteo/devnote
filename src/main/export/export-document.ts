@@ -23,6 +23,8 @@ export interface ExportSources {
   readNote(note: ExportNoteRef): Promise<string>;
   /** Vault 에 그 노트가 있는가. 없으면 깨진 링크 */
   noteExists(noteId: string): boolean;
+  /** 파일 링크(data-file)의 절대 file:// 주소 */
+  fileUrl(dataFile: string): string;
   readonly readImage: ReadImage;
   readonly encodeImage: EncodeImage;
   readonly appearance: VaultAppearance;
@@ -127,6 +129,7 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
       diagramSvg: (source) => request.diagrams[source] ?? null,
       noteHref: (noteId) => (included.has(noteId) ? `#${noteId}` : null),
       noteExists: (noteId) => sources.noteExists(noteId),
+      fileHref: (dataFile) => sources.fileUrl(dataFile),
       openDetails: request.forPrint,
     }),
   );

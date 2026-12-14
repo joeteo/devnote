@@ -10,6 +10,22 @@ function normalizeOrThrow(html: string): string {
   return result.html;
 }
 
+describe("파일 링크", () => {
+  it("href 를 data-file 로 다시 계산하고 data-file 을 앞에 둔다", () => {
+    const result = normalizeDocument(documentWith('<p><a href="x" data-file="hw/a b.pdf">글</a><a data-file="C:\\HW\\b.pdf">글</a></p>'), {
+      fileHref: (dataFile) => (dataFile.startsWith("C:") ? "file:///C:/HW/b.pdf" : `../${encodeURI(dataFile)}`),
+    });
+    expect(result.ok && result.html).toContain('<a data-file="hw/a b.pdf" href="../hw/a%20b.pdf">글</a><a data-file="C:\\HW\\b.pdf" href="file:///C:/HW/b.pdf">글</a>');
+  });
+
+  it("data-file 없는 파일 주소와 Vault 밖으로 나가는 상대 경로를 받지 않는다", () => {
+    expect(normalizeDocument(documentWith('<p><a href="../a.pdf">글</a></p>')).ok).toBe(false);
+    expect(normalizeDocument(documentWith('<p><a href="file:///C:/a.pdf">글</a></p>')).ok).toBe(false);
+    expect(normalizeDocument(documentWith('<p><a data-file="../a.pdf" href="../../a.pdf">글</a></p>')).ok).toBe(false);
+    expect(normalizeDocument(documentWith('<p><a data-file="a.pdf" href="javascript:alert(1)">글</a></p>')).ok).toBe(false);
+  });
+});
+
 describe("정규 직렬화", () => {
   it("모든 허용 요소를 쓴 문서를 통과시킨다", () => {
     expect(normalizeDocument(FULL_DOCUMENT).ok).toBe(true);

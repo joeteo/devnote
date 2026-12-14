@@ -1,3 +1,4 @@
+import { isFileLinkHref, isValidFileLink } from "../vault-model/file-link.js";
 import { schemaText } from "./messages/index.js";
 import { parseStyleAttribute } from "./style.js";
 import type { ViolationKind } from "./types.js";
@@ -58,7 +59,15 @@ function validateLinkHref(value: string): AttributeProblem | null {
   }
   if (value.startsWith("https://") || value.startsWith("http://")) return null;
   if (value.startsWith("mailto:")) return null;
+  // 파일 링크의 href. data-file 이 함께 있어야 한다(validateAnchor)
+  if (isFileLinkHref(value)) return null;
   return invalid(schemaText().linkNotAllowed(value));
+}
+
+/** a 의 href 와 data-file 짝. 파일 주소 꼴의 href 는 data-file 이 있을 때만 받는다. */
+export function validateAnchor(href: string | undefined, dataFile: string | undefined): AttributeProblem | null {
+  if (dataFile !== undefined || href === undefined || !isFileLinkHref(href)) return null;
+  return invalid(schemaText().linkNotAllowed(href));
 }
 
 /** 저장 시점의 이미지 경로는 Vault 내부 상대 경로여야 한다. */
@@ -151,6 +160,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "section[data-footnotes].data-footnotes": () => null,
 
   "a.href": validateLinkHref,
+  "a.data-file": (value) => (isValidFileLink(value) ? null : invalid(schemaText().fileLinkFormat(value))),
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "span[style].style": validateStyle,

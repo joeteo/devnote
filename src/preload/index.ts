@@ -1,10 +1,11 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   APP_CHANNEL,
   APP_EVENT,
   AI_TOOLS_CHANNEL,
   CLIPBOARD_CHANNEL,
   EXPORT_CHANNEL,
+  FILE_CHANNEL,
   JOB_CHANNEL,
   UPDATE_CHANNEL,
   UPDATE_EVENT,
@@ -172,6 +173,13 @@ const api: DevNoteApi = {
   clipboard: {
     writePng: (png) => ipcRenderer.invoke(CLIPBOARD_CHANNEL.writePng, png),
     diagramFontCss: (text) => ipcRenderer.invoke(CLIPBOARD_CHANNEL.diagramFontCss, text),
+  },
+  files: {
+    inspect: (dataFiles) => invokeAfterVaultOpens(FILE_CHANNEL.inspect, dataFiles),
+    open: (dataFile, confirmed) => invokeAfterVaultOpens(FILE_CHANNEL.open, dataFile, confirmed),
+    reveal: (dataFile) => invokeAfterVaultOpens(FILE_CHANNEL.reveal, dataFile),
+    pick: () => invokeAfterVaultOpens(FILE_CHANNEL.pick),
+    pathOf: (file) => webUtils.getPathForFile(file),
   },
   aiTools: {
     info: (id) => ipcRenderer.invoke(AI_TOOLS_CHANNEL.info, id),

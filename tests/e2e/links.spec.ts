@@ -110,7 +110,7 @@ test.describe("링크", () => {
     await typeAtEnd(page, "공식 문서");
     await page.keyboard.press(caretKeys.selectToLineStart);
     await page.keyboard.press("ControlOrMeta+k");
-    const input = page.getByRole("textbox", { name: "링크 주소 또는 노트 제목" });
+    const input = page.getByRole("textbox", { name: "링크 주소, 파일 경로 또는 노트 제목" });
     await input.fill("learn.microsoft.com/wsl");
     await expect(page.getByRole("listbox", { name: "링크 대상" })).toContainText("https://learn.microsoft.com/wsl");
     await input.press("Enter");

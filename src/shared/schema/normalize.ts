@@ -1,3 +1,4 @@
+import { isValidFileLink } from "../vault-model/file-link.js";
 import { renumberFootnotes } from "./footnotes.js";
 import {
   attributeValueOf,
@@ -19,6 +20,8 @@ export interface NormalizeOptions {
   readonly updatedAt?: string;
   /** 주면 figure 안 img 의 src 를 data-img 로 다시 계산한다. 노트 위치에 맞는 상대 경로를 준다. */
   readonly imageSource?: (imageId: string) => string;
+  /** 주면 파일 링크(a[data-file])의 href 를 data-file 로 다시 계산한다. 노트 위치에 맞는 값을 준다. */
+  readonly fileHref?: (dataFile: string) => string;
   /**
    * 주면 ID 가 없거나 앞의 것과 겹치는 다이어그램에 새 ID 를 준다. 예전 노트·AI 가 쓴 노트·복사해 붙인 다이어그램이 여기서 ID 를 받는다.
    * renew 면 모두 새로 준다(노트 복제).
@@ -36,6 +39,15 @@ function retargetImageSources(node: ParsedNode, imageSource: (imageId: string) =
     }
     const image = childElementsOf(element).find((child: ParsedElement) => child.tagName === "img");
     if (image !== undefined) setAttributeValue(image, "src", imageSource(imageId));
+  }
+}
+
+/** a[data-file] 의 href 를 다시 쓴다. href 는 data-file 에서 나오는 값이다. 틀린 data-file 은 검증이 잡는다 */
+function retargetFileLinks(node: ParsedNode, fileHref: (dataFile: string) => string): void {
+  for (const element of childElementsOf(node)) {
+    const dataFile = element.tagName === "a" ? attributeValueOf(element, "data-file") : undefined;
+    if (dataFile !== undefined && isValidFileLink(dataFile)) setAttributeValue(element, "href", fileHref(dataFile));
+    retargetFileLinks(element, fileHref);
   }
 }
 
@@ -80,6 +92,7 @@ export function normalizeFragment(
   }
 
   if (options.imageSource !== undefined) retargetImageSources(article, options.imageSource);
+  if (options.fileHref !== undefined) retargetFileLinks(article, options.fileHref);
   if (options.diagramIds !== undefined) assignDiagramIds(article, options.diagramIds, new Set());
 
   const violations = validateFragment(fragment);

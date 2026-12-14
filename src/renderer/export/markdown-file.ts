@@ -4,6 +4,7 @@ import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { markdownAssetsFolder } from "@shared/export.js";
 import { editorExtensions } from "../editor/extensions.js";
 import { toMarkdown } from "../editor/markdown-export.js";
+import { fileUrlOfLink } from "../editor/file-link-status.js";
 import { parseNoteDocument } from "../editor/note-document.js";
 import { storedToEditorHtml } from "../editor/schema-bridge.js";
 import { exportText } from "./messages/index.js";
@@ -35,6 +36,7 @@ export function noteToMarkdown(fileHtml: string, assetsFolder: string, footnoteP
   const doc = ProseMirrorParser.fromSchema(noteSchema()).parse(holder);
   const result = toMarkdown(doc.content, {
     imagePath: (imageId) => `${assetsFolder}/${imageId}.png`,
+    fileUrl: fileUrlOfLink,
     headingOffset: 1,
     footnotePrefix,
   });

@@ -53,6 +53,20 @@ export const VAULT_CHANNEL = {
   reveal: "vault:reveal",
 } as const;
 
+/** 파일 링크(설계서 4.5절·9절). 경로는 data-file 값으로 주고받는다 */
+export const FILE_CHANNEL = {
+  inspect: "files:inspect",
+  open: "files:open",
+  reveal: "files:reveal",
+  pick: "files:pick",
+} as const;
+
+/** 파일 링크가 가리키는 것. unchecked 는 보지 않은 것(공유 드라이브 경로 등) */
+export type FileLinkState = "file" | "folder" | "missing" | "unchecked";
+
+/** 열기 결과. confirm 은 바로 열지 않는 종류라 사용자에게 물어야 한다 */
+export type FileOpenOutcome = "opened" | "confirm" | "missing";
+
 /** main 에서 renderer 로 밀어내는 채널. */
 export const VAULT_EVENT = {
   externalChange: "vault:external-change",
@@ -491,6 +505,18 @@ export interface DevNoteApi {
     revealConfig(id: AiToolId | OtherAiToolId): Promise<void>;
     /** "다른 AI 도구" 줄의 도구별 [직접 하기] */
     otherTools(): Promise<Record<OtherAiToolId, OtherAiToolGuide>>;
+  };
+  readonly files: {
+    /** 파일 링크마다 있는지·폴더인지. 공유 드라이브 경로는 보지 않는다 */
+    inspect(dataFiles: readonly string[]): Promise<Record<string, FileLinkState>>;
+    /** 허용 목록의 종류와 폴더는 바로 연다. 그 밖은 confirmed 일 때만 연다 */
+    open(dataFile: string, confirmed: boolean): Promise<FileOpenOutcome>;
+    /** 파일 탐색기에서 그 파일을 고른 채 연다. 없으면 false */
+    reveal(dataFile: string): Promise<boolean>;
+    /** OS 파일 선택 창. 고른 파일의 경로, 그만두면 null */
+    pick(): Promise<string | null>;
+    /** 끌어다 놓은 파일의 OS 경로. 없으면 빈 글자 */
+    pathOf(file: File): string;
   };
   /** 창 없는 일 화면만 쓴다 */
   readonly job: {

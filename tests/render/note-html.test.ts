@@ -24,6 +24,7 @@ function services(overrides: Partial<RenderServices> = {}): RenderServices {
     diagramSvg: (source) => `<svg data-source="${source.length}"></svg>`,
     noteHref: () => null,
     noteExists: () => true,
+    fileHref: (dataFile) => `file:///vault/${dataFile}`,
     ...overrides,
   };
 }
@@ -48,6 +49,11 @@ describe("renderNote", () => {
       [2, "4. 수식·각주·이미지"],
     ]);
     expect(rendered.bodyHtml).toContain('<h2 id="n1-h-1">');
+  });
+
+  it("파일 링크는 절대 file 주소로 내보내고 앞에 아이콘 자리(file-link)를 둔다", () => {
+    const note = '<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>링크</h1><p><a data-file="hw/a.pdf" href="../hw/a.pdf">회로도</a></p></article>';
+    expect(renderNote(note, services())!.bodyHtml).toContain('<a class="file-link" href="file:///vault/hw/a.pdf" title="hw/a.pdf">회로도</a>');
   });
 
   it("data-fn 이 없는 sup 은 위첨자, sub 는 아래첨자로 그대로 그린다", () => {

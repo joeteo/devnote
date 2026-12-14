@@ -8,6 +8,20 @@ export {
   type ImageId,
   type NoteId,
 } from "./ids.js";
+export {
+  absoluteFileOf,
+  fileLinkHref,
+  fileLinkOf,
+  fileNameOf,
+  filePathFromInput,
+  filePathFromUrl,
+  fileUrlOf,
+  isAbsoluteFilePath,
+  isFileLinkHref,
+  isUncPath,
+  isValidFileLink,
+  isVaultFilePath,
+} from "./file-link.js";
 export { placeInOrder, type ChildPlacement } from "./child-order.js";
 export { folderReference, stripFolderTag } from "./folder-reference.js";
 export {

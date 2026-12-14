@@ -38,8 +38,9 @@ export const ko: Translation<typeof en> = {
 
   valueNotAllowed: (value, allowed) => `허용되지 않은 값 "${value}". 가능한 값: ${allowed}`,
   formatMismatch: (description, value) => `${description} 형식이 아니다: "${value}"`,
-  linkNotAllowed: (value) => `허용되지 않은 링크 형식 "${value}". note:// · https:// · http:// · mailto: 만 가능`,
+  linkNotAllowed: (value) => `허용되지 않은 링크 형식 "${value}". note:// · https:// · http:// · mailto: 만 가능(파일 링크는 data-file 에 경로)`,
   imageSourceEmpty: "src 가 비어 있다",
+  fileLinkFormat: (value) => `파일 링크 "${value}" 는 Vault 기준 상대 경로(a/b.pdf)나 절대 경로(C:\\…, \\\\서버\\…, /…)여야 한다`,
   imageSourceNotRelative: (value) => `저장된 문서의 src 는 상대 경로여야 한다: "${value}"`,
   imageSourceAbsolute: (value) => `절대 경로를 쓸 수 없다: "${value}"`,
   mathEmpty: "수식이 비어 있다",

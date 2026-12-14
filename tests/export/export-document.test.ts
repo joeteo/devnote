@@ -14,6 +14,7 @@ function sources(notes: Readonly<Record<string, string>>): ExportSources {
   return {
     readNote: async (note) => notes[note.id] ?? "",
     noteExists: (noteId) => noteId in notes,
+    fileUrl: (dataFile) => `file:///vault/${dataFile}`,
     readImage: async () => PNG,
     encodeImage: (png) => ({ mime: "image/png", bytes: png }),
     appearance: DEFAULT_APPEARANCE,

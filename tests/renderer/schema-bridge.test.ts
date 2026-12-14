@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { normalizeDocument } from "@shared/schema/index.js";
-import { imageSourceOf } from "@shared/vault-model/index.js";
+import { fileLinkHref, imageSourceOf } from "@shared/vault-model/index.js";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { composeNoteDocument, parseNoteDocument } from "../../src/renderer/editor/note-document.js";
 import { editorToStoredHtml, storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
@@ -13,6 +13,7 @@ function normalized(body: string): string {
   // 저장할 때 main 이 하는 대로 이미지 src 를 노트 위치에서 계산한다
   const result = normalizeDocument(`${ARTICLE}<h1>제목</h1>${body}</article>`, {
     imageSource: (imageId) => imageSourceOf("개발환경", imageId),
+    fileHref: (dataFile) => fileLinkHref(dataFile, "개발환경"),
   });
   if (!result.ok) throw new Error(JSON.stringify(result.violations));
   return result.html;
@@ -54,6 +55,7 @@ const CASES: Record<string, string> = {
   "표 병합·정렬·배경·너비": '<table><tbody><tr><td colspan="2" data-align="center" data-valign="middle" data-bg="yellow" data-width="60,40">합침</td></tr><tr><td rowspan="2" data-bg="blue">세로</td><td data-align="right">a</td></tr><tr><td>b</td></tr></tbody></table>',
   "머리글 열": "<table><tbody><tr><th>행 머리</th><td>값</td></tr></tbody></table>",
   "링크": '<p><a href="note://n_0123456789ab">다른 노트</a> 와 <a href="https://example.com/a?b=1">바깥</a>, <a href="mailto:a@b.co">메일</a></p>',
+  "파일 링크": '<p><a data-file="datasheets/STM32 F4.pdf" href="../../datasheets/STM32%20F4.pdf">데이터시트</a> 와 <a data-file="D:\\HW\\회로도.pdf" href="file:///D:/HW/%ED%9A%8C%EB%A1%9C%EB%8F%84.pdf"><strong>회로도</strong></a></p>',
   "각주": '<p>가<sup data-fn="1">1</sup> 나<sup data-fn="2">2</sup></p><section data-footnotes=""><ol><li id="fn-1">첫째 <strong>굵게</strong></li><li id="fn-2">둘째</li></ol></section>',
   "수식": '<p>전류는 <span data-math="I = V/R"></span> 로 구한다.</p><div data-math="P_{avg} = \\frac{1}{T}\\int_0^T v(t)i(t)\\,dt"></div>',
   "이미지와 캡션": '<figure data-img="img_0123456789ab"><img src="../../assets/img_0123456789ab/composite.png" width="820" height="460"><figcaption>기능 체크 <strong>화면</strong></figcaption></figure>',
@@ -80,6 +82,14 @@ describe("저장 형식 왕복", () => {
     const stored = editorToStoredHtml(editor.getHTML());
     expect(stored).not.toContain("<h1");
     expect(stored).not.toContain("<img");
+    expect(normalizeDocument(`${ARTICLE}<h1>제목</h1>${stored}</article>`).ok).toBe(true);
+  });
+
+  it("웹에서 붙인 상대 주소 링크는 글자로 들어온다(파일 링크는 data-file 이 있어야 한다)", () => {
+    editor = new Editor({ extensions: editorExtensions(), content: '<p><a href="/docs/page">상대</a> <a href="https://a.com">바깥</a></p>' });
+    const stored = editorToStoredHtml(editor.getHTML());
+    expect(stored).not.toContain('href="/docs/page"');
+    expect(stored).toContain('href="https://a.com"');
     expect(normalizeDocument(`${ARTICLE}<h1>제목</h1>${stored}</article>`).ok).toBe(true);
   });
 

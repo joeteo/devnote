@@ -1,9 +1,10 @@
 import type { Editor } from "@tiptap/core";
-import { Globe } from "lucide-react";
+import { File, FolderOpen, Globe } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
+import { buildNoteLink, fileLinkHref, fileNameOf, filePathFromInput, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
 import { linkHrefFromInput } from "./link-href.js";
-import { applyLink, currentLinkHref, removeLink } from "./link-editing.js";
+import { applyLink, currentLinkFile, currentLinkHref, removeLink } from "./link-editing.js";
+import { absolutePathOfLink, fileLinkFromPath } from "./file-link-status.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { HighlightedTitle } from "./NoteLinkMenu.js";
 import { focusEditorNow } from "./focus-now.js";
@@ -22,13 +23,27 @@ interface Choice {
   readonly text: string;
 }
 
+/** 경로를 data-file 로 바꿔 파일 링크를 건다. 글자가 없으면 파일 이름이 글자다 */
+async function applyFileLink(editor: Editor, path: string): Promise<void> {
+  const file = await fileLinkFromPath(path);
+  if (!editor.isDestroyed) applyLink(editor, fileLinkHref(file, ""), fileNameOf(path), file);
+}
+
+/** 고쳐 쓸 때 입력칸에 미리 넣을 글. 파일 링크는 전체 경로, 바깥 링크는 주소, 노트 링크는 빈 칸 */
+function initialQuery(editor: Editor): string {
+  const file = currentLinkFile(editor);
+  if (file !== null) return absolutePathOfLink(file);
+  const href = currentLinkHref(editor);
+  return href !== null && parseNoteLink(href) === null ? href : "";
+}
+
 /**
- * Ctrl+K 링크 입력창. 주소를 붙이면 그 주소로, 글자를 치면 노트를 찾아 노트 링크로 건다.
+ * Ctrl+K 링크 입력창. 주소를 붙이면 그 주소로, 경로를 붙이면 파일 링크로, 글자를 치면 노트를 찾아 노트 링크로 건다.
  * 커서 아래에 뜬다.
  */
 export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
   const existing = currentLinkHref(editor);
-  const [query, setQuery] = useState(existing !== null && parseNoteLink(existing) === null ? existing : "");
+  const [query, setQuery] = useState(() => initialQuery(editor));
   const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const position = useAnchoredPopover(
@@ -50,17 +65,28 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
     return () => window.removeEventListener("pointerdown", onPointerDown, true);
   }, [onClose]);
 
-  const url = linkHrefFromInput(query);
-  const notes = useMemo(() => (url === null ? services.search(query) : []), [query, url, services]);
-  const choices: readonly Choice[] = url !== null
-    ? [{ key: "url", href: url, text: query.trim() }]
-    : notes.map((note) => ({ key: note.id, href: buildNoteLink(note.id as NoteId), text: note.title }));
+  const path = filePathFromInput(query);
+  const url = path === null ? linkHrefFromInput(query) : null;
+  const notes = useMemo(() => (url === null && path === null ? services.search(query) : []), [query, url, path, services]);
+  const choices: readonly Choice[] = path !== null
+    ? [{ key: "file", href: path, text: fileNameOf(path) }]
+    : url !== null
+      ? [{ key: "url", href: url, text: query.trim() }]
+      : notes.map((note) => ({ key: note.id, href: buildNoteLink(note.id as NoteId), text: note.title }));
 
   useEffect(() => setActive(0), [query]);
 
   const choose = (choice: Choice): void => {
     onClose();
-    applyLink(editor, choice.href, choice.text);
+    if (choice.key === "file") void applyFileLink(editor, choice.href);
+    else applyLink(editor, choice.href, choice.text);
+  };
+
+  const pickFile = async (): Promise<void> => {
+    const picked = await window.devnote.files.pick();
+    if (picked === null) return;
+    onClose();
+    await applyFileLink(editor, picked);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -87,16 +113,28 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
   const text = editorText();
   return (
     <div ref={boxRef} className="link-popover" style={position} role="dialog" aria-label={text.link}>
-      <input
-        autoFocus
-        className="link-popover-input"
-        aria-label={text.linkInput}
-        placeholder={text.linkPlaceholder}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
+      <div className="link-popover-row">
+        <input
+          autoFocus
+          className="link-popover-input"
+          aria-label={text.linkInput}
+          placeholder={text.linkPlaceholder}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <button type="button" className="link-popover-pick" aria-label={text.pickFile} title={text.pickFile} onClick={() => void pickFile()}>
+          <FolderOpen size={15} aria-hidden />
+        </button>
+      </div>
       <div role="listbox" aria-label={text.linkTargets} className="link-popover-list">
+        {path !== null && (
+          <div role="option" aria-selected className="link-menu-item active" onMouseDown={(event) => event.preventDefault()} onClick={() => choose(choices[0] as Choice)}>
+            <File size={14} aria-hidden className="link-popover-globe" />
+            <span className="link-menu-name">{path}</span>
+            <span className="link-menu-trail">{text.addFileLink}</span>
+          </div>
+        )}
         {url !== null && (
           <div role="option" aria-selected className="link-menu-item active" onMouseDown={(event) => event.preventDefault()} onClick={() => choose(choices[0] as Choice)}>
             <Globe size={14} aria-hidden className="link-popover-globe" />
@@ -104,7 +142,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
             <span className="link-menu-trail">{text.addLink}</span>
           </div>
         )}
-        {url === null &&
+        {url === null && path === null &&
           notes.map((note, index) => (
             <div
               key={note.id}
@@ -121,7 +159,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
               {note.trail !== "" && <span className="link-menu-trail">{note.trail}</span>}
             </div>
           ))}
-        {url === null && notes.length === 0 && <div className="link-menu-empty">{text.noMatchingNotes}</div>}
+        {url === null && path === null && notes.length === 0 && <div className="link-menu-empty">{text.noMatchingNotes}</div>}
       </div>
       {existing !== null && (
         <div className="link-popover-footer">

@@ -24,6 +24,8 @@ interface AppFixtures {
    * 업데이트 뒤 첫 실행 시험은 test.use({ profileSettings: { lastRunVersion: "0.2.2" } })
    */
   readonly profileSettings: Readonly<Record<string, unknown>> | null;
+  /** 파일 선택 창이 고른 것으로 칠 파일(Vault 기준 경로). 파일 링크 시험은 test.use({ pickFile: "datasheets/a.pdf" }) */
+  readonly pickFile: string | null;
   /** 시험마다 새로 만드는 빈 Vault. */
   readonly vault: string;
   readonly app: ElectronApplication;
@@ -60,12 +62,13 @@ export const test = base.extend<AppFixtures>({
   watchDelayMs: [0, { option: true }],
   prepareVault: [null, { option: true }],
   profileSettings: [{}, { option: true }],
+  pickFile: [null, { option: true }],
   vault: async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), "devnote-e2e-"));
     await use(directory);
     await rm(directory, { recursive: true, force: true });
   },
-  app: [async ({ vault, language, watchDelayMs, prepareVault, profileSettings }, use, testInfo) => {
+  app: [async ({ vault, language, watchDelayMs, prepareVault, profileSettings, pickFile }, use, testInfo) => {
     // 개발 서버 주소가 남아 있으면 빌드 결과 대신 그쪽을 연다. 빌드된 화면을 시험한다.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
@@ -78,7 +81,7 @@ export const test = base.extend<AppFixtures>({
       cwd: PROJECT_ROOT,
       // 화면이 잠기거나 창이 가려져도 그리기를 멈추지 않게 한다.
       args: [".", ...TEST_APP_SWITCHES],
-      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault), ...(watchDelayMs > 0 ? { DEVNOTE_WATCH_DELAY_MS: String(watchDelayMs) } : {}) },
+      env: { ...env, DEVNOTE_VAULT: vault, DEVNOTE_USER_DATA: join(vault, ".profile"), DEVNOTE_TRASH: join(vault, ".test-trash"), DEVNOTE_EXPORT_DIR: exportFolder(vault), DEVNOTE_FILE_OPEN_LOG: openedFilesLog(vault), ...(pickFile !== null ? { DEVNOTE_PICK_FILE: join(vault, pickFile) } : {}), ...(watchDelayMs > 0 ? { DEVNOTE_WATCH_DELAY_MS: String(watchDelayMs) } : {}) },
     });
     await use(app);
     // 시험이 이미 실패했으면 편집기가 열린 채 남아 종료 확인이 뜰 수 있다. 그때는 정리만 하고 실패를 덧붙이지 않는다
@@ -231,6 +234,11 @@ export async function typeAtEnd(page: Page, text: string): Promise<void> {
   await editorBody(page).click();
   await page.keyboard.press(caretKeys.documentEnd);
   await page.keyboard.insertText(text);
+}
+
+/** 파일 링크를 열면 실제 프로그램 대신 여기에 "open <경로>"·"reveal <경로>" 를 적는다 */
+export function openedFilesLog(vault: string): string {
+  return join(vault, ".opened-files.log");
 }
 
 /** 내보내기가 저장 창 없이 쓰는 폴더 */

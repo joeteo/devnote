@@ -18,6 +18,7 @@ import { codePasteLanguage } from "./code-paste-language.js";
 import { SlashCommand } from "./slash-command.js";
 import { tableExtensions } from "./table.js";
 import { NoteLinks, StoredLink } from "./link.js";
+import { FileLinks, type FileLinkServices } from "./file-link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { Figure, type ImportImage, type ImportedImage } from "./figure.js";
@@ -170,6 +171,8 @@ export interface EditorExtensionOptions {
   readonly interactive?: boolean;
   /** 노트 링크 검색·열기·깨진 링크 표시. 화면이 있는 편집기만 넘긴다. */
   readonly noteLinks?: NoteLinkServices;
+  /** 파일 링크 열기·있는지 표시·경로 붙여 넣기·끌어다 놓기. 화면이 있는 편집기만 넘긴다. */
+  readonly fileLinks?: FileLinkServices;
   /** 각주 입력창을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editFootnote?: (pos: number) => void;
   /** 수식 입력창을 연다. 화면이 있는 편집기만 넘긴다. */
@@ -389,6 +392,8 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ).configure({ enableTabIndentation: true, tabSize: 4, defaultLanguage: DEFAULT_CODE_LANGUAGE }),
     options.interactive === true ? Callout.extend({ addNodeView: () => ReactNodeViewRenderer(CalloutView) }) : Callout,
     ...DetailsBlocks,
+    // 파일 끌어다 놓기·경로 붙여 넣기·Ctrl+클릭을 그림 블록·노트 링크보다 먼저 본다
+    ...(options.fileLinks === undefined ? [] : [FileLinks.configure({ services: options.fileLinks })]),
     StoredLink,
     Figure.configure({ importImage: options.importImage ?? null, createCanvas: options.createCanvas ?? null, onEdit: options.editImage ?? null }),
     FigureGroup,

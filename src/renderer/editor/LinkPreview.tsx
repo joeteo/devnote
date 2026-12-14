@@ -7,11 +7,14 @@ import { useTreeStore } from "../tree/tree-store.js";
 import { notePreviewText } from "./note-preview.js";
 import { MOD_KEY_LABEL } from "../ui/shortcut-label.js";
 import { editorText } from "./messages/index.js";
+import { absolutePathOfLink } from "./file-link-status.js";
 
 const SHOW_DELAY_MS = 350;
 
 interface Hovered {
   readonly href: string;
+  /** 파일 링크의 data-file. 아니면 null */
+  readonly file: string | null;
   readonly left: number;
   readonly top: number;
 }
@@ -29,7 +32,8 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
       window.clearTimeout(timer);
       const rect = anchor.getBoundingClientRect();
       const href = anchor.getAttribute("href") ?? "";
-      timer = window.setTimeout(() => setHovered({ href, left: rect.left, top: rect.bottom + 6 }), SHOW_DELAY_MS);
+      const file = anchor.getAttribute("data-file");
+      timer = window.setTimeout(() => setHovered({ href, file, left: rect.left, top: rect.bottom + 6 }), SHOW_DELAY_MS);
     };
     const onOut = (event: MouseEvent): void => {
       const anchor = (event.target as Element | null)?.closest("a[href]");
@@ -56,12 +60,19 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
   if (hovered === null) return null;
   const noteId = parseNoteLink(hovered.href);
   const left = Math.min(hovered.left, window.innerWidth - 360);
+  const external = noteId === null && hovered.file === null;
   return (
     <div className="link-preview" role="tooltip" style={{ left, top: hovered.top }}>
-      {noteId === null ? <ExternalPreview href={hovered.href} /> : <NotePreview noteId={noteId} />}
+      {hovered.file !== null ? (
+        <ExternalPreview href={absolutePathOfLink(hovered.file)} />
+      ) : noteId === null ? (
+        <ExternalPreview href={hovered.href} />
+      ) : (
+        <NotePreview noteId={noteId} />
+      )}
       <div className="link-preview-hint">
         <kbd>{MOD_KEY_LABEL}</kbd>
-        {noteId === null ? editorText().modifierClickToOpenInBrowser : editorText().modifierClickToOpen}
+        {external ? editorText().modifierClickToOpenInBrowser : editorText().modifierClickToOpen}
       </div>
     </div>
   );

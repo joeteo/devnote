@@ -1,5 +1,5 @@
 import type { Fragment, Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { parseNoteLink } from "@shared/vault-model/index.js";
+import { fileUrlOf, isAbsoluteFilePath, parseNoteLink } from "@shared/vault-model/index.js";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -38,6 +38,12 @@ export interface MarkdownOptions {
   readonly headingOffset?: number;
   /** 각주 이름 앞머리. 여러 노트를 한 파일에 이을 때 번호가 겹치지 않게 */
   readonly footnotePrefix?: string;
+  /** 파일 링크(data-file)의 주소. 없으면 절대 경로는 file:// 주소, Vault 안 경로는 그대로 적는다 */
+  readonly fileUrl?: (dataFile: string) => string;
+}
+
+function defaultFileUrl(dataFile: string): string {
+  return isAbsoluteFilePath(dataFile) ? fileUrlOf(dataFile) : encodeURI(dataFile);
 }
 
 class Writer {
@@ -68,7 +74,7 @@ class Writer {
       case "mathInline":
         return `$${node.attrs["latex"] as string}$`;
       case "footnote": {
-        this.footnotes.push(footnoteMarkdown(node.attrs["content"] as string));
+        this.footnotes.push(footnoteMarkdown(node.attrs["content"] as string, this.options.fileUrl ?? defaultFileUrl));
         return `[^${this.options.footnotePrefix ?? ""}${this.footnotes.length}]`;
       }
       default:
@@ -102,7 +108,9 @@ class Writer {
           break;
         case "link": {
           const href = mark.attrs["href"] as string;
-          if (parseNoteLink(href) === null) out = `[${out}](${href})`;
+          const dataFile = mark.attrs["file"];
+          if (typeof dataFile === "string") out = `[${out}](${(this.options.fileUrl ?? defaultFileUrl)(dataFile)})`;
+          else if (parseNoteLink(href) === null) out = `[${out}](${href})`;
           else this.lose(editorText().lostNoteLinks);
           break;
         }
@@ -227,7 +235,7 @@ class Writer {
 }
 
 /** 각주 내용(저장 HTML 의 인라인) → 마크다운 한 줄. 굵게·기울임·취소선·코드·바깥 링크·형광은 살린다 */
-function footnoteMarkdown(content: string): string {
+function footnoteMarkdown(content: string, fileUrl: (dataFile: string) => string): string {
   const holder = document.createElement("template");
   holder.innerHTML = content;
   const walk = (node: Node): string => {
@@ -248,6 +256,8 @@ function footnoteMarkdown(content: string): string {
       case "MARK":
         return `==${inner}==`;
       case "A": {
+        const dataFile = node.getAttribute("data-file");
+        if (dataFile !== null) return `[${inner}](${fileUrl(dataFile)})`;
         const href = node.getAttribute("href") ?? "";
         return href === "" || parseNoteLink(href) !== null ? inner : `[${inner}](${href})`;
       }

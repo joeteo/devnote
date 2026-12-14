@@ -6,6 +6,7 @@ export const en = {
   noteIdNotString: "Note ID isn't a string",
   notImageId: (value: string) => `Not an image ID: ${value}`,
   notInVault: "Not a note or folder in this vault.",
+  notFileLink: "Not a file link path",
   orderNotNames: "Order isn't a list of names",
   unreadableImage: "Couldn't read the image.",
   notPngBytes: "Not PNG bytes",

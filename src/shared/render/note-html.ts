@@ -36,6 +36,8 @@ export interface RenderServices {
   readonly noteHref: (noteId: string) => string | null;
   /** 가리키는 노트가 Vault 에 있는가. 없으면 깨진 링크다 */
   readonly noteExists: (noteId: string) => boolean;
+  /** 파일 링크(data-file)의 갈 곳. 절대 file:// 주소 */
+  readonly fileHref: (dataFile: string) => string;
   /** 접기 글을 펼쳐 그린다. 종이에서는 펼칠 수 없어 인쇄(PDF)가 켠다 */
   readonly openDetails?: boolean;
 }
@@ -338,6 +340,10 @@ class NoteRenderer {
   private link(anchor: ParsedElement): string {
     const href = attributeValueOf(anchor, "href") ?? "";
     const content = this.inline(anchor);
+    const dataFile = attributeValueOf(anchor, "data-file");
+    if (dataFile !== undefined) {
+      return `<a class="file-link" href="${escapeAttribute(this.services.fileHref(dataFile))}" title="${escapeAttribute(dataFile)}">${content}</a>`;
+    }
     const noteId = parseNoteLink(href);
     if (noteId === null) return `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
     if (!this.services.noteExists(noteId)) {

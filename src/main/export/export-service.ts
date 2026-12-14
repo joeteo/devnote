@@ -2,7 +2,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { app, dialog, type BrowserWindow } from "electron";
 import { IMAGE_ID_PATTERN } from "@shared/schema/index.js";
-import type { ImageId } from "@shared/vault-model/index.js";
+import { absoluteFileOf, fileUrlOf, type ImageId } from "@shared/vault-model/index.js";
 import {
   exportFileName,
   markdownAssetsFolder,
@@ -82,6 +82,7 @@ export class ExportService {
     const sources: ExportSources = {
       readNote: (note) => this.vault.readNote(note.categoryPath, note.fileName),
       noteExists: (noteId) => noteIds.has(noteId),
+      fileUrl: (dataFile) => fileUrlOf(absoluteFileOf(dataFile, this.vault.layout.root)),
       readImage: (imageId) => this.readImage(imageId),
       encodeImage: encodeWithNativeImage,
       appearance: this.vault.config.appearance,

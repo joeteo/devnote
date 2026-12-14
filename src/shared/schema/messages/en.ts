@@ -36,8 +36,9 @@ export const en = {
 
   valueNotAllowed: (value: string, allowed: string) => `Value "${value}" isn't allowed. Allowed values: ${allowed}`,
   formatMismatch: (description: string, value: string) => `Not a valid ${description}: "${value}"`,
-  linkNotAllowed: (value: string) => `Link format "${value}" isn't allowed. Only note://, https://, http://, and mailto: are allowed`,
+  linkNotAllowed: (value: string) => `Link format "${value}" isn't allowed. Only note://, https://, http://, and mailto: are allowed (file links put the path in data-file)`,
   imageSourceEmpty: "src is empty",
+  fileLinkFormat: (value: string) => `File link "${value}" isn't a vault-relative path (a/b.pdf) or an absolute path (C:\\…, \\\\server\\…, /…)`,
   imageSourceNotRelative: (value: string) => `src in a saved document must be a relative path: "${value}"`,
   imageSourceAbsolute: (value: string) => `Absolute paths aren't allowed: "${value}"`,
   mathEmpty: "Equation is empty",

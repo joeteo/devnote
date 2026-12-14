@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { looksLikeMarkdown, markdownToEditorHtml } from "./markdown-import.js";
 import { toMarkdown, type MarkdownResult } from "./markdown-export.js";
+import { fileUrlOfLink } from "./file-link-status.js";
 
 /** 붙여 넣은 HTML 이 문서 구조를 담았는가. VS Code 처럼 색만 입힌 div·span 이면 아니다. */
 function htmlHasStructure(html: string): boolean {
@@ -61,7 +62,7 @@ export const MarkdownClipboard = Extension.create<MarkdownClipboardOptions>({
           const onCopy = this.options.onCopy;
           if (onCopy === null) return false;
           const { selection, doc } = editor.state;
-          onCopy(toMarkdown(selection.empty ? doc.content : selection.content().content));
+          onCopy(toMarkdown(selection.empty ? doc.content : selection.content().content, { fileUrl: fileUrlOfLink }));
           return true;
         },
     };

@@ -6,6 +6,7 @@ import { serveAssets } from "@main/ipc/asset-protocol.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { registerSearchBridge } from "@main/ipc/search-bridge.js";
 import { registerExportBridge } from "@main/ipc/export-bridge.js";
+import { registerFileLinkChannel } from "@main/ipc/file-link-bridge.js";
 import { ExportService } from "@main/export/export-service.js";
 import { startSearchService, type SearchService } from "@main/search/search-service.js";
 import { openVault, VAULT_CONFIG_FILE, VaultTooNewError, vaultFormatOf, type TrashItem, type VaultSession } from "@main/vault/index.js";
@@ -63,6 +64,7 @@ export class VaultHost {
       registerVaultBridge(session, this.windowOf),
       registerSearchBridge(search, this.windowOf),
       registerExportBridge(new ExportService(session, this.windowOf)),
+      registerFileLinkChannel(session.layout.root, this.windowOf),
       session.onChange((paths) => search.notifyChanged(paths)),
     ];
   }

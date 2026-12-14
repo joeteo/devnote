@@ -1,4 +1,4 @@
-import { validateAttributeValue } from "./attribute-values.js";
+import { validateAnchor, validateAttributeValue } from "./attribute-values.js";
 import { validateFootnotes } from "./footnotes.js";
 import {
   attributeNamesOf,
@@ -75,6 +75,11 @@ function checkAttributes(
         detail: `${attribute.name}: ${problem.detail}`,
       });
     }
+  }
+
+  if (key === "a") {
+    const problem = validateAnchor(attributeValueOf(element, "href"), attributeValueOf(element, "data-file"));
+    if (problem !== null) violations.push({ kind: problem.kind, path, detail: `href: ${problem.detail}` });
   }
 
   const names = attributeNamesOf(element);

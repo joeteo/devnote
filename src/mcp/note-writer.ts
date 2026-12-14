@@ -1,5 +1,5 @@
 import { createEmptyDocument, normalizeDocument, type Violation } from "@shared/schema/index.js";
-import { createDiagramId } from "@shared/vault-model/index.js";
+import { createDiagramId, fileLinkHref } from "@shared/vault-model/index.js";
 import type { TreeNote } from "@main/vault/index.js";
 import { checkDiagram } from "./diagram-check.js";
 import { ToolError } from "./protocol.js";
@@ -52,7 +52,11 @@ function checkedFile(body: string): { readonly empty: string; readonly candidate
 export function assertValidFormat(body: string): void {
   const file = checkedFile(body);
   if (file === null) return;
-  const checked = normalizeDocument(file.candidate, { imageSource: (imageId) => `../assets/${imageId}/composite.png`, diagramIds: { create: createDiagramId } });
+  const checked = normalizeDocument(file.candidate, {
+    imageSource: (imageId) => `../assets/${imageId}/composite.png`,
+    fileHref: (dataFile) => fileLinkHref(dataFile, ""),
+    diagramIds: { create: createDiagramId },
+  });
   if (!checked.ok) throw new ToolError(violationReport(checked.violations));
 }
 

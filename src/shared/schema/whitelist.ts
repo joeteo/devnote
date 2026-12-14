@@ -157,7 +157,7 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   s: { attributes: [], children: inline, block: false },
   br: { attributes: [], children: empty, block: false },
   a: {
-    attributes: ["href"],
+    attributes: ["data-file", "href"],
     requiredAttributes: ["href"],
     children: inline,
     block: false,
