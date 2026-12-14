@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildExportDocument, type ExportSources } from "../../src/main/export/export-document.js";
+import { DEFAULT_APPEARANCE } from "../../src/shared/app-settings.js";
 import type { ExportEntry } from "../../src/shared/export.js";
 import { setActiveLocale } from "../../src/shared/i18n/index.js";
 import { REFERENCE_LINKED_ID, REFERENCE_NOTE_ID, referenceNoteHtml } from "../fixtures/reference-note.js";
@@ -15,7 +16,7 @@ function sources(notes: Readonly<Record<string, string>>): ExportSources {
     noteExists: (noteId) => noteId in notes,
     readImage: async () => PNG,
     encodeImage: (png) => ({ mime: "image/png", bytes: png }),
-    appearance: { bodyFont: null, bodyFontSize: 15 },
+    appearance: DEFAULT_APPEARANCE,
   };
 }
 

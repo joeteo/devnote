@@ -43,7 +43,7 @@ mark {
 .note-body .note-content {
   font-family: var(--font-reading);
   font-size: var(--body-size);
-  line-height: 1.75;
+  line-height: var(--line-height, 1.75);
 }
 
 .note-body .note-content > * + * {
@@ -74,15 +74,15 @@ mark {
 
 /* 제목 앞 간격(Notion 처럼 단계마다). 빈 줄이 있어도 그 위에 더해진다. 노트 맨 위 제목에는 없다 */
 .note-body :is(.note-content, .callout-content, .details-content) > h2 {
-  margin-top: calc(var(--body-size) * 2);
+  margin-top: calc(var(--body-size) * 2 * var(--heading-gap, 1));
 }
 
 .note-body :is(.note-content, .callout-content, .details-content) > h3 {
-  margin-top: calc(var(--body-size) * 1.4);
+  margin-top: calc(var(--body-size) * 1.4 * var(--heading-gap, 1));
 }
 
 .note-body :is(.note-content, .callout-content, .details-content) > h4 {
-  margin-top: var(--body-size);
+  margin-top: calc(var(--body-size) * var(--heading-gap, 1));
 }
 
 .note-body :is(.note-content, .callout-content, .details-content) > :is(h2, h3, h4):first-child {

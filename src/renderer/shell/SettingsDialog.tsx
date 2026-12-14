@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BODY_FONT_SIZES, type ThemeChoice } from "@shared/app-settings.js";
+import { BODY_FONT_SIZES, SPACING_STEPS, type SpacingStep, type ThemeChoice } from "@shared/app-settings.js";
 import { compareText } from "@shared/i18n/index.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
 import { reportError } from "./notice-store.js";
@@ -34,6 +34,8 @@ const THEMES: readonly (readonly [ThemeChoice, "themeSystem" | "themeLight" | "t
 ];
 
 const SIZES: readonly SelectOption<number>[] = BODY_FONT_SIZES.map((size) => ({ value: size, label: String(size) }));
+
+const SPACING_LABELS = { extraNarrow: "spacingExtraNarrow", narrow: "spacingNarrow", normal: "spacingNormal", wide: "spacingWide", extraWide: "spacingExtraWide" } as const satisfies Record<SpacingStep, string>;
 
 interface LocalFontData {
   readonly family: string;
@@ -130,6 +132,7 @@ function AppearanceSection() {
   }, []);
 
   const themes = THEMES.map(([value, message]): SelectOption<ThemeChoice> => ({ value, label: text[message] }));
+  const spacings = SPACING_STEPS.map((step): SelectOption<SpacingStep> => ({ value: step, label: text[SPACING_LABELS[step]] }));
   const fonts = useMemo<readonly SelectOption<string | null>[]>(
     () => [
       { value: null, label: shellText().defaultBodyFont, fontFamily: "var(--font-body)" },
@@ -148,6 +151,12 @@ function AppearanceSection() {
       </SettingsRow>
       <SettingsRow name={text.fontSize} description={text.fontSizeDescription}>
         <SelectMenu triggerClassName="settings-select" label={text.fontSize} value={appearance.bodyFontSize} options={SIZES} onChange={(bodyFontSize) => void updateAppearance({ bodyFontSize })} width={90} />
+      </SettingsRow>
+      <SettingsRow name={text.lineSpacing} description={text.lineSpacingDescription}>
+        <SelectMenu triggerClassName="settings-select" label={text.lineSpacing} value={appearance.lineSpacing} options={spacings} onChange={(lineSpacing) => void updateAppearance({ lineSpacing })} width={120} />
+      </SettingsRow>
+      <SettingsRow name={text.headingSpacing} description={text.headingSpacingDescription}>
+        <SelectMenu triggerClassName="settings-select" label={text.headingSpacing} value={appearance.headingSpacing} options={spacings} onChange={(headingSpacing) => void updateAppearance({ headingSpacing })} width={120} />
       </SettingsRow>
     </>
   );

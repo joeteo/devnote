@@ -45,9 +45,20 @@ export interface VaultAppearance {
   readonly bodyFont: string | null;
   /** 본문 글자 크기(px). 제목도 같은 비율로 따라간다. */
   readonly bodyFontSize: number;
+  /** 본문 줄 간격 단계 */
+  readonly lineSpacing: SpacingStep;
+  /** 제목 1·2·3 위 여백 단계 */
+  readonly headingSpacing: SpacingStep;
 }
 
 export const BODY_FONT_SIZES = [14, 15, 16, 17, 18] as const;
+
+export type SpacingStep = "extraNarrow" | "narrow" | "normal" | "wide" | "extraWide";
+export const SPACING_STEPS: readonly SpacingStep[] = ["extraNarrow", "narrow", "normal", "wide", "extraWide"];
+/** 줄 높이(본문 크기의 배수) */
+export const LINE_HEIGHTS: Readonly<Record<SpacingStep, number>> = { extraNarrow: 1.4, narrow: 1.55, normal: 1.75, wide: 1.95, extraWide: 2.2 };
+/** 제목 위 여백에 곱하는 배율 */
+export const HEADING_GAPS: Readonly<Record<SpacingStep, number>> = { extraNarrow: 0.5, narrow: 0.75, normal: 1, wide: 1.3, extraWide: 1.6 };
 
 
 export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pageView: false, pdfMargin: "normal" };
@@ -67,7 +78,7 @@ function normalizeZoom(value: unknown): number {
 
 /** 기억하는 Vault 수. 넘치면 오래된 것부터 잊는다. */
 const LAST_NOTE_VAULTS = 20;
-export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15 };
+export const DEFAULT_APPEARANCE: VaultAppearance = { bodyFont: null, bodyFontSize: 15, lineSpacing: "normal", headingSpacing: "normal" };
 
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
@@ -111,5 +122,6 @@ export function normalizeAppearance(value: unknown): VaultAppearance {
   const bodyFont = typeof font === "string" && font.trim() !== "" && font.length <= 120 ? font : null;
   const size = record["bodyFontSize"];
   const bodyFontSize = (BODY_FONT_SIZES as readonly unknown[]).includes(size) ? (size as number) : DEFAULT_APPEARANCE.bodyFontSize;
-  return { bodyFont, bodyFontSize };
+  const spacingOf = (key: string): SpacingStep => SPACING_STEPS.find((step) => step === record[key]) ?? "normal";
+  return { bodyFont, bodyFontSize, lineSpacing: spacingOf("lineSpacing"), headingSpacing: spacingOf("headingSpacing") };
 }

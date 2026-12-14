@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { DEFAULT_APP_SETTINGS, DEFAULT_APPEARANCE, type AppSettings, type VaultAppearance } from "@shared/app-settings.js";
+import { DEFAULT_APP_SETTINGS, DEFAULT_APPEARANCE, HEADING_GAPS, LINE_HEIGHTS, type AppSettings, type VaultAppearance } from "@shared/app-settings.js";
 import { setDrawingFont } from "../styles/fonts.js";
 import { shellText } from "./messages/index.js";
 import { reportError } from "./notice-store.js";
@@ -31,6 +31,8 @@ function applyReading(appearance: VaultAppearance, bodyZoom: number): void {
   else root.setProperty("--font-reading", `${quoteFamily(appearance.bodyFont)}, var(--font-body)`);
   root.setProperty("--body-size", `${(appearance.bodyFontSize * bodyZoom) / 100}px`);
   root.setProperty("--body-zoom", String(bodyZoom / 100));
+  root.setProperty("--line-height", String(LINE_HEIGHTS[appearance.lineSpacing]));
+  root.setProperty("--heading-gap", String(HEADING_GAPS[appearance.headingSpacing]));
   setDrawingFont(appearance.bodyFont);
 }
 

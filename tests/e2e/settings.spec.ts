@@ -1,16 +1,18 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { editorBody, expect, openNote, seed, test, treeRow } from "./app.js";
+import { editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
 
 test.describe("설정", () => {
-  test("모양: 테마·본문 글꼴·글자 크기를 드롭다운으로 바꾸면 바로 적용되고, 글꼴·크기는 Vault 에 남는다", async ({ app, page, vault }) => {
+  test("모양: 테마·본문 글꼴·글자 크기·줄 간격·제목 위 여백을 드롭다운으로 바꾸면 바로 적용되고, 테마 밖은 Vault 에 남는다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '보기');");
     await openNote(page, "보기");
     await editorBody(page).click();
     await page.keyboard.insertText("본문 글");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("둘째 줄");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("# 제목");
     // 글 줄끼리는 블로그 편집기처럼 간격 없이 붙는다
     await expect(editorBody(page).locator("p").nth(1)).toHaveCSS("margin-top", "0px");
 
@@ -26,8 +28,18 @@ test.describe("설정", () => {
     await page.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
 
-    // 줄 높이는 본문 크기의 1.75 배로 고정이다
-    await expect.poll(() => editorBody(page).locator("p").first().evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))).toBeCloseTo(31.5, 1);
+    // 줄 간격 보통은 본문 크기의 1.75 배, 제목 1 위 여백 보통은 본문 크기의 2 배다
+    const lineHeight = (): Promise<number> => editorBody(page).locator("p").first().evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
+    const headingGap = (): Promise<number> => editorBody(page).locator("h2").evaluate((element) => parseFloat(getComputedStyle(element).marginTop));
+    await expect.poll(lineHeight).toBeCloseTo(31.5, 1);
+    await expect.poll(headingGap).toBeCloseTo(36, 1);
+
+    await dialog.getByRole("button", { name: "줄 간격" }).click();
+    await page.getByRole("listbox", { name: "줄 간격" }).getByRole("option", { name: "넓게", exact: true }).click();
+    await expect.poll(lineHeight).toBeCloseTo(35.1, 1);
+    await dialog.getByRole("button", { name: "제목 위 여백" }).click();
+    await page.getByRole("listbox", { name: "제목 위 여백" }).getByRole("option", { name: "아주 넓게" }).click();
+    await expect.poll(headingGap).toBeCloseTo(57.6, 1);
 
     // 글꼴은 이 PC 에 설치된 것 중에서 고른다. 찾기 칸에 몇 글자 치고 Enter
     await dialog.getByRole("button", { name: "본문 글꼴" }).click();
@@ -44,16 +56,20 @@ test.describe("설정", () => {
 
     await expect
       .poll(async () => JSON.parse(await readFile(join(vault, "vault.json"), "utf8")).appearance)
-      .toEqual({ bodyFont: installed, bodyFontSize: 18 });
+      .toEqual({ bodyFont: installed, bodyFontSize: 18, lineSpacing: "wide", headingSpacing: "extraWide" });
 
     // Esc 는 열린 목록이 없으면 설정 창을 닫는다
     await expect(page.getByRole("listbox", { name: "본문 글꼴" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
+    // 다시 읽은 뒤에도 제목이 남아 있어야 여백을 잰다
+    await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
     await page.evaluate("location.reload()");
     await openNote(page, "보기");
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
+    await expect.poll(lineHeight).toBeCloseTo(35.1, 1);
+    await expect.poll(headingGap).toBeCloseTo(57.6, 1);
   });
 
   test("일반: Vault 위치를 보이고, 다른 폴더를 열면 그 Vault 로 바뀐다", async ({ app, page, vault }) => {
