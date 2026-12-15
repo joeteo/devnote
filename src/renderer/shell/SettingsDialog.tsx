@@ -13,6 +13,7 @@ import { AboutSection } from "./AboutSection.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
 import { shellText } from "./messages/index.js";
+import { useDialogDrag } from "../ui/use-dialog-drag.js";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 설정 분류 */
@@ -195,6 +196,7 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
   const text = shellText();
   const [section, setSection] = useState<Section>("general");
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { dialogStyle, handleProps } = useDialogDrag(dialogRef);
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -210,8 +212,8 @@ export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
 
   return (
     <div className="settings-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={dialogRef} className="settings-dialog" role="dialog" aria-label={text.settings} tabIndex={-1}>
-        <header className="settings-header">
+      <div ref={dialogRef} className="settings-dialog" style={dialogStyle} role="dialog" aria-label={text.settings} tabIndex={-1}>
+        <header className="settings-header" {...handleProps}>
           <h2>{text.settings}</h2>
           <button type="button" className="settings-close" aria-label={text.close} title={text.closeWithEsc} onClick={onClose}>
             <X size={15} aria-hidden />

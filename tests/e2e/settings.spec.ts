@@ -1,6 +1,7 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Locator } from "@playwright/test";
 import { editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
 
 test.describe("설정", () => {
@@ -90,6 +91,43 @@ test.describe("설정", () => {
     await expect(treeRow(page, "처음 Vault 노트")).toHaveCount(0);
     await expect.poll(async () => JSON.parse(await readFile(join(vault, ".profile", "settings.json"), "utf8")).vaultPath).toBe(other);
     await expect.poll(async () => (await readFile(join(other, "vault.json"), "utf8")).includes("schemaVersion")).toBe(true);
+  });
+
+  test("머리줄을 끌면 창이 옮겨지고 앱 창 밖으로는 나가지 않는다. 옮긴 자리에서도 드롭다운이 제자리에 뜨고, 다시 열면 가운데다", async ({ page }) => {
+    const open = () => page.getByRole("button", { name: "설정" }).click();
+    const dialog = page.getByRole("dialog", { name: "설정" });
+    const boxOf = async (target: Locator) => (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    const dragBy = async (dx: number, dy: number): Promise<void> => {
+      const header = await boxOf(dialog.locator(".settings-header"));
+      await page.mouse.move(header.x + 100, header.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(header.x + 100 + dx, header.y + 20 + dy, { steps: 4 });
+      await page.mouse.up();
+    };
+    await open();
+    const centered = await boxOf(dialog);
+    await dragBy(-40, 24);
+    const moved = await boxOf(dialog);
+    expect([moved.x - centered.x, moved.y - centered.y]).toEqual([-40, 24]);
+
+    await dialog.getByRole("button", { name: "모양" }).click();
+    const theme = dialog.getByRole("button", { name: "테마" });
+    await theme.click();
+    const list = await boxOf(page.getByRole("listbox", { name: "테마" }));
+    const trigger = await boxOf(theme);
+    expect(Math.abs(list.x + list.width - (trigger.x + trigger.width))).toBeLessThan(40);
+    await page.keyboard.press("Escape");
+    if ((await dialog.count()) === 0) await open();
+
+    await dragBy(-5000, 5000);
+    const corner = await boxOf(dialog);
+    const area = await boxOf(page.locator(".settings-backdrop"));
+    expect(Math.abs(corner.x - area.x)).toBeLessThan(1);
+    expect(Math.abs(corner.y + corner.height - (area.y + area.height))).toBeLessThan(1);
+
+    await dialog.getByRole("button", { name: "닫기" }).click();
+    await open();
+    expect(await boxOf(dialog)).toEqual(centered);
   });
 
   test("툴바에 글꼴·글자 크기 선택이 없다", async ({ page }) => {
