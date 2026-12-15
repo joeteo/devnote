@@ -64,4 +64,25 @@ test.describe("각주", () => {
     await expect(editorBody(page).locator(".footnote-ref")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "각주" })).toHaveCount(0);
   });
+
+  test("입력칸은 한 줄로 열리고 내용만큼 길어진다. 세 줄이 넘어도 스크롤이 생기지 않는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '긴 각주');");
+    await openNote(page, "긴 각주");
+    await editorBody(page).click();
+    await page.keyboard.press("ControlOrMeta+Alt+f");
+    const input = page.getByRole("textbox", { name: "각주 내용" });
+    const lines = (): Promise<number> =>
+      input.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return Math.round((element.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)) / Number.parseFloat(style.lineHeight));
+      });
+    expect(await lines()).toBe(1);
+    await input.fill("한 줄");
+    expect(await lines()).toBe(1);
+    await input.fill("데이터시트의 전원 순서 표를 봅니다. ".repeat(6));
+    await expect.poll(lines).toBeGreaterThan(3);
+    expect(await input.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+    await input.fill("짧게");
+    await expect.poll(lines).toBe(1);
+  });
 });

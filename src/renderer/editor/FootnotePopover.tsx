@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { footnoteText } from "./footnote.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
+import { useGrowingInput } from "./growing-input.js";
 import { editorText } from "./messages/index.js";
 
 interface FootnotePopoverProps {
@@ -20,6 +21,7 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
   const node = editor.state.doc.nodeAt(pos);
   const [text, setText] = useState(() => footnoteText((node?.attrs["content"] as string | undefined) ?? ""));
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const textRef = useRef(text);
   textRef.current = text;
 
@@ -34,6 +36,8 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
     left: rect.left - 12,
     top: rect.bottom + 6,
   }));
+
+  useGrowingInput(inputRef, text);
 
   const finish = (): void => {
     onClose();
@@ -74,8 +78,9 @@ export function FootnotePopover({ editor, pos, onClose }: FootnotePopoverProps) 
   return (
     <div ref={boxRef} className="footnote-popover" style={position} role="dialog" aria-label={messages.footnote}>
       <textarea
+        ref={inputRef}
         autoFocus
-        rows={2}
+        rows={1}
         className="footnote-popover-input"
         aria-label={messages.footnoteText}
         placeholder={messages.footnotePlaceholder}

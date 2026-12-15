@@ -3,10 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 /** 수식 블록에서 Shift+Enter 가 넣는 것. LaTeX 는 입력의 줄바꿈을 띄어쓰기로 보므로 \\ 로 수식 줄도 바꾼다 */
 const MATH_LINE_BREAK = " \\\\\n";
-/** 입력칸이 이만큼 길어진 뒤에는 스크롤한다 */
-const INPUT_MAX_LINES = 10;
 import { renderMath } from "./math.js";
 import { useAnchoredPopover } from "./anchored-popover.js";
+import { useGrowingInput } from "./growing-input.js";
 import { editorText } from "./messages/index.js";
 
 interface MathPopoverProps {
@@ -42,16 +41,7 @@ export function MathPopover({ editor, pos, onClose }: MathPopoverProps) {
     if (previewRef.current !== null) renderMath(previewRef.current, latex, block);
   }, [latex, block]);
 
-  // 입력칸은 쓴 줄만큼 길어진다(INPUT_MAX_LINES 까지)
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (input === null) return;
-    const style = getComputedStyle(input);
-    const lineHeight = Number.parseFloat(style.lineHeight);
-    const chrome = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom) + Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight + Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth), lineHeight * INPUT_MAX_LINES + chrome)}px`;
-  }, [latex]);
+  useGrowingInput(inputRef, latex);
 
   const finish = (): void => {
     onClose();
