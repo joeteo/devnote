@@ -9,6 +9,8 @@
   - The buttons below the tree are now icons, with a new one to collapse or expand all folders. Right-click the favorites title to remove all favorites at once.
   - Pressing → at the end of inline code leaves the code formatting without adding a space.
   - When you select different kinds of objects in the image editor, the panel shows only the settings they share and changes only what you set.
+  - Numbers placed in the image editor now sit in the center of their circles instead of slightly above it. Numbers you placed earlier move when you change their color, size or value.
+  - The image editor panel counts a number as one selected object, not two.
   - A long object list in the image editor is no longer cut off.
   - `Esc` closes the right-click menu in the image editor, and no longer leaves a dotted outline behind after deselecting a number.
   - The outline updates when a note is changed elsewhere, for example by AI, or restored from the version history.
