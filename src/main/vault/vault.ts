@@ -31,6 +31,7 @@ import {
   writeCategoryMeta,
   type MoveCategoryOutcome,
 } from "./category-store.js";
+import { AiIgnoreSync } from "./ai-ignore.js";
 import type { ChangeAuthor } from "./change-author.js";
 import { trashUnusedAssets } from "./asset-cleanup.js";
 import { createVersionStore, type NoteVersion, type VersionAuthor } from "./versions.js";
@@ -341,6 +342,8 @@ export async function openVault(
     beforeRemove: (path) => watcher?.rememberRemoval(path),
   };
 
+  const aiIgnore = new AiIgnoreSync(layout, ownFileChanges);
+
   /** before 는 쓰기 전 파일 내용이다. DevNote 가 마지막으로 쓴 것과 다르면 밖에서 바뀐 것이라 버전으로 남긴다 */
   async function writeNote(categoryPath: string, fileName: string, html: string, author: ChangeAuthor, before: string | null): Promise<SaveOutcome> {
     const beforeId = before === null ? undefined : readDocumentMeta(before)?.id;
@@ -516,7 +519,12 @@ export async function openVault(
       return config.favorites;
     },
 
-    tree: () => buildTree(layout),
+    async tree() {
+      const root = await buildTree(layout);
+      // 이름 바꾸기·옮기기·되살리기·바깥 변경 모두 트리를 다시 읽으므로 여기서 한 번에 맞춘다
+      await aiIgnore.sync(root);
+      return root;
+    },
     readNote: (categoryPath, fileName) => readNoteHtml(layout, categoryPath, fileName),
     noteRecord: (categoryPath, fileName) => readNoteRecord(layout, categoryPath, fileName),
 
