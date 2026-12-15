@@ -12,7 +12,7 @@ export type ContextMenuEntry = ContextMenuItem | typeof MENU_SEPARATOR;
 
 export type ContextMenuItem =
   | { readonly label: string; readonly shortcut?: string; readonly run: () => void; readonly disabled?: boolean }
-  | { readonly label: string; readonly submenu: readonly ContextMenuEntry[] };
+  | { readonly label: string; readonly submenu: readonly ContextMenuEntry[]; readonly disabled?: boolean };
 
 interface ContextMenuProps {
   readonly x: number;
@@ -189,6 +189,7 @@ function MenuList({ listRef, items, place, focusFirst, onRun, onDismiss, onBack 
               aria-haspopup="menu"
               aria-expanded={expanded}
               data-at={at}
+              disabled={entry.disabled === true}
               className={expanded ? "context-menu-item open" : "context-menu-item"}
               onPointerEnter={() => {
                 cancelClose();

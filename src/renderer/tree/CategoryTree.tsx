@@ -18,7 +18,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useHistoryDialogs } from "../history/history-store.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import type { TreeNode, TreeCategoryNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { pickedPair, selectOnly, selectRange, toggleKey } from "./selection.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
 import * as actions from "./tree-actions.js";
@@ -322,91 +322,87 @@ export function CategoryTree() {
     ];
   };
 
-  /** 묶음: 만들기 · 노트 복사·붙여넣기 · 밖으로(ID·경로 복사, 탐색기, 내보내기)와 버전 기록 · 이름 바꾸기·휴지통 */
+  /** 묶음: 열기·만들기 | 복사 | 설정(즐겨찾기·정렬·숨기기·페이지) | 기록·파일 | 이름·삭제. 지금 못 쓰는 항목은 없애지 않고 흐린다 */
   const menuItems = (target: TreeNode | null): readonly ContextMenuEntry[] => {
-    const items: ContextMenuEntry[] = [];
-    if (target === null || target.kind === "category") {
-      const parentPath = target === null ? "" : target.path;
-      items.push(
-        { label: text.newNote, shortcut: "Ctrl+N", run: () => startCreateNote(parentPath) },
-        { label: text.newFolder, run: () => startCreateCategory(parentPath) },
-      );
-    }
-    const sortTarget = target === null ? root : target.kind === "category" ? target : null;
-    if (target !== null && target.kind === "category") {
-      items.push(
-        target.introNoteId === null
-          ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }
-          : { label: text.removeFolderNote, run: () => void actions.removeFolderNote(target) },
-      );
-    }
-    // 정렬: 그 폴더 바로 아래 항목을 한 번 줄 세운다. 줄 세울 것이 둘 이상일 때만
-    if (sortTarget !== null && sortableChildren(sortTarget).length > 1) {
-      const sortBy = (sort: TreeSort) => () => void actions.sortCategory(sortTarget.path, sort);
-      items.push(MENU_SEPARATOR, {
-        label: text.sortMenu,
-        submenu: [
-          { label: text.sortTitleAscending, run: sortBy({ key: "title", direction: "ascending" }) },
-          { label: text.sortTitleDescending, run: sortBy({ key: "title", direction: "descending" }) },
-          MENU_SEPARATOR,
-          { label: text.sortUpdatedNewest, run: sortBy({ key: "updated", direction: "descending" }) },
-          { label: text.sortUpdatedOldest, run: sortBy({ key: "updated", direction: "ascending" }) },
-          MENU_SEPARATOR,
-          { label: text.sortCreatedNewest, run: sortBy({ key: "created", direction: "descending" }) },
-          { label: text.sortCreatedOldest, run: sortBy({ key: "created", direction: "ascending" }) },
-        ],
-      });
-    }
-    if (target !== null && target.kind === "note") items.push(...splitMenuItems(target));
-    items.push(MENU_SEPARATOR);
     const copiedCount = useNoteClipboard.getState().notes.length;
-    if (target !== null && target.kind === "note") {
-      const notes = selectedNotes(target);
-      items.push({ label: text.copyNotesMenu(notes.length), shortcut: "Ctrl+C", run: () => actions.copyNotes(notes) });
-    }
-    if (copiedCount > 0) {
-      items.push({ label: text.pasteNotesMenu(copiedCount), shortcut: "Ctrl+V", run: () => void actions.pasteNotes(pasteTarget(target)) });
-    }
-    if (target === null) return items;
+    const paste: ContextMenuEntry = {
+      label: text.pasteNotesMenu(copiedCount),
+      shortcut: "Ctrl+V",
+      disabled: copiedCount === 0,
+      run: () => void actions.pasteNotes(pasteTarget(target)),
+    };
+    if (target === null) return [...createMenuItems(""), MENU_SEPARATOR, paste, MENU_SEPARATOR, ...(root === null ? [] : [sortMenuItem(root)])];
 
     const targetKeys = selection.keys.has(keyOf(target)) ? [...selection.keys] : [keyOf(target)];
     const picked = outermostItems(index, targetKeys);
-    const count = itemCount(picked);
     const single = targetKeys.length === 1;
-    items.push(MENU_SEPARATOR);
-    if (single) {
-      items.push(
-        target.kind === "note"
-          ? { label: text.copyId, run: () => copyReference(labeledId(target.title, target.id)) }
-          : { label: text.copyPath, run: () => copyReference(folderReference(target.path, activeLocale())) },
-        {
-          label: revealLabel(),
-          run: () => (target.kind === "note" ? actions.revealInFileManager(target.categoryPath, target.fileName) : actions.revealInFileManager(target.path, null)),
-        },
-      );
+    const exportItem: ContextMenuEntry = { label: text.exportMenu, run: () => useExportStore.getState().open(targetKeys) };
+    const nameItems: readonly ContextMenuEntry[] = [
+      MENU_SEPARATOR,
+      { label: text.rename, shortcut: "F2", run: () => startRename(target) },
+      { label: text.trashMenu(itemCount(picked)), shortcut: "Delete", run: () => void actions.trashItems(picked) },
+    ];
+
+    if (target.kind === "category") {
+      const items: ContextMenuEntry[] = [
+        ...createMenuItems(target.path),
+        target.introNoteId === null
+          ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }
+          : { label: text.removeFolderNote, run: () => void actions.removeFolderNote(target) },
+        MENU_SEPARATOR,
+        paste,
+      ];
+      if (single) items.push({ label: text.copyPath, run: () => copyReference(folderReference(target.path, activeLocale())) });
+      items.push(MENU_SEPARATOR, sortMenuItem(target), aiHiddenMenuItem(index, picked), MENU_SEPARATOR, exportItem);
+      if (single) items.push({ label: revealLabel(), run: () => actions.revealInFileManager(target.path, null) });
+      return [...items, ...nameItems];
     }
-    items.push({ label: text.exportMenu, run: () => useExportStore.getState().open(targetKeys) });
-    // 가끔 찾아 쓰는 기능이라 묶음 맨 끝에 둔다
-    if (single && target.kind === "note") {
-      items.push({ label: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(target.id) });
+
+    const notes = selectedNotes(target);
+    const items: ContextMenuEntry[] = [
+      ...splitMenuItems(target),
+      MENU_SEPARATOR,
+      { label: text.copyNotesMenu(notes.length), shortcut: "Ctrl+C", run: () => actions.copyNotes(notes) },
+      paste,
+    ];
+    if (single) items.push({ label: text.copyId, run: () => copyReference(labeledId(target.title, target.id)) });
+    items.push(MENU_SEPARATOR, favoriteMenuItem(notes), aiHiddenMenuItem(index, picked));
+    if (single) {
       const landscape = target.page === "landscape";
       items.push({
         label: landscape ? text.toPortraitPage : text.toLandscapePage,
         run: () => void setNotePage(target, landscape ? "portrait" : "landscape").catch((cause: unknown) => reportError(text.pageChangeFailed, cause)),
       });
     }
-    if (target.kind === "note") items.push(favoriteMenuItem(selectedNotes(target)));
-    items.push(aiHiddenMenuItem(index, picked));
-    items.push(
-      MENU_SEPARATOR,
-      { label: text.rename, shortcut: "F2", run: () => startRename(target) },
-      {
-        label: text.trashMenu(count),
-        shortcut: "Delete",
-        run: () => void actions.trashItems(picked),
-      },
-    );
-    return items;
+    items.push(MENU_SEPARATOR);
+    if (single) items.push({ label: text.versionHistory, run: () => useHistoryDialogs.getState().showVersions(target.id) });
+    items.push(exportItem);
+    if (single) items.push({ label: revealLabel(), run: () => actions.revealInFileManager(target.categoryPath, target.fileName) });
+    return [...items, ...nameItems];
+  };
+
+  const createMenuItems = (parentPath: string): readonly ContextMenuEntry[] => [
+    { label: text.newNote, shortcut: "Ctrl+N", run: () => startCreateNote(parentPath) },
+    { label: text.newFolder, run: () => startCreateCategory(parentPath) },
+  ];
+
+  /** 그 폴더 바로 아래 항목을 한 번 줄 세운다. 줄 세울 것이 둘이 안 되면 흐린다 */
+  const sortMenuItem = (category: TreeCategoryNode): ContextMenuEntry => {
+    const sortBy = (sort: TreeSort) => () => void actions.sortCategory(category.path, sort);
+    return {
+      label: text.sortMenu,
+      disabled: sortableChildren(category).length < 2,
+      submenu: [
+        { label: text.sortTitleAscending, run: sortBy({ key: "title", direction: "ascending" }) },
+        { label: text.sortTitleDescending, run: sortBy({ key: "title", direction: "descending" }) },
+        MENU_SEPARATOR,
+        { label: text.sortUpdatedNewest, run: sortBy({ key: "updated", direction: "descending" }) },
+        { label: text.sortUpdatedOldest, run: sortBy({ key: "updated", direction: "ascending" }) },
+        MENU_SEPARATOR,
+        { label: text.sortCreatedNewest, run: sortBy({ key: "created", direction: "descending" }) },
+        { label: text.sortCreatedOldest, run: sortBy({ key: "created", direction: "ascending" }) },
+      ],
+    };
   };
 
   /** 입력 칸이 사라지면 포커스가 body 로 빠진다. 키보드 조작이 이어지도록 트리로 되돌린다. */

@@ -39,6 +39,7 @@
   cursor: default;
 }
 
+.context-menu-item:disabled .context-menu-arrow,
 .context-menu-item:disabled kbd {
   color: var(--faint);
 }

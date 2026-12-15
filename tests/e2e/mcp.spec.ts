@@ -5,15 +5,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { REVEAL_LABEL, TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
 import { chooseTool, drag, imageBox, leave, openImageEditor } from "./image-editor-kit.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ELECTRON_BINARY: Readonly<Record<string, string>> = { win32: "electron.exe", darwin: join("Electron.app", "Contents", "MacOS", "Electron") };
 const ELECTRON = join(PROJECT_ROOT, "node_modules", "electron", "dist", ELECTRON_BINARY[process.platform] ?? "electron");
 const MCP_SCRIPT = join(PROJECT_ROOT, "out", "main", "mcp.js");
-/** 트리 메뉴 "탐색기에서 보기"(macOS 는 Finder) */
-const REVEAL_LABEL = process.platform === "darwin" ? "Finder에서 보기" : "탐색기에서 보기";
 
 type McpAnswer = { result?: { content?: { text: string }[]; isError?: boolean } };
 

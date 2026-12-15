@@ -72,7 +72,7 @@ export const ko: Translation<typeof en> = {
   toPortraitPage: "세로 페이지로",
   pageChangeFailed: "페이지 방향을 바꾸지 못했습니다.",
   hideFromAi: "AI에게 숨기기",
-  showToAi: "AI에게 보이기",
+  showToAi: "AI에게 숨기기 해제",
   aiHidden: "AI에게 숨김",
   hiddenFromAi: "AI의 목록과 검색에서 뺐습니다. AI가 파일을 직접 열면 읽을 수 있습니다.",
   shownToAi: "AI의 목록과 검색에 다시 나옵니다.",

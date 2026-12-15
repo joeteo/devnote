@@ -172,6 +172,9 @@ export async function fitTestWindow(app: ElectronApplication): Promise<void> {
   }, TEST_WINDOW);
 }
 
+/** 트리 메뉴 "탐색기에서 보기"(macOS 는 Finder) */
+export const REVEAL_LABEL = process.platform === "darwin" ? "Finder에서 보기" : "탐색기에서 보기";
+
 /** 트리에서 이름이 정확히 같은 행. */
 export function treeRow(page: Page, label: string): Locator {
   return page.locator(".tree-row").filter({ has: page.locator(".tree-label").getByText(label, { exact: true }) });

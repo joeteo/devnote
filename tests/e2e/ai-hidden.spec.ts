@@ -17,7 +17,7 @@ test.describe("AI에게 숨기기", () => {
     await expect(statusBar(page)).toContainText("AI의 목록과 검색에서 뺐습니다.");
     expect(await readText(noteFile(vault, "계정-정보.html"))).toContain('data-ai="hidden"');
 
-    await chooseFromMenu(page, "계정 정보", "AI에게 보이기");
+    await chooseFromMenu(page, "계정 정보", "AI에게 숨기기 해제");
     await expect(icon).toHaveCount(0);
     expect(await readText(noteFile(vault, "계정-정보.html"))).not.toContain("data-ai");
   });
@@ -43,6 +43,6 @@ test.describe("AI에게 숨기기", () => {
     await treeRow(page, "회사").click();
     await expect(treeRow(page, "회의").getByRole("img", { name: "AI에게 숨김" })).toHaveCount(0);
     await treeRow(page, "회의").click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "AI에게 보이기" })).toBeDisabled();
+    await expect(page.getByRole("menuitem", { name: "AI에게 숨기기 해제" })).toBeDisabled();
   });
 });

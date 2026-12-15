@@ -73,7 +73,7 @@ export const en = {
   toPortraitPage: "Portrait pages",
   pageChangeFailed: "Couldn't change the page orientation.",
   hideFromAi: "Hide from AI",
-  showToAi: "Show to AI",
+  showToAi: "Stop hiding from AI",
   aiHidden: "Hidden from AI",
   hiddenFromAi: "Removed from AI lists and search. AI can still read the file if it opens it directly.",
   shownToAi: "AI can list and search it again.",

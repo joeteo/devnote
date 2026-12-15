@@ -115,7 +115,7 @@ test.describe("폴더 정렬", () => {
     await expect.poll(() => labels(page)).toEqual(["장", "하위", "가 메모", "10장", "2장"]);
   });
 
-  test("트리 빈 곳 우클릭으로 맨 위 항목을 정렬하고, 줄 세울 것이 하나뿐인 폴더에는 정렬이 없다", async ({ page }) => {
+  test("트리 빈 곳 우클릭으로 맨 위 항목을 정렬하고, 줄 세울 것이 둘이 안 되는 폴더에서는 정렬이 흐리다", async ({ page }) => {
     await seed(page, "await v.createNote('', '나'); await v.createCategory('', '혼자'); await v.createNote('', '가');");
     const tree = (await page.locator(".tree-scroll").boundingBox())!;
     await page.mouse.click(tree.x + tree.width / 2, tree.y + tree.height - 20, { button: "right" });
@@ -124,7 +124,7 @@ test.describe("폴더 정렬", () => {
     await expect.poll(() => labels(page)).toEqual(["혼자", "가", "나"]);
     await treeRow(page, "혼자").click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "새 폴더" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "정렬" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "정렬" })).toBeDisabled();
   });
 
   test("하위 메뉴에서 다른 항목으로 옮기면 닫힌다", async ({ page }) => {
