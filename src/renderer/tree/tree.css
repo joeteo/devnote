@@ -164,45 +164,58 @@
   color: var(--error);
 }
 
-.tree-footer {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 6px;
-  padding: 8px 10px;
-  border-top: 1px solid var(--border);
+.tree-message p {
+  margin: 0 0 10px;
 }
 
-.tree-new-note,
-.tree-new-category {
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.tree-empty-new-note {
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--control);
-  font-size: 13px;
+  color: var(--text);
+  font-size: 12.5px;
   cursor: pointer;
 }
 
-.tree-new-note {
-  flex: 1 1 auto;
-}
-
-.tree-new-note kbd {
-  color: var(--muted);
-  font-size: 10.5px;
-}
-
-.tree-new-category {
-  flex: 0 0 30px;
-  color: var(--text-soft);
-}
-
-.tree-new-note:hover,
-.tree-new-category:hover {
+.tree-empty-new-note:hover {
   background: var(--hover);
+}
+
+.tree-footer {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tree-action {
+  flex: 0 0 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.tree-action:hover:enabled {
+  background: var(--hover);
+}
+
+.tree-action:disabled {
+  color: var(--faint);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tree-trash {
+  margin-left: auto;
 }
 
 .tree-drag-chip {

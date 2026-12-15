@@ -8,6 +8,8 @@ import {
   categoryKey,
   deepestLevel,
   findNoteById,
+  folderPathsUnder,
+  hasOpenFolder,
   indexByKey,
   isHiddenByFolder,
   noteKey,
@@ -159,5 +161,16 @@ describe("경로 도우미", () => {
   it("ID 로 노트를 찾는다. 이동해도 ID 는 같다", () => {
     expect(findNoteById(indexByKey(tree), "n2")?.fileName).toBe("docker.html");
     expect(findNoteById(indexByKey(tree), "없음")).toBeNull();
+  });
+});
+
+describe("모두 접기·펼치기", () => {
+  it("맨 위 폴더가 펼쳐졌는지만 본다. 접힌 폴더 안의 펼침과 없어진 폴더는 세지 않는다", () => {
+    expect(hasOpenFolder(tree, new Set(["dev"]))).toBe(true);
+    expect(hasOpenFolder(tree, new Set(["dev/wsl", "지운 폴더"]))).toBe(false);
+  });
+
+  it("하위까지 모든 폴더를 준다", () => {
+    expect(folderPathsUnder(tree)).toEqual(["dev", "dev/wsl"]);
   });
 });

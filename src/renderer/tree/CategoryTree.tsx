@@ -13,10 +13,8 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
-import { shortcutHint } from "../ui/shortcut-label.js";
 import { revealLabel } from "../ui/platform.js";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FolderPlus, Plus, Trash2 } from "lucide-react";
 import { useHistoryDialogs } from "../history/history-store.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -43,6 +41,7 @@ import {
   introNoteOf,
 } from "./tree-model.js";
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
+import { TreeFooter } from "./TreeFooter.js";
 import { useTreeStore } from "./tree-store.js";
 import { registerCommand } from "../shell/commands.js";
 import { canDrop, intentAt, type DropIntent } from "./drop-intent.js";
@@ -623,7 +622,20 @@ export function CategoryTree() {
         >
           {loadError !== null && <p className="tree-message error">{text.loadFailed(loadError)}</p>}
           {root !== null && rows.length === 0 && (
-            <p className="tree-message">{text.empty}</p>
+            <div className="tree-message">
+              <p>{text.empty}</p>
+              <button
+                type="button"
+                className="tree-empty-new-note"
+                onClick={(event) => {
+                  // 빈 곳을 누른 것으로 이어지면 트리가 초점을 가져간다
+                  event.stopPropagation();
+                  startCreateNote();
+                }}
+              >
+                {text.newNote}
+              </button>
+            </div>
           )}
           <div
             ref={treeRef}
@@ -670,25 +682,7 @@ export function CategoryTree() {
         </DragOverlay>
       </DndContext>
 
-      <div className="tree-footer">
-        <button type="button" className="tree-new-note" onClick={() => startCreateNote()}>
-          <Plus size={13} aria-hidden />
-          <span>{text.newNote}</span>
-          <kbd>{shortcutHint("Ctrl+N")}</kbd>
-        </button>
-        <button
-          type="button"
-          className="tree-new-category"
-          aria-label={text.newFolder}
-          title={text.newFolder}
-          onClick={() => startCreateCategory()}
-        >
-          <FolderPlus size={15} aria-hidden />
-        </button>
-        <button type="button" className="tree-new-category" aria-label={text.trash} title={text.trash} onClick={() => useHistoryDialogs.getState().showTrash()}>
-          <Trash2 size={15} aria-hidden />
-        </button>
-      </div>
+      <TreeFooter onCreateNote={() => startCreateNote()} onCreateFolder={() => startCreateCategory()} />
 
       {menu !== null && (
         <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.target)} onClose={() => setMenu(null)} />

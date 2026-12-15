@@ -14,6 +14,8 @@ interface TreeState {
   reload(): Promise<void>;
   toggleExpanded(categoryPath: string): void;
   setExpanded(categoryPath: string, expanded: boolean): void;
+  /** 펼친 폴더를 통째로 바꾼다(모두 접기·펼치기) */
+  setExpandedFolders(paths: readonly string[]): void;
   /** 그 카테고리가 보이도록 조상을 모두 펼친다. 자기 자신도 펼친다. */
   reveal(categoryPath: string): void;
   setSelection(selection: TreeSelection): void;
@@ -51,6 +53,10 @@ export const useTreeStore = create<TreeState>()((set, get) => ({
 
   toggleExpanded(categoryPath) {
     get().setExpanded(categoryPath, !get().expanded.has(categoryPath));
+  },
+
+  setExpandedFolders(paths) {
+    set({ expanded: new Set(paths) });
   },
 
   setExpanded(categoryPath, expanded) {

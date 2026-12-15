@@ -69,7 +69,7 @@ test.describe("새 폴더 이름 칸", () => {
 
   test("맨 위에 만들면 이름 칸이 트리 맨 끝에 뜬다", async ({ page }) => {
     await seed(page, "await v.createCategory('', '폴더'); await v.createNote('', '노트');");
-    await page.locator(".tree-new-category").first().click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 폴더" }).click();
     const draftIndex = await page.locator(".tree-row").evaluateAll((rows) => rows.findIndex((row) => row.classList.contains("draft")));
     expect(draftIndex).toBe(2);
   });

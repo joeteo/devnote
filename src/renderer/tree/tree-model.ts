@@ -200,3 +200,13 @@ export function isHiddenByFolder(index: ReadonlyMap<TreeKey, TreeNode>, node: Tr
 export function notesUnder(category: TreeCategoryNode): readonly TreeNoteNode[] {
   return category.children.flatMap((child) => (child.kind === "note" ? [child] : notesUnder(child)));
 }
+
+/** 펼쳐진 폴더가 화면에 하나라도 있는지. 접힌 폴더 안에 기억된 펼침은 세지 않는다 */
+export function hasOpenFolder(root: TreeCategoryNode, expanded: ReadonlySet<string>): boolean {
+  return root.children.some((child) => child.kind === "category" && expanded.has(child.path));
+}
+
+/** 하위까지 모든 폴더의 경로. 맨 위는 빼고 */
+export function folderPathsUnder(category: TreeCategoryNode): readonly string[] {
+  return category.children.flatMap((child) => (child.kind === "category" ? [child.path, ...folderPathsUnder(child)] : []));
+}

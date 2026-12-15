@@ -85,14 +85,14 @@ test.describe("트리 되돌리기", () => {
     await expect(treeRow(page, "원본 (사본)")).toHaveCount(0);
     await expect(statusBar(page)).toContainText("붙여넣기를 되돌렸습니다");
 
-    await page.locator(".tree-new-category").first().click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 폴더" }).click();
     await page.keyboard.type("새로 만든 폴더");
     await page.keyboard.press("Enter");
     await expect(treeRow(page, "새로 만든 폴더")).toBeVisible();
     await undo(page);
     await expect(treeRow(page, "새로 만든 폴더")).toHaveCount(0);
 
-    await page.locator(".tree-new-note").click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 노트" }).click();
     await expect(treeRow(page, "제목 없음")).toBeVisible();
     await undo(page);
     await expect(treeRow(page, "제목 없음")).toHaveCount(0);
@@ -104,7 +104,7 @@ test.describe("트리 되돌리기", () => {
 
   test("새 노트에 편집기 제목 칸으로 이름을 붙여도 트리 Ctrl+Z 한 번에 새 노트가 휴지통으로 간다", async ({ page }) => {
     await seed(page, "await v.createNote('', '있던 노트');");
-    await page.locator(".tree-new-note").click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 노트" }).click();
     await expect(treeRow(page, "제목 없음")).toBeVisible();
     // 제목 칸이 초점을 받은 뒤에 친다(느린 기기에서는 노트가 열리는 동안 친 글자가 제목 칸에 들지 않는다)
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
@@ -132,7 +132,7 @@ test.describe("트리 되돌리기", () => {
     await page.keyboard.press("ControlOrMeta+z");
     await expect(treeRow(page, "나")).toBeVisible();
 
-    await page.locator(".tree-new-note").click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 노트" }).click();
     await expect(treeRow(page, "제목 없음")).toBeVisible();
     // 새 노트는 제목 칸에 초점을 준다. 그 뒤에 빈 곳을 누른다(사람이 누르는 순서)
     await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
