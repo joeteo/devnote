@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { BotOff, ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
+import { AiHiddenIcon } from "./AiHiddenIcon.js";
 import { TreeNameInput } from "./TreeNameInput.js";
 import { noteCountTitle, type TreeRow } from "./tree-model.js";
 import { useUnreadableStore } from "../shell/unreadable-store.js";
@@ -140,7 +141,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
       )}
       {node.aiHidden === true && !props.renaming && (
         <span className="tree-ai-hidden" role="img" title={text.aiHidden} aria-label={text.aiHidden}>
-          <BotOff size={12} aria-hidden />
+          <AiHiddenIcon />
         </span>
       )}
       {node.kind === "category" && !props.renaming && (

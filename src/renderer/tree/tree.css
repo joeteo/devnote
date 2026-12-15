@@ -131,7 +131,7 @@
 .tree-ai-hidden {
   flex: 0 0 auto;
   display: inline-flex;
-  color: var(--muted);
+  color: var(--faint);
 }
 
 .tree-count {
