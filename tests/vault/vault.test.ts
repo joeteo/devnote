@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -374,6 +374,108 @@ describe("버전 기록", () => {
     const versions = await vault.versions(note.id);
     expect(versions.map((version) => version.author)).toEqual(["restore", "user", "user"]);
     expect(await vault.readVersion(note.id, versions[1]?.id ?? "")).toContain("망친 글");
+  });
+
+  describe("이미지 편집", () => {
+    const PIXEL = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    const DRAWN = new Uint8Array([1, 2, 3]);
+    const sceneOf = (...ids: string[]) => ({ version: 2 as const, base: { w: 1, h: 1 }, crop: null, elements: ids.map((id) => ({ id, type: "rectangle", x: 0, y: 0 })) });
+    const marksOf = async (imageId: string): Promise<string[]> => {
+      const scene = await vault.readScene(imageId as never);
+      return scene.version === 2 ? scene.elements.map((element) => element.id) : [];
+    };
+    const withImage = (html: string, imageId: string, width = 1): string =>
+      html.replace("</article>", `<figure data-img="${imageId}"><img src="x" width="${width}" height="1"><figcaption></figcaption></figure></article>`);
+
+    async function noteWithImage(title: string) {
+      const note = await createdNote("", title);
+      const { imageId } = await vault.importImage(PIXEL);
+      await vault.saveNote("", note.fileName, withImage(noteHtml(note.id, title, "글"), imageId));
+      return { ...note, imageId, location: { categoryPath: "", fileName: note.fileName } };
+    }
+
+    it("그림을 고치면 고치기 전 장면이 버전으로 남고, 10분 안에 또 고치면 남기지 않는다", async () => {
+      const { id, imageId, location } = await noteWithImage("그림 편집");
+      await vault.saveImageEdit(imageId, sceneOf("a"), PIXEL, [], { note: location });
+      await vault.saveImageEdit(imageId, sceneOf("a", "b"), PIXEL, [], { note: location });
+      const versions = await vault.versions(id);
+      expect(versions.map((version) => version.author)).toEqual(["user"]);
+      expect(await vault.versionScenes(id, versions[0]?.id ?? "")).toEqual([{ imageId, scene: expect.objectContaining({ elements: [] }) }]);
+      expect(await vault.changedVersionScenes(id, versions[0]?.id ?? "")).toHaveLength(1);
+    });
+
+    it("그림 편집이 끝나 노트에 새 그림 크기를 적는 저장은 버전을 따로 남기지 않는다", async () => {
+      const { id, fileName, imageId, location } = await noteWithImage("그림 크기");
+      // 마지막 버전이 지금 상태와 같고 10분이 지났다
+      await createVersionStore(vault.layout).snapshot(id, await vault.readNote("", fileName), "user", new Date(Date.now() - 11 * 60 * 1000).toISOString());
+      await vault.saveImageEdit(imageId, sceneOf("a"), PIXEL, [], { note: location });
+      await vault.saveNote("", fileName, withImage(noteHtml(id, "그림 크기", "글"), imageId, 7));
+      expect(await vault.versions(id)).toHaveLength(1);
+      // 글을 고치면 다시 남긴다
+      await vault.saveNote("", fileName, withImage(noteHtml(id, "그림 크기", "고친 글"), imageId, 7));
+      expect(await vault.versions(id)).toHaveLength(2);
+    });
+
+    it("AI 가 그림만 고쳐도 고치기 전과 뒤가 남는다", async () => {
+      const { id, imageId, location } = await noteWithImage("AI 그림");
+      await vault.saveImageEdit(imageId, sceneOf("a"), PIXEL, [], { author: "ai", note: location });
+      const versions = await vault.versions(id);
+      expect(versions.map((version) => version.author)).toEqual(["ai", "user"]);
+      expect(await vault.changedVersionScenes(id, versions[0]?.id ?? "")).toEqual([]);
+    });
+
+    it("되돌리면 그 버전의 장면과 합성 그림으로 바뀌고, 되돌린 것도 다시 무를 수 있다", async () => {
+      const { id, fileName, imageId, location } = await noteWithImage("그림 되돌리기");
+      await vault.saveImageEdit(imageId, sceneOf("a"), PIXEL, [], { note: location });
+      const [before] = await vault.versions(id);
+      const restored = await vault.restoreVersion("", fileName, before?.id ?? "", new Map([[imageId, DRAWN]]));
+      expect(restored.ok).toBe(true);
+      expect(await marksOf(imageId)).toEqual([]);
+      const composite = join(vault.layout.assets, imageId, "composite.png");
+      expect(new Uint8Array(await readFile(composite))).toEqual(DRAWN);
+
+      const versions = await vault.versions(id);
+      expect(versions.map((version) => version.author)).toEqual(["restore", "user", "user"]);
+      // 합성 그림을 주지 않으면 지워, 화면이 장면으로 다시 그리게 한다
+      await vault.restoreVersion("", fileName, versions[1]?.id ?? "");
+      expect(await marksOf(imageId)).toEqual(["a"]);
+      expect(existsSync(composite)).toBe(false);
+    });
+
+    it("다른 노트도 쓰는 그림은 사본으로 떼어 되돌린다", async () => {
+      const { id, fileName, imageId, location } = await noteWithImage("함께 쓰는 그림");
+      await vault.saveImageEdit(imageId, sceneOf("a"), PIXEL, [], { note: location });
+      const other = await createdNote("", "다른 노트");
+      await vault.saveNote("", other.fileName, withImage(noteHtml(other.id, "다른 노트", "글"), imageId));
+      const [before] = await vault.versions(id);
+      await vault.restoreVersion("", fileName, before?.id ?? "", new Map([[imageId, DRAWN]]));
+
+      const copy = /data-img="(img_[0-9a-f]{12})"/.exec(await vault.readNote("", fileName))?.[1] ?? "";
+      expect(copy).not.toBe(imageId);
+      expect(await marksOf(copy)).toEqual([]);
+      expect(await marksOf(imageId)).toEqual(["a"]);
+    });
+
+    it("지운 버전만 쓰던 장면은 함께 지우고, 남은 버전의 장면은 둔다", async () => {
+      const { id, fileName, imageId } = await noteWithImage("장면 정리");
+      const store = createVersionStore(vault.layout);
+      const html = await vault.readNote("", fileName);
+      const old = Date.now() - 40 * 24 * 60 * 60 * 1000;
+      for (let index = 0; index < 11; index += 1) {
+        await vault.saveImageEdit(imageId, sceneOf(`m${index}`), PIXEL);
+        await store.snapshot(id, html, "user", new Date(old + index * 1000).toISOString());
+      }
+      const scenes = join(vault.layout.root, ".devnote", "versions", id, "scenes");
+      expect(await readdir(scenes)).toHaveLength(11);
+      // 막 쓴 장면은 다른 프로세스가 쓰는 중일 수 있어 두고, 시간이 지난 뒤 지운다
+      await store.prune(new Set([id]));
+      expect(await readdir(scenes)).toHaveLength(11);
+      await store.prune(new Set([id]), new Date(Date.now() + 2 * 60 * 60 * 1000));
+      expect(await readdir(scenes)).toHaveLength(10);
+      const kept = await store.list(id);
+      expect(kept).toHaveLength(10);
+      for (const version of kept) expect(Object.keys(await store.readScenes(id, version.id))).toEqual([imageId]);
+    });
   });
 
   it("옮겨도 버전이 따라온다(노트 ID 로 묶는다)", async () => {

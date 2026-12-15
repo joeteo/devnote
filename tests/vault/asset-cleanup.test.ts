@@ -110,6 +110,7 @@ describe("안 쓰는 이미지 폴더 정리", () => {
       async *allContents(): AsyncIterable<string> {
         throw new Error("깨진 버전 파일");
       },
+      async *allScenes() {},
     };
     const sent: string[] = [];
     await expect(trashUnusedAssets(vault.layout, broken, async (path) => void sent.push(path), new Date())).rejects.toThrow();
@@ -144,6 +145,17 @@ describe("안 쓰는 이미지 폴더 정리", () => {
     ]);
     await age(imageId);
     await utimes(join(folderOf(imageId), "picture-fresh.png"), new Date(), new Date());
+    expect(await clean()).toEqual([join(folderOf(imageId), "picture-stale.png")]);
+  });
+
+  it("버전 기록의 장면이 쓰는 넣은 그림은 지금 장면이 쓰지 않아도 둔다", async () => {
+    const imageId = await oldImage();
+    const note = await noteShowing("그림을 뺀 캔버스", imageId);
+    const scene = (fileId: string) => ({ version: 2, base: { w: 1, h: 1 }, crop: null, elements: [{ id: "a", type: "image", x: 0, y: 0, fileId }] });
+    await vault.saveImageEdit(imageId as never, scene("before") as never, PIXEL_PNG, [{ id: "before", png: PIXEL_PNG }]);
+    await createVersionStore(vault.layout).snapshot(note.id, note.html, "user");
+    await vault.saveImageEdit(imageId as never, scene("after") as never, PIXEL_PNG, [{ id: "after", png: PIXEL_PNG }, { id: "stale", png: PIXEL_PNG }]);
+    await age(imageId);
     expect(await clean()).toEqual([join(folderOf(imageId), "picture-stale.png")]);
   });
 });

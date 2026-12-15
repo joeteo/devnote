@@ -19,7 +19,7 @@ export const ko: Translation<typeof en> = {
   noVersions: "아직 남은 버전이 없습니다.",
   noVersionsHint: "편집하는 동안 10분 간격으로 버전이 남습니다. AI나 다른 프로그램이 고치면 고치기 전과 뒤가 남습니다.",
   currentHint: "노트에 저장된 지금 내용입니다.",
-  restoreHint: "지금 내용은 버전으로 남겨 두고 바꿉니다. 노트 이름과 이미지 편집은 비교하지 않습니다.",
+  restoreHint: "지금 내용은 버전으로 남겨 두고 바꿉니다.",
   restoreButton: "이 버전으로 되돌리기",
   versionsLoadFailed: "버전 기록을 읽지 못했습니다",
   versionLoadFailed: "버전을 읽지 못했습니다",

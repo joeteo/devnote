@@ -1,4 +1,6 @@
-import { isAiHiddenFolder, type TrashEntry } from "@main/vault/index.js";
+import { ORIGINAL_FILE, assetFile, isAiHiddenFolder, type TrashEntry, type TreeNote } from "@main/vault/index.js";
+import { NOTE_WIDTH } from "@shared/render/note-width.js";
+import { NO_EDITS } from "@shared/scene/marks.js";
 import type { OpenedVault } from "../vault-access.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { requiredString } from "../tool-args.js";
@@ -13,6 +15,19 @@ const AUTHOR: Readonly<Record<string, string>> = { user: "user", ai: "AI", exter
 /** AI 에게 숨긴 것을 뺀 휴지통. 지운 뒤에 원래 폴더를 숨겼어도 뺀다 */
 async function visibleTrash(vault: OpenedVault, tree: VaultTree): Promise<readonly TrashEntry[]> {
   return (await vault.session.trashEntries()).filter((entry) => entry.aiHidden !== true && !isAiHiddenFolder(tree.full, entry.parentPath));
+}
+
+/** 되돌릴 버전에서 장면이 지금과 다른 그림의 합성 그림. 하나라도 그리지 못하면 되돌리지 않는다 */
+async function restoredComposites(context: ToolContext, vault: OpenedVault, note: TreeNote, version: string): Promise<ReadonlyMap<string, Uint8Array>> {
+  const changed = await vault.session.changedVersionScenes(note.id, version);
+  if (changed.length === 0) return new Map();
+  const drawings = changed.map(({ imageId, scene }) => ({ original: assetFile(vault.session.layout, imageId, ORIGINAL_FILE), scene, edits: NO_EDITS, noteWidth: NOTE_WIDTH }));
+  try {
+    const drawn = await context.jobs.drawMarks(vault.session.config.appearance.bodyFont, drawings);
+    return new Map(changed.flatMap(({ imageId }, index) => (drawn[index] === undefined ? [] : [[imageId, drawn[index].png] as const])));
+  } catch (cause) {
+    throw new ToolError(`Nothing was restored. Couldn't draw the images of that version: ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
 }
 
 export function historyTools(context: ToolContext): readonly ToolSpec[] {
@@ -36,7 +51,7 @@ export function historyTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "restore_version",
       title: "Restore a note version",
-      description: "Replaces the note's body with an earlier version from list_versions. The current content is kept as a version first, so this can be undone the same way.",
+      description: "Replaces the note's body and the marks on its images with an earlier version from list_versions. The title stays. The current content is kept as a version first, so this can be undone the same way.",
       inputSchema: {
         type: "object",
         properties: { id: NOTE_ID_SCHEMA, version: { type: "string", description: "Version ID from list_versions" } },
@@ -50,7 +65,7 @@ export function historyTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const version = requiredString(args, "version");
           if (!(await vault.session.versions(note.id)).some((item) => item.id === version)) throw new ToolError(`No version ${version} for this note. Get version IDs with list_versions.`);
-          const outcome = await vault.session.restoreVersion(note.categoryPath, note.fileName, version);
+          const outcome = await vault.session.restoreVersion(note.categoryPath, note.fileName, version, await restoredComposites(context, vault, note, version));
           if (!outcome.ok) throw new ToolError(`Couldn't restore the version: ${outcome.violations[0]?.detail ?? "format error"}`);
           return `Restored ${describeNote(tree, note)} to version ${version}. The content before restoring was kept as a version.`;
         }),

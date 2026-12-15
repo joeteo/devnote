@@ -6,7 +6,7 @@ import { reportError } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { bumpImageVersion } from "./asset-versions.js";
-import { followImageRevisions, ImageEditUndo, readComposite, type ImageRevision } from "./image-edit-undo.js";
+import { followImageRevisions, ImageEditUndo, readComposite, type ImageRevision, type NoteLocation } from "./image-edit-undo.js";
 import { editorText } from "./messages/index.js";
 
 export interface ImageEditSession {
@@ -48,7 +48,11 @@ function markEdited(editor: Editor, imageId: string, attrs: { readonly width: nu
  */
 export function useImageEditing(editor: Editor, noteId: string) {
   const [session, setSession] = useState<ImageEditSession | null>(null);
-  const undo = useRef(new ImageEditUndo());
+  const noteLocation = useCallback((): NoteLocation | null => {
+    const note = findNoteById(useTreeStore.getState().index, noteId);
+    return note === null ? null : { categoryPath: note.categoryPath, fileName: note.fileName };
+  }, [noteId]);
+  const undo = useRef(new ImageEditUndo(noteLocation));
   /** 이번 편집에서 마지막으로 저장한 판. 한 번 열어 두 번 저장해도 판이 이어지게 한다 */
   const lastSaved = useRef<ImageRevision | null>(null);
 
@@ -57,13 +61,13 @@ export function useImageEditing(editor: Editor, noteId: string) {
   const begin = useCallback(
     async (pos: number): Promise<void> => {
       const node = editor.state.doc.nodeAt(pos);
-      const note = findNoteById(useTreeStore.getState().index, noteId);
+      const note = noteLocation();
       if (node?.type.name !== "figure" || note === null) return;
       const imageId = node.attrs["imageId"] as string;
       try {
         const begun = await window.devnote.vault.beginImageEdit(
           imageId,
-          { categoryPath: note.categoryPath, fileName: note.fileName },
+          note,
           countFigures(editor, imageId),
         );
         if (begun.imageId !== imageId) {
@@ -78,7 +82,7 @@ export function useImageEditing(editor: Editor, noteId: string) {
         reportError(editorText().imageEditorFailed, cause);
       }
     },
-    [editor, noteId],
+    [editor, noteLocation],
   );
 
   const save = useCallback(
@@ -86,17 +90,20 @@ export function useImageEditing(editor: Editor, noteId: string) {
       if (session === null) return;
       // 처음 편집하는 이미지면 덮어쓰기 전에 편집 전 합성 그림을 읽어 둔다(되돌릴 때 다시 그리지 않게)
       const before = lastSaved.current ?? { scene: session.scene, png: undo.current.tracks(session.imageId) ? null : await readComposite(session.imageId) };
-      await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png, pictures);
+      await window.devnote.vault.saveImageEdit(session.imageId, scene, composite.png, pictures, noteLocation());
       const after = { scene, png: composite.png };
       const sceneRevision = undo.current.record(session.imageId, before, after);
       lastSaved.current = after;
       markEdited(editor, session.imageId, { width: composite.width, height: composite.height, sceneRevision });
       bumpImageVersion(session.imageId);
     },
-    [editor, session],
+    [editor, noteLocation, session],
   );
 
   const close = useCallback(() => setSession(null), []);
 
-  return { session, begin, save, close };
+  const withRevisions = useCallback((bodyHtml: string) => undo.current.withRevisions(bodyHtml), []);
+  const forget = useCallback((imageIds: readonly string[]) => imageIds.forEach((imageId) => undo.current.forget(imageId)), []);
+
+  return { session, begin, save, close, withRevisions, forget };
 }

@@ -21,7 +21,7 @@ import { NoteLinks, StoredLink } from "./link.js";
 import { FileLinks, type FileLinkServices } from "./file-link.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { NoteLinkSuggestion } from "./note-link-suggestion.js";
-import { Figure, type ImportImage, type ImportedImage } from "./figure.js";
+import { Figure, type ImportImage, type ImportedImage, type SceneImage } from "./figure.js";
 import { FigureGroup } from "./figure-group.js";
 import { Diagram } from "./diagram.js";
 import { Footnote } from "./footnote.js";
@@ -183,6 +183,8 @@ export interface EditorExtensionOptions {
   readonly createCanvas?: () => Promise<ImportedImage | null>;
   /** 이미지를 더블클릭하면 편집을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editImage?: (pos: number) => void;
+  /** 이미지를 지난 장면으로 그린다. 버전 기록 미리보기만 넘긴다. */
+  readonly sceneImage?: SceneImage;
   /** 다이어그램 편집 화면을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly editDiagram?: (pos: number) => void;
   /** 다이어그램 종류 고르기 창을 연다. 화면이 있는 편집기만 넘긴다. */
@@ -395,7 +397,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     // 파일 끌어다 놓기·경로 붙여 넣기·Ctrl+클릭을 그림 블록·노트 링크보다 먼저 본다
     ...(options.fileLinks === undefined ? [] : [FileLinks.configure({ services: options.fileLinks })]),
     StoredLink,
-    Figure.configure({ importImage: options.importImage ?? null, createCanvas: options.createCanvas ?? null, onEdit: options.editImage ?? null }),
+    Figure.configure({ importImage: options.importImage ?? null, createCanvas: options.createCanvas ?? null, onEdit: options.editImage ?? null, sceneImage: options.sceneImage ?? null }),
     FigureGroup,
     // 화면이 있으면 고칠 수 없는 편집기(버전 기록 미리보기)도 그림·수식·각주 번호를 그린다
     Diagram.configure({ onEdit: options.editDiagram ?? null, onPickKind: options.pickDiagramKind ?? null, drawn: options.interactive === true }),

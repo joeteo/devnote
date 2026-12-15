@@ -19,6 +19,9 @@ export interface ImportedImage {
 
 export type ImportImage = (file: File) => Promise<ImportedImage | null>;
 
+/** 이미지와 장면(scene.json 내용)을 받아 그 장면으로 그린 그림의 주소를 준다 */
+export type SceneImage = (imageId: string, sceneKey: string) => Promise<string>;
+
 export interface FigureOptions {
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage: ImportImage | null;
@@ -26,6 +29,8 @@ export interface FigureOptions {
   readonly createCanvas: (() => Promise<ImportedImage | null>) | null;
   /** 더블클릭하면 이미지 편집을 연다. 화면이 있는 편집기만 넘긴다. */
   readonly onEdit: ((pos: number) => void) | null;
+  /** sceneKey 의 장면으로 그린 그림의 주소. 버전 기록 미리보기만 넘긴다. */
+  readonly sceneImage: SceneImage | null;
 }
 
 declare module "@tiptap/core" {
@@ -92,10 +97,14 @@ function pastedImages(data: DataTransfer | null): File[] {
   return text.trim() === "" ? files : [];
 }
 
-function setImageSource(image: HTMLImageElement, node: ProseMirrorNode): void {
+function setImageSource(image: HTMLImageElement, node: ProseMirrorNode, sceneImage: SceneImage | null): void {
   const imageId = node.attrs["imageId"] as string;
-  const source = compositeUrl(imageId);
-  if (image.getAttribute("src") !== source) image.src = source;
+  const sceneKey = node.attrs["sceneKey"] as string | null;
+  const show = (source: string): void => {
+    if (image.getAttribute("src") !== source) image.src = source;
+  };
+  if (sceneKey === null || sceneImage === null) show(compositeUrl(imageId));
+  else void sceneImage(imageId, sceneKey).then(show, () => undefined);
   image.width = node.attrs["width"] as number;
   image.height = node.attrs["height"] as number;
 }
@@ -114,7 +123,7 @@ export const Figure = Node.create<FigureOptions>({
   defining: true,
 
   addOptions() {
-    return { importImage: null, createCanvas: null, onEdit: null };
+    return { importImage: null, createCanvas: null, onEdit: null, sceneImage: null };
   },
 
   addAttributes() {
@@ -135,7 +144,16 @@ export const Figure = Node.create<FigureOptions>({
       width: imageSize("width"),
       height: imageSize("height"),
       // 이미지 편집의 판(image-edit-undo.ts). 노트 되돌리기에만 쓰고 저장하지 않는다
-      sceneRevision: { default: null, parseHTML: () => null, rendered: false },
+      sceneRevision: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute("data-scene-revision");
+          return value === null ? null : Number(value);
+        },
+        rendered: false,
+      },
+      // 버전 기록 미리보기가 그릴 장면(scene.json 내용). 비교도 이것으로 한다. 저장하지 않는다
+      sceneKey: { default: null, parseHTML: () => null, rendered: false },
       displayWidth: {
         default: null,
         parseHTML: (element: HTMLElement) => displayWidthOf(element.getAttribute("data-width")),
@@ -162,6 +180,7 @@ export const Figure = Node.create<FigureOptions>({
   },
 
   addNodeView() {
+    const { sceneImage } = this.options;
     return ({ node: initial, getPos, editor }) => {
       let node = initial;
       const dom = document.createElement("figure");
@@ -196,7 +215,7 @@ export const Figure = Node.create<FigureOptions>({
       });
 
       const refresh = (): void => {
-        setImageSource(image, node);
+        setImageSource(image, node, sceneImage);
         setDisplayWidth(dom, displayWidthOf(node.attrs["displayWidth"]));
         // 나란히 놓으면 이 비중으로 폭을 나눠 높이를 맞춘다. 혼자일 때는 쓰지 않는다
         const ratio = figureRatio(node.attrs["width"], node.attrs["height"]);
@@ -215,14 +234,15 @@ export const Figure = Node.create<FigureOptions>({
       });
       // 편집해 합성 결과가 바뀌면 다시 읽는다
       const stopWatching = onImageVersion((imageId) => {
-        if (imageId === node.attrs["imageId"]) setImageSource(image, node);
+        if (imageId === node.attrs["imageId"]) setImageSource(image, node, sceneImage);
       });
       return {
         dom,
         contentDOM: caption,
         destroy: stopWatching,
         update: (next) => {
-          if (next.type !== node.type) return false;
+          // 장면이 다르면 새로 그린다. 늦게 온 옛 장면의 그림이 새 그림을 덮지 않는다
+          if (next.type !== node.type || next.attrs["sceneKey"] !== node.attrs["sceneKey"]) return false;
           node = next;
           dom.setAttribute("data-img", node.attrs["imageId"] as string);
           refresh();

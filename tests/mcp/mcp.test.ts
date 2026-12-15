@@ -374,6 +374,23 @@ describe("MCP 도구(Vault)", () => {
     expect(await call("read_note", { id })).toContain("<p>처음</p>");
   });
 
+  it("그림 표시만 고쳐도 버전이 남고, 되돌리면 표시도 돌아온다", async () => {
+    const picture = join(root, "..", `devnote-mcp-restore-${Date.now()}.png`);
+    await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));
+    try {
+      const id = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "그림 버전", body: `<figure data-src="${picture}"><figcaption>화면</figcaption></figure>` }))?.[1] ?? "";
+      const image = /data-img="(img_[0-9a-f]{12})"/.exec(await call("read_note", { id }))?.[1] ?? "";
+      await call("edit_image_marks", { image, add: [{ type: "rect", x: 0, y: 0, w: 1, h: 1 }], crop: [0, 0, 3, 2] });
+      const versions = [...(await call("list_versions", { id })).matchAll(/^- (\S+) · \S+ · (\S+)/gm)];
+      // 만든 뒤와 표시를 고친 뒤. 그림 크기를 노트에 적은 것은 따로 세지 않는다
+      expect(versions.map((match) => match[2])).toEqual(["AI", "AI"]);
+      await call("restore_version", { id, version: versions[1]?.[1] ?? "" });
+      expect(await call("read_image_marks", { image })).toContain("Marks: none");
+    } finally {
+      await rm(picture, { force: true });
+    }
+  }, 20_000);
+
   it("지운 노트를 휴지통에서 보고 되살린다", async () => {
     await call("create_folder", { parent: "", title: "보관" });
     // 앱의 "경로 복사" 는 꼬리표를 붙인다. 떼지 않고 넘겨도 그 폴더다

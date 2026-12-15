@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { emptyScene, parseScene, pictureFileName, pictureIdsOf, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import { createImageId, type ImageId } from "@shared/vault-model/index.js";
@@ -101,6 +101,21 @@ export async function writeImageEdit(
   await writeAtomically(sceneFile, serializeScene(scene));
   await writeAtomically(compositeFile, compositePng);
   return [sceneFile, compositeFile, ...pictureFiles];
+}
+
+/** 버전 기록에서 되돌린 장면을 쓴다. 합성 그림이 없으면 지금 것을 지워 화면이 장면으로 다시 그리게 한다 */
+export async function writeRestoredScene(layout: VaultLayout, imageId: ImageId, scene: Scene, compositePng: Uint8Array | null): Promise<void> {
+  if (compositePng === null) {
+    await rm(toLongPath(assetFile(layout, imageId, COMPOSITE_FILE)), { force: true });
+    await writeAtomically(assetFile(layout, imageId, SCENE_FILE), serializeScene(scene));
+  } else await writeImageEdit(layout, imageId, scene, compositePng);
+}
+
+/** 장면이 쓰는 넣은 그림을 다른 이미지 폴더로 복사한다. 없는 그림은 건너뛴다 */
+export async function copyScenePictures(layout: VaultLayout, from: ImageId, to: ImageId, scene: Scene): Promise<void> {
+  for (const name of scene.version === 2 ? pictureIdsOf(scene.elements).map(pictureFileName) : []) {
+    await cp(toLongPath(assetFile(layout, from, name)), toLongPath(assetFile(layout, to, name))).catch(() => undefined);
+  }
 }
 
 /** 합성 결과만 다시 쓴다. 캐시라 기록하지 않는다. 지워진 composite.png 를 되살릴 때 쓴다. */

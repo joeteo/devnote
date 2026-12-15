@@ -35,6 +35,8 @@ export const VAULT_CHANNEL = {
   removeFolderNote: "vault:remove-folder-note",
   versions: "vault:versions",
   readVersion: "vault:read-version",
+  versionScenes: "vault:version-scenes",
+  changedVersionScenes: "vault:changed-version-scenes",
   restoreVersion: "vault:restore-version",
   trashEntries: "vault:trash-entries",
   restoreTrash: "vault:restore-trash",
@@ -304,6 +306,12 @@ export interface MoveCategoryReply {
 /** 버전을 만든 쪽. 나 · AI · 외부 프로그램 · 되돌림(설계서 7.1절) */
 export type VersionAuthor = "user" | "ai" | "external" | "restore";
 
+/** 버전 기록에 남은 그림 하나의 장면 */
+export interface VersionSceneSummary {
+  readonly imageId: string;
+  readonly scene: Scene;
+}
+
 export interface NoteVersionSummary {
   readonly id: string;
   /** ISO 시각 */
@@ -436,8 +444,12 @@ export interface DevNoteApi {
     versions(noteId: string): Promise<readonly NoteVersionSummary[]>;
     /** 버전의 노트 파일 내용 */
     readVersion(noteId: string, versionId: string): Promise<string>;
-    /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것 */
-    restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveNoteReply>;
+    /** 버전이 담은 그림 장면. 장면을 남기지 않은 버전이면 빈 목록 */
+    versionScenes(noteId: string, versionId: string): Promise<readonly VersionSceneSummary[]>;
+    /** 버전의 장면 가운데 지금 그림과 다른 것 */
+    changedVersionScenes(noteId: string, versionId: string): Promise<readonly VersionSceneSummary[]>;
+    /** 지금 상태를 버전으로 남기고 그 버전의 본문과 이미지 편집으로 바꾼다. 제목은 지금 것. composites 는 그림 ID → 되돌릴 장면의 합성 그림 */
+    restoreVersion(categoryPath: string, fileName: string, versionId: string, composites: Readonly<Record<string, Uint8Array>>): Promise<SaveNoteReply>;
     trashEntries(): Promise<readonly TrashEntrySummary[]>;
     restoreTrash(id: string): Promise<RestoredTrashItem>;
     /** 영구히 지운다 */
@@ -455,8 +467,14 @@ export interface DevNoteApi {
       note: { readonly categoryPath: string; readonly fileName: string },
       referencesInNote: number,
     ): Promise<{ readonly imageId: string; readonly scene: Scene }>;
-    /** pictures: 이번에 넣은 그림(이미지 폴더에 아직 없는 것). 장면의 그림 요소가 ID 로 가리킨다 */
-    saveImageEdit(imageId: string, scene: Scene, compositePng: Uint8Array, pictures: readonly ScenePicture[]): Promise<void>;
+    /** pictures: 이번에 넣은 그림(이미지 폴더에 아직 없는 것). 장면의 그림 요소가 ID 로 가리킨다. note: 그림을 보이는 노트(버전 기록에 남긴다) */
+    saveImageEdit(
+      imageId: string,
+      scene: Scene,
+      compositePng: Uint8Array,
+      pictures: readonly ScenePicture[],
+      note: { readonly categoryPath: string; readonly fileName: string } | null,
+    ): Promise<void>;
     readScene(imageId: string): Promise<Scene>;
     /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
     restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;

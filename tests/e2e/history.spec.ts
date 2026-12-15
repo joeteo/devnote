@@ -1,8 +1,9 @@
 import { existsSync, readdirSync } from "node:fs";
-import { mkdir, readdir, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, treeRow, typeAtEnd } from "./app.js";
+import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, statusBar, test, treeRow, typeAtEnd } from "./app.js";
+import { clickTool, drag, imageBox, leave, openImageEditor } from "./image-editor-kit.js";
 
 const shotDir = process.env["DEVNOTE_SHOT_DIR"];
 
@@ -243,6 +244,82 @@ test.describe("버전 비교", () => {
     await expect(preview.getByText("문단 5", { exact: true })).toBeVisible();
     await expect(preview.locator(".diff-gap, .diff-block-deleted, .diff-block-inserted, .diff-deleted, .diff-inserted")).toHaveCount(0);
     await expect(showFull.or(showChanges)).toHaveCount(0);
+  });
+});
+
+test.describe("버전 기록의 이미지 편집", () => {
+  /** 이미지 하나를 붙여 저장한 노트에서 사각형을 그리고 나온다. 이미지 폴더 이름을 돌려준다 */
+  async function editedImage(page: Page, vault: string, title: string): Promise<string> {
+    await seed(page, `await v.createNote('', '${title}');`);
+    await openNote(page, title);
+    await typeAtEnd(page, "사진 위의 글");
+    await page.keyboard.press("Enter");
+    await pasteImage(page, 400, 200);
+    await expect(editorBody(page).locator("figure img")).toHaveCount(1);
+    await expect.poll(() => readText(noteFile(vault, `${title.replaceAll(" ", "-")}.html`)), { timeout: 6000 }).toContain("data-img=");
+    const folder = (await readdir(join(vault, "assets"))).find((name) => name.startsWith("img_")) ?? "";
+    const savedAt = async () => /data-updated="([^"]+)"/.exec(await readText(noteFile(vault, `${title.replaceAll(" ", "-")}.html`)))?.[1];
+    const before = await savedAt();
+    await openImageEditor(page);
+    await clickTool(page, "r");
+    await drag(page, await imageBox(page, [400, 200]), [0.2, 0.2], [0.6, 0.7]);
+    await leave(page);
+    await expect.poll(() => markCount(vault, folder)).toBe(1);
+    // 편집을 마치면 노트도 저장한다. 저장할 것이 남아 있으면 바깥 변경을 바로 읽지 않고 묻는다
+    await expect.poll(savedAt, { timeout: 6000 }).not.toBe(before);
+    return folder;
+  }
+
+  async function markCount(vault: string, folder: string): Promise<number> {
+    return (JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")) as { elements: unknown[] }).elements.length;
+  }
+
+  test("이미지 편집을 옛 그림과 새 그림으로 비교하고, 되돌리면 그림도 돌아온다. 제목은 미리보기에 없다", async ({ page, vault }) => {
+    const folder = await editedImage(page, vault, "그림 버전");
+    const composite = () => readFile(join(vault, "assets", folder, "composite.png"));
+    const drawn = await composite();
+    await treeRow(page, "그림 버전").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "버전 기록" }).click();
+    const dialog = page.getByRole("dialog", { name: "버전 기록" });
+    const preview = dialog.locator(".history-preview");
+    const older = preview.locator("figure.diff-block-deleted img");
+    const newer = preview.locator("figure.diff-block-inserted img");
+    await expect(newer).toHaveAttribute("src", /^devnote-asset:/);
+    // 지난 그림은 그때의 장면으로 다시 그린다
+    await expect(older).toHaveAttribute("src", /^data:image\/png/);
+    await expect.poll(() => older.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(400);
+    await expect(preview.locator("h1")).toHaveCount(0);
+    await expect(dialog.locator(".history-header")).toContainText("그림 버전");
+    if (shotDir !== undefined) await dialog.screenshot({ path: `${shotDir}/h-image-diff.png` });
+
+    await dialog.locator(".history-version", { hasText: "나" }).first().click();
+    await expect(preview.locator("figure img")).toHaveCount(1);
+    await expect(preview.locator("figure img")).toHaveAttribute("src", /^data:image\/png/);
+    await expect(dialog.locator(".history-footer-hint")).toHaveText("지금 내용은 버전으로 남겨 두고 바꿉니다.");
+    if (shotDir !== undefined) await dialog.screenshot({ path: `${shotDir}/h-image-full.png` });
+    await dialog.getByRole("button", { name: "이 버전으로 되돌리기" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(statusBar(page)).toContainText("버전으로 되돌렸습니다");
+    await expect.poll(() => markCount(vault, folder)).toBe(0);
+    expect((await composite()).equals(drawn)).toBe(false);
+  });
+
+  test("이미지를 고친 노트를 다른 프로그램이 고쳐 다시 읽어도 이미지 편집이 남고, 그 뒤에도 되돌릴 수 있다", async ({ page, vault }) => {
+    const folder = await editedImage(page, vault, "밖에서 고침");
+    const file = noteFile(vault, "밖에서-고침.html");
+    await writeFile(file, (await readText(file)).replace("사진 위의 글", "메모장이 바꾼 글"), "utf8");
+    await expect(editorBody(page)).toContainText("메모장이 바꾼 글");
+    await typeAtEnd(page, "이어 쓴 글");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain("이어 쓴 글");
+    expect(await markCount(vault, folder)).toBe(1);
+
+    // 이어 쓴 글 → 다시 읽기 → 이미지 편집 순서로 무른다
+    await expect
+      .poll(async () => {
+        await page.keyboard.press("ControlOrMeta+z");
+        return markCount(vault, folder);
+      })
+      .toBe(0);
   });
 });
 

@@ -378,14 +378,6 @@
   padding: 28px 40px 48px;
 }
 
-.history-preview-title {
-  margin: 0 0 18px;
-  font-family: var(--font-reading);
-  font-size: calc(var(--body-size) * 1.8);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
 .history-footer {
   flex: 0 0 auto;
   display: flex;

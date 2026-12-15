@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { editorExtensions } from "../../src/renderer/editor/extensions.js";
 import { storedToEditorHtml } from "../../src/renderer/editor/schema-bridge.js";
 import { diffNotes, type DiffKind, type DiffMark, type NoteDiff } from "../../src/renderer/history/note-diff.js";
+import { withSceneKeys } from "../../src/renderer/history/version-scenes.js";
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -40,6 +41,21 @@ const IMAGE = (id: string, caption: string): string =>
 const paragraphs = (texts: readonly string[]): string => texts.map((text) => "<p>" + text + "</p>").join("");
 
 describe("버전 비교", () => {
+  it("이미지 편집만 바뀌면 옛 그림과 새 그림을 둔다. 장면이 남지 않은 버전과는 같은 것으로 본다", () => {
+    const ID = "img_0123456789ab";
+    const body = "<p>글</p>" + IMAGE(ID, "보드");
+    const none = new Map<string, string>();
+    const before = new Map([[ID, "옛 장면"]]);
+    const after = new Map([[ID, "새 장면"]]);
+    const compare = (older: ReadonlyMap<string, string>, newer: ReadonlyMap<string, string>): NoteDiff => diffNotes(withSceneKeys(docOf(body), older, newer), withSceneKeys(docOf(body), newer, older));
+    const changed = compare(before, after);
+    expect(painted(changed, "deleted", "block")).toEqual(["figure:보드"]);
+    expect(painted(changed, "inserted", "block")).toEqual(["figure:보드"]);
+    expect(changed.marks.map((mark) => changed.doc.nodeAt(mark.from)?.attrs["sceneKey"])).toEqual(["옛 장면", "새 장면"]);
+    expect(compare(after, after).marks).toEqual([]);
+    expect(compare(none, after).marks).toEqual([]);
+  });
+
   it("같은 문서는 칠할 곳도 숨길 곳도 없다", () => {
     const body = paragraphs(["하나", "둘", "셋", "넷"]);
     const result = diff(body, body);

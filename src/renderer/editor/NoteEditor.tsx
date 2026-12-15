@@ -390,7 +390,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
     setPage(pageOf(next));
-    editor.commands.setContent(storedToEditorHtml(next.bodyHtml), { emitUpdate: false });
+    editor.commands.setContent(imageEditing.withRevisions(storedToEditorHtml(next.bodyHtml)), { emitUpdate: false });
     restoreOpenDetails(editor.view);
   };
 
@@ -401,9 +401,10 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   };
 
   // 버전 기록에서 되돌렸다. 다시 읽은 것도 편집 한 번이라 Ctrl+Z 로 무를 수 있다
-  useNoteReload(noteId, (html) => {
+  useNoteReload(noteId, (html, restoredImages) => {
     const next = parseNoteDocument(html);
     if (next === null) return;
+    imageEditing.forget(restoredImages);
     knownHtml.current = html;
     showExternal(next, html);
   });

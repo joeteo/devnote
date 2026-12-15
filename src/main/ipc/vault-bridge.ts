@@ -28,6 +28,7 @@ import {
 } from "@shared/ipc/contract.js";
 import { assetFile, categoryDirectory, COMPOSITE_FILE, noteFile, toLongPath } from "@main/vault/index.js";
 import type {
+  NoteLocation,
   NoteRecord,
   TrashEntry,
   TreeCategory,
@@ -262,8 +263,10 @@ export function registerVaultBridge(
     (await vault.versions(noteId)).map((version) => ({ ...version })),
   );
   handle(VAULT_CHANNEL.readVersion, (noteId: string, versionId: string) => vault.readVersion(noteId, versionId));
-  handle(VAULT_CHANNEL.restoreVersion, async (categoryPath: string, fileName: string, versionId: string): Promise<SaveNoteReply> => {
-    const outcome = await vault.restoreVersion(categoryPath, fileName, versionId);
+  handle(VAULT_CHANNEL.versionScenes, (noteId: string, versionId: string) => vault.versionScenes(noteId, versionId));
+  handle(VAULT_CHANNEL.changedVersionScenes, (noteId: string, versionId: string) => vault.changedVersionScenes(noteId, versionId));
+  handle(VAULT_CHANNEL.restoreVersion, async (categoryPath: string, fileName: string, versionId: string, composites: Readonly<Record<string, Uint8Array>> = {}): Promise<SaveNoteReply> => {
+    const outcome = await vault.restoreVersion(categoryPath, fileName, versionId, new Map(Object.entries(composites)));
     return outcome.ok
       ? { ok: true, note: toNoteSummary(outcome.record), html: outcome.html }
       : { ok: false, violations: outcome.violations };
@@ -288,8 +291,8 @@ export function registerVaultBridge(
       vault.beginImageEdit(imageIdOf(imageId), note, referencesInNote),
   );
 
-  handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array, pictures: readonly ScenePicture[] = []) =>
-    vault.saveImageEdit(imageIdOf(imageId), scene, compositePng, picturesOf(pictures)),
+  handle(VAULT_CHANNEL.saveImageEdit, (imageId: string, scene: Scene, compositePng: Uint8Array, pictures: readonly ScenePicture[] = [], note: NoteLocation | null = null) =>
+    vault.saveImageEdit(imageIdOf(imageId), scene, compositePng, picturesOf(pictures), note === null ? {} : { note }),
   );
 
   handle(VAULT_CHANNEL.appearance, () => vault.config.appearance);

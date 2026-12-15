@@ -63,6 +63,9 @@ export {
   type VaultChangeListener,
   type VaultOptions,
   type VaultSession,
+  type ImageEditOrigin,
+  type NoteLocation,
+  type VersionScene,
 } from "./vault.js";
 
 export {

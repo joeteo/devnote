@@ -8,6 +8,8 @@ import { editorExtensions } from "../editor/extensions.js";
 import { parseNoteDocument, type NoteDocument } from "../editor/note-document.js";
 import { requestNoteReload } from "../editor/note-reload.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
+import { bumpImageVersion } from "../editor/asset-versions.js";
+import { renderScene } from "../editor/scene-render.js";
 import { storedToEditorHtml } from "../editor/schema-bridge.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { findNoteById } from "../tree/tree-model.js";
@@ -17,6 +19,7 @@ import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
 import { diffNotes, type NoteDiff } from "./note-diff.js";
 import { showVersionDiff, VersionDiffView } from "./version-diff-view.js";
+import { createSceneImages, sceneKeysOf, withSceneKeys, type SceneKeys } from "./version-scenes.js";
 import "./history.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
@@ -48,15 +51,29 @@ const CURRENT = "current";
 interface Preview {
   /** 고른 항목의 본문 */
   readonly doc: PmNode;
-  /** 고른 항목의 제목 */
-  readonly title: string;
-  /** 바로 아래 항목에서 바뀐 제목. 가장 오래된 항목이면 null */
   /** 바로 아래 항목과의 비교. 가장 오래된 항목이면 null */
   readonly diff: NoteDiff | null;
-  /** 제목이나 본문이 바뀌었다 */
+  /** 본문이나 이미지 편집이 바뀌었다 */
   readonly changed: boolean;
 }
 
+/** 목록 항목 하나의 노트 내용과 그때의 이미지 장면 */
+interface NoteState {
+  readonly html: string;
+  readonly scenes: SceneKeys;
+}
+
+async function currentState(categoryPath: string, fileName: string): Promise<NoteState> {
+  const html = await window.devnote.vault.readNote(categoryPath, fileName);
+  const imageIds = [...new Set(Array.from(html.matchAll(/data-img="(img_[0-9a-f]{12})"/g), (match) => match[1] ?? ""))];
+  const scenes = await Promise.all(imageIds.map(async (imageId) => ({ imageId, scene: await window.devnote.vault.readScene(imageId).catch(() => null) })));
+  return { html, scenes: sceneKeysOf(scenes.flatMap(({ imageId, scene }) => (scene === null ? [] : [{ imageId, scene }]))) };
+}
+
+async function versionState(noteId: string, versionId: string): Promise<NoteState> {
+  const [html, scenes] = await Promise.all([window.devnote.vault.readVersion(noteId, versionId), window.devnote.vault.versionScenes(noteId, versionId)]);
+  return { html, scenes: sceneKeysOf(scenes) };
+}
 
 function VersionHistory({ noteId }: { readonly noteId: string }) {
   useRestoreFocus();
@@ -69,23 +86,24 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
   const [busy, setBusy] = useState(false);
   const showChanges = useHistoryDialogs((state) => state.showChanges);
   const setShowChanges = useHistoryDialogs((state) => state.setShowChanges);
-  const editor = useEditor({ extensions: [...editorExtensions({ interactive: true }), VersionDiffView], editable: false, content: "" });
-  // 창을 연 동안 읽은 HTML. 버전 하나가 두 비교에 쓰인다
-  const htmlCache = useRef(new Map<string, Promise<string>>());
+  const [sceneImage] = useState(() => createSceneImages((cause) => reportError(text.versionLoadFailed, cause)));
+  const editor = useEditor({ extensions: [...editorExtensions({ interactive: true, sceneImage }), VersionDiffView], editable: false, content: "" });
+  // 창을 연 동안 읽은 내용. 버전 하나가 두 비교에 쓰인다
+  const states = useRef(new Map<string, Promise<NoteState>>());
   // 트리가 바뀔 때마다 노트 객체가 새로 생기므로 위치 글자로만 따른다
   const categoryPath = note?.categoryPath ?? null;
   const fileName = note?.fileName ?? null;
-  const readHtml = useCallback(
-    (id: string): Promise<string> | null => {
-      const cached = htmlCache.current.get(id);
+  const readState = useCallback(
+    (id: string): Promise<NoteState> | null => {
+      const cached = states.current.get(id);
       if (cached !== undefined) return cached;
       if (id === CURRENT && (categoryPath === null || fileName === null)) return null;
       const read =
         id === CURRENT && categoryPath !== null && fileName !== null
-          ? window.devnote.vault.readNote(categoryPath, fileName)
-          : window.devnote.vault.readVersion(noteId, id);
-      htmlCache.current.set(id, read);
-      read.catch(() => htmlCache.current.delete(id));
+          ? currentState(categoryPath, fileName)
+          : versionState(noteId, id);
+      states.current.set(id, read);
+      read.catch(() => states.current.delete(id));
       return read;
     },
     [categoryPath, fileName, noteId],
@@ -112,21 +130,21 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     if (selectedId === null || editor === null || versions === null) return;
     const ids = [CURRENT, ...versions.map((version) => version.id)];
     const olderId = ids[ids.indexOf(selectedId) + 1];
-    const read = readHtml(selectedId);
+    const read = readState(selectedId);
     if (read === null) return;
     let current = true;
-    void Promise.all([read, olderId === undefined ? null : readHtml(olderId)]).then(
-      ([newerHtml, olderHtml]) => {
+    void Promise.all([read, olderId === undefined ? null : readState(olderId)]).then(
+      ([newerState, olderState]) => {
         if (!current) return;
-        const newer = parseNoteDocument(newerHtml);
-        const older = olderHtml === null ? null : parseNoteDocument(olderHtml);
-        const toDoc = (document: NoteDocument | null): PmNode =>
-          createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema);
-        const newerDoc = toDoc(newer);
-        const diff = older === null || newer === null ? null : diffNotes(toDoc(older), newerDoc);
+        const newer = parseNoteDocument(newerState.html);
+        const older = olderState === null ? null : parseNoteDocument(olderState.html);
+        const noScenes: SceneKeys = new Map();
+        const toDoc = (document: NoteDocument | null, scenes: SceneKeys, other: SceneKeys): PmNode =>
+          withSceneKeys(createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema), scenes, other);
+        const newerDoc = toDoc(newer, newerState.scenes, olderState?.scenes ?? noScenes);
+        const diff = older === null || olderState === null || newer === null ? null : diffNotes(toDoc(older, olderState.scenes, newerState.scenes), newerDoc);
         setPreview({
           doc: newerDoc,
-          title: newer?.title ?? "",
           diff,
           changed: diff !== null && diff.marks.length > 0,
         });
@@ -136,7 +154,7 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     return () => {
       current = false;
     };
-  }, [editor, readHtml, selectedId, text, versions]);
+  }, [editor, readState, selectedId, text, versions]);
 
   useEffect(() => {
     if (editor === null || preview === null) return;
@@ -167,12 +185,18 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     setBusy(true);
     try {
       await flushAllPendingSaves();
-      const reply = await window.devnote.vault.restoreVersion(note.categoryPath, note.fileName, selected.id);
+      // 합성 그림을 먼저 그린다. 그리지 못하면 아무것도 바꾸지 않는다
+      const changed = await window.devnote.vault.changedVersionScenes(noteId, selected.id);
+      const composites: Record<string, Uint8Array> = {};
+      for (const { imageId, scene } of changed) composites[imageId] = await renderScene(imageId, scene);
+      const reply = await window.devnote.vault.restoreVersion(note.categoryPath, note.fileName, selected.id, composites);
       if (!reply.ok) {
         reportNotice({ level: "error", text: `${text.restoreFailed}: ${reply.violations[0]?.detail ?? text.formatError}` });
         return;
       }
-      requestNoteReload(noteId, reply.html);
+      const restoredImages = changed.map(({ imageId }) => imageId);
+      requestNoteReload(noteId, reply.html, restoredImages);
+      restoredImages.forEach(bumpImageVersion);
       close();
       reportNotice({ level: "info", text: text.restored(versionName(selected.at)) });
     } catch (cause) {
@@ -251,9 +275,6 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
                   {unchanged && (
                     <p className="history-preview-notice">{selectedId === CURRENT ? text.sameAsLastVersion : text.sameAsPreviousVersion}</p>
                   )}
-                  <h1 className="history-preview-title" hidden={unchanged}>
-                    {preview?.title}
-                  </h1>
                   <div className={diffMode ? "note-body history-diff-body" : "note-body"} hidden={unchanged}>
                     <EditorContent editor={editor} />
                   </div>

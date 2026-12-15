@@ -7,12 +7,16 @@ import { NOTES_FOLDER, joinCategoryPath, placeInOrder, splitCategoryPath } from 
 import {
   COMPOSITE_FILE,
   assetFile,
+  ORIGINAL_FILE,
+  SCENE_FILE,
+  copyScenePictures,
   countImageReferences,
   duplicateImage,
   importImage as importImageFiles,
   readScene,
   writeComposite,
   writeImageEdit,
+  writeRestoredScene,
   type ImportedImage,
 } from "./asset-store.js";
 import { CANVAS_DEFAULT, parseScene, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
@@ -90,6 +94,32 @@ const VERSION_GAP_MS = 10 * 60 * 1000;
 /** 본문이 비었나(새로 만든 노트). 그런 상태는 버전으로 남기지 않는다 */
 function isEmptyNote(html: string): boolean {
   return /<\/h1>\s*(?:<p><\/p>\s*)?<\/article>/.test(html);
+}
+
+/** 그림 크기만 다른가. 이미지 편집이 끝난 뒤 노트에 새 크기를 적는 저장이 그렇다 */
+function differsOnlyInImageSize(before: string, after: string): boolean {
+  const withoutSize = (html: string): string => html.replace(/ data-updated="[^"]*"/, "").replace(/(<img\b[^>]*?) width="\d+" height="\d+"/g, "$1");
+  return before !== after && withoutSize(before) === withoutSize(after);
+}
+
+/** 노트 파일의 자리 */
+export interface NoteLocation {
+  readonly categoryPath: string;
+  readonly fileName: string;
+}
+
+export interface ImageEditOrigin {
+  readonly author?: ChangeAuthor;
+  /** 그림을 보이는 노트. 주면 이 편집을 그 노트의 버전 기록에 남긴다 */
+  readonly note?: NoteLocation;
+  /** 곧 노트도 저장한다(그림 크기·사본 ID). 고친 뒤 버전은 그 저장이 남긴다 */
+  readonly noteSaveFollows?: boolean;
+}
+
+/** 버전 기록에 남은 그림 하나의 장면 */
+export interface VersionScene {
+  readonly imageId: ImageId;
+  readonly scene: Scene;
 }
 
 /** 밖에서 바뀐 노트를 보기 전에 기다리는 시간. MCP 가 "AI" 버전을 남길 틈 */
@@ -187,14 +217,21 @@ export interface VaultSession {
   /** 지워진 합성 결과를 되살린다. 캐시라 기록하지 않는다. */
   restoreComposite(imageId: ImageId, compositePng: Uint8Array): Promise<void>;
   /** 편집 결과를 쓴다. 장면이 형식에 맞지 않으면 거부한다. */
-  saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, pictures?: readonly ScenePicture[], author?: ChangeAuthor): Promise<void>;
+  saveImageEdit(imageId: ImageId, scene: Scene, compositePng: Uint8Array, pictures?: readonly ScenePicture[], origin?: ImageEditOrigin): Promise<void>;
 
   /** 노트의 버전 목록. 새것이 앞(설계서 7.1절) */
   versions(noteId: string): Promise<readonly NoteVersion[]>;
   /** 버전의 노트 파일 내용 */
   readVersion(noteId: string, versionId: string): Promise<string>;
-  /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목과 AI 에게 숨김은 지금 것을 둔다 */
-  restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveOutcome>;
+  /** 버전이 담은 그림 장면. 장면을 남기지 않은 버전이면 빈 목록 */
+  versionScenes(noteId: string, versionId: string): Promise<readonly VersionScene[]>;
+  /** 버전의 장면 가운데 지금 그림과 다른 것. 되돌리기 전에 합성 그림을 그려 restoreVersion 에 넘긴다 */
+  changedVersionScenes(noteId: string, versionId: string): Promise<readonly VersionScene[]>;
+  /**
+   * 지금 상태를 버전으로 남기고 그 버전의 본문과 이미지 편집으로 바꾼다. 제목과 AI 에게 숨김은 지금 것을 둔다.
+   * 다른 노트도 쓰는 그림은 사본으로 떼어 되돌린다. composites 는 그림 ID → 되돌릴 장면의 합성 그림
+   */
+  restoreVersion(categoryPath: string, fileName: string, versionId: string, composites?: ReadonlyMap<string, Uint8Array>): Promise<SaveOutcome>;
 
   trashEntries(): Promise<readonly TrashEntry[]>;
   /** 원래 자리로 되살린다. 원래 폴더가 없으면 맨 위로 */
@@ -255,15 +292,38 @@ export async function openVault(
     if (!isEmptyNote(changed)) await versions.snapshot(noteId, changed, "external");
   }
 
+  /** 고치기 전 상태를 남긴다. 다른 프로그램이 덮은 것이면 덮인 내용부터 살린다 */
+  async function keepBeforeEdit(noteId: string, before: string, ownBefore: string | null, author: ChangeAuthor): Promise<void> {
+    if (isEmptyNote(before) || (await versions.isLatest(noteId, before))) return;
+    if (ownBefore !== null && ownBefore !== before) await keepOverwritten(noteId, ownBefore, before);
+    else if (author !== "user" || (await gapPassed(noteId))) await versions.snapshot(noteId, before, "user");
+  }
+
+  /** 그 버전의 장면. 형식이 깨졌거나 이미지 폴더가 없는 그림은 빠진다 */
+  async function scenesOfVersion(noteId: string, versionId: string): Promise<VersionScene[]> {
+    return Object.entries(await versions.readScenes(noteId, versionId)).flatMap(([id, text]) => {
+      const parsed = parseScene(text);
+      const imageId = id as ImageId;
+      return parsed.ok && existsSync(toLongPath(assetFile(layout, imageId, ORIGINAL_FILE))) ? [{ imageId, scene: parsed.scene }] : [];
+    });
+  }
+
+  async function scenesToRestore(noteId: string, versionId: string): Promise<VersionScene[]> {
+    const changed: VersionScene[] = [];
+    for (const item of await scenesOfVersion(noteId, versionId)) {
+      const current = await readScene(layout, item.imageId).catch(() => null);
+      if (current === null || serializeScene(current) !== serializeScene(item.scene)) changed.push(item);
+    }
+    return changed;
+  }
+
   /**
    * 저장 하나의 버전 처리(설계서 7.1절). 버전은 덮이기 전 상태를 남긴다(지금 상태는 노트 파일이다).
    * 내 편집은 마지막 버전에서 10분이 지났을 때만 고치기 전 상태를 남기고, AI 가 쓰면 고치기 전과 뒤를 바로 남긴다
    */
   async function keepSaveVersions(noteId: string, before: string | null, ownBefore: string | null, after: string, author: ChangeAuthor): Promise<void> {
-    if (before !== null && before !== after && !isEmptyNote(before) && !(await versions.isLatest(noteId, before))) {
-      if (ownBefore !== null && ownBefore !== before) await keepOverwritten(noteId, ownBefore, before);
-      else if (author !== "user" || (await gapPassed(noteId))) await versions.snapshot(noteId, before, "user");
-    }
+    // 그림 크기만 바꾸는 저장은 이미지 편집의 끝이다. 고치기 전 상태는 그 편집이 남겼다
+    if (before !== null && before !== after && !differsOnlyInImageSize(before, after)) await keepBeforeEdit(noteId, before, ownBefore, author);
     if (author === "ai") await versions.snapshot(noteId, after, "ai");
     await versions.markOwn(noteId, after);
   }
@@ -719,30 +779,57 @@ export async function openVault(
       return writeComposite(layout, imageId, compositePng);
     },
 
-    async saveImageEdit(imageId, scene, compositePng, pictures = [], author = "user") {
+    async saveImageEdit(imageId, scene, compositePng, pictures = [], { author = "user", note, noteSaveFollows = false } = {}) {
       const checked = parseScene(serializeScene(scene));
       if (!checked.ok) throw new Error(vaultText().invalidScene(checked.reason));
+      const html = note === undefined ? null : await readNoteHtml(layout, note.categoryPath, note.fileName).catch(() => null);
+      const noteId = html === null ? undefined : readDocumentMeta(html)?.id;
+      if (html !== null && noteId !== undefined) {
+        await keepBeforeEdit(noteId, html, await ownContentOf(noteId), author);
+        rememberOwn(html);
+      }
       // 앱이 쓴 합성 결과는 밖에서 바뀐 그림이 아니다(워처가 다시 읽으라고 알리지 않게)
       rememberComposite(assetFile(layout, imageId, COMPOSITE_FILE), compositePng);
       const [sceneFile] = await writeImageEdit(layout, imageId, checked.scene, compositePng, pictures);
       if (sceneFile !== undefined) announce([vaultPathOf(layout, sceneFile)]);
+      if (author === "ai" && !noteSaveFollows && html !== null && noteId !== undefined) await versions.snapshot(noteId, html, "ai");
     },
 
     versions: (noteId) => versions.list(noteId),
     readVersion: (noteId, versionId) => versions.read(noteId, versionId),
 
-    async restoreVersion(categoryPath, fileName, versionId) {
+    versionScenes: scenesOfVersion,
+    changedVersionScenes: scenesToRestore,
+
+    async restoreVersion(categoryPath, fileName, versionId, composites = new Map()) {
       const current = await readNoteHtml(layout, categoryPath, fileName);
       const meta = readDocumentMeta(current);
       if (meta === null) throw new Error(vaultText().noteUnreadable);
       if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
-      const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
+      let html = await versions.read(meta.id, versionId);
+      const replaced: { readonly imageId: ImageId; readonly scene: Scene; readonly composite: Uint8Array | null }[] = [];
+      for (const { imageId, scene } of await scenesToRestore(meta.id, versionId)) {
+        const composite = composites.get(imageId) ?? null;
+        if ((await countImageReferences(layout, imageId, noteFile(layout, categoryPath, fileName))) === 0) {
+          replaced.push({ imageId, scene, composite });
+          continue;
+        }
+        const copy = await duplicateImage(layout, imageId, rememberComposite);
+        await copyScenePictures(layout, imageId, copy.imageId, scene);
+        html = html.replaceAll(`data-img="${imageId}"`, `data-img="${copy.imageId}"`);
+        replaced.push({ imageId: copy.imageId, scene, composite });
+      }
+      const titled = withTitle(html, meta.title);
       if (!titled.ok) throw new Error(vaultText().versionUnreadable);
       const restored = withAiHidden(titled.html, meta.aiHidden);
       if (!restored.ok) throw new Error(vaultText().versionUnreadable);
       const outcome = await saveNoteHtml(layout, categoryPath, fileName, restored.html, now(), ownFileChanges);
       if (outcome.ok) {
-        announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
+        for (const { imageId, scene, composite } of replaced) {
+          if (composite !== null) rememberComposite(assetFile(layout, imageId, COMPOSITE_FILE), composite);
+          await writeRestoredScene(layout, imageId, scene, composite);
+        }
+        announce([remember(noteFile(layout, categoryPath, fileName), outcome.html), ...replaced.map(({ imageId }) => vaultPathOf(layout, assetFile(layout, imageId, SCENE_FILE)))]);
         await versions.snapshot(meta.id, outcome.html, "restore");
         await versions.markOwn(meta.id, outcome.html);
       }

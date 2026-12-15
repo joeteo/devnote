@@ -114,7 +114,9 @@ const api: DevNoteApi = {
     removeFolderNote: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.removeFolderNote, categoryPath),
     versions: (noteId) => invokeAfterVaultOpens(VAULT_CHANNEL.versions, noteId),
     readVersion: (noteId, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.readVersion, noteId, versionId),
-    restoreVersion: (categoryPath, fileName, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreVersion, categoryPath, fileName, versionId),
+    versionScenes: (noteId, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.versionScenes, noteId, versionId),
+    changedVersionScenes: (noteId, versionId) => invokeAfterVaultOpens(VAULT_CHANNEL.changedVersionScenes, noteId, versionId),
+    restoreVersion: (categoryPath, fileName, versionId, composites) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreVersion, categoryPath, fileName, versionId, composites),
     trashEntries: () => invokeAfterVaultOpens(VAULT_CHANNEL.trashEntries),
     restoreTrash: (id) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreTrash, id),
     deleteTrash: (id) => invokeAfterVaultOpens(VAULT_CHANNEL.deleteTrash, id),
@@ -129,8 +131,8 @@ const api: DevNoteApi = {
     readScene: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.readScene, imageId),
     restoreComposite: (imageId, compositePng) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
     copyImage: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.copyImage, imageId),
-    saveImageEdit: (imageId, scene, compositePng, pictures) =>
-      invokeAfterVaultOpens(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures),
+    saveImageEdit: (imageId, scene, compositePng, pictures, note) =>
+      invokeAfterVaultOpens(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures, note),
 
     onExternalChange(listener: (changes: readonly ExternalChange[]) => void) {
       const handler = (_event: unknown, changes: readonly ExternalChange[]): void => {

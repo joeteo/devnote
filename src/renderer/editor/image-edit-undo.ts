@@ -5,6 +5,13 @@ import { serializeScene, type Scene } from "@shared/scene/index.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { bumpImageVersion } from "./asset-versions.js";
 import { editorText } from "./messages/index.js";
+import { renderScene } from "./scene-render.js";
+
+/** 노트 파일의 자리. 편집을 그 노트의 버전 기록에 남길 때 쓴다 */
+export interface NoteLocation {
+  readonly categoryPath: string;
+  readonly fileName: string;
+}
 
 /**
  * 이미지 편집을 노트 되돌리기의 한 단계로 만든다(설계서 5.6).
@@ -19,6 +26,9 @@ export interface ImageRevision {
 }
 
 
+/** 파일에서 다시 읽는 본문에 판을 적는 속성. figure.ts 의 sceneRevision 이 읽는다 */
+const SCENE_REVISION_ATTRIBUTE = "data-scene-revision";
+
 export class ImageEditUndo {
   /** 이미지 ID → 판들. 0 은 이 노트에서 처음 편집하기 전 */
   private readonly revisions = new Map<string, ImageRevision[]>();
@@ -26,6 +36,8 @@ export class ImageEditUndo {
   private readonly applied = new Map<string, number>();
   /** 이미지마다 파일 쓰기를 차례로 한다 */
   private readonly queues = new Map<string, Promise<void>>();
+
+  constructor(private readonly noteLocation: () => NoteLocation | null) {}
 
   /** 편집을 저장했다. 이미지 블록에 적을 새 판을 돌려준다. 되돌린 뒤 편집하면 그 뒤의 판은 버린다(다시 하기 기록도 사라진다) */
   /** 이 이미지의 판을 기억하고 있는지. 아니면 record 에 편집 전 판을 넘겨야 한다 */
@@ -70,7 +82,7 @@ export class ImageEditUndo {
       }
       const target = scenes[to];
       if (target === undefined) return;
-      await window.devnote.vault.saveImageEdit(imageId, target.scene, target.png ?? (await renderRevision(imageId, target.scene)), []);
+      await window.devnote.vault.saveImageEdit(imageId, target.scene, target.png ?? (await renderScene(imageId, target.scene)), [], this.noteLocation());
       bumpImageVersion(imageId);
     };
     const queued = (this.queues.get(imageId) ?? Promise.resolve()).then(run).catch((cause: unknown) => {
@@ -80,15 +92,19 @@ export class ImageEditUndo {
     this.queues.set(imageId, queued);
   }
 
-  private forget(imageId: string): void {
+  /** 노트를 파일에서 다시 읽을 때 본문에 지금 판을 적는다. 적지 않으면 편집 전 판으로 되돌린 것이 된다 */
+  withRevisions(bodyHtml: string): string {
+    return bodyHtml.replace(/data-img="(img_[0-9a-f]{12})"/g, (attribute, imageId: string) => {
+      const revision = this.applied.get(imageId);
+      return revision === undefined ? attribute : `${attribute} ${SCENE_REVISION_ATTRIBUTE}="${revision}"`;
+    });
+  }
+
+  /** 이 이미지의 판을 잊는다. 버전 기록에서 그림을 되돌리면 앞의 판으로 돌아갈 수 없다 */
+  forget(imageId: string): void {
     this.revisions.delete(imageId);
     this.applied.delete(imageId);
   }
-}
-
-async function renderRevision(imageId: string, scene: Scene): Promise<Uint8Array> {
-  const { loadOriginal, loadPictures, renderComposite } = await import("../image-editor/composite.js");
-  return (await renderComposite(await loadOriginal(imageId), scene, await loadPictures(imageId, [scene]))).png;
 }
 
 /** 지금 파일에 있는 합성 그림. 읽지 못하면 null */
