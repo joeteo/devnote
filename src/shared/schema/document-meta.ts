@@ -8,6 +8,7 @@ import {
   isElement,
   isTextNode,
   parseDocumentFragment,
+  removeAttribute,
   replaceChildren,
   setAttributeValue,
   type ParsedElement,
@@ -22,6 +23,8 @@ export interface DocumentMeta {
   readonly updated: string | null;
   /** 페이지 방향. data-page 가 없으면 세로 */
   readonly page: PageOrientation;
+  /** AI 에게 숨긴 노트인가. 위 폴더 때문에 숨은 것은 모른다 */
+  readonly aiHidden: boolean;
 }
 
 export type PageOrientation = "portrait" | "landscape";
@@ -57,6 +60,7 @@ export function readDocumentMeta(html: string): DocumentMeta | null {
     created: attributeValueOf(article, "data-created") ?? null,
     updated: attributeValueOf(article, "data-updated") ?? null,
     page: attributeValueOf(article, "data-page") === "landscape" ? "landscape" : "portrait",
+    aiHidden: attributeValueOf(article, "data-ai") === "hidden",
   };
 }
 
@@ -107,6 +111,18 @@ export function withTitle(
 
   replaceChildren(heading, [createTextNode(title, heading)]);
   return normalizeFragment(fragment, updatedAt === undefined ? {} : { updatedAt });
+}
+
+/** AI 에게 숨김만 바꾼다. 지난 버전으로 되돌릴 때 지금의 숨김을 지킨다 */
+export function withAiHidden(html: string, hidden: boolean): NormalizeResult {
+  const fragment = parseDocumentFragment(html);
+  const article = findArticle(fragment);
+  if (article === null) {
+    return { ok: false, violations: [{ kind: "invalidStructure", path: "", detail: schemaText().missingArticle }] };
+  }
+  if (hidden) setAttributeValue(article, "data-ai", "hidden");
+  else removeAttribute(article, "data-ai");
+  return normalizeFragment(fragment);
 }
 
 /** 같은 내용의 새 노트로 바꾼다(복제). ID·만든 시각·제목을 새로 준다. */

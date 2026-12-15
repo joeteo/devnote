@@ -15,6 +15,8 @@ export interface TreeNote {
   readonly updated: string | null;
   /** 가로 페이지 노트만 있다(세로가 기본) */
   readonly page?: "landscape";
+  /** 자기에게 켠 "AI에게 숨기기" 만 있다. 위 폴더 때문에 숨은 것은 적지 않는다 */
+  readonly aiHidden?: true;
 }
 
 export interface TreeCategory {
@@ -28,6 +30,8 @@ export interface TreeCategory {
   readonly noteCount: number;
   /** 폴더 노트(설계서 8.3절)의 노트 ID. 그 노트가 이 폴더 안에 실제로 있을 때만 */
   readonly introNoteId: NoteId | null;
+  /** 자기에게 켠 "AI에게 숨기기" 만 있다 */
+  readonly aiHidden?: true;
 }
 
 export type TreeEntry = TreeCategory | TreeNote;
@@ -77,6 +81,7 @@ async function buildCategory(
     children: ordered,
     noteCount,
     introNoteId: categoryPath === "" ? null : introNoteId,
+    ...(categoryPath !== "" && meta.aiHidden ? { aiHidden: true as const } : {}),
   };
 }
 
@@ -104,6 +109,7 @@ async function buildNote(
     created: meta.created,
     updated: meta.updated,
     ...(meta.page === "landscape" ? { page: "landscape" as const } : {}),
+    ...(meta.aiHidden ? { aiHidden: true as const } : {}),
   };
 }
 

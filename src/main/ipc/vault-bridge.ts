@@ -75,7 +75,7 @@ function toNoteSummary(record: NoteRecord): NoteSummary {
 }
 
 function toTreeNode(entry: TreeEntry): TreeNode {
-  if ("note" === entry.kind) {
+  if (entry.kind === "note") {
     return {
       kind: "note",
       id: entry.id,
@@ -85,6 +85,7 @@ function toTreeNode(entry: TreeEntry): TreeNode {
       created: entry.created,
       updated: entry.updated,
       ...(entry.page === undefined ? {} : { page: entry.page }),
+      ...(entry.aiHidden === undefined ? {} : { aiHidden: entry.aiHidden }),
     };
   }
   return toTreeCategoryNode(entry);
@@ -98,6 +99,7 @@ function toTreeCategoryNode(category: TreeCategory): TreeCategoryNode {
     depth: category.depth,
     noteCount: category.noteCount,
     introNoteId: category.introNoteId,
+    ...(category.aiHidden === undefined ? {} : { aiHidden: category.aiHidden }),
     children: category.children.map(toTreeNode),
   };
 }
@@ -253,6 +255,8 @@ export function registerVaultBridge(
     if (!Array.isArray(order) || !order.every((name) => typeof name === "string")) throw new Error(ipcText().orderNotNames);
     return vault.setChildOrder(categoryPath, order as string[]);
   });
+
+  handle(VAULT_CHANNEL.setFolderAiHidden, (categoryPath: string, hidden: boolean) => vault.setFolderAiHidden(categoryPath, hidden === true));
 
   handle(VAULT_CHANNEL.versions, async (noteId: string): Promise<readonly NoteVersionSummary[]> =>
     (await vault.versions(noteId)).map((version) => ({ ...version })),

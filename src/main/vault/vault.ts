@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { readFile } from "node:fs/promises";
-import { readDocumentMeta, withTitle } from "@shared/schema/index.js";
+import { readDocumentMeta, withAiHidden, withTitle } from "@shared/schema/index.js";
 import { NOTES_FOLDER, joinCategoryPath, placeInOrder, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   COMPOSITE_FILE,
@@ -165,6 +165,8 @@ export interface VaultSession {
   removeFolderNote(categoryPath: string, author?: ChangeAuthor): Promise<TrashEntry | null>;
   /** 폴더 안 보이는 순서를 정한다. order 는 폴더명·노트 파일명을 섞은 목록이다 */
   setChildOrder(categoryPath: string, order: readonly string[], author?: ChangeAuthor): Promise<void>;
+  /** 폴더를 AI 에게 숨기거나 보인다. 안의 노트와 하위 폴더도 따른다 */
+  setFolderAiHidden(categoryPath: string, hidden: boolean): Promise<void>;
 
   /** PNG 를 새 이미지 폴더에 넣는다. */
   importImage(png: Uint8Array, author?: ChangeAuthor): Promise<ImportedImage>;
@@ -190,7 +192,7 @@ export interface VaultSession {
   versions(noteId: string): Promise<readonly NoteVersion[]>;
   /** 버전의 노트 파일 내용 */
   readVersion(noteId: string, versionId: string): Promise<string>;
-  /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목은 지금 것을 둔다 */
+  /** 지금 상태를 버전으로 남기고 그 버전의 본문으로 바꾼다. 제목과 AI 에게 숨김은 지금 것을 둔다 */
   restoreVersion(categoryPath: string, fileName: string, versionId: string): Promise<SaveOutcome>;
 
   trashEntries(): Promise<readonly TrashEntry[]>;
@@ -642,6 +644,15 @@ export async function openVault(
       announce([path]);
     },
 
+    async setFolderAiHidden(categoryPath, hidden) {
+      if (splitCategoryPath(categoryPath).length === 0) throw new Error(vaultText().cannotHideRoot);
+      const meta = await readCategoryMeta(layout, categoryPath);
+      if (meta.aiHidden === hidden) return;
+      const path = claim(categoryMetaFile(layout, categoryPath));
+      await writeCategoryMeta(layout, categoryPath, { ...meta, aiHidden: hidden });
+      announce([path]);
+    },
+
     async renameCategory(categoryPath, title) {
       const meta = await readCategoryMeta(layout, categoryPath);
       claim(categoryDirectory(layout, categoryPath));
@@ -702,7 +713,9 @@ export async function openVault(
       if (!(await versions.isLatest(meta.id, current))) await versions.snapshot(meta.id, current, "user");
       const titled = withTitle(await versions.read(meta.id, versionId), meta.title);
       if (!titled.ok) throw new Error(vaultText().versionUnreadable);
-      const outcome = await saveNoteHtml(layout, categoryPath, fileName, titled.html, now(), ownFileChanges);
+      const restored = withAiHidden(titled.html, meta.aiHidden);
+      if (!restored.ok) throw new Error(vaultText().versionUnreadable);
+      const outcome = await saveNoteHtml(layout, categoryPath, fileName, restored.html, now(), ownFileChanges);
       if (outcome.ok) {
         announce([remember(noteFile(layout, categoryPath, fileName), outcome.html)]);
         await versions.snapshot(meta.id, outcome.html, "restore");

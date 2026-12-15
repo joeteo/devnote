@@ -19,6 +19,8 @@ export interface CategoryMeta {
   readonly order: readonly string[];
   /** 폴더 노트(설계서 8.3절)의 노트 ID. 없으면 null */
   readonly intro: string | null;
+  /** AI 에게 숨긴 폴더인가. 안의 것도 모두 숨는다. 파일에는 숨겼을 때만 적는다 */
+  readonly aiHidden: boolean;
 }
 
 export interface CategoryChildEntry {
@@ -36,7 +38,7 @@ export interface CategoryChildren {
 
 function fallbackMeta(categoryPath: string): CategoryMeta {
   const segments = categoryPath.split("/").filter((segment) => segment !== "");
-  return { title: segments[segments.length - 1] ?? "", order: [], intro: null };
+  return { title: segments[segments.length - 1] ?? "", order: [], intro: null, aiHidden: false };
 }
 
 export async function readCategoryMeta(
@@ -54,7 +56,7 @@ export async function readCategoryMeta(
       ? record.order.filter((entry): entry is string => typeof entry === "string")
       : [];
     const intro = typeof record.intro === "string" && record.intro !== "" ? record.intro : null;
-    return { title, order, intro };
+    return { title, order, intro, aiHidden: record.aiHidden === true };
   } catch {
     return fallbackMeta(categoryPath);
   }
@@ -67,7 +69,12 @@ export async function writeCategoryMeta(
 ): Promise<void> {
   const directory = categoryDirectory(layout, categoryPath);
   await mkdir(toLongPath(directory), { recursive: true });
-  const fields = meta.intro === null ? { title: meta.title, order: meta.order } : { title: meta.title, order: meta.order, intro: meta.intro };
+  const fields = {
+    title: meta.title,
+    order: meta.order,
+    ...(meta.intro === null ? {} : { intro: meta.intro }),
+    ...(meta.aiHidden ? { aiHidden: true } : {}),
+  };
   const body = `${JSON.stringify(fields, null, 2)}\n`;
   await writeFile(toLongPath(categoryMetaFile(layout, categoryPath)), body, "utf8");
 }
@@ -83,7 +90,7 @@ export async function ensureCategory(
 
   const entries = await readdir(toLongPath(directory));
   if (entries.includes(CATEGORY_META_FILE)) return;
-  await writeCategoryMeta(layout, categoryPath, { title, order: [], intro: null });
+  await writeCategoryMeta(layout, categoryPath, { title, order: [], intro: null, aiHidden: false });
 }
 
 /** 폴더를 읽어 하위 카테고리와 노트 파일을 나눈다. 메타의 순서를 따른다. */

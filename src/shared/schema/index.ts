@@ -7,6 +7,7 @@ export {
   asNewDocument,
   createEmptyDocument,
   readDocumentMeta,
+  withAiHidden,
   withTitle,
   type DocumentMeta,
   type PageOrientation,

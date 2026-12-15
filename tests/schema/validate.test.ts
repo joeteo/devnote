@@ -21,6 +21,15 @@ function expectAccepted(body: string): void {
   expect(result.ok, `거부되었다: ${body} / ${JSON.stringify(result)}`).toBe(true);
 }
 
+describe("AI 에게 숨김(article data-ai)", () => {
+  const withAi = (value: string): string => documentWith("<p>글</p>").replace("<article", `<article data-ai="${value}"`);
+
+  it("hidden 만 받는다", () => {
+    expect(validateDocument(withAi("hidden")).ok).toBe(true);
+    expect(validateDocument(withAi("visible")).ok).toBe(false);
+  });
+});
+
 describe("허용 요소", () => {
   const allowed = [
     "<h2>제목</h2>",

@@ -26,6 +26,8 @@ export const DIAGRAM_ENGINES = ["mermaid"] as const;
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;
 /** 노트 페이지 방향(article data-page). 세로가 기본이라 값을 쓰지 않는다 */
 export const PAGE_ORIENTATIONS = ["landscape"] as const;
+/** AI 에게 숨긴 노트(article data-ai). 보이는 노트는 값을 쓰지 않는다 */
+export const AI_VISIBILITIES = ["hidden"] as const;
 
 /** 표 칸 세로 맞춤. 위가 기본이라 저장하지 않는다. */
 export const CELL_VERTICAL_ALIGNMENTS = ["middle", "bottom"] as const;
@@ -58,7 +60,7 @@ const text: ChildPolicy = { kind: "text" };
 /** 본문 요소 규칙. 속성 배열의 순서가 직렬화 순서다. */
 export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   article: {
-    attributes: ["data-id", "data-created", "data-updated", "data-page"],
+    attributes: ["data-id", "data-created", "data-updated", "data-page", "data-ai"],
     requiredAttributes: ["data-id"],
     children: blocks,
     block: true,

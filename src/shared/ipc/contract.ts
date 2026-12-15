@@ -30,6 +30,7 @@ export const VAULT_CHANNEL = {
   moveCategory: "vault:move-category",
   trashCategory: "vault:trash-category",
   setChildOrder: "vault:set-child-order",
+  setFolderAiHidden: "vault:set-folder-ai-hidden",
   createFolderNote: "vault:create-folder-note",
   removeFolderNote: "vault:remove-folder-note",
   versions: "vault:versions",
@@ -240,6 +241,8 @@ export interface TreeNoteNode extends NoteSummary {
   readonly created: string | null;
   /** 가로 페이지 노트만 있다(세로가 기본) */
   readonly page?: "landscape";
+  /** 자기에게 켠 "AI에게 숨기기" 만 있다. 위 폴더 때문에 숨은 것은 적지 않는다 */
+  readonly aiHidden?: true;
 }
 
 export interface TreeCategoryNode {
@@ -250,6 +253,8 @@ export interface TreeCategoryNode {
   readonly noteCount: number;
   /** 폴더 노트의 노트 ID. 트리에서는 따로 보이지 않고 폴더 줄이 대신한다 */
   readonly introNoteId: string | null;
+  /** 자기에게 켠 "AI에게 숨기기" 만 있다 */
+  readonly aiHidden?: true;
   readonly children: readonly TreeNode[];
 }
 
@@ -421,6 +426,8 @@ export interface DevNoteApi {
     trashCategory(categoryPath: string): Promise<TrashEntrySummary>;
     /** 폴더 안 보이는 순서. 폴더명·노트 파일명을 섞은 목록 */
     setChildOrder(categoryPath: string, order: readonly string[]): Promise<void>;
+    /** 폴더를 AI 에게 숨기거나 보인다. 안의 노트와 하위 폴더도 따른다 */
+    setFolderAiHidden(categoryPath: string, hidden: boolean): Promise<void>;
     /** 폴더 노트를 만든다(제목은 폴더 이름). 이미 있으면 그것 */
     createFolderNote(categoryPath: string): Promise<CreateNoteReply>;
     /** 폴더 노트를 휴지통으로 보내고 지정을 푼다. 휴지통에 넣은 항목(되살리면 다시 폴더 노트가 된다). 지정만 풀었으면 null */

@@ -127,6 +127,13 @@
   background: var(--warn);
 }
 
+/* AI에게 숨긴 노트·폴더 */
+.tree-ai-hidden {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--muted);
+}
+
 .tree-count {
   flex: 0 0 auto;
   color: var(--faint);

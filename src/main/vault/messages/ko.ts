@@ -12,6 +12,7 @@ export const ko: Translation<typeof en> = {
   notTrashEntry: (id) => `휴지통 항목이 아니다: ${id}`,
   trashEntryMissing: "휴지통에 없는 항목입니다",
   cannotTrashRoot: "최상위는 지울 수 없습니다",
+  cannotHideRoot: "최상위는 AI에게 숨길 수 없습니다",
   invalidScene: (reason) => `장면이 형식에 맞지 않는다: ${reason}`,
   noteUnreadable: "노트를 읽지 못했습니다",
   versionUnreadable: "버전을 읽지 못했습니다",

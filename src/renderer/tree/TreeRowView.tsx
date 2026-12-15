@@ -1,5 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
+import { BotOff, ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
 import { TreeNameInput } from "./TreeNameInput.js";
 import { noteCountTitle, type TreeRow } from "./tree-model.js";
@@ -137,6 +137,11 @@ function TreeNodeRow(props: TreeNodeRowProps) {
       )}
       {unreadable && !props.renaming && node.kind === "category" && (
         <span className="tree-problem-dot" title={text.unreadableInsideHint} aria-label={text.unreadableInside} />
+      )}
+      {node.aiHidden === true && !props.renaming && (
+        <span className="tree-ai-hidden" role="img" title={text.aiHidden} aria-label={text.aiHidden}>
+          <BotOff size={12} aria-hidden />
+        </span>
       )}
       {node.kind === "category" && !props.renaming && (
         <span className="tree-count" title={noteCountTitle(node.noteCount)}>

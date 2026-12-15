@@ -51,15 +51,19 @@ export function setAttributeValue(
   value: string,
 ): void {
   const existing = element.attrs.find((attribute) => name === attribute.name);
-  if (undefined === existing) {
+  if (existing === undefined) {
     element.attrs.push({ name, value });
     return;
   }
   existing.value = value;
 }
 
+export function removeAttribute(element: ParsedElement, name: string): void {
+  element.attrs = element.attrs.filter((attribute) => attribute.name !== name);
+}
+
 export function isWhitespaceOnlyText(node: ParsedNode): boolean {
-  return isTextNode(node) && "" === node.value.trim();
+  return isTextNode(node) && node.value.trim() === "";
 }
 
 /**

@@ -27,7 +27,8 @@ import { useNoteReload } from "./note-reload.js";
 import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
-import { pageOf, registerOpenNotePage, withPage } from "./page-orientation.js";
+import { articleAttributeOf, registerOpenNote, withArticleAttribute } from "./article-attribute.js";
+import { pageOf, setNotePage } from "./page-orientation.js";
 import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
@@ -320,29 +321,31 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
     };
   }, [editor, noteId, active]);
 
-  // 페이지 방향(트리 우클릭·명령 팔레트). 열린 노트는 여기서 바꿔 자동 저장으로 쓴다
+  // article 속성(페이지 방향·AI 에게 숨기기). 열린 노트는 여기서 바꿔 자동 저장으로 쓴다
+  useEffect(
+    () =>
+      registerOpenNote(noteId, async (name, value) => {
+        if (articleAttributeOf(baseDocument.current, name) === value) return;
+        baseDocument.current = withArticleAttribute(baseDocument.current, name, value);
+        setPage(pageOf(baseDocument.current));
+        scheduler.markDirty();
+        await scheduler.flush();
+      }),
+    [noteId, scheduler],
+  );
+
+  // 페이지 방향 명령(명령 팔레트)
   useEffect(() => {
-    const apply = (next: "portrait" | "landscape"): void => {
-      if (pageOf(baseDocument.current) === next) return;
-      baseDocument.current = withPage(baseDocument.current, next);
-      setPage(next);
-      scheduler.markDirty();
-      // 저장한 뒤 트리를 다시 읽어 우클릭 메뉴가 바뀐 방향을 보게 한다
-      void scheduler.flush().then(() => useTreeStore.getState().reload());
-    };
-    const stopHandler = registerOpenNotePage(noteId, apply);
+    const turn = (next: "portrait" | "landscape"): void => void setNotePage(note, next);
     const stopCommand = !active
       ? () => undefined
       : registerCommand(
           page === "landscape"
-            ? { id: "note.page", title: text.toPortraitPage, run: () => apply("portrait") }
-            : { id: "note.page", title: text.toLandscapePage, run: () => apply("landscape") },
+            ? { id: "note.page", title: text.toPortraitPage, run: () => turn("portrait") }
+            : { id: "note.page", title: text.toLandscapePage, run: () => turn("landscape") },
         );
-    return () => {
-      stopHandler();
-      stopCommand();
-    };
-  }, [noteId, page, scheduler, active]);
+    return stopCommand;
+  }, [note, page, active]);
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);

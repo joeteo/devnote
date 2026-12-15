@@ -50,6 +50,7 @@ import { useNoteClipboard } from "./note-clipboard.js";
 import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
+import { aiHiddenMenuItem } from "./ai-hidden.js";
 import { setNotePage } from "../editor/page-orientation.js";
 import { reportError } from "../shell/notice-store.js";
 import { useExportStore } from "../export/export-store.js";
@@ -370,8 +371,8 @@ export function CategoryTree() {
     if (target === null) return items;
 
     const targetKeys = selection.keys.has(keyOf(target)) ? [...selection.keys] : [keyOf(target)];
-    const trashed = outermostItems(index, targetKeys);
-    const count = itemCount(trashed);
+    const picked = outermostItems(index, targetKeys);
+    const count = itemCount(picked);
     const single = targetKeys.length === 1;
     items.push(MENU_SEPARATOR);
     if (single) {
@@ -396,13 +397,14 @@ export function CategoryTree() {
       });
     }
     if (target.kind === "note") items.push(favoriteMenuItem(selectedNotes(target)));
+    items.push(aiHiddenMenuItem(index, picked));
     items.push(
       MENU_SEPARATOR,
       { label: text.rename, shortcut: "F2", run: () => startRename(target) },
       {
         label: text.trashMenu(count),
         shortcut: "Delete",
-        run: () => void actions.trashItems(trashed),
+        run: () => void actions.trashItems(picked),
       },
     );
     return items;

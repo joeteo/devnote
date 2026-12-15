@@ -109,6 +109,7 @@ const api: DevNoteApi = {
       invokeAfterVaultOpens(VAULT_CHANNEL.moveCategory, categoryPath, toParentPath),
     trashCategory: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.trashCategory, categoryPath),
     setChildOrder: (categoryPath, order) => invokeAfterVaultOpens(VAULT_CHANNEL.setChildOrder, categoryPath, order),
+    setFolderAiHidden: (categoryPath, hidden) => invokeAfterVaultOpens(VAULT_CHANNEL.setFolderAiHidden, categoryPath, hidden),
     createFolderNote: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.createFolderNote, categoryPath),
     removeFolderNote: (categoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.removeFolderNote, categoryPath),
     versions: (noteId) => invokeAfterVaultOpens(VAULT_CHANNEL.versions, noteId),

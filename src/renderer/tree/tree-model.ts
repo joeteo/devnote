@@ -190,6 +190,12 @@ export function itemsToMove(
   };
 }
 
+/** 위 폴더가 "AI에게 숨기기" 라 숨은 항목인가. 자기에게 켠 것은 보지 않는다 */
+export function isHiddenByFolder(index: ReadonlyMap<TreeKey, TreeNode>, node: TreeNode): boolean {
+  const parentPath = node.kind === "category" ? parentPathOf(node.path) : node.categoryPath;
+  return categoryTrail(index, parentPath).some((folder) => folder.aiHidden === true);
+}
+
 /** 카테고리 아래 모든 노트. 하위 카테고리까지 내려간다. */
 export function notesUnder(category: TreeCategoryNode): readonly TreeNoteNode[] {
   return category.children.flatMap((child) => (child.kind === "note" ? [child] : notesUnder(child)));

@@ -8,6 +8,7 @@ export const en = {
   notTrashEntry: (id: string) => `Not a trash entry: ${id}`,
   trashEntryMissing: "This item isn't in the trash.",
   cannotTrashRoot: "The top level can't be deleted.",
+  cannotHideRoot: "The top level can't be hidden from AI.",
   invalidScene: (reason: string) => `Scene doesn't match the format: ${reason}`,
   noteUnreadable: "Couldn't read the note.",
   versionUnreadable: "Couldn't read the version.",

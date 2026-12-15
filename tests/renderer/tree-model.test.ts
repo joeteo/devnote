@@ -9,6 +9,7 @@ import {
   deepestLevel,
   findNoteById,
   indexByKey,
+  isHiddenByFolder,
   noteKey,
   itemsToMove,
   notesUnder,
@@ -29,6 +30,15 @@ const tree = category("", 0, [
   category("dev", 1, [category("dev/wsl", 2, [note("dev/wsl", "setup.html", "n1")]), note("dev", "docker.html", "n2")]),
   note("", "memo.html", "n3"),
 ]);
+
+describe("isHiddenByFolder", () => {
+  it("위 폴더를 숨기면 안의 노트와 하위 폴더가 숨는다. 숨긴 폴더 자신은 아니다", () => {
+    const hidden = category("", 0, [{ ...category("a", 1, [category("a/b", 2, [note("a/b", "x.html", "n1")])]), aiHidden: true }, note("", "y.html", "n2")]);
+    const index = indexByKey(hidden);
+    const hiddenAt = (key: string): boolean => isHiddenByFolder(index, index.get(key)!);
+    expect([categoryKey("a"), categoryKey("a/b"), noteKey("a/b", "x.html"), noteKey("", "y.html")].map(hiddenAt)).toEqual([false, true, true, false]);
+  });
+});
 
 describe("buildRows", () => {
   it("접힌 카테고리의 자식은 나오지 않는다", () => {
