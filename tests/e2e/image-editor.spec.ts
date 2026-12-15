@@ -467,6 +467,31 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     expect(outer.size).toBe(1);
   });
 
+  test("번호: Ctrl+클릭으로 여러 개를 골라 색을 함께 바꾸고, 다시 Ctrl+클릭하면 빠진다", async ({ page, vault }) => {
+    await pastedNote(page, "번호 여러 개");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    const panel = page.locator(".image-tool-panel");
+    await clickTool(page, "n");
+    for (const x of [0.2, 0.5, 0.8]) await click(page, box, [x, 0.5]);
+    await clickTool(page, "v");
+    const ctrlClick = async (x: number): Promise<void> => {
+      await page.keyboard.down("ControlOrMeta");
+      await click(page, box, [x, 0.5]);
+      await page.keyboard.up("ControlOrMeta");
+    };
+    await click(page, box, [0.2, 0.5]);
+    await ctrlClick(0.5);
+    await ctrlClick(0.8);
+    await ctrlClick(0.5);
+    await panel.getByRole("radio", { name: "파랑" }).first().click();
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    // 숫자 색은 고른 번호에만 들어간다
+    const numberColors = async () => (await savedScene(vault, folder)).elements.filter((element) => element.type === "text").map((element) => [element.text, element.strokeColor]);
+    await expect.poll(numberColors).toEqual([["1", "#1c7ed6"], ["2", "#ffffff"], ["3", "#1c7ed6"]]);
+  });
+
   test("번호: 쉬지 않고 빠르게 세 번 찍어도 1·2·3 이 모두 제자리에 생긴다", async ({ page, vault }) => {
     await pastedNote(page, "빠른 번호");
     await openImageEditor(page);
