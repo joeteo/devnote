@@ -480,10 +480,15 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
       await click(page, box, [x, 0.5]);
       await page.keyboard.up("ControlOrMeta");
     };
+    // 제목은 번호 하나를 개체 하나로 센다(속으로는 동그라미와 숫자 둘)
+    const heading = panel.getByRole("heading").first();
     await click(page, box, [0.2, 0.5]);
+    await expect(heading).toHaveText("번호");
     await ctrlClick(0.5);
     await ctrlClick(0.8);
+    await expect(heading).toHaveText("번호 외 2개");
     await ctrlClick(0.5);
+    await expect(heading).toHaveText("번호 외 1개");
     await panel.getByRole("radio", { name: "파랑" }).first().click();
     await leave(page);
     const [folder = ""] = await imageFolders(vault);

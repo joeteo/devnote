@@ -47,7 +47,7 @@ import { focusEngine,
 } from "./engine.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { counterGroupOf, nextCounterNumber } from "./counter-labels.js";
-import { groupedIds, groupingOf, ungroupedIds } from "./grouping.js";
+import { groupedIds, groupingOf, ungroupedIds, objectCount } from "./grouping.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
 import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
@@ -888,7 +888,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         const live = liveElements(api);
         const first = picked[0];
         const kinds = [...new Set(picked.map((element) => kindOf(element, live)).filter((kind): kind is PanelKind => kind !== null))];
-        setSelection({ kind: first === undefined ? null : kindOf(first, live), kinds, count: picked.length });
+        setSelection({ kind: first === undefined ? null : kindOf(first, live), kinds, count: objectCount(picked) });
         setShapeTraits({
           labeled: first !== undefined && live.some((element) => element.type === "text" && element.containerId === first.id),
           roundable: first === undefined ? toolRef.current !== "ellipse" : picked.every((element) => element.type !== "ellipse"),

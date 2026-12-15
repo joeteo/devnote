@@ -14,6 +14,11 @@ function unitOf(element: Element): string {
   return userGroupOf(element) ?? counterGroupOf(element) ?? (element.type === "text" && element.containerId !== null ? element.containerId : element.id);
 }
 
+/** 사용자가 보는 개체 수. 번호는 동그라미와 숫자를 합쳐 하나다 */
+export function objectCount(picked: readonly Element[]): number {
+  return new Set(picked.map((element) => counterGroupOf(element) ?? element.id)).size;
+}
+
 /** 고른 것으로 묶을 수 있는지(덩어리가 둘 이상), 풀 묶음이 있는지 */
 export function groupingOf(picked: readonly Element[]): { readonly canGroup: boolean; readonly canUngroup: boolean } {
   return { canGroup: new Set(picked.map(unitOf)).size > 1, canUngroup: picked.some((element) => userGroupOf(element) !== undefined) };
