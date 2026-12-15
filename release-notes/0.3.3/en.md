@@ -4,6 +4,8 @@
 - **Group objects in the image editor and on canvases.** Select two or more objects, right-click and choose **Group** (`Ctrl+G`); **Ungroup** is `Ctrl+Shift+G`. A group moves as one in the stacking order and takes one row in the object list. `Ctrl`+click adds an object to the selection or removes it.
 - **Adjust line spacing and the space above headings.** Settings > Appearance has five steps for each. Exported documents follow them too.
 - **Smaller fixes**
+  - The right-click menu in the tree is regrouped by purpose. **Paste** and **Sort** are always listed and grayed out when there is nothing to paste or sort.
+  - The footnote box opens at one line and grows with the text instead of scrolling from the third line.
   - The buttons below the tree are now icons, with a new one to collapse or expand all folders. Right-click the favorites title to remove all favorites at once.
   - Pressing → at the end of inline code leaves the code formatting without adding a space.
   - When you select different kinds of objects in the image editor, the panel shows only the settings they share and changes only what you set.
