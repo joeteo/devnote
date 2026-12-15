@@ -152,7 +152,7 @@ export const ko: Translation<typeof en> = {
   emptyFootnote: "빈 각주",
   deleteFootnote: "각주 삭제",
   linkInput: "링크 주소, 파일 경로 또는 노트 제목",
-  linkPlaceholder: "주소나 경로를 붙여 넣거나 노트 제목으로 찾습니다",
+  linkPlaceholder: "웹 주소, 파일 경로, 노트 제목을 입력합니다",
   addFileLink: "파일 링크 넣기",
   pickFile: "파일 고르기",
   linkTargets: "링크 대상",

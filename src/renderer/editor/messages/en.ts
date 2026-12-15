@@ -153,7 +153,7 @@ export const en = {
   emptyFootnote: "Empty footnote",
   deleteFootnote: "Delete footnote",
   linkInput: "Link URL, file path, or note title",
-  linkPlaceholder: "Paste a link or file path, or search notes",
+  linkPlaceholder: "Enter a web address, file path, or note title",
   addFileLink: "Add file link",
   pickFile: "Choose a file",
   linkTargets: "Link targets",
