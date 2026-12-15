@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { editorBody, expect, noteFile, openNote, pasteImage, readText, seed, test } from "./app.js";
 
 /**
@@ -36,6 +36,13 @@ async function threeImages(page: Page, title: string): Promise<void> {
   }
 }
 
+/** 묶음 안 그림을 고른다. 좁은 그림은 마우스를 올리면 뜨는 단추(크게 보기)가 가운데를 덮으므로 단추가 없는 왼쪽 아래를 누른다 */
+async function pickImage(image: Locator): Promise<void> {
+  const size = await image.boundingBox();
+  if (size === null) throw new Error("그림이 보이지 않는다");
+  await image.click({ position: { x: 8, y: size.height - 8 } });
+}
+
 test.describe("이미지 나란히 배치", () => {
   test("다른 이미지의 오른쪽 가장자리에 놓으면 둘이 한 줄로 묶이고, 캡션은 따로다", async ({ page, vault }) => {
     await threeImages(page, "나란히");
@@ -68,11 +75,7 @@ test.describe("이미지 나란히 배치", () => {
     const figures = editorBody(page).locator("div[data-figgroup] figure");
     await expect(figures).toHaveCount(3);
     for (const index of [0, 1, 2]) {
-      // 좁은 그림은 가운데를 마우스를 올리면 뜨는 단추(크게 보기)가 덮는다. 단추가 없는 왼쪽 아래를 누른다
-      const image = figures.nth(index).locator("img");
-      const size = await image.boundingBox();
-      if (size === null) throw new Error("그림이 보이지 않는다");
-      await image.click({ position: { x: 8, y: size.height - 8 } });
+      await pickImage(figures.nth(index).locator("img"));
       const caption = await figures.nth(index).locator("figcaption").boundingBox();
       if (caption === null) throw new Error("캡션 안내가 보이지 않는다");
       await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
@@ -103,9 +106,9 @@ test.describe("이미지 나란히 배치", () => {
     await expect.poll(() => readText(noteFile(vault, "셋.html")), { timeout: 6000 }).toContain('<div data-figgroup="3">');
 
     // 묶음 안 두 장을 차례로 끌어내면 묶음이 사라진다
-    await editorBody(page).locator("div[data-figgroup] figure img").first().click();
+    await pickImage(editorBody(page).locator("div[data-figgroup] figure img").first());
     await page.keyboard.press("ControlOrMeta+x");
-    await editorBody(page).locator("div[data-figgroup] figure img").first().click();
+    await pickImage(editorBody(page).locator("div[data-figgroup] figure img").first());
     await page.keyboard.press("ControlOrMeta+x");
     await expect(editorBody(page).locator("div[data-figgroup]")).toHaveCount(0);
     await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(1);
