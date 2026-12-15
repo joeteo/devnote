@@ -143,6 +143,20 @@ test.describe("즐겨찾기", () => {
     await expect(page.locator(".favorites")).toHaveCount(0);
   });
 
+  test("칸 제목 우클릭 '모두 해제' 로 비우고, 되돌리면 순서대로 돌아온다", async ({ page }) => {
+    await seed(page, "for (const t of ['가', '나', '다']) await v.createNote('', t);");
+    for (const title of ["다", "가", "나"]) {
+      await treeMenu(page, title, "즐겨찾기 추가");
+      await expect(favoriteRow(page, title)).toBeVisible();
+    }
+    await page.locator(".favorites-header").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "모두 해제" }).click();
+    await expect(page.locator(".favorites")).toHaveCount(0);
+    await expect(statusBar(page)).toContainText("즐겨찾기 3개를 해제했습니다");
+    await statusBar(page).getByRole("button", { name: "되돌리기" }).click();
+    await expect(favorites(page).getByRole("button")).toHaveText(["다", "가", "나"]);
+  });
+
   test("칸 제목을 누르면 접히고, 다시 켜도 접힌 채다", async ({ page }) => {
     await seed(page, "await v.createNote('', '메모');");
     await treeMenu(page, "메모", "즐겨찾기 추가");

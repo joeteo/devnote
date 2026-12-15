@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import type { ContextMenuItem } from "../ui/ContextMenu.js";
-import { reportError } from "../shell/notice-store.js";
+import { reportError, reportNotice } from "../shell/notice-store.js";
 import { allFavorite, movedFavorites, toggledFavorites, type DropPlace } from "./favorites-model.js";
 import { favoritesText } from "./messages/index.js";
 
@@ -39,6 +39,20 @@ export function toggleFavorites(notes: readonly TreeNoteNode[]): Promise<void> {
 export function moveFavorites(moved: readonly string[], target: string, place: DropPlace): Promise<void> {
   const store = useFavoritesStore.getState();
   return store.save(movedFavorites(store.ids, moved, target, place));
+}
+
+/** 즐겨찾기를 모두 뺀다. 되돌리면 그사이 더한 것은 뒤에 남긴다. shown 은 칸에 보이던 노트 수 */
+export async function removeAllFavorites(shown: number): Promise<void> {
+  const removed = useFavoritesStore.getState().ids;
+  await useFavoritesStore.getState().save([]);
+  // 저장하지 못하면 목록이 그대로 돌아오고 오류는 이미 알렸다
+  if (useFavoritesStore.getState().ids.length > 0) return;
+  const text = favoritesText();
+  const undo = (): void => {
+    const { ids, save } = useFavoritesStore.getState();
+    void save([...removed, ...ids.filter((id) => !removed.includes(id))]);
+  };
+  reportNotice({ level: "info", text: text.removedAll(shown), action: { label: text.undo, run: undo } });
 }
 
 /** 트리 우클릭 항목. 고른 노트가 모두 즐겨찾기면 해제, 아니면 추가 */

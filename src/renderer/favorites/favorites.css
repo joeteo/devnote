@@ -27,6 +27,11 @@
   background: var(--hover);
 }
 
+.favorites-title {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
 .favorites-header svg {
   flex: 0 0 auto;
   color: var(--muted);

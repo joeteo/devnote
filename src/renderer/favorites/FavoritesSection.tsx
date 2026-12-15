@@ -8,9 +8,9 @@ import * as treeActions from "../tree/tree-actions.js";
 import { EMPTY_SELECTION, pruneSelection, selectOnly, selectRange, toggleKey, type TreeSelection } from "../tree/selection.js";
 import { categoryTrail } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
-import { ContextMenu } from "../ui/ContextMenu.js";
+import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu.js";
 import { favoritableNote, visibleFavorites, type DropPlace } from "./favorites-model.js";
-import { loadFavoritesOpen, moveFavorites, saveFavoritesOpen, toggleFavorites, useFavoritesStore } from "./favorites-store.js";
+import { loadFavoritesOpen, moveFavorites, removeAllFavorites, saveFavoritesOpen, toggleFavorites, useFavoritesStore } from "./favorites-store.js";
 import { favoritesText } from "./messages/index.js";
 import "./favorites.css";
 
@@ -26,7 +26,7 @@ export function FavoritesSection() {
   const index = useTreeStore((state) => state.index);
   const openNoteId = useWorkspaceStore((state) => state.openNoteId);
   const [open, setOpen] = useState(loadFavoritesOpen);
-  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number; readonly notes: readonly TreeNoteNode[] } | null>(null);
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number; readonly items: readonly ContextMenuItem[] } | null>(null);
   // 고르기는 트리와 같다: Ctrl+클릭은 하나씩, Shift+클릭은 범위. 키는 노트 ID
   const [chosen, setChosen] = useState<TreeSelection>(EMPTY_SELECTION);
   const [dropLine, setDropLine] = useState<DropLine | null>(null);
@@ -81,7 +81,15 @@ export function FavoritesSection() {
   const onRowMenu = (event: MouseEvent, note: TreeNoteNode): void => {
     event.preventDefault();
     if (!selection.keys.has(note.id)) setChosen(selectOnly(note.id));
-    setMenu({ x: event.clientX, y: event.clientY, notes: targetsOf(note) });
+    const targets = targetsOf(note);
+    const items: ContextMenuItem[] = [{ label: text.removeFavorites(targets.length), run: () => void toggleFavorites(targets) }];
+    if (targets.length === 1) items.push({ label: text.revealInTree, run: () => treeActions.revealNote(note) });
+    setMenu({ x: event.clientX, y: event.clientY, items });
+  };
+
+  const onHeaderMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    setMenu({ x: event.clientX, y: event.clientY, items: [{ label: text.removeAll, run: () => void removeAllFavorites(notes.length) }] });
   };
 
   const pathOf = (note: TreeNoteNode): string => [...categoryTrail(index, note.categoryPath).map((category) => category.title), note.title].join(" / ");
@@ -105,10 +113,10 @@ export function FavoritesSection() {
 
   return (
     <section className="favorites">
-      <button type="button" className="favorites-header" aria-expanded={open} onClick={toggleOpen}>
+      <button type="button" className="favorites-header" aria-expanded={open} onClick={toggleOpen} onContextMenu={onHeaderMenu}>
         {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+        <span className="favorites-title">{text.sectionTitle}</span>
         <Star size={12} aria-hidden />
-        <span>{text.sectionTitle}</span>
       </button>
       {open && (
         <DndContext
@@ -135,15 +143,7 @@ export function FavoritesSection() {
         </DndContext>
       )}
       {menu !== null && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          items={[
-            { label: text.removeFavorites(menu.notes.length), run: () => void toggleFavorites(menu.notes) },
-            ...(menu.notes.length === 1 && menu.notes[0] !== undefined ? [{ label: text.revealInTree, run: () => treeActions.revealNote(menu.notes[0]!) }] : []),
-          ]}
-          onClose={() => setMenu(null)}
-        />
+        <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />
       )}
     </section>
   );
