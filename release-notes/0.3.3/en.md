@@ -1,0 +1,13 @@
+- **Open two notes side by side.** Right-click a note in the tree and choose **Open to the Right** or **Open Below**, or select two notes and open them together. The split buttons at the right end of the toolbar open an empty pane next to the current note. One toolbar works on whichever pane you are in, and each pane has its own close button.
+- **Link to files and folders on your PC.** Press `Ctrl+K` and paste a path, pick a file with the folder button, or drop a file from your file manager onto the note. You can also select text and paste a path onto it. `Ctrl`+click opens the file, and right-clicking offers **Show in folder** and **Copy path**. Links to files that no longer exist are struck through; shared drives are not checked.
+- **Hide notes from AI.** Right-click a note or folder in the tree and choose **Hide from AI**. Connected AI tools no longer see it in lists, search, reading, the trash or export, and file searches that respect `.ignore`, such as Claude Code's Grep, skip it too. Hiding a folder hides everything inside it. This does not lock the file: a program that opens it directly by its path can still read it. **If you use the same vault on several PCs, update DevNote on all of them.** Older versions open hidden notes as read-only, and reordering folders there removes the folder's hidden setting.
+- **Group objects in the image editor and on canvases.** Select two or more objects, right-click and choose **Group** (`Ctrl+G`); **Ungroup** is `Ctrl+Shift+G`. A group moves as one in the stacking order and takes one row in the object list. `Ctrl`+click adds an object to the selection or removes it.
+- **Adjust line spacing and the space above headings.** Settings > Appearance has five steps for each. Exported documents follow them too.
+- **Smaller fixes**
+  - The buttons below the tree are now icons, with a new one to collapse or expand all folders. Right-click the favorites title to remove all favorites at once.
+  - Pressing → at the end of inline code leaves the code formatting without adding a space.
+  - When you select different kinds of objects in the image editor, the panel shows only the settings they share and changes only what you set.
+  - A long object list in the image editor is no longer cut off.
+  - `Esc` closes the right-click menu in the image editor, and no longer leaves a dotted outline behind after deselecting a number.
+  - The outline updates when a note is changed elsewhere, for example by AI, or restored from the version history.
+  - Favorites and font settings are no longer reset when the vault's settings file can't be read for a moment.
