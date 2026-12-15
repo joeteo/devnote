@@ -1,5 +1,5 @@
 import { DndContext, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragMoveEvent } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Star } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { registerCommand } from "../shell/commands.js";
@@ -107,6 +107,7 @@ export function FavoritesSection() {
     <section className="favorites">
       <button type="button" className="favorites-header" aria-expanded={open} onClick={toggleOpen}>
         {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+        <Star size={12} aria-hidden />
         <span>{text.sectionTitle}</span>
       </button>
       {open && (
