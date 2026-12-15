@@ -1,12 +1,19 @@
+import { isAiHiddenFolder, type TrashEntry } from "@main/vault/index.js";
+import type { OpenedVault } from "../vault-access.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { requiredString } from "../tool-args.js";
 import { NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
-import { describeNote, folderTitleOf, loadTree, requireNote, TOP_LEVEL } from "../vault-notes.js";
+import { describeNote, folderTitleOf, loadTree, requireNote, TOP_LEVEL, type VaultTree } from "../vault-notes.js";
 import { countOf } from "../counts.js";
 
 /** 버전 기록과 휴지통(설계서 7절). 앱의 버전 기록 창·휴지통과 같은 기능이다 */
 
 const AUTHOR: Readonly<Record<string, string>> = { user: "user", ai: "AI", external: "another program", restore: "restored" };
+
+/** AI 에게 숨긴 것을 뺀 휴지통. 지운 뒤에 원래 폴더를 숨겼어도 뺀다 */
+async function visibleTrash(vault: OpenedVault, tree: VaultTree): Promise<readonly TrashEntry[]> {
+  return (await vault.session.trashEntries()).filter((entry) => entry.aiHidden !== true && !isAiHiddenFolder(tree.full, entry.parentPath));
+}
 
 export function historyTools(context: ToolContext): readonly ToolSpec[] {
   return [
@@ -57,7 +64,7 @@ export function historyTools(context: ToolContext): readonly ToolSpec[] {
       run: async () => {
         const vault = await context.vault.open();
         const tree = await loadTree(vault.session);
-        const entries = await vault.session.trashEntries();
+        const entries = await visibleTrash(vault, tree);
         if (entries.length === 0) return "The trash is empty.";
         return [
           "Trash, newest first (trash ID · what · was in · deleted at · by):",
@@ -78,7 +85,7 @@ export function historyTools(context: ToolContext): readonly ToolSpec[] {
       run: (args) =>
         writing(context, async (vault) => {
           const id = requiredString(args, "id").trim();
-          const entries = await vault.session.trashEntries();
+          const entries = await visibleTrash(vault, await loadTree(vault.session));
           if (!entries.some((entry) => entry.id === id)) throw new ToolError(`No item ${id} in the trash. Get trash IDs with list_trash.`);
           const restored = await vault.session.restoreTrashEntry(id);
           const tree = await loadTree(vault.session);

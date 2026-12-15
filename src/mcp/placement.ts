@@ -3,7 +3,7 @@ import type { TreeCategory } from "@main/vault/index.js";
 import { ToolError } from "./protocol.js";
 import { optionalString } from "./tool-args.js";
 import type { OpenedVault } from "./vault-access.js";
-import { loadTree, normalizeFolderPath, noteNotFound, pastedId, requireFolder, TOP_LEVEL, type VaultTree } from "./vault-notes.js";
+import { fullFolderOf, loadTree, normalizeFolderPath, noteNotFound, pastedId, requireFolder, TOP_LEVEL, type VaultTree } from "./vault-notes.js";
 
 /**
  * 만들기·옮기기 도구의 자리 지정. before·after 는 기준(노트 ID 나 폴더 경로) 위·아래, at 은 폴더의 맨 앞·맨 끝이다.
@@ -79,10 +79,10 @@ export function targetFolder(tree: VaultTree, folderArg: string | undefined, pos
   throw new ToolError(`Either ${argName} or before/after is required.`);
 }
 
-/** name 항목을 parentPath 폴더 안 자리에 놓는다. 트리를 다시 읽어 지금 보이는 순서에서 정한다 */
+/** name 항목을 parentPath 폴더 안 자리에 놓는다. 트리를 다시 읽어 지금 순서에서 정한다. 숨긴 항목까지 든 순서라야 앱에서 그 자리가 바뀌지 않는다 */
 export async function applyPosition(vault: OpenedVault, parentPath: string, name: string, position: Position): Promise<void> {
   const tree = await loadTree(vault.session);
-  const parent = tree.folders.get(normalizeFolderPath(parentPath));
+  const parent = fullFolderOf(tree, normalizeFolderPath(parentPath));
   if (parent === undefined) return;
   const visible = parent.children.map((child) => (child.kind === "note" ? child.fileName : (child.path.split("/").pop() ?? "")));
   await vault.session.setChildOrder(parent.path, placeInOrder(visible, [name], position.placement), "ai");

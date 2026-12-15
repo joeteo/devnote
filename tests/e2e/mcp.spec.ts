@@ -363,7 +363,11 @@ test.describe("MCP", () => {
   test("AI 가 노트를 만들고 앱과 같은 HTML·마크다운으로 내보낸다", async ({ page, vault }) => {
     // 내보내기마다 앱 실행 파일을 하나씩 띄운다(두 번). 전체 실행 중 바쁠 때는 30초를 넘는다
     test.setTimeout(60_000);
-    await seed(page, "await v.createCategory('', '펌웨어');");
+    // 폴더째 내보내도 AI 에게 숨긴 노트는 들어가지 않는다
+    await seed(
+      page,
+      "const c = await v.createCategory('', '펌웨어'); const n = (await v.createNote(c.path, '숨긴 노트')).result.note; const html = await v.readNote(c.path, n.fileName); await v.saveNote(c.path, n.fileName, html.replace('<article', '<article data-ai=\"hidden\"'));",
+    );
     const mcp = await McpClient.start(vault);
     try {
       const created = await mcp.tool("create_note", {
@@ -381,7 +385,9 @@ test.describe("MCP", () => {
         const html = await readFile(join(out, "노트.html"), "utf8");
         expect(html).toContain("<svg");
         await mcp.tool("export_notes", { targets: ["펌웨어"], format: "markdown", output_path: join(out, "폴더") });
-        expect(await readFile(join(out, "폴더.md"), "utf8")).toContain("# AI 노트");
+        const markdown = await readFile(join(out, "폴더.md"), "utf8");
+        expect(markdown).toContain("# AI 노트");
+        expect(markdown).not.toContain("숨긴 노트");
       } finally {
         await rm(out, { recursive: true, force: true });
       }

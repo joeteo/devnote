@@ -420,6 +420,7 @@ export async function openVault(
     const meta = await readCategoryMeta(layout, categoryPath);
     const orderAt = meta.order.indexOf(fileName);
     const wasIntro = record !== null && meta.intro === record.id;
+    const aiHidden = readDocumentMeta(await readNoteHtml(layout, categoryPath, fileName))?.aiHidden === true || (await isHiddenFolder(categoryPath));
     const entry = await moveToTrash(layout, file, {
       kind: "note",
       title: record?.title ?? segmentOfNoteFileName(fileName),
@@ -430,6 +431,7 @@ export async function openVault(
       deletedAt: now(),
       author,
       noteIds: record === null ? [] : [record.id],
+      ...(aiHidden ? { aiHidden: true as const } : {}),
     });
     const paths = [path];
     if (orderAt >= 0 || wasIntro) {
@@ -440,16 +442,29 @@ export async function openVault(
     return entry;
   }
 
-  /** 폴더 아래 노트들의 ID */
-  async function noteIdsUnder(directory: string): Promise<string[]> {
-    const { files } = await entriesUnder(directory);
-    const ids: string[] = [];
+  /** 폴더 아래 노트들의 ID 와, AI 에게 숨긴 노트나 폴더(자기 포함)가 있는지 */
+  async function contentsUnder(categoryPath: string): Promise<{ readonly noteIds: readonly string[]; readonly hasAiHidden: boolean }> {
+    const { files, directories } = await entriesUnder(categoryDirectory(layout, categoryPath));
+    const noteIds: string[] = [];
+    let hasAiHidden = false;
     for (const file of files) {
       if (!isNoteFileName(file.split(sep).pop() ?? "")) continue;
-      const id = readDocumentMeta(await readFile(toLongPath(file), "utf8").catch(() => ""))?.id;
-      if (id !== undefined) ids.push(id);
+      const meta = readDocumentMeta(await readFile(toLongPath(file), "utf8").catch(() => ""));
+      if (meta === null) continue;
+      noteIds.push(meta.id);
+      if (meta.aiHidden) hasAiHidden = true;
     }
-    return ids;
+    for (const directory of directories) {
+      if ((await readCategoryMeta(layout, joinCategoryPath(relative(layout.notes, directory).split(sep)))).aiHidden) hasAiHidden = true;
+    }
+    return { noteIds, hasAiHidden };
+  }
+
+  /** 이 폴더나 위 폴더가 AI 에게 숨겨졌는가 */
+  async function isHiddenFolder(categoryPath: string): Promise<boolean> {
+    const segments = splitCategoryPath(categoryPath);
+    const metas = await Promise.all(segments.map((_, index) => readCategoryMeta(layout, joinCategoryPath(segments.slice(0, index + 1)))));
+    return metas.some((meta) => meta.aiHidden);
   }
 
   // vault.json 쓰기는 하나씩. 정리 작업과 화면의 쓰기가 겹쳐도 마지막 설정이 남는다
@@ -582,7 +597,8 @@ export async function openVault(
       const segments = splitCategoryPath(categoryPath);
       if (segments.length === 0) throw new Error(vaultText().cannotTrashRoot);
       const directory = categoryDirectory(layout, categoryPath);
-      const noteIds = await noteIdsUnder(directory);
+      const { noteIds, hasAiHidden } = await contentsUnder(categoryPath);
+      const aiHidden = hasAiHidden || (await isHiddenFolder(categoryPath));
       const before = await claimTree(directory);
       const { title } = await readCategoryMeta(layout, categoryPath);
       const parentPath = joinCategoryPath(segments.slice(0, -1));
@@ -599,6 +615,7 @@ export async function openVault(
         deletedAt: now(),
         author,
         noteIds,
+        ...(aiHidden ? { aiHidden: true as const } : {}),
       });
       const paths = [...before];
       if (orderAt >= 0) {

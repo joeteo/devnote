@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain } from "electron";
 import { JOB_CHANNEL } from "@shared/ipc/contract.js";
 import type { AppJobResult, ExportJobReport, ExportJobRequest } from "@shared/app-job.js";
-import { openVault } from "@main/vault/index.js";
+import { openVault, withoutAiHidden, type VaultSession } from "@main/vault/index.js";
 import { ExportService } from "@main/export/export-service.js";
 import { registerVaultBridge } from "@main/ipc/vault-bridge.js";
 import { registerExportBridge } from "@main/ipc/export-bridge.js";
@@ -18,8 +18,14 @@ import { jobText } from "./messages/index.js";
 
 const TIMEOUT_MS = 170_000;
 
+/** 트리에서 AI 에게 숨긴 것을 뺀 세션. 폴더를 펼치는 화면이 이 트리를 본다 */
+function visibleToAi(session: VaultSession): VaultSession {
+  return Object.create(session, { tree: { value: async () => withoutAiHidden(await session.tree()) } }) as VaultSession;
+}
+
 export async function runExportJob(vaultRoot: string, request: ExportJobRequest): Promise<ExportJobReport> {
-  const session = await openVault(vaultRoot, { watch: false });
+  const opened = await openVault(vaultRoot, { watch: false });
+  const session = visibleToAi(opened);
   const window = new BrowserWindow({
     show: false,
     webPreferences: { preload: PRELOAD_FILE, contextIsolation: true, nodeIntegration: false, sandbox: false },
@@ -52,6 +58,6 @@ export async function runExportJob(vaultRoot: string, request: ExportJobRequest)
     ipcMain.removeHandler(JOB_CHANNEL.done);
     for (const stop of dispose) stop();
     window.destroy();
-    await session.close();
+    await opened.close();
   }
 }

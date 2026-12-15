@@ -34,6 +34,8 @@ export interface TrashEntry {
   readonly author: ChangeAuthor;
   /** 안에 든 노트 ID. 지운 노트의 버전 기록을 휴지통에 있는 동안 남기는 데 쓴다 */
   readonly noteIds: readonly string[];
+  /** AI 에게 숨긴 것이거나 안에 숨긴 것이 있다. AI 의 휴지통 목록에서 뺀다 */
+  readonly aiHidden?: true;
 }
 
 export type NewTrashEntry = Omit<TrashEntry, "id">;

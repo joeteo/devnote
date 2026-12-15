@@ -1,6 +1,7 @@
-import { COMPOSITE_FILE, CURRENT_SCHEMA_VERSION, ORIGINAL_FILE, assetFile, type TreeCategory } from "@main/vault/index.js";
+import { COMPOSITE_FILE, CURRENT_SCHEMA_VERSION, ORIGINAL_FILE, aiHiddenNotes, assetFile, isAiHiddenNote, type TreeCategory, type TreeNote } from "@main/vault/index.js";
 import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN, validateDocument } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
+import type { SearchHit, SearchOptions } from "@shared/search/index.js";
 import { existsSync } from "node:fs";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { oneOf, optionalBoolean, optionalNumber, optionalString, requiredString } from "../tool-args.js";
@@ -27,8 +28,18 @@ function treeLines(tree: VaultTree, folder: TreeCategory, indent: string, into: 
 
 /** 이 문자열을 담은 노트들. ID 찾기에 쓴다 */
 export async function notesContaining(vault: OpenedVault, tree: VaultTree, needle: string): Promise<{ readonly id: string; readonly html: string }[]> {
+  return findInNotes(vault, [...tree.notes.values()], needle);
+}
+
+/** AI 에게 숨긴 노트만 쓰는 그림인가. 그런 그림은 없는 것으로 답한다 */
+export async function isHiddenImage(vault: OpenedVault, tree: VaultTree, imageId: string): Promise<boolean> {
+  const needle = `data-img="${imageId}"`;
+  if ((await findInNotes(vault, aiHiddenNotes(tree.full), needle)).length === 0) return false;
+  return (await notesContaining(vault, tree, needle)).length === 0;
+}
+
+async function findInNotes(vault: OpenedVault, notes: readonly TreeNote[], needle: string): Promise<{ readonly id: string; readonly html: string }[]> {
   const found: { id: string; html: string }[] = [];
-  const notes = [...tree.notes.values()];
   for (let start = 0; start < notes.length; start += 50) {
     const batch = notes.slice(start, start + 50);
     const files = await Promise.all(batch.map((note) => vault.session.readNote(note.categoryPath, note.fileName).catch(() => "")));
@@ -56,7 +67,7 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
   if (NOTE_ID_PATTERN.test(id)) {
     const note = requireNote(tree, id);
     await vault.search.refresh();
-    const linking = await vault.search.backlinks(note.id);
+    const linking = (await vault.search.backlinks(note.id)).filter((other) => !isAiHiddenNote(tree.full, other.categoryPath, other.fileName));
     return [
       `Note ${describeNote(tree, note)}`,
       `Folder path: ${note.categoryPath}`,
@@ -85,7 +96,7 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
   }
   if (IMAGE_ID_PATTERN.test(id)) {
     const places = await notesContaining(vault, tree, `data-img="${id}"`);
-    const path = imageFileOf(vault, id);
+    const path = (await isHiddenImage(vault, tree, id)) ? null : imageFileOf(vault, id);
     const lines = [`Image ${id}`, `File: ${path ?? "(not found)"}`];
     for (const place of places) {
       const note = requireNote(tree, place.id);
@@ -108,14 +119,24 @@ async function readVersion(vault: OpenedVault, noteId: string, versionId: string
   return vault.session.readVersion(noteId, versionId);
 }
 
+/** AI 에게 숨긴 노트를 뺀 검색 결과. 숨긴 것이 자리를 차지해 모자라면 더 찾는다 */
+async function searchVisible(vault: OpenedVault, tree: VaultTree, query: string, options: SearchOptions, limit: number): Promise<SearchHit[]> {
+  for (let fetched = limit + aiHiddenNotes(tree.full).length; ; fetched *= 2) {
+    const hits = await vault.search.search(query, { ...options, limit: fetched });
+    const visible = hits.filter((hit) => !isAiHiddenNote(tree.full, hit.categoryPath, hit.fileName));
+    if (visible.length >= limit || hits.length < fetched) return visible.slice(0, limit);
+  }
+}
+
 /** 한 노트에서 보일 형식 위반 수 */
 const VIOLATIONS_PER_NOTE = 10;
 
 /** 앱이 읽지 못하는(저장 형식에 맞지 않는) 노트와 고칠 곳(설계서 13절) */
 async function checkNotes(context: ToolContext): Promise<string> {
   const vault = await context.vault.open();
+  const { full } = await loadTree(vault.session);
   await vault.search.refresh();
-  const broken = await vault.search.unreadable();
+  const broken = (await vault.search.unreadable()).filter((note) => !isAiHiddenNote(full, note.categoryPath, note.fileName));
   const lines = [`DevNote storage format version: ${CURRENT_SCHEMA_VERSION}`];
   if (broken.length === 0) {
     lines.push("No unreadable notes.");
@@ -195,8 +216,10 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
         const folder = optionalString(args, "folder");
         const field = optionalString(args, "field");
         const fieldFilter = field === undefined ? undefined : SEARCH_FIELDS[oneOf(field, ["title", "body", "code", "caption"] as const, "field")];
+        const tree = await loadTree(vault.session);
         await vault.search.refresh();
-        const hits = await vault.search.search(query, { ...(folder === undefined ? {} : { scope: normalizeFolderPath(folder) }), ...(fieldFilter === undefined ? {} : { field: fieldFilter }), limit: Math.max(1, Math.min(100, optionalNumber(args, "limit", 20))) });
+        const options = { ...(folder === undefined ? {} : { scope: normalizeFolderPath(folder) }), ...(fieldFilter === undefined ? {} : { field: fieldFilter }) };
+        const hits = await searchVisible(vault, tree, query, options, Math.max(1, Math.min(100, Math.floor(optionalNumber(args, "limit", 20)))));
         if (hits.length === 0) return `No notes match "${query}".`;
         const lines: string[] = [];
         hits.forEach((hit, index) => {

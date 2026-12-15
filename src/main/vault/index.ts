@@ -83,6 +83,8 @@ export { whitePng } from "./blank-png.js";
 export { trashUnusedAssets, UNUSED_ASSET_GRACE_DAYS } from "./asset-cleanup.js";
 export { listTrash, TRASH_KEEP_DAYS, type TrashEntry } from "./trash-store.js";
 
+export { aiHiddenNotes, containsAiHidden, isAiHiddenFolder, isAiHiddenNote, withoutAiHidden } from "./ai-hidden.js";
+
 export {
   breadcrumbOf,
   buildTree,

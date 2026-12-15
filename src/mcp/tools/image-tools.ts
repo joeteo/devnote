@@ -15,7 +15,7 @@ import { NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { requiredString } from "../tool-args.js";
 import type { OpenedVault } from "../vault-access.js";
 import { describeNote, loadTree, pastedId, requireNote, type VaultTree } from "../vault-notes.js";
-import { notesContaining } from "./read-tools.js";
+import { imageFileOf, isHiddenImage, notesContaining } from "./read-tools.js";
 
 /** 그림 표시 읽기·고치기(설계서 11.4절). 고친 표시는 앱 이미지 편집기에서 이어서 고칠 수 있다 */
 
@@ -133,6 +133,10 @@ export function imageTools(context: ToolContext): readonly ToolSpec[] {
       run: async (args) => {
         const vault = await context.vault.open();
         const imageId = imageIdOf(requiredString(args, "image"));
+        if (imageFileOf(vault, imageId) === null || (await isHiddenImage(vault, await loadTree(vault.session), imageId))) {
+          // 없는 그림과 AI 에게 숨긴 그림에 같은 말로 답한다
+          throw new ToolError(`Couldn't find image ${imageId}. Find image IDs in read_note (figure data-img).`);
+        }
         const scene = await vault.session.readScene(imageId).catch((cause: unknown) => {
           throw new ToolError(`Couldn't read image ${imageId}: ${cause instanceof Error ? cause.message : String(cause)}`);
         });

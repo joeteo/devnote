@@ -1,19 +1,25 @@
 import { joinCategoryPath, splitCategoryPath, stripFolderTag } from "@shared/vault-model/index.js";
-import type { TreeCategory, TreeNote, VaultSession } from "@main/vault/index.js";
+import { breadcrumbOf, withoutAiHidden, type TreeCategory, type TreeNote, type VaultSession } from "@main/vault/index.js";
 import { ToolError } from "./protocol.js";
 
-/** 트리에서 노트·폴더를 찾는다. 도구가 받는 노트는 ID, 폴더는 경로("개발환경-구축/심화", 맨 위는 "")다. */
+/**
+ * 트리에서 노트·폴더를 찾는다. 도구가 받는 노트는 ID, 폴더는 경로("개발환경-구축/심화", 맨 위는 "")다.
+ * 사용자가 AI 에게 숨긴 것은 트리에 없다(설계서 8.5).
+ */
 
 export interface VaultTree {
   /** 지금 연 Vault 폴더. 찾지 못했을 때 어느 Vault 를 봤는지 알린다 */
   readonly vaultRoot: string;
   readonly root: TreeCategory;
+  /** 숨긴 것까지 든 원래 트리. 숨김을 가리거나 순서를 정할 때만 쓴다. 결과에 내보내지 않는다 */
+  readonly full: TreeCategory;
   readonly notes: ReadonlyMap<string, TreeNote>;
   readonly folders: ReadonlyMap<string, TreeCategory>;
 }
 
 export async function loadTree(session: VaultSession): Promise<VaultTree> {
-  const root = await session.tree();
+  const full = await session.tree();
+  const root = withoutAiHidden(full);
   const notes = new Map<string, TreeNote>();
   const folders = new Map<string, TreeCategory>();
   const walk = (category: TreeCategory): void => {
@@ -24,7 +30,13 @@ export async function loadTree(session: VaultSession): Promise<VaultTree> {
     }
   };
   walk(root);
-  return { vaultRoot: session.layout.root, root, notes, folders };
+  return { vaultRoot: session.layout.root, root, full, notes, folders };
+}
+
+/** 숨긴 것까지 든 트리의 그 폴더 */
+export function fullFolderOf(tree: VaultTree, path: string): TreeCategory | undefined {
+  if (path === "") return tree.full;
+  return breadcrumbOf(tree.full, path).find((folder) => folder.path === path);
 }
 
 /** 사용자가 붙여 넣은 "제목 (n_…)" · "캡션 (dg_…)" 에서 ID 를 꺼낸다. 없으면 받은 글 그대로 */
@@ -46,6 +58,7 @@ export function noteNotFound(tree: VaultTree, id: string): string {
   return [
     `Couldn't find note ${id}. It isn't in the vault DevNote has open (${tree.vaultRoot}).`,
     "If the ID was copied wrong, check it with search_notes or get_tree. If the note is in another vault, tell the user to open that vault in the DevNote app and ask again.",
+    "The user may also have hidden it from AI in DevNote.",
   ].join(" ");
 }
 

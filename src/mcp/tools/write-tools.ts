@@ -1,9 +1,10 @@
+import { containsAiHidden } from "@main/vault/index.js";
 import { noteWidthOf } from "@shared/render/note-width.js";
 import { DIAGRAM_ID_PATTERN, readDocumentMeta } from "@shared/schema/index.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { optionalBoolean, optionalString, requiredObjectList, requiredString } from "../tool-args.js";
 import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
-import { describeNote, folderTitleOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
+import { describeNote, folderTitleOf, fullFolderOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, readableBody, splitNote, withDiagramCode } from "../note-parts.js";
 import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
@@ -324,6 +325,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
           if (folder.path === "") throw new ToolError("The top-level folder can't be deleted.");
+          const full = fullFolderOf(tree, folder.path);
+          if (full === undefined || containsAiHidden(full)) throw new ToolError("This folder can't be deleted from here. Ask the user to delete it in the DevNote app.");
           await vault.session.trashCategory(folder.path, "ai");
           return `Moved to trash: folder "${folder.title}" (${countOf(folder.noteCount, "note")})`;
         }),

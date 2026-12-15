@@ -2,6 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { TreeCategory } from "../../src/main/vault/index.js";
 import { createDispatcher, ToolError, type ToolSpec } from "../../src/mcp/protocol.js";
 import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
 import { noteMaterial } from "../../src/mcp/note-material.js";
@@ -458,5 +459,162 @@ describe("MCP 도구(Vault)", () => {
     await expect(call("create_note", { title: "x" })).rejects.toThrow("Either folder or before/after");
     await expect(call("create_note", { title: "x", at: "first" })).rejects.toThrow("Either folder or before/after");
     await expect(call("move_note", { id: first, after: first })).rejects.toThrow("its own anchor");
+  });
+
+  describe("AI 에게 숨긴 것은 없는 것으로 답한다", () => {
+    const idOf = (text: string): string => /\((n_[0-9a-f]{12})/.exec(text)?.[1] ?? "";
+    const create = async (folder: string, title: string, body = "<p>글</p>"): Promise<string> => idOf(await call("create_note", { folder, title, body }));
+    const fullTree = async (): Promise<TreeCategory> => (await context.vault.open()).session.tree();
+
+    /** 앱에서 노트를 숨긴 것과 같은 저장 */
+    async function hide(id: string): Promise<void> {
+      const { session } = await context.vault.open();
+      const find = (folder: TreeCategory): { categoryPath: string; fileName: string } | undefined => {
+        for (const child of folder.children) {
+          const found = child.kind === "category" ? find(child) : child.id === id ? child : undefined;
+          if (found !== undefined) return found;
+        }
+        return undefined;
+      };
+      const note = find(await session.tree());
+      if (note === undefined) throw new Error("숨길 노트가 없다");
+      const html = await session.readNote(note.categoryPath, note.fileName);
+      const saved = await session.saveNote(note.categoryPath, note.fileName, html.replace("<article", '<article data-ai="hidden"'));
+      if (!saved.ok) throw new Error("숨기지 못했다");
+    }
+    const hideFolder = async (path: string): Promise<void> => (await context.vault.open()).session.setFolderAiHidden(path, true);
+
+    it("트리·읽기·쓰기: 노트 수에서도 빠지고, ID 나 경로를 줘도 찾지 못한다", async () => {
+      await call("create_folder", { parent: "", title: "업무" });
+      await call("create_folder", { parent: "", title: "일기장" });
+      const shown = await create("업무", "공개 노트");
+      const secret = await create("업무", "계정 목록", "<p>비번문자열</p>");
+      const diary = await create("일기장", "오늘 일", "<p>속마음</p>");
+      await hide(secret);
+      await hideFolder("일기장");
+
+      const tree = await call("get_tree", {});
+      expect(tree).toContain("공개 노트");
+      expect(tree).toContain("path: 업무 (1 note)");
+      expect(tree).not.toMatch(/계정 목록|일기장|오늘 일/);
+      for (const id of [secret, diary]) {
+        for (const [tool, args] of [
+          ["read_note", { id }],
+          ["find", { id }],
+          ["write_note", { id, body: "<p>x</p>" }],
+          ["delete_note", { id }],
+          ["list_versions", { id }],
+          ["open_in_app", { id }],
+        ] as const) {
+          await expect(call(tool, args), tool).rejects.toThrow("Couldn't find note");
+        }
+      }
+      // 없는 ID 와 같은 말이라 숨긴 노트가 있는지 드러나지 않는다
+      const messageFor = (id: string): Promise<string> => call("read_note", { id }).then(() => "", (cause: Error) => cause.message.replaceAll(id, "ID"));
+      expect(await messageFor(secret)).toBe(await messageFor("n_0123456789ab"));
+      await expect(call("get_tree", { folder: "일기장" })).rejects.toThrow("Couldn't find folder");
+      await expect(call("create_note", { folder: "일기장", title: "x" })).rejects.toThrow("Couldn't find folder");
+      expect(await call("read_note", { id: shown })).toContain("글");
+    });
+
+    it("검색: 숨긴 노트가 앞자리를 차지해도 limit 만큼 보이는 노트를 준다. 백링크도 뺀다", async () => {
+      const target = await create("", "기준 노트");
+      for (const title of ["낱말 낱말 하나", "낱말 낱말 둘", "낱말 낱말 셋"]) await hide(await create("", title, `<p>낱말 낱말 낱말 <a href="note://${target}">기준</a></p>`));
+      await create("", "보이는 하나", "<p>낱말</p>");
+      await create("", "보이는 둘", "<p>낱말</p>");
+
+      const hits = await call("search_notes", { query: "낱말", limit: 2 });
+      expect(hits).toContain("보이는 하나");
+      expect(hits).toContain("보이는 둘");
+      expect(hits).not.toContain("낱말 낱말");
+      expect(await call("find", { id: target })).toContain("Linked from: no notes");
+    });
+
+    it("check_notes: 숨긴 폴더의 읽지 못하는 노트도 뺀다(ID 가 없어 트리에 없는 노트 포함)", async () => {
+      await call("create_folder", { parent: "", title: "비밀" });
+      await writeFile(join(root, "notes", "비밀", "깨진.html"), "<article><h1>숨은 제목</h1><font>숨은 글</font></article>");
+      (await context.vault.open()).search.notifyChanged(["notes/비밀/깨진.html"]);
+      expect(await call("check_notes", {})).toContain("숨은 제목");
+      await hideFolder("비밀");
+      expect(await call("check_notes", {})).toContain("No unreadable notes.");
+      expect(await call("search_notes", { query: "숨은" })).toContain("No notes match");
+    });
+
+    it("그림: 숨긴 노트만 쓰는 그림은 없는 그림과 같고, 보이는 노트도 쓰면 보인다", async () => {
+      const { session } = await context.vault.open();
+      const { imageId } = await session.importImage(Buffer.from(ONE_PIXEL_PNG, "base64"));
+      const figure = `<figure data-img="${imageId}"><img src="" width="1" height="1"></figure>`;
+      await hide(await create("", "숨은 그림 노트", figure));
+      const missing = "img_0123456789ab";
+      expect((await call("find", { id: imageId })).replaceAll(imageId, missing)).toBe(await call("find", { id: missing }));
+      await expect(call("read_image_marks", { image: imageId })).rejects.toThrow("Couldn't find image");
+      await expect(call("read_image_marks", { image: missing })).rejects.toThrow("Couldn't find image");
+
+      await create("", "보이는 그림 노트", figure);
+      const found = await call("find", { id: imageId });
+      expect(found).toContain("보이는 그림 노트");
+      expect(found).not.toContain("숨은 그림 노트");
+      expect(await call("read_image_marks", { image: imageId })).toContain("Marks: none");
+    });
+
+    it("휴지통: 지울 때 숨었던 것, 안에 숨긴 것이 든 폴더, 지운 뒤 숨긴 폴더에서 온 것은 목록에 없고 되살리지 못한다", async () => {
+      const { session } = await context.vault.open();
+      for (const title of ["숨은폴더", "섞인폴더", "나중에숨김"]) await call("create_folder", { parent: "", title });
+      await create("숨은폴더", "안쪽");
+      await hide(await create("섞인폴더", "섞인 비밀"));
+      await create("나중에숨김", "먼저 지움");
+      await create("", "그냥 지움");
+      await hideFolder("숨은폴더");
+
+      const entries = [
+        await session.trashNote("숨은폴더", "안쪽.html"),
+        await session.trashCategory("섞인폴더"),
+        await session.trashNote("나중에숨김", "먼저-지움.html"),
+      ];
+      await session.trashNote("", "그냥-지움.html");
+      await hideFolder("나중에숨김");
+
+      const trash = await call("list_trash", {});
+      expect(trash).toContain("그냥 지움");
+      expect(trash).not.toMatch(/안쪽|섞인|먼저|나중에/);
+      for (const entry of entries) await expect(call("restore_from_trash", { id: entry.id })).rejects.toThrow("No item");
+      expect(await session.trashEntries()).toHaveLength(4);
+    });
+
+    it("delete_folder 는 숨긴 항목이 든 폴더를 지우지 않는다", async () => {
+      await call("create_folder", { parent: "", title: "프로젝트" });
+      await call("create_folder", { parent: "프로젝트", title: "하위" });
+      await hide(await create("프로젝트/하위", "비밀 노트"));
+      await expect(call("delete_folder", { folder: "프로젝트" })).rejects.toThrow("Ask the user to delete it in the DevNote app");
+      expect((await fullTree()).children).toHaveLength(1);
+    });
+
+    it("자리를 옮겨도 숨긴 항목의 자리는 그대로다", async () => {
+      await call("create_folder", { parent: "", title: "순서" });
+      const first = await create("순서", "하나");
+      await hide(await create("순서", "숨김"));
+      const last = await create("순서", "셋");
+      const order = async (): Promise<string[]> => {
+        const folder = (await fullTree()).children.find((child): child is TreeCategory => child.kind === "category" && child.path === "순서");
+        return folder?.children.map((child) => child.title) ?? [];
+      };
+      expect(await order()).toEqual(["하나", "숨김", "셋"]);
+      await call("move_note", { id: last, before: first });
+      expect(await order()).toEqual(["셋", "하나", "숨김"]);
+      await call("create_note", { title: "넷", after: first });
+      expect(await order()).toEqual(["셋", "하나", "넷", "숨김"]);
+    });
+
+    it("폴더 노트를 숨긴 폴더는 폴더 노트가 없는 폴더로 보인다", async () => {
+      const { session } = await context.vault.open();
+      await call("create_folder", { parent: "", title: "설명" });
+      const intro = await session.createFolderNote("설명");
+      if (!intro.outcome.ok) throw new Error("폴더 노트를 만들지 못했다");
+      await create("설명", "본문");
+      await hide(intro.outcome.record.id);
+      const tree = await call("get_tree", {});
+      expect(tree).toContain("path: 설명 (1 note)");
+      expect(tree).not.toContain("folder note");
+    });
   });
 });
