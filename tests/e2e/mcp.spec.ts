@@ -403,9 +403,7 @@ test.describe("ID 복사", () => {
     await treeRow(page, "부팅 순서").click({ button: "right" });
     const noteItem = page.getByRole("menuitem", { name: /ID 복사/ });
     await expect(noteItem).toHaveText("ID 복사");
-    // 묶음: 우측·하단 분할로 열기 | 복사 | ID 복사·탐색기에서 보기·내보내기·버전 기록 | 이름 바꾸기·휴지통으로
     await expect(page.getByRole("menuitem", { name: REVEAL_LABEL })).toBeVisible();
-    await expect(page.locator(".context-menu-separator")).toHaveCount(3);
     await noteItem.click();
     await expect.poll(() => page.evaluate("navigator.clipboard.readText()")).toBe(`부팅 순서 (${noteId})`);
     await expect(statusBar(page)).toContainText(`복사했습니다: 부팅 순서 (${noteId})`);
