@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, relative, sep } from "node:path";
+import { TEMPORARY_SUFFIX } from "./atomic-write.js";
 import type { VaultLayout } from "./layout.js";
 import { isEmptyFile, WRITE_SETTLE_MS } from "./partial-write.js";
 
@@ -50,10 +51,10 @@ const DEFAULT_BATCH_DELAY_MS = 150;
  */
 const DEFAULT_SUPPRESS_WINDOW_MS = 300;
 
-/** 감시하지 않는 폴더. 전부 파생물이거나 앱이 직접 만드는 것이다. 이미지는 노트가 가리킬 때만 의미가 있어 노트 변경으로 충분하다. */
+/** 감시하지 않는 폴더와 쓰는 중인 임시 파일. 폴더는 전부 파생물이거나 앱이 직접 만드는 것이다. 이미지는 노트가 가리킬 때만 의미가 있어 노트 변경으로 충분하다. */
 function isIgnored(absolutePath: string, layout: VaultLayout): boolean {
   const relativePath = relative(layout.root, absolutePath);
-  if (relativePath.startsWith("..")) return true;
+  if (relativePath.startsWith("..") || relativePath.endsWith(TEMPORARY_SUFFIX)) return true;
 
   const head = relativePath.split(sep)[0] ?? "";
   return head === ".git" || head === ".devnote" || head === "assets" || head === "node_modules";

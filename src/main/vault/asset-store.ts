@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { emptyScene, parseScene, pictureFileName, pictureIdsOf, serializeScene, type Scene, type ScenePicture } from "@shared/scene/index.js";
 import { createImageId, type ImageId } from "@shared/vault-model/index.js";
 import { assetDirectory, type VaultLayout } from "./layout.js";
-import { renameWithRetry } from "./fs-retry.js";
+import { writeAtomically } from "./atomic-write.js";
 import { toLongPath } from "./path-guard.js";
 import { vaultText } from "./messages/index.js";
 
@@ -101,12 +101,6 @@ export async function writeImageEdit(
   await writeAtomically(sceneFile, serializeScene(scene));
   await writeAtomically(compositeFile, compositePng);
   return [sceneFile, compositeFile, ...pictureFiles];
-}
-
-async function writeAtomically(path: string, content: string | Uint8Array): Promise<void> {
-  const temporary = `${path}.tmp`;
-  await writeFile(toLongPath(temporary), content);
-  await renameWithRetry(temporary, path);
 }
 
 /** 합성 결과만 다시 쓴다. 캐시라 기록하지 않는다. 지워진 composite.png 를 되살릴 때 쓴다. */

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -53,6 +53,25 @@ describe("Vault 열기", () => {
     expect(reopened.config.createdAt).toBe(NOW);
     await reopened.close();
     vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
+  });
+
+  it("설정 파일의 형식이 깨졌으면 기본값으로 다시 쓴다", async () => {
+    await vault.close();
+    await writeFile(join(root, "vault.json"), '{ "favorites": ["n_a"', "utf8");
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
+    expect(vault.config.favorites).toEqual([]);
+    expect(JSON.parse(await readFile(join(root, "vault.json"), "utf8")).schemaVersion).toBe(1);
+  });
+
+  it("설정 파일을 읽지 못하면 기본값으로 열고 파일은 그대로 둔다", async () => {
+    await vault.close();
+    // 폴더로 바꿔 두면 어느 OS 에서나 있는데 읽을 수 없는 상태가 된다
+    await rm(join(root, "vault.json"));
+    await mkdir(join(root, "vault.json"));
+    vault = await openVault(root, { now: () => NOW, watch: false, trash: TEST_TRASH });
+    expect(vault.config.appearance.bodyFontSize).toBe(15);
+    expect((await stat(join(root, "vault.json"))).isDirectory()).toBe(true);
+    expect(existsSync(join(root, "vault.json.tmp"))).toBe(false);
   });
 });
 
