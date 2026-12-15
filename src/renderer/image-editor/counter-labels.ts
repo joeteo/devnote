@@ -17,9 +17,12 @@ export function counterLabelOf(elements: readonly Element[], counter: Element): 
   return elements.find((element): element is ExcalidrawTextElement => element.type === "text" && group !== undefined && counterGroupOf(element) === group);
 }
 
-/** 숫자를 동그라미 가운데에 둔다 */
+/** 본문 글꼴의 숫자가 글자 상자 가운데보다 위에 그려지는 만큼(글자 크기에 대한 비율, 그린 픽셀로 잰 값). 상자 아래쪽은 g·y 처럼 내려가는 글자 자리다 */
+const DIGIT_RISE = 0.087;
+
+/** 숫자가 동그라미 가운데에 보이게 둔다 */
 export function centered(label: ExcalidrawTextElement, circle: Element): ExcalidrawTextElement {
-  return newElementWith(label, { x: circle.x + circle.width / 2 - label.width / 2, y: circle.y + circle.height / 2 - label.height / 2 });
+  return newElementWith(label, { x: circle.x + circle.width / 2 - label.width / 2, y: circle.y + circle.height / 2 - label.height / 2 + label.fontSize * DIGIT_RISE });
 }
 
 /** 다음 번호 = 그림에 남은 번호 중 가장 큰 것 + 1 (설계서 5.2) */

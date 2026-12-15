@@ -497,6 +497,61 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await expect.poll(numberColors).toEqual([["1", "#1c7ed6"], ["2", "#ffffff"], ["3", "#1c7ed6"]]);
   });
 
+  test("번호: 숫자가 동그라미 한가운데에 그려진다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '번호 가운데');");
+    await openNote(page, "번호 가운데");
+    await editorBody(page).click();
+    // 픽셀로 재므로 번호가 크게 찍히는 큰 그림을 쓴다
+    await pasteImage(page, 3200, 1600);
+    await expect(editorBody(page).locator("figure img")).toHaveCount(1);
+    await openImageEditor(page);
+    const box = await imageBox(page, [3200, 1600]);
+    await clickTool(page, "n");
+    for (let index = 0; index < 8; index += 1) await click(page, box, [0.08 + index * 0.12, 0.5]);
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    /** 숫자 픽셀의 세로 중심이 동그라미 중심에서 벗어난 정도(지름에 대한 비율) 중 가장 큰 것 */
+    const worstOffset = async (): Promise<number> => {
+      const scene = JSON.parse(await readFile(join(vault, "assets", folder, "scene.json"), "utf8")) as { elements: { type: string; x: number; y: number; width: number }[] };
+      const circles = scene.elements.filter((element) => element.type === "ellipse").map(({ x, y, width }) => ({ x, y, width }));
+      if (circles.length !== 8) return Number.POSITIVE_INFINITY;
+      const png = await readFile(join(vault, "assets", folder, "composite.png"), "base64").catch(() => null);
+      if (png === null) return Number.POSITIVE_INFINITY;
+      return page.evaluate(
+        async ({ png, circles }) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext("2d");
+          if (context === null) return Number.POSITIVE_INFINITY;
+          context.drawImage(image, 0, 0);
+          const offsets = circles.map((circle) => {
+            const size = Math.ceil(circle.width);
+            const { data } = context.getImageData(Math.floor(circle.x), Math.floor(circle.y), size, size);
+            let top = size;
+            let bottom = -1;
+            for (let y = 0; y < size; y += 1) {
+              for (let x = 0; x < size; x += 1) {
+                // 빨간 동그라미 안의 흰 숫자만 본다
+                const at = (y * size + x) * 4;
+                if (Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) > size * 0.42 || (data[at + 1] ?? 0) < 160 || (data[at + 2] ?? 0) < 160) continue;
+                top = Math.min(top, y);
+                bottom = Math.max(bottom, y);
+              }
+            }
+            return bottom < 0 ? Number.POSITIVE_INFINITY : Math.abs((top + bottom + 1) / 2 - size / 2) / size;
+          });
+          return Math.max(...offsets);
+        },
+        { png, circles },
+      );
+    };
+    await expect.poll(worstOffset).toBeLessThan(0.015);
+  });
+
   test("번호: 쉬지 않고 빠르게 세 번 찍어도 1·2·3 이 모두 제자리에 생긴다", async ({ page, vault }) => {
     await pastedNote(page, "빠른 번호");
     await openImageEditor(page);
