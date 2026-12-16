@@ -22,6 +22,14 @@ export type ImportImage = (file: File) => Promise<ImportedImage | null>;
 /** 이미지와 장면(scene.json 내용)을 받아 그 장면으로 그린 그림의 주소를 준다 */
 export type SceneImage = (imageId: string, sceneKey: string) => Promise<string>;
 
+/** 그림 위에 칠할 자리. 그림 크기에 대한 비율(0~1) */
+export interface SceneMark {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
 export interface FigureOptions {
   /** 붙여넣기·놓기·파일 고르기로 이미지를 넣는다. 화면이 있는 편집기만 넘긴다. */
   readonly importImage: ImportImage | null;
@@ -109,6 +117,15 @@ function setImageSource(image: HTMLImageElement, node: ProseMirrorNode, sceneIma
   image.height = node.attrs["height"] as number;
 }
 
+function sceneMarkElement(mark: SceneMark): HTMLElement {
+  const element = document.createElement("div");
+  element.className = "figure-scene-mark";
+  element.setAttribute("aria-hidden", "true");
+  const percent = (value: number): string => `${value * 100}%`;
+  Object.assign(element.style, { left: percent(mark.x), top: percent(mark.y), width: percent(mark.w), height: percent(mark.h) });
+  return element;
+}
+
 /**
  * figure[data-img] > img + figcaption. 블록 내용이 곧 캡션이다.
  * 저장 형식의 img src 는 노트 위치에 따른 상대 경로라 main 이 저장할 때 다시 계산한다.
@@ -154,6 +171,8 @@ export const Figure = Node.create<FigureOptions>({
       },
       // 버전 기록 미리보기가 그릴 장면(scene.json 내용). 비교도 이것으로 한다. 저장하지 않는다
       sceneKey: { default: null, parseHTML: () => null, rendered: false },
+      // 버전 비교에서 바뀐 개체의 자리(SceneMark[]). 저장하지 않는다
+      sceneMarks: { default: null, parseHTML: () => null, rendered: false },
       displayWidth: {
         default: null,
         parseHTML: (element: HTMLElement) => displayWidthOf(element.getAttribute("data-width")),
@@ -197,7 +216,7 @@ export const Figure = Node.create<FigureOptions>({
       image.contentEditable = "false";
       const caption = document.createElement("figcaption");
       caption.dataset["placeholder"] = editorText().captionPlaceholder;
-      frame.append(image);
+      frame.append(image, ...((node.attrs["sceneMarks"] as readonly SceneMark[] | null) ?? []).map(sceneMarkElement));
       dom.append(frame, caption);
 
       const commitWidth = (width: number | null): void => {
@@ -242,7 +261,7 @@ export const Figure = Node.create<FigureOptions>({
         destroy: stopWatching,
         update: (next) => {
           // 장면이 다르면 새로 그린다. 늦게 온 옛 장면의 그림이 새 그림을 덮지 않는다
-          if (next.type !== node.type || next.attrs["sceneKey"] !== node.attrs["sceneKey"]) return false;
+          if (next.type !== node.type || next.attrs["sceneKey"] !== node.attrs["sceneKey"] || next.attrs["sceneMarks"] !== node.attrs["sceneMarks"]) return false;
           node = next;
           dom.setAttribute("data-img", node.attrs["imageId"] as string);
           refresh();

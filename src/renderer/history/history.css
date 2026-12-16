@@ -27,6 +27,11 @@
   --diff-inserted-line: #dafbe1;
   --diff-inserted-word: rgba(74, 194, 107, 0.4);
   --diff-gap-line: #a9b0b8;
+  /* 그림 위에 겹치는 색. 그림은 테마를 따르지 않으므로 한 벌이다 */
+  --diff-deleted-mark: rgba(255, 129, 130, 0.28);
+  --diff-deleted-mark-edge: #cf222e;
+  --diff-inserted-mark: rgba(74, 194, 107, 0.28);
+  --diff-inserted-mark-edge: #1a7f37;
   /* 코드 칸은 어두운 바탕이라 테마와 관계없이 어두운 쪽 색 */
   --diff-code-deleted-line: rgba(248, 81, 73, 0.16);
   --diff-code-deleted-word: rgba(248, 81, 73, 0.4);
@@ -323,6 +328,32 @@
 
 .history-dialog pre .diff-inserted {
   background: var(--diff-code-inserted-word);
+}
+
+/* 그림에서 바뀐 개체: 옛 그림·새 그림 위에만 겹친다. 가는 선도 보이게 개체보다 조금 크게 두른다 */
+.history-dialog .figure-scene-mark {
+  display: none;
+  position: absolute;
+  box-sizing: content-box;
+  margin: -4px;
+  padding: 3px;
+  border: 1px solid;
+  border-radius: 2px;
+  /* 어두운 그림에서도 테두리가 보이게 흰 줄을 덧댄다 */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+
+.history-dialog .diff-block-deleted .figure-scene-mark {
+  display: block;
+  border-color: var(--diff-deleted-mark-edge);
+  background: var(--diff-deleted-mark);
+}
+
+.history-dialog .diff-block-inserted .figure-scene-mark {
+  display: block;
+  border-color: var(--diff-inserted-mark-edge);
+  background: var(--diff-inserted-mark);
 }
 
 /* 인라인 코드 안에서 바뀐 글: 코드 글자색이 진한 바탕에 묻히지 않게 본문 글자색으로 */

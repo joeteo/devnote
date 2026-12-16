@@ -19,7 +19,7 @@ import { historyText } from "./messages/index.js";
 import { useHistoryDialogs } from "./history-store.js";
 import { diffNotes, type NoteDiff } from "./note-diff.js";
 import { showVersionDiff, VersionDiffView } from "./version-diff-view.js";
-import { createSceneImages, sceneKeysOf, withSceneKeys, type SceneKeys } from "./version-scenes.js";
+import { changedMarks, createSceneImages, sceneKeysOf, withSceneKeys, type SceneKeys, type SceneMarks } from "./version-scenes.js";
 import "./history.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
@@ -133,16 +133,21 @@ function VersionHistory({ noteId }: { readonly noteId: string }) {
     const read = readState(selectedId);
     if (read === null) return;
     let current = true;
-    void Promise.all([read, olderId === undefined ? null : readState(olderId)]).then(
-      ([newerState, olderState]) => {
+    const compared = Promise.all([read, olderId === undefined ? null : readState(olderId)]).then(async ([newerState, olderState]) => ({
+      newerState,
+      olderState,
+      marks: await changedMarks(olderState?.scenes ?? new Map(), newerState.scenes),
+    }));
+    void compared.then(
+      ({ newerState, olderState, marks }) => {
         if (!current) return;
         const newer = parseNoteDocument(newerState.html);
         const older = olderState === null ? null : parseNoteDocument(olderState.html);
         const noScenes: SceneKeys = new Map();
-        const toDoc = (document: NoteDocument | null, scenes: SceneKeys, other: SceneKeys): PmNode =>
-          withSceneKeys(createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema), scenes, other);
-        const newerDoc = toDoc(newer, newerState.scenes, olderState?.scenes ?? noScenes);
-        const diff = older === null || olderState === null || newer === null ? null : diffNotes(toDoc(older, olderState.scenes, newerState.scenes), newerDoc);
+        const toDoc = (document: NoteDocument | null, scenes: SceneKeys, other: SceneKeys, changed: SceneMarks): PmNode =>
+          withSceneKeys(createDocument(document === null ? "" : storedToEditorHtml(document.bodyHtml), editor.schema), scenes, other, changed);
+        const newerDoc = toDoc(newer, newerState.scenes, olderState?.scenes ?? noScenes, marks.newer);
+        const diff = older === null || olderState === null || newer === null ? null : diffNotes(toDoc(older, olderState.scenes, newerState.scenes, marks.older), newerDoc);
         setPreview({
           doc: newerDoc,
           diff,

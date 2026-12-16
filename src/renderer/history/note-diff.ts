@@ -39,8 +39,8 @@ export interface NoteDiff {
 /** 통째로 비교하는 블록 */
 const WHOLE_BLOCKS = new Set(["figure", "diagram", "mathBlock", "pageBreak"]);
 const LIST_ITEMS = new Set(["listItem", "taskItem"]);
-/** 저장하지 않는 속성(이미지 편집 판) */
-const UNSTORED_ATTRS = new Set(["sceneRevision"]);
+/** 저장하지 않는 속성(이미지 편집 판, 바뀐 개체의 자리) */
+const UNSTORED_ATTRS = new Set(["sceneRevision", "sceneMarks"]);
 /** 옛 줄과 새 줄에서 겹치는 단어가 이보다 적으면 줄 안을 칠하지 않는다 */
 const MIN_WORD_OVERLAP = 0.5;
 /** 바뀐 블록 앞뒤로 남기는 글 블록 수 */

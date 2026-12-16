@@ -288,6 +288,13 @@ test.describe("버전 기록의 이미지 편집", () => {
     // 지난 그림은 그때의 장면으로 다시 그린다
     await expect(older).toHaveAttribute("src", /^data:image\/png/);
     await expect.poll(() => older.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(400);
+    // 더한 사각형(0.2~0.6, 0.2~0.7)의 자리를 새 그림에만 칠한다
+    await expect(preview.locator("figure.diff-block-deleted .figure-scene-mark")).toHaveCount(0);
+    const mark = preview.locator("figure.diff-block-inserted .figure-scene-mark");
+    await expect(mark).toBeVisible();
+    const [picture, marked] = [await newer.boundingBox(), await mark.boundingBox()];
+    const ratio = (picture === null || marked === null ? [] : [(marked.x - picture.x) / picture.width, (marked.y - picture.y) / picture.height, marked.width / picture.width, marked.height / picture.height]);
+    [0.2, 0.2, 0.4, 0.5].forEach((expected, index) => expect(Math.abs((ratio[index] ?? 9) - expected)).toBeLessThan(0.06));
     await expect(preview.locator("h1")).toHaveCount(0);
     await expect(dialog.locator(".history-header")).toContainText("그림 버전");
     if (shotDir !== undefined) await dialog.screenshot({ path: `${shotDir}/h-image-diff.png` });
