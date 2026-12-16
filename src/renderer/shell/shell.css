@@ -575,12 +575,6 @@
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.28);
-  transition: background-color 0.15s;
-}
-
-/* 창을 끌어 옮기면 뒤의 노트를 제 색으로 보인다 */
-.settings-backdrop.clear {
-  background: transparent;
 }
 
 .settings-dialog {
@@ -603,8 +597,6 @@
   justify-content: space-between;
   padding: 0 10px 0 18px;
   border-bottom: 1px solid var(--border);
-  cursor: move;
-  user-select: none;
 }
 
 .settings-header h2 {
