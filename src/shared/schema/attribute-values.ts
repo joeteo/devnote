@@ -1,3 +1,4 @@
+import { BUTTON_VALUES } from "../render/link-button.js";
 import { isFileLinkHref, isValidFileLink } from "../vault-model/file-link.js";
 import { schemaText } from "./messages/index.js";
 import { parseStyleAttribute } from "./style.js";
@@ -163,7 +164,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
   "a.href": validateLinkHref,
   "pre.data-line-numbers": (value) => oneOf(value, [""]),
-  "a.data-button": (value) => oneOf(value, [""]),
+  "a.data-button": (value) => oneOf(value, BUTTON_VALUES),
   "a.data-file": (value) => (isValidFileLink(value) ? null : invalid(schemaText().fileLinkFormat(value))),
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),

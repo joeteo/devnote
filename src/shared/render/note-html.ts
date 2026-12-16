@@ -349,7 +349,8 @@ class NoteRenderer {
   private link(anchor: ParsedElement): string {
     const href = attributeValueOf(anchor, "href") ?? "";
     const content = this.inline(anchor);
-    const button = attributeValueOf(anchor, "data-button") === undefined ? "" : " data-button";
+    const look = attributeValueOf(anchor, "data-button");
+    const button = look === undefined ? "" : look === "" ? " data-button" : ` data-button="${escapeAttribute(look)}"`;
     const dataFile = attributeValueOf(anchor, "data-file");
     if (dataFile !== undefined) {
       return `<a class="file-link"${button} href="${escapeAttribute(this.services.fileHref(dataFile))}" title="${escapeAttribute(dataFile)}">${content}</a>`;

@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { isFileLinkHref, isValidFileLink, parseNoteLink } from "@shared/vault-model/index.js";
+import { buttonLookOf, buttonValueOf } from "@shared/render/link-button.js";
 import { isAllowedLinkHref } from "./link-href.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 
@@ -23,9 +24,12 @@ export const StoredLink = Link.extend({
         renderHTML: (attributes: Record<string, unknown>) => (typeof attributes["file"] === "string" ? { "data-file": attributes["file"] } : {}),
       },
       button: {
-        default: false,
-        parseHTML: (element: HTMLElement) => element.hasAttribute("data-button"),
-        renderHTML: (attributes: Record<string, unknown>) => (attributes["button"] === true ? { "data-button": "" } : {}),
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute("data-button");
+          return value === null ? null : buttonValueOf(buttonLookOf(value));
+        },
+        renderHTML: (attributes: Record<string, unknown>) => (typeof attributes["button"] === "string" ? { "data-button": attributes["button"] } : {}),
       },
     };
   },

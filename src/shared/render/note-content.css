@@ -732,14 +732,17 @@ mark {
   text-decoration: line-through;
 }
 
-/* 버튼 모양 링크. 누르면 바로 열린다 */
+/* 버튼 모양 링크. 누르면 바로 열린다. 값은 shared/render/link-button.ts */
 .note-body a[href][data-button] {
+  --button: var(--button-blue);
+  --button-solid: var(--button-solid-blue);
   display: inline-block;
   max-width: 100%;
   padding: 0.2em 0.8em;
-  border: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--button) 35%, transparent);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--link) 8%, transparent);
+  background: color-mix(in srgb, var(--button) 8%, transparent);
+  color: var(--button);
   font-weight: 500;
   line-height: 1.5;
   text-decoration: none;
@@ -747,7 +750,47 @@ mark {
 }
 
 .note-body a[href][data-button]:hover {
-  background: color-mix(in srgb, var(--link) 16%, transparent);
+  background: color-mix(in srgb, var(--button) 16%, transparent);
+}
+
+.note-body a[href][data-button$="-green"] {
+  --button: var(--button-green);
+  --button-solid: var(--button-solid-green);
+}
+
+.note-body a[href][data-button$="-red"] {
+  --button: var(--button-red);
+  --button-solid: var(--button-solid-red);
+}
+
+.note-body a[href][data-button$="-orange"] {
+  --button: var(--button-orange);
+  --button-solid: var(--button-solid-orange);
+}
+
+.note-body a[href][data-button$="-purple"] {
+  --button: var(--button-purple);
+  --button-solid: var(--button-solid-purple);
+}
+
+.note-body a[href][data-button$="-gray"] {
+  --button: var(--button-gray);
+  --button-solid: var(--button-solid-gray);
+}
+
+.note-body a[href][data-button^="solid-"] {
+  border-color: var(--button-solid);
+  background: var(--button-solid);
+  color: #fff;
+}
+
+.note-body a[href][data-button^="solid-"]:hover {
+  background: color-mix(in srgb, var(--button-solid) 88%, #000);
+}
+
+/* 진한 바탕에서는 깨진 링크의 회색 글자가 묻힌다 */
+.note-body a[href][data-button^="solid-"] .broken {
+  color: inherit;
 }
 
 /* 파일 링크: 앞에 파일(폴더) 아이콘. 편집기는 링크의 첫 조각(.file-link-first), 내보낸 문서는 a.file-link 에 그린다 */

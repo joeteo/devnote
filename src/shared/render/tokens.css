@@ -22,6 +22,20 @@
   --ok: #16a34a;
   --link: #2b5fd9;
 
+  /* 버튼 모양 링크: 글자·테두리 색, 진한 바탕(흰 글자라 어두운 화면에서도 같다) */
+  --button-blue: var(--link);
+  --button-green: #23763a;
+  --button-red: #c92a2a;
+  --button-orange: #b8500a;
+  --button-purple: #6741d9;
+  --button-gray: #475569;
+  --button-solid-blue: #2b5fd9;
+  --button-solid-green: #2b8a3e;
+  --button-solid-red: #d22d2d;
+  --button-solid-orange: #c2570c;
+  --button-solid-purple: #7048e8;
+  --button-solid-gray: #5c6370;
+
   /* 콜아웃: 아이콘 색 · 바탕 · 테두리 */
   --callout-info: #2563eb;
   --callout-info-bg: #f0f6ff;
@@ -96,6 +110,12 @@
     --error: #f08b8b;
     --ok: #4ade80;
     --link: #7aa7ff;
+
+    --button-green: #69db7c;
+    --button-red: #ff9a9a;
+    --button-orange: #ffb05c;
+    --button-purple: #b9a3fc;
+    --button-gray: #c3c8d0;
 
     --callout-info: #6ea8fe;
     --callout-info-bg: #17213a;

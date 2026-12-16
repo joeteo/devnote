@@ -400,7 +400,7 @@ test.describe("코드블록 줄 번호", () => {
 });
 
 test.describe("버튼 모양 링크", () => {
-  test("우클릭으로 버튼이 되고, 그냥 눌러 노트가 열린다. 링크 창에서 글자로 되돌린다", async ({ page, vault }) => {
+  test("우클릭으로 버튼이 되고 모양과 색을 바로 고른다. 그냥 눌러 노트가 열리고, 링크 창에서 글자로 되돌린다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '대상'); await v.createNote('', '버튼');");
     const file = noteFile(vault, "버튼.html");
     await openNote(page, "버튼");
@@ -412,6 +412,21 @@ test.describe("버튼 모양 링크", () => {
     await page.getByRole("menuitem", { name: "버튼으로 표시" }).click();
     await expect(link).toHaveAttribute("data-button", "");
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<a data-button="" href="note://');
+
+    // 버튼으로 바꾸면 모양 고르기가 바로 열리고, 골라도 닫히지 않는다
+    await page.getByRole("radio", { name: "진하게" }).click();
+    await page.getByRole("radio", { name: "초록" }).click();
+    await expect(link).toHaveAttribute("data-button", "solid-green");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await link.click({ button: "right" });
+    await expect(page.getByRole("radio", { name: "초록" })).toBeChecked();
+    await link.hover();
+    await page.waitForTimeout(700);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await page.getByRole("radio", { name: "빨강" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<a data-button="solid-red" href="note://');
 
     await link.click();
     await expect(page.locator(".note-title")).toHaveValue("대상");

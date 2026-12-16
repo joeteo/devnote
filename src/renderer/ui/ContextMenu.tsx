@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import "./context-menu.css";
 import { shortcutHint } from "./shortcut-label.js";
 
@@ -17,6 +17,8 @@ export type ContextMenuItem =
 interface ContextMenuProps {
   readonly x: number;
   readonly y: number;
+  /** 항목 위에 두는 칸. 여기서 고른 것은 메뉴를 닫지 않는다 */
+  readonly header?: ReactNode;
   readonly items: readonly ContextMenuEntry[];
   readonly onClose: () => void;
 }
@@ -28,7 +30,7 @@ const SUBMENU_CLOSE_DELAY_MS = 250;
 
 type Place = (size: { readonly width: number; readonly height: number }) => { readonly left: number; readonly top: number };
 
-export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
+export function ContextMenu({ x, y, header, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   // 메뉴를 연 곳. 항목을 고르거나 Esc 로 닫으면 초점을 돌려준다(우클릭 [복사] 뒤 바로 Ctrl+V 가 되게).
   // 고른 항목이 다른 곳에 초점을 주면(이름 바꾸기 칸, 창) 그쪽이 나중이라 그대로 남는다
@@ -64,6 +66,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   return (
     <MenuList
       listRef={menuRef}
+      header={header}
       items={items}
       place={place}
       focusFirst
@@ -82,6 +85,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
 
 interface MenuListProps {
   readonly listRef?: RefObject<HTMLDivElement | null>;
+  readonly header?: ReactNode;
   readonly items: readonly ContextMenuEntry[];
   readonly place: Place;
   /** 열리면 첫 항목에 초점을 둔다(우클릭, 키보드로 연 하위 메뉴). 마우스를 올려 연 하위 메뉴는 두지 않는다 */
@@ -94,7 +98,7 @@ interface MenuListProps {
 }
 
 /** 메뉴 한 단. 방향키는 이 단의 항목 사이만 옮긴다 */
-function MenuList({ listRef, items, place, focusFirst, onRun, onDismiss, onBack }: MenuListProps) {
+function MenuList({ listRef, header, items, place, focusFirst, onRun, onDismiss, onBack }: MenuListProps) {
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = listRef ?? ownRef;
   // 크기를 재기 전에도 자리를 잡아 둔다(숨겨 두면 첫 항목이 초점을 받지 못한다). 그린 뒤 크기로 다시 당긴다
@@ -177,6 +181,7 @@ function MenuList({ listRef, items, place, focusFirst, onRun, onDismiss, onBack 
       style={position}
       onKeyDown={onKeyDown}
     >
+      {header}
       {entries.map((entry, at) => {
         if (entry === MENU_SEPARATOR) return <div key={`separator-${at}`} role="separator" className="context-menu-separator" />;
         if ("submenu" in entry) {

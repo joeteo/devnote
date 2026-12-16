@@ -1,3 +1,4 @@
+import type { ButtonColor, ButtonShape } from "@shared/render/link-button.js";
 import { withTopicParticle } from "@shared/i18n/korean.js";
 import type { Translation } from "@shared/i18n/index.js";
 import type { HighlightColor } from "../text-format.js";
@@ -16,6 +17,9 @@ const COLOR_NAMES: Readonly<Record<HighlightColor, string>> = {
   purple: "보라",
   pink: "분홍",
 };
+
+const BUTTON_SHAPE_NAMES: Readonly<Record<ButtonShape, string>> = { soft: "연하게", solid: "진하게" };
+const BUTTON_COLOR_NAMES: Readonly<Record<ButtonColor, string>> = { blue: "파랑", green: "초록", red: "빨강", orange: "주황", purple: "보라", gray: "회색" };
 
 export const ko: Translation<typeof en> = {
   formattingToolbar: "서식",
@@ -161,6 +165,10 @@ export const ko: Translation<typeof en> = {
   showAsButton: "버튼으로 표시",
   showAsText: "글자로 표시",
   editLink: "링크 편집",
+  buttonShape: "버튼 모양",
+  buttonShapeName: (shape) => BUTTON_SHAPE_NAMES[shape],
+  buttonColor: "버튼 색",
+  buttonColorName: (color) => BUTTON_COLOR_NAMES[color],
   showLineNumbers: "줄 번호 표시",
   hideLineNumbers: "줄 번호 숨기기",
   symbols: "기호",

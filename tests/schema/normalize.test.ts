@@ -32,6 +32,7 @@ describe("모양을 정하는 속성", () => {
     const html = normalizeOrThrow(documentWith(body));
     expect(html).toContain('<pre data-line-numbers=""><code data-lang="c">int a;</code></pre>');
     expect(html).toContain('<a data-button="" href="https://example.com/">열기</a>');
+    expect(normalizeDocument(documentWith('<p><a data-button="solid-pink" href="https://example.com/">열기</a></p>')).ok).toBe(false);
     expect(normalizeDocument(documentWith('<pre data-line-numbers="3"><code data-lang="c">a</code></pre>')).ok).toBe(false);
   });
 });

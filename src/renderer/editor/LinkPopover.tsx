@@ -3,7 +3,7 @@ import { File, FolderOpen, Globe } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { buildNoteLink, fileLinkHref, fileNameOf, filePathFromInput, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
 import { linkHrefFromInput } from "./link-href.js";
-import { applyLink, currentLinkFile, currentLinkHref, currentLinkIsButton, removeLink, setLinkButton } from "./link-editing.js";
+import { applyLink, currentLinkFile, currentLinkHref, currentLinkButton, removeLink, setLinkButton } from "./link-editing.js";
 import { absolutePathOfLink, fileLinkFromPath } from "./file-link-status.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { HighlightedTitle } from "./NoteLinkMenu.js";
@@ -24,7 +24,7 @@ interface Choice {
 }
 
 /** 경로를 data-file 로 바꿔 파일 링크를 건다. 글자가 없으면 파일 이름이 글자다 */
-async function applyFileLink(editor: Editor, path: string, button: boolean): Promise<void> {
+async function applyFileLink(editor: Editor, path: string, button: string | null): Promise<void> {
   const file = await fileLinkFromPath(path);
   if (!editor.isDestroyed) applyLink(editor, fileLinkHref(file, ""), fileNameOf(path), file, button);
 }
@@ -44,7 +44,7 @@ function initialQuery(editor: Editor): string {
 export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
   const existing = currentLinkHref(editor);
   const [query, setQuery] = useState(() => initialQuery(editor));
-  const [button, setButton] = useState(() => currentLinkIsButton(editor));
+  const [button, setButton] = useState(() => currentLinkButton(editor));
   const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const position = useAnchoredPopover(
@@ -91,7 +91,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
   };
 
   // 이미 건 링크는 바로 바꾸고, 새 링크는 걸 때 함께 넣는다
-  const changeButton = (next: boolean): void => {
+  const changeButton = (next: string | null): void => {
     setButton(next);
     if (existing !== null) setLinkButton(editor, editor.state.selection.from, next);
   };
@@ -170,7 +170,7 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
       </div>
       <div className="link-popover-footer">
         <label className="link-popover-button-style">
-          <input type="checkbox" checked={button} onChange={(event) => changeButton(event.target.checked)} />
+          <input type="checkbox" checked={button !== null} onChange={(event) => changeButton(event.target.checked ? (currentLinkButton(editor) ?? "") : null)} />
           {text.showAsButton}
         </label>
         {existing !== null && (

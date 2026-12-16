@@ -49,7 +49,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them.
 
 ### Inline (inside paragraphs, headings, cells, and captions)
-<strong> <em> <u> <s> <code> <br>, superscript <sup> and subscript <sub> (2<sup>10</sup>, f<sub>PCLK2</sub>), links <a href="https://…"> (http, https, mailto), links to other notes <a href="note://n_…">note title</a> (data-button on any link shows it as a button),
+<strong> <em> <u> <s> <code> <br>, superscript <sup> and subscript <sub> (2<sup>10</sup>, f<sub>PCLK2</sub>), links <a href="https://…"> (http, https, mailto), links to other notes <a href="note://n_…">note title</a> (data-button on any link shows it as a button; data-button="soft-COLOR" or "solid-COLOR" sets its look, COLOR: green, red, orange, purple, gray, and solid-blue),
 links to files and folders on this PC <a data-file="D:\\HW\\schematic v2.pdf">schematic</a> (an absolute path, or a path relative to the vault folder like datasheets/STM32F4.pdf; saving fills in href. Open the file yourself when you need its contents),
 highlight <mark data-color="yellow"> (gray, brown, red, orange, yellow, lime, green, teal, blue, purple, pink),
 text color and size <span style="color: #c00000"> (color and font-size only), inline equation <span data-math="I = V/R"></span>.

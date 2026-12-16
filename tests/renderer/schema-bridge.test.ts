@@ -47,6 +47,7 @@ const CASES: Record<string, string> = {
   "인용": "<blockquote><p>첫 문단</p><p>둘째 문단</p></blockquote>",
   "구분선": "<p>위</p><hr><p>아래</p>",
   "줄 번호 코드블록": '<pre data-line-numbers=""><code data-lang="c">int a;\n\nint b;</code></pre>',
+  "버튼 모양과 색": '<p><a data-button="solid-green" href="https://example.com/">열기</a> <a data-button="soft-red" data-file="docs/a.pdf" href="../docs/a.pdf">회로도</a></p>',
   "버튼 모양 링크": '<p>앞 <a data-button="" href="https://example.com/">열기</a> <a data-button="" href="note://n_0123456789ab">노트</a></p>',
   "구분선 색": '<p>위</p><hr data-color="blue"><p>아래</p>',
   "페이지 나누기": '<p>앞 페이지</p><div data-page-break=""></div><p>다음 페이지</p>',

@@ -1,3 +1,4 @@
+import type { ButtonColor, ButtonShape } from "@shared/render/link-button.js";
 import type { HighlightColor } from "../text-format.js";
 
 const COLOR_NAMES: Readonly<Record<HighlightColor, string>> = {
@@ -13,6 +14,9 @@ const COLOR_NAMES: Readonly<Record<HighlightColor, string>> = {
   purple: "Purple",
   pink: "Pink",
 };
+
+const BUTTON_SHAPE_NAMES: Readonly<Record<ButtonShape, string>> = { soft: "Light", solid: "Solid" };
+const BUTTON_COLOR_NAMES: Readonly<Record<ButtonColor, string>> = { blue: "Blue", green: "Green", red: "Red", orange: "Orange", purple: "Purple", gray: "Gray" };
 
 export const en = {
   // 서식 막대·명령 팔레트
@@ -162,6 +166,10 @@ export const en = {
   showAsButton: "Show as button",
   showAsText: "Show as text",
   editLink: "Edit link",
+  buttonShape: "Button style",
+  buttonShapeName: (shape: ButtonShape) => BUTTON_SHAPE_NAMES[shape],
+  buttonColor: "Button color",
+  buttonColorName: (color: ButtonColor) => BUTTON_COLOR_NAMES[color],
   showLineNumbers: "Show line numbers",
   hideLineNumbers: "Hide line numbers",
   symbols: "Symbols",

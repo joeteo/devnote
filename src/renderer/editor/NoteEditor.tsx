@@ -38,6 +38,7 @@ import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { TableSelectionBar } from "./TableSelectionBar.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
+import { ButtonLookPicker } from "./ButtonLookPicker.js";
 import { linkAt, setLinkButton } from "./link-editing.js";
 import { FootnoteList } from "./FootnoteList.js";
 import { Backlinks } from "./Backlinks.js";
@@ -502,6 +503,18 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
     }
   };
 
+  /** 버튼 모양 링크의 메뉴는 누른 자리가 아니라 버튼 바로 아래에 연다 */
+  const openButtonMenu = (pos: number, file: string | null): void => {
+    const { node } = editor.view.domAtPos(pos + 1);
+    const box = (node instanceof Element ? node : node.parentElement)?.closest("a[data-button]")?.getBoundingClientRect();
+    if (box !== undefined) setLinkMenu({ x: box.left, y: box.bottom + 4, file, pos });
+  };
+
+  const linkMenuHeader = (pos: number) => {
+    const value = readOnly ? null : (linkAt(editor, pos)?.button ?? null);
+    return value === null ? undefined : <ButtonLookPicker editor={editor} pos={pos} value={value} />;
+  };
+
   const linkMenuItems = (pos: number, file: string | null): readonly ContextMenuEntry[] => {
     const link = readOnly ? null : linkAt(editor, pos);
     return [
@@ -516,7 +529,16 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
                 editLink();
               },
             },
-            { label: link.button ? text.showAsText : text.showAsButton, run: () => setLinkButton(editor, pos, !link.button) },
+            link.button === null
+              ? {
+                  label: text.showAsButton,
+                  run: () => {
+                    setLinkButton(editor, pos, "");
+                    // 바로 모양을 고르게 그 버튼의 메뉴를 연다
+                    openButtonMenu(pos, file);
+                  },
+                }
+              : { label: text.showAsText, run: () => setLinkButton(editor, pos, null) },
           ]),
     ];
   };
@@ -579,7 +601,9 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
               const file = link?.getAttribute("data-file") ?? null;
               const openLinkMenu = (element: Element): void => {
                 event.preventDefault();
-                setLinkMenu({ x: event.clientX, y: event.clientY, file, pos: editor.view.posAtDOM(element, 0) });
+                const pos = editor.view.posAtDOM(element, 0);
+                if (element.hasAttribute("data-button") && !readOnly) openButtonMenu(pos, file);
+                else setLinkMenu({ x: event.clientX, y: event.clientY, file, pos });
               };
               if (link !== null && file !== null) {
                 openLinkMenu(link);
@@ -624,7 +648,8 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
         <FolderContents noteId={noteId} />
         <Backlinks noteId={noteId} />
       </div>
-      <LinkPreview editor={editor} />
+      {/* 우클릭 메뉴를 미리보기가 가리지 않게 한다 */}
+      {linkMenu === null && <LinkPreview editor={editor} />}
       {mathAt !== null && <MathPopover key={mathAt} editor={editor} pos={mathAt} onClose={() => setMathAt(null)} />}
       {footnoteAt !== null && <FootnotePopover key={footnoteAt} editor={editor} pos={footnoteAt} onClose={() => setFootnoteAt(null)} />}
       {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
@@ -654,7 +679,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           onClose={() => setFigureMenu(null)}
         />
       )}
-      {linkMenu !== null && <ContextMenu x={linkMenu.x} y={linkMenu.y} items={linkMenuItems(linkMenu.pos, linkMenu.file)} onClose={() => setLinkMenu(null)} />}
+      {linkMenu !== null && <ContextMenu key={`${linkMenu.x}-${linkMenu.y}`} x={linkMenu.x} y={linkMenu.y} header={linkMenuHeader(linkMenu.pos)} items={linkMenuItems(linkMenu.pos, linkMenu.file)} onClose={() => setLinkMenu(null)} />}
       {riskyFile !== null && (
         <RiskyFileDialog
           path={absolutePathOfLink(riskyFile)}
