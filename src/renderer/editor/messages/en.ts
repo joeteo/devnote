@@ -159,6 +159,8 @@ export const en = {
   linkTargets: "Link targets",
   addLink: "Add link",
   removeLink: "Remove link",
+  showLineNumbers: "Show line numbers",
+  hideLineNumbers: "Hide line numbers",
   noMatchingNotes: "No matching notes",
   linkTo: "Link",
   close: "Close",

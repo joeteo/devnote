@@ -260,13 +260,18 @@ const StoredCodeBlock = CodeBlock.extend({
         parseHTML: (element) => resolveCodeLanguage(element.querySelector("code")?.getAttribute("data-lang")),
         rendered: false,
       },
+      lineNumbers: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-line-numbers"),
+        rendered: false,
+      },
     };
   },
   parseHTML() {
     return [{ tag: "pre", preserveWhitespace: "full" }];
   },
   renderHTML({ node }) {
-    return ["pre", ["code", { "data-lang": (node.attrs["language"] as string | null) ?? PLAIN_TEXT }, 0]];
+    return ["pre", node.attrs["lineNumbers"] === true ? { "data-line-numbers": "" } : {}, ["code", { "data-lang": (node.attrs["language"] as string | null) ?? PLAIN_TEXT }, 0]];
   },
   addKeyboardShortcuts() {
     return {

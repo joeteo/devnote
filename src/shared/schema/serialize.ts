@@ -106,7 +106,7 @@ function serializePreformatted(element: ParsedElement, indent: string): string {
     .join("")
     .replace(/^\n/, "");
 
-  return `${indent}<pre>${openTag(code, rule)}${escapeText(text)}</code></pre>`;
+  return `${indent}${openTag(element, ruleFor("pre", false))}${openTag(code, rule)}${escapeText(text)}</code></pre>`;
 }
 
 function serializeBlock(

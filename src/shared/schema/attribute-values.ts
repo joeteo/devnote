@@ -162,6 +162,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "section[data-footnotes].data-footnotes": () => null,
 
   "a.href": validateLinkHref,
+  "pre.data-line-numbers": (value) => oneOf(value, [""]),
   "a.data-file": (value) => (isValidFileLink(value) ? null : invalid(schemaText().fileLinkFormat(value))),
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),

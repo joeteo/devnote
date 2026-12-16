@@ -158,6 +158,8 @@ export const ko: Translation<typeof en> = {
   linkTargets: "링크 대상",
   addLink: "링크 걸기",
   removeLink: "링크 해제",
+  showLineNumbers: "줄 번호 표시",
+  hideLineNumbers: "줄 번호 숨기기",
   noMatchingNotes: "맞는 노트가 없습니다",
   linkTo: "연결",
   close: "닫기",

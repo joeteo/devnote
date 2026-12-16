@@ -317,3 +317,31 @@ test.describe("긴 제목", () => {
     await expect(title).toHaveValue(long);
   });
 });
+
+test.describe("코드블록 줄 번호", () => {
+  test("우클릭해 그 블록만 켜고 끈다. 저장되고, 코드 글자에는 번호가 섞이지 않는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '줄 번호');");
+    const file = noteFile(vault, "줄-번호.html");
+    await openNote(page, "줄 번호");
+    await editorBody(page).click();
+    await page.keyboard.type("```c ");
+    await page.keyboard.type("int a;");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("int b;");
+    const block = editorBody(page).locator(".code-block");
+    const numbers = block.locator(".code-line-numbers");
+    await expect(numbers).toHaveCount(0);
+
+    await block.locator("pre").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "줄 번호 표시" }).click();
+    await expect(numbers).toHaveText("1\n2");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<pre data-line-numbers=""><code data-lang="c">int a;\nint b;</code></pre>');
+
+    await block.locator("pre code").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await block.locator("pre").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "줄 번호 숨기기" }).click();
+    await expect(numbers).toHaveCount(0);
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<pre><code data-lang="c">');
+  });
+});

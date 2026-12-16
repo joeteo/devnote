@@ -465,6 +465,50 @@ mark {
   white-space: pre;
 }
 
+/* 줄 번호. 편집기는 코드 왼쪽의 칸(.code-line-numbers), 내보낸 문서는 긴 줄을 접으므로 줄마다(.code-line) 단다 */
+.note-body .code-block pre[data-line-numbers]:has(> .code-line-numbers) {
+  display: flex;
+}
+
+.note-body .code-block .code-line-numbers {
+  position: sticky;
+  left: -14px;
+  flex: 0 0 auto;
+  margin-left: -14px;
+  padding: 0 14px;
+  background: #282c34;
+  color: #636d83;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+
+.code-line-numbers + code {
+  flex: 1 0 auto;
+}
+
+.note-body .code-block pre[data-line-numbers] code {
+  counter-reset: code-line;
+}
+
+.code-line {
+  position: relative;
+  display: block;
+  min-height: 1lh;
+  padding-left: calc(var(--line-digits) * 1ch + 14px);
+}
+
+.code-line::before {
+  counter-increment: code-line;
+  content: counter(code-line);
+  position: absolute;
+  left: 0;
+  width: calc(var(--line-digits) * 1ch);
+  color: #636d83;
+  text-align: right;
+  user-select: none;
+}
+
 /* 콜아웃: 옅은 바탕과 아이콘 색으로 종류를 구분한다. 글자색은 본문과 같다 */
 .note-body .callout {
   --callout-accent: var(--callout-info);

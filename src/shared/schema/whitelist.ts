@@ -83,7 +83,8 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
 
   blockquote: { attributes: [], children: blocks, block: true },
 
-  pre: { attributes: [], children: { kind: "elements", allowed: ["code"] }, block: true },
+  /** data-line-numbers: 줄 번호를 보이는 코드블록 */
+  pre: { attributes: ["data-line-numbers"], children: { kind: "elements", allowed: ["code"] }, block: true },
   code: { attributes: ["data-lang"], children: text, block: false },
 
   table: {

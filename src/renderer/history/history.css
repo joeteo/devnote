@@ -386,6 +386,11 @@
 }
 
 /* 바뀐 곳 보기는 비교를 보는 화면이라 코드 복사 단추를 두지 않는다 */
+/* 비교에는 지운 줄이 끼어 번호가 어긋난다 */
+.history-dialog .history-diff-body .code-block .code-line-numbers {
+  display: none;
+}
+
 .history-dialog .history-diff-body .code-block-copy {
   display: none;
 }

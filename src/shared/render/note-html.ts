@@ -91,6 +91,12 @@ function textOf(node: ParsedNode): string {
 }
 
 /** 번호 목록의 시작 번호. 저장 관문이 양의 정수만 들이므로 그 밖은 1 로 본다 */
+/** 줄 번호를 달 수 있게 줄마다 감싼다. 줄바꿈은 줄 안에 두어 복사하면 코드 그대로다 */
+function numberedLines(codeHtml: string): string {
+  const lines = codeHtml.split("\n");
+  return lines.map((line, index) => `<span class="code-line">${line}${index < lines.length - 1 ? "\n" : ""}</span>`).join("");
+}
+
 function listStart(list: ParsedElement): number {
   const start = Number(attributeValueOf(list, "start") ?? "1");
   return Number.isInteger(start) && start >= 1 ? start : 1;
@@ -221,6 +227,9 @@ class NoteRenderer {
     this.codeText += text;
     const body = this.services.highlight(text, language) ?? escapeHtml(text);
     const label = renderText();
+    const numbered = attributeValueOf(pre, "data-line-numbers") !== undefined;
+    const codeHtml = numbered ? numberedLines(body) : body;
+    const open = numbered ? `<pre data-line-numbers style="--line-digits: ${String(text.split("\n").length).length}">` : "<pre>";
     return [
       `<div class="code-block" data-lang="${escapeAttribute(language)}">`,
       `<div class="code-block-header"><span class="code-block-language">${escapeHtml(codeLanguageName(language))}</span>`,
