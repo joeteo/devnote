@@ -66,9 +66,10 @@ describe("스타일 값", () => {
     // 가로 노트는 1080px 까지 줄이지 않는다
     expect(imageScale({ w: 1000, h: 600 }, LANDSCAPE_NOTE_WIDTH)).toBe(1);
     expect(imageScale({ w: 2160, h: 800 }, LANDSCAPE_NOTE_WIDTH)).toBe(2);
-    expect(levelValue("width", 1, 1)).toBe(3);
-    expect(levelValue("width", 1, 2)).toBe(6);
-    expect(levelOf("width", 6, 2)).toBe(1);
+    expect(levelValue("width", 4, 1)).toBe(2);
+    expect(levelValue("width", 4, 2)).toBe(4);
+    expect(levelOf("width", 4, 2)).toBe(4);
+    expect(levelValue("width", 1, 1)).toBe(0.75);
   });
 
   it("반투명은 25%, 최근 색은 앞에 8개까지", () => {

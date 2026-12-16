@@ -6,8 +6,7 @@ import { CanvasSection, type CanvasSettings } from "./CanvasSection.js";
 import { PictureSection, type PictureSettings } from "./PictureSection.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
-import type { HeadSize } from "@shared/scene/marks.js";
-import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
+import { HIGHLIGHT_COLORS, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelCount, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type LevelKind, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
 import { imageEditorText } from "./messages/index.js";
 import { toolInfo, type ToolId } from "./tools.js";
 import { MOD_KEY_LABEL, shortcutHint } from "../ui/shortcut-label.js";
@@ -71,20 +70,6 @@ function CornerIcon({ rounded }: { readonly rounded: boolean }) {
   );
 }
 
-/** 화살표 머리 크기 그림(24×12) */
-const HEAD_ICON_HALF: Readonly<Record<HeadSize, number>> = { small: 2.6, medium: 4.3, large: 6.6 };
-
-function HeadSizeIcon({ size }: { readonly size: HeadSize }) {
-  const half = HEAD_ICON_HALF[size];
-  const back = 26 - half * 1.5;
-  return (
-    <svg width="24" height="12" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <line x1="2" y1="7" x2={back} y2="7" />
-      <polygon points={`${back},${7 - half} 26,7 ${back},${7 + half}`} fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 /** 선 모양 그림(24×12). 선 종류·화살표 방향·머리에 쓴다 */
 function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string; readonly dotted?: boolean; readonly start?: ArrowHead; readonly end?: ArrowHead }) {
   const head = (kind: ArrowHead, tip: number, back: number) =>
@@ -104,12 +89,12 @@ function LineIcon({ dash, dotted = false, start, end }: { readonly dash?: string
   );
 }
 
-function Level({ label, value, onPick, preview }: { readonly label: string; readonly value: number; readonly onPick: (level: number) => void; readonly preview?: ReactNode }) {
+function Level({ kind, label, value, onPick, preview }: { readonly kind: LevelKind; readonly label: string; readonly value: number; readonly onPick: (level: number) => void; readonly preview?: ReactNode }) {
   return (
     <section>
       <span className="image-panel-label">{label}</span>
       {preview}
-      <input type="range" aria-label={label} min={1} max={LEVEL_COUNT} step={1} value={value + 1} onChange={(event) => onPick(Number(event.target.value) - 1)} />
+      <input type="range" aria-label={label} min={1} max={levelCount(kind)} step={1} value={value + 1} onChange={(event) => onPick(Number(event.target.value) - 1)} />
     </section>
   );
 }
@@ -299,7 +284,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
           <Section label={text.strokeColor}>
             <ColorPicker label={text.strokeColor} value={style.color} recent={recent} onPick={(color) => color !== null && onChange({ color })} />
           </Section>
-          <Level label={text.thickness} value={widthLevel} onPick={(level) => onChange(Object.fromEntries(selectedKinds.filter(isStrokeKind).map((one) => [widthKeyOf(one), level])) as Partial<EditorStyle>)} preview={widthPreview} />
+          <Level kind="width" label={text.thickness} value={widthLevel} onPick={(level) => onChange(Object.fromEntries(selectedKinds.filter(isStrokeKind).map((one) => [widthKeyOf(one), level])) as Partial<EditorStyle>)} preview={widthPreview} />
           {!selectedKinds.includes("pen") && lineStyle}
         </>
       )}
@@ -321,7 +306,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
           )}
           {kind === "shape" && traits.roundable && corners}
           {(kind === "line" || kind === "arrow") && connectorKind}
-          <Level label={text.thickness} value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
+          <Level kind="width" label={text.thickness} value={widthLevel} onPick={(level) => onChange({ [widthKey]: level })} preview={widthPreview} />
           {kind !== "pen" && lineStyle}
           {kind === "pen" && smoothing}
           {kind === "arrow" && (
@@ -349,18 +334,6 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
                   onPick={(arrowHead) => onChange({ arrowHead })}
                 />
               </Section>
-              <Section label={text.arrowheadSize}>
-                <Segmented<HeadSize>
-                  label={text.arrowheadSizeLabel}
-                  value={style.arrowHeadSize}
-                  options={[
-                    ["small", <HeadSizeIcon size="small" />, text.arrowheadSmall],
-                    ["medium", <HeadSizeIcon size="medium" />, text.arrowheadMedium],
-                    ["large", <HeadSizeIcon size="large" />, text.arrowheadLarge],
-                  ]}
-                  onPick={(arrowHeadSize) => onChange({ arrowHeadSize })}
-                />
-              </Section>
             </>
           )}
           {(kind === "shape" || kind === "line" || kind === "arrow") && (selectedCount === 0 || traits.labeled) && labelText}
@@ -372,7 +345,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
           <Section label={text.highlightColor}>
             <ColorPicker label={text.highlightColor} value={style.highlightColor} recent={recent} colors={highlightColors} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
           </Section>
-          <Level label={text.thickness} value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
+          <Level kind="highlightWidth" label={text.thickness} value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
         </>
       )}
 
@@ -434,11 +407,11 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
           <Section label={text.border}>
             <ColorPicker label={text.numberBorder} value={style.counterBorder} recent={recent} allowNone onPick={(counterBorder) => onChange({ counterBorder })} />
           </Section>
-          <Level label={text.size} value={style.counterSize} onPick={(counterSize) => onChange({ counterSize })} />
+          <Level kind="counterRadius" label={text.size} value={style.counterSize} onPick={(counterSize) => onChange({ counterSize })} />
         </>
       )}
 
-      {(shown === "mosaic" || shown === "blur") && <Level label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
+      {(shown === "mosaic" || shown === "blur") && <Level kind={shown} label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
       {shown === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}

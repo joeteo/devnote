@@ -1,5 +1,5 @@
 import { PALETTE_ROWS } from "@shared/scene/index.js";
-import type { ConnectorKind, HeadSize } from "@shared/scene/marks.js";
+import type { ConnectorKind } from "@shared/scene/marks.js";
 export type { ConnectorKind } from "@shared/scene/marks.js";
 
 /**
@@ -24,7 +24,7 @@ export interface EditorStyle {
   readonly labelColor: string;
   readonly fill: FillMode;
   readonly fillColor: string;
-  /** 굵기 단계 0~4. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
+  /** 굵기 단계 0~8. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
   readonly width: number;
   readonly arrowWidth: number;
   readonly lineWidth: number;
@@ -32,7 +32,6 @@ export interface EditorStyle {
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
-  readonly arrowHeadSize: HeadSize;
   /** 연결선 종류. 화살표·선이 따로 기억한다 */
   readonly arrowKind: ConnectorKind;
   readonly lineKind: ConnectorKind;
@@ -83,14 +82,13 @@ export const DEFAULT_STYLE: EditorStyle = {
   labelColor: RED,
   fill: "none",
   fillColor: RED,
-  width: 1,
-  arrowWidth: 1,
-  lineWidth: 1,
-  penWidth: 1,
+  width: 4,
+  arrowWidth: 4,
+  lineWidth: 4,
+  penWidth: 4,
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
-  arrowHeadSize: "medium",
   arrowKind: "straight",
   lineKind: "straight",
   rounded: false,
@@ -110,12 +108,11 @@ export const DEFAULT_STYLE: EditorStyle = {
   recentColors: [],
 };
 
-export const LEVEL_COUNT = 5;
 const RECENT_LIMIT = 8;
 
 /** 단계별 값(노트에 보이는 px). 노트 폭보다 넓은 그림은 노트에서 줄어 보이므로 그만큼 키워 그린다 */
 const LEVEL_VALUES = {
-  width: [2, 3, 5, 8, 12],
+  width: [0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 12],
   counterRadius: [10, 13, 16, 20, 26],
   highlightWidth: [10, 16, 24, 32, 44],
   mosaic: [6, 10, 14, 20, 28],
@@ -123,6 +120,10 @@ const LEVEL_VALUES = {
 } as const;
 
 export type LevelKind = keyof typeof LEVEL_VALUES;
+
+export function levelCount(kind: LevelKind): number {
+  return LEVEL_VALUES[kind].length;
+}
 
 /** 선을 쓰는 도구의 굵기 칸 */
 export type WidthKey = "width" | "arrowWidth" | "lineWidth" | "penWidth";
@@ -150,13 +151,13 @@ export function stepTextSize(size: number, direction: -1 | 1): number {
 export function levelValue(kind: LevelKind, level: number, scale: number): number {
   const values = LEVEL_VALUES[kind];
   const value = values[Math.max(0, Math.min(values.length - 1, Math.round(level)))] ?? values[0];
-  return Math.round(value * scale * 10) / 10;
+  return Math.round(value * scale * 100) / 100;
 }
 
 /** 값에 가장 가까운 단계 */
 export function levelOf(kind: LevelKind, value: number, scale: number): number {
   let best = 0;
-  for (let level = 1; level < LEVEL_COUNT; level += 1) {
+  for (let level = 1; level < levelCount(kind); level += 1) {
     if (Math.abs(levelValue(kind, level, scale) - value) < Math.abs(levelValue(kind, best, scale) - value)) best = level;
   }
   return best;
@@ -180,17 +181,22 @@ export function withRecentColor(style: EditorStyle, hex: string): EditorStyle {
 }
 
 const STORAGE_KEY = "devnote.imageEditor.style";
+/** 굵기 단계표가 바뀌면 올린다. 없으면 0단계가 2px 이던 다섯 단계표로 저장한 값이다 */
+const WIDTH_TABLE = 2;
+const FIVE_LEVEL_OFFSET = 4;
 
 export function loadStyle(): EditorStyle {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<EditorStyle>;
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<EditorStyle> & { readonly widthTable?: number };
     // 예전에 저장한 "머리 없음"은 끝 화살표로 읽는다
     const arrowEnds = saved.arrowEnds === "both" ? "both" : "end";
     // 예전에는 글자 크기를 단계(0~4)로 저장했다
     const textSize = typeof saved.textSize === "number" && saved.textSize <= 4 ? ([14, 18, 24, 32, 44][Math.round(saved.textSize)] ?? DEFAULT_STYLE.textSize) : saved.textSize;
     // 예전에는 굵기 하나를 모든 도구가 같이 썼다
-    const shared = typeof saved.width === "number" ? saved.width : DEFAULT_STYLE.width;
-    const widths = { arrowWidth: saved.arrowWidth ?? shared, lineWidth: saved.lineWidth ?? shared, penWidth: saved.penWidth ?? shared };
+    const offset = saved.widthTable === WIDTH_TABLE ? 0 : FIVE_LEVEL_OFFSET;
+    const level = (value: number | undefined, fallback: number): number => (typeof value === "number" ? value + offset : fallback);
+    const width = level(saved.width, DEFAULT_STYLE.width);
+    const widths = { width, arrowWidth: level(saved.arrowWidth, width), lineWidth: level(saved.lineWidth, width), penWidth: level(saved.penWidth, width) };
     return { ...DEFAULT_STYLE, ...saved, ...widths, arrowEnds, ...(textSize === undefined ? {} : { textSize }) };
   } catch {
     return DEFAULT_STYLE;
@@ -198,5 +204,5 @@ export function loadStyle(): EditorStyle {
 }
 
 export function saveStyle(style: EditorStyle): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(style));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...style, widthTable: WIDTH_TABLE }));
 }

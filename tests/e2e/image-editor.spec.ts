@@ -266,11 +266,11 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const panel = page.locator(".image-tool-panel");
     const level = panel.getByRole("slider", { name: "굵기" });
     await clickTool(page, "r");
-    await level.fill("4");
+    await level.fill("8");
     await clickTool(page, "a");
-    await expect(level).toHaveValue("2");
+    await expect(level).toHaveValue("5");
     await clickTool(page, "r");
-    await expect(level).toHaveValue("4");
+    await expect(level).toHaveValue("8");
     await leave(page);
   });
 
@@ -388,7 +388,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await clickTool(page, "r");
     await drag(page, box, [0.35, 0.2], [0.45, 0.5]);
     // 방금 그린 두 번째 사각형만 굵게
-    await panel.getByRole("slider", { name: "굵기" }).fill("4");
+    await panel.getByRole("slider", { name: "굵기" }).fill("8");
     await clickTool(page, "a");
     await drag(page, box, [0.5, 0.2], [0.8, 0.6]);
     await clickTool(page, "v");

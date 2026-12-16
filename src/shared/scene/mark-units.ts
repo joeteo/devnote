@@ -9,13 +9,19 @@ export function imageScale(base: SceneSize, noteWidth: number): number {
   return Math.max(1, base.w / noteWidth);
 }
 
+/** 얇은 선(0.75px)을 가릴 수 있게 굵기만 소수 둘째 자리까지 보인다 */
+function roundedLook(key: (typeof LOOK_KEYS)[number], value: number): number {
+  const digits = key === "width" ? 100 : 10;
+  return Math.round(value * digits) / digits;
+}
+
 function withLooksScaled<T extends object>(item: T, factor: number, round: boolean): T {
   const record = item as Record<string, unknown>;
   if (!LOOK_KEYS.some((key) => typeof record[key] === "number")) return item;
   const copy: Record<string, unknown> = { ...record };
   for (const key of LOOK_KEYS) {
     const value = copy[key];
-    if (typeof value === "number") copy[key] = round ? Math.round(value * factor * 10) / 10 : value * factor;
+    if (typeof value === "number") copy[key] = round ? roundedLook(key, value * factor) : value * factor;
   }
   return copy as T;
 }

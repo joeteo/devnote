@@ -6,7 +6,7 @@ import { roleOf } from "./effects.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
-import { headSizeOf, withHeadSize, type ConnectorKind, type HeadSize, type Side } from "@shared/scene/marks.js";
+import { withScaledHead, type ConnectorKind, type Side } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
 import type { ToolId } from "./tools.js";
@@ -326,7 +326,7 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
       changed.push(textBox);
-    } else if ((tool === "arrow" || tool === "line") && element.type === "arrow") changed.push(asConnector(api, element, tool === "arrow" ? style.arrowKind : style.lineKind, tool === "line" ? null : style.arrowHeadSize));
+    } else if ((tool === "arrow" || tool === "line") && element.type === "arrow") changed.push(asConnector(api, element, tool === "arrow" ? style.arrowKind : style.lineKind, tool, scale));
   }
   if (changed.length > 0) replaceElements(api, changed, false);
   const connectors = changed.filter((element) => connectorOf(element) !== null);
@@ -334,16 +334,15 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
   return textBox;
 }
 
-/** 화살표·선 도구로 그린 선에 연결선 종류를 입힌다. 선은 머리 없는 화살표에 "line" 역할이다 */
-/** 그린 선을 연결선으로. headSize 가 null 이면 선이다. 두 끝은 누른 자리·뗀 자리의 연결점에 붙는다 */
-function asConnector(api: Api, element: Element, kind: ConnectorKind, headSize: HeadSize | null): Element {
+/** 화살표·선 도구로 그린 것을 연결선으로. 선은 머리 없는 화살표에 "line" 역할이다. 두 끝은 누른 자리·뗀 자리의 연결점에 붙는다 */
+function asConnector(api: Api, element: Element, kind: ConnectorKind, tool: "arrow" | "line", scale: number): Element {
   const [first, last] = [pointsOf(element)[0], pointsOf(element).at(-1)];
   const start = first === undefined ? null : siteAt(api, [element.x + first[0], element.y + first[1]], element.id);
   const endSite = last === undefined ? null : siteAt(api, [element.x + last[0], element.y + last[1]], element.id);
   // 한 도형의 같은 자리에서 떼면(짧게 누른 것) 끝은 붙이지 않는다
   const end = endSite !== null && start !== null && endSite.element.id === start.element.id && endSite.side === start.side && Math.abs(endSite.spot - start.spot) < 0.01 ? null : endSite;
   const gap = connectorGapOf(api);
-  const customData = withConnector(headSize === null ? { ...(element.customData ?? {}), devnote: "line" } : withHeadSize(element.customData, headSize), { kind, sides: [start?.side ?? null, end?.side ?? null], spots: [start?.spot ?? null, end?.spot ?? null], curve: [], bends: [] });
+  const customData = withConnector(tool === "line" ? { ...(element.customData ?? {}), devnote: "line" } : withScaledHead(element.customData, element.strokeWidth, scale), { kind, sides: [start?.side ?? null, end?.side ?? null], spots: [start?.spot ?? null, end?.spot ?? null], curve: [], bends: [] });
   return newElementWith(element, {
     customData,
     roundness: kind === "curved" ? { type: 2 } : null,
@@ -707,7 +706,6 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
         ...(text === undefined ? {} : { labelColor: text.strokeColor, textSize: Math.round(text.fontSize / scale) }),
         arrowEnds: arrow.startArrowhead === null ? "end" : "both",
         arrowHead: arrow.endArrowhead === "circle" || arrow.startArrowhead === "circle" ? "circle" : arrow.endArrowhead === "triangle" || arrow.startArrowhead === "triangle" ? "triangle" : "arrow",
-        arrowHeadSize: headSizeOf(element.customData),
       };
     }
     case "highlight":
@@ -796,14 +794,15 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         changed.push(newElementWith(element, { strokeColor: style.color, strokeWidth: levelValue("width", style.penWidth, scale) / PEN_WIDTH_FACTOR } as never));
         break;
       case "arrow": {
+        const strokeWidth = levelValue("width", style.arrowWidth, scale);
         const arrow = newElementWith(element, {
           strokeColor: style.color,
-          strokeWidth: levelValue("width", style.arrowWidth, scale),
+          strokeWidth,
           strokeStyle: style.lineStyle,
           startArrowhead: style.arrowEnds === "both" ? style.arrowHead : null,
           endArrowhead: style.arrowHead,
           // 예전 화살표의 머리는 굵기나 머리를 다시 고를 때부터 선 굵기를 따른다
-          ...("arrowWidth" in patch || "arrowEnds" in patch || "arrowHead" in patch || "arrowHeadSize" in patch ? { customData: withHeadSize(element.customData, style.arrowHeadSize) } : {}),
+          ...("arrowWidth" in patch || "arrowEnds" in patch || "arrowHead" in patch ? { customData: withScaledHead(element.customData, strokeWidth, scale) } : {}),
         } as never);
         changed.push("arrowKind" in patch ? withKind(arrow, style.arrowKind) : arrow);
         if (text !== undefined && ("color" in patch || "labelColor" in patch || "textSize" in patch)) lineLabels.push(resizedLineLabel(text, labelColorOf(text, element, patch, style), textPx(style, scale)));

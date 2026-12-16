@@ -300,7 +300,7 @@ class Editing {
       kept = kept.map((element) => (element.type === "text" ? placeBoundText(container, { ...(element as ExcalidrawTextElement), verticalAlign: oldText.verticalAlign } as ExcalidrawTextElement) : element));
     }
     // 예전 화살표(머리가 고정 크기)는 굵기·머리를 고칠 때만 선 굵기를 따르게 한다
-    const fixedHead = owner.type === "arrow" && owner.customData?.["headRatio"] === undefined && !["width", "both_ends", "head", "head_size"].some((key) => key in fields);
+    const fixedHead = owner.type === "arrow" && owner.customData?.["headRatio"] === undefined && !["width", "both_ends", "head"].some((key) => key in fields);
     if (fixedHead) {
       kept = kept.map((element) => {
         if (element.type !== "arrow") return element;

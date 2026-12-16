@@ -10,13 +10,23 @@ describe("AI 표시 → 편집기 요소 뼈대", () => {
   it("빠진 스타일은 편집기 기본값을 그림 크기에 맞춰 쓴다", () => {
     const [small] = markSkeletons({ type: "rect", x: 1, y: 2, w: 30, h: 40 }, SMALL, 1, "g", NOTE_WIDTH);
     const [large] = markSkeletons({ type: "rect", x: 1, y: 2, w: 30, h: 40 }, LARGE, 1, "g", NOTE_WIDTH);
-    expect(small).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e", strokeWidth: 3, strokeStyle: "solid", backgroundColor: "transparent", roughness: 0, roundness: null });
-    expect(large).toMatchObject({ strokeWidth: 6 });
+    expect(small).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e", strokeWidth: 2, strokeStyle: "solid", backgroundColor: "transparent", roughness: 0, roundness: null });
+    expect(large).toMatchObject({ strokeWidth: 4 });
     // 가로 노트는 1080px 까지 보이므로 같은 그림에서 덜 키운다
     const [wide] = markSkeletons({ type: "rect", x: 1, y: 2, w: 30, h: 40 }, LARGE, 1, "g", LANDSCAPE_NOTE_WIDTH);
-    expect(wide).toMatchObject({ strokeWidth: 4 });
+    expect(wide).toMatchObject({ strokeWidth: 2.67 });
     const [filled] = markSkeletons({ type: "ellipse", x: 0, y: 0, w: 5, h: 5, color: "#1c7ed6", fill: "translucent" }, SMALL, 1, "g", NOTE_WIDTH);
     expect(filled).toMatchObject({ type: "ellipse", backgroundColor: "#1c7ed640" });
+  });
+
+  it("화살표 머리는 선 굵기의 3배로 보이고, 아주 얇은 선은 1.5px 선의 머리를 단다", () => {
+    const ratio = (width: number, base: typeof SMALL): unknown => {
+      const [arrow] = markSkeletons({ type: "arrow", points: [[0, 0], [90, 0]], width }, base, 1, "g", NOTE_WIDTH);
+      return (arrow as { customData?: { headRatio?: number } }).customData?.headRatio;
+    };
+    expect([2, 5, 12].map((width) => ratio(width, SMALL))).toEqual([3, 3, 3]);
+    expect(ratio(0.5, SMALL)).toBe(9);
+    expect(ratio(1, LARGE)).toBe(9);
   });
 
   it("화살표는 첫 점을 기준으로 상대 점을 두고, 양쪽 머리를 고른다", () => {

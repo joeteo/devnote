@@ -1,5 +1,5 @@
 import type { SceneSize } from "@shared/scene/index.js";
-import { withHeadSize, type Mark, type MarkPoint, type PathMark } from "@shared/scene/marks.js";
+import { withScaledHead, type Mark, type MarkPoint, type PathMark } from "@shared/scene/marks.js";
 import { counterSkeletons } from "./counter-shape.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { DEFAULT_STYLE, levelValue, textPx, translucent } from "./style.js";
@@ -50,18 +50,19 @@ function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
   const isArrow = mark.type === "arrow";
   const label = labelOf({ ...mark, align: "center", valign: "middle" }, scale);
   const curve = kind === "curved" && mark.bend !== undefined ? [[0.5, mark.bend]] : [];
+  const strokeWidth = mark.width ?? levelValue("width", isArrow ? DEFAULT_STYLE.arrowWidth : DEFAULT_STYLE.lineWidth, scale);
   return {
     ...COMMON,
     type: "arrow",
     ...linear("arrow", mark.points),
     strokeColor: mark.color ?? DEFAULT_STYLE.color,
-    strokeWidth: mark.width ?? levelValue("width", isArrow ? DEFAULT_STYLE.arrowWidth : DEFAULT_STYLE.lineWidth, scale),
+    strokeWidth,
     strokeStyle: mark.line ?? DEFAULT_STYLE.lineStyle,
     roundness: kind === "curved" ? ROUND : null,
     elbowed: false,
     startArrowhead: isArrow && mark.both_ends === true ? head : null,
     endArrowhead: isArrow ? head : null,
-    customData: { ...(isArrow ? withHeadSize(undefined, mark.head_size ?? "medium") : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
+    customData: { ...(isArrow ? withScaledHead(undefined, strokeWidth, scale) : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
     ...(label === undefined ? {} : { label }),
   };
 }
@@ -118,17 +119,18 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
     case "arrow": {
       if (isConnectorMark(mark)) return [connectorSkeleton(mark, scale)];
       const head = mark.head ?? DEFAULT_STYLE.arrowHead;
+      const strokeWidth = mark.width ?? levelValue("width", DEFAULT_STYLE.arrowWidth, scale);
       return [{
         ...COMMON,
         type: "arrow",
         ...linear("arrow", mark.points),
         strokeColor: mark.color ?? DEFAULT_STYLE.color,
-        strokeWidth: mark.width ?? levelValue("width", DEFAULT_STYLE.arrowWidth, scale),
+        strokeWidth,
         strokeStyle: mark.line ?? DEFAULT_STYLE.lineStyle,
         roundness: ROUND,
         startArrowhead: mark.both_ends === true ? head : null,
         endArrowhead: head,
-        customData: withHeadSize(undefined, mark.head_size ?? "medium"),
+        customData: withScaledHead(undefined, strokeWidth, scale),
       }];
     }
     case "line":

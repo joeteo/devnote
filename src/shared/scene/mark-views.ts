@@ -1,5 +1,4 @@
 import type { SceneElement, SceneV1 } from "./index.js";
-import { headSizeOf } from "./marks.js";
 import type { ArrowHead, ConnectorKind, FillMode, LineStyle, Mark, MarkAnchor, MarkPoint, MarkTarget, Side, TextAlign, TextVerticalAlign } from "./marks.js";
 
 /**
@@ -227,7 +226,7 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
         type: element.type === "rectangle" ? "rect" : element.type,
         ...box,
         ...(color === undefined ? {} : { color }),
-        width: round(width * 10) / 10,
+        width: round(width * 100) / 100,
         line: lineStyleOf(element),
         ...fillOf(element),
         ...(element.type !== "ellipse" && isRounded(element) ? { rounded: true } : {}),
@@ -235,16 +234,15 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
       } as MarkView;
     case "arrow": {
       const connector = connectorView(element);
-      const common = { id, points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element), ...(connector ?? {}), ...labelView(elements, element, false) };
+      const common = { id, points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 100) / 100, line: lineStyleOf(element), ...(connector ?? {}), ...labelView(elements, element, false) };
       if (role === "line") return { ...common, type: "line" } as MarkView;
       const start = str(element, "startArrowhead");
       const end = str(element, "endArrowhead");
       const head: ArrowHead = end === "circle" || start === "circle" ? "circle" : end === "triangle" || start === "triangle" ? "triangle" : "arrow";
-      const headSize = headSizeOf(element["customData"]);
-      return { ...common, type: "arrow", both_ends: start !== null, head, ...(headSize === "medium" ? {} : { head_size: headSize }) } as MarkView;
+      return { ...common, type: "arrow", both_ends: start !== null, head } as MarkView;
     }
     case "line":
-      return { id, type: "line", points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element) };
+      return { id, type: "line", points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 100) / 100, line: lineStyleOf(element) };
     case "freedraw":
       return other("pen");
     default:
