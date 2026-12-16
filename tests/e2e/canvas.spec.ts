@@ -118,6 +118,39 @@ test.describe("캔버스", () => {
     await leave(page);
   });
 
+  test("배경색 바꾸기를 Ctrl+Z 로 무르고 다시 실행한다. 도형과 섞여도 차례대로이고, 닫았다 다시 열어도 무른다", async ({ page, vault }) => {
+    await insertCanvas(page, "배경 되돌리기");
+    const colors = (await imageEditorDialog(page)).getByRole("radiogroup", { name: "캔버스 배경" }).getByRole("radio");
+    const picked = colors.nth(21);
+    await expect(picked).toHaveAttribute("aria-checked", "false");
+    await picked.click();
+    await expect(picked).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(picked).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(picked).toHaveAttribute("aria-checked", "true");
+
+    // 도형을 그린 뒤에는 도형부터 물러난다
+    await clickTool(page, "r");
+    await drag(page, await imageBox(page, [1600, 900]), [0.1, 0.1], [0.3, 0.3]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await clickTool(page, "v");
+    await expect(picked).toHaveAttribute("aria-checked", "true");
+    await leave(page);
+
+    const folder = await canvasFolder(vault);
+    const background = async () => ((await savedScene(vault, folder)) as { background?: string }).background;
+    await expect.poll(background, { timeout: 6000 }).toMatch(/^#[0-9a-f]{6}$/);
+    expect((await savedScene(vault, folder)).elements).toHaveLength(0);
+
+    await openImageEditor(page);
+    await expect(picked).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(picked).toHaveAttribute("aria-checked", "false");
+    await leave(page);
+    await expect.poll(background, { timeout: 6000 }).toBeUndefined();
+  });
+
   test("도형에 붙여 그린 화살표는 도형을 옮기면 따라온다. 마름모를 그리고 두 번 눌러 안에 글자를 쓴다", async ({ page, vault }) => {
     await insertCanvas(page, "연결선");
     const box = await imageBox(page, [1600, 900]);

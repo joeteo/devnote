@@ -1,4 +1,4 @@
-import { convertToExcalidrawElements, getCommonBounds, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements, getCommonBounds, newElementWith, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import { NOTE_WIDTH } from "@shared/render/note-width.js";
@@ -80,7 +80,8 @@ export function frameElements(base: SceneSize, crop: SceneRect | null, fileId: s
 }
 
 /** 엔진의 요소 목록 → 저장할 장면 */
-export function sceneFromElements(base: SceneSize, elements: Elements, canvas = false, background: string = CANVAS_BACKGROUND): SceneV2 {
+export function sceneFromElements(base: SceneSize, elements: Elements, canvas = false): SceneV2 {
+  const background = canvasColorOf(elements);
   return {
     version: SCENE_VERSION,
     base,
@@ -89,6 +90,17 @@ export function sceneFromElements(base: SceneSize, elements: Elements, canvas = 
     ...(canvas ? { canvas: true as const } : {}),
     ...(canvas && background !== CANVAS_BACKGROUND ? { background } : {}),
   };
+}
+
+/** 캔버스의 원본 요소. 흰 원본은 숨기고 배경색을 이 요소에 적어, 색 바꾸기가 엔진의 되돌리기 기록에 남는다 */
+export function canvasBaseElement(element: ExcalidrawElement, color: string): ExcalidrawElement {
+  return newElementWith(element, { opacity: 0, backgroundColor: color });
+}
+
+/** 편집 중인 캔버스의 배경색 */
+export function canvasColorOf(elements: Elements): string {
+  const color = elements.find((element) => element.id === BASE_ID)?.backgroundColor;
+  return color === undefined || color === "transparent" ? CANVAS_BACKGROUND : color;
 }
 
 /** 캔버스의 배경색(캔버스가 아니면 흰색) */

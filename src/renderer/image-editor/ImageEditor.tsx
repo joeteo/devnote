@@ -49,7 +49,7 @@ import { shortcutLabel } from "../ui/shortcut-label.js";
 import { counterGroupOf, nextCounterNumber } from "./counter-labels.js";
 import { groupedIds, groupingOf, ungroupedIds, objectCount } from "./grouping.js";
 import { plannedCounterNext, startCounterPlan, withStamp, type CounterPlan } from "./counter-plan.js";
-import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement, backgroundOf, canvasArea, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
+import { BASE_ID, CANVAS_ID, CROP_ID, PREVIOUS_BASE_ID, isEffectOverlay, isFrameElement, backgroundOf, canvasArea, canvasBaseElement, canvasColorOf, canvasElement, cropElement, cropOf, frameElements, imageFile, insideImage, intersect, resultArea, sameRect, sceneElements, sceneFromElements } from "./excalidraw-scene.js";
 import { QuitEditorDialog, type QuitEditorChoice } from "../ui/QuitEditorDialog.js";
 import { engineLanguageCode } from "./engine-language.js";
 import { drawingFontReady } from "../styles/fonts.js";
@@ -219,15 +219,14 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
   /** 그림판 우클릭 메뉴: 곡선 점 항목(곡선을 눌렀을 때)과 앞뒤 순서 항목(고른 것이 있을 때) */
   const [stageMenu, setStageMenu] = useState<{ readonly x: number; readonly y: number; readonly curve: { readonly id: string; readonly at: readonly [number, number]; readonly remove: number | null } | null; readonly order: boolean; readonly grouping: { readonly canGroup: boolean; readonly canUngroup: boolean } } | null>(null);
-  /** 캔버스 배경색. 저장·바탕 그리기가 같은 값을 읽도록 ref 에도 둔다 */
+  /** 패널에 보일 캔버스 배경색. 값은 장면의 원본 요소에 있다(canvasBaseElement) */
   const [background, setBackground] = useState(() => backgroundOf(initial));
-  const backgroundRef = useRef(background);
   /** 도형·선 안 글자가 있는 개체를 골랐는가, 모서리를 고를 수 있는 도형인가(패널) */
   const [shapeTraits, setShapeTraits] = useState<{ readonly labeled: boolean; readonly roundable: boolean }>({ labeled: false, roundable: true });
 
-  /** 바탕(원본·자르기 틀). 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다 */
+  /** 장면의 바탕(원본·자르기 틀). 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다 */
   const sceneFrame = useCallback(
-    (crop: SceneRect | null, fileId: string): ExcalidrawElement[] => frameElements(base, crop, fileId).map((element) => (isCanvas && element.id === BASE_ID ? { ...element, opacity: 0 } : element)),
+    (scene: Scene, fileId: string): ExcalidrawElement[] => frameElements(base, scene.crop, fileId).map((element) => (isCanvas && element.id === BASE_ID ? canvasBaseElement(element, backgroundOf(scene)) : element)),
     [base, isCanvas],
   );
 
@@ -260,8 +259,8 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         setLoaded({
           image,
           initialData: {
-            // 캔버스는 원본(흰 바탕)을 숨기고 아래에 까는 배경(CANVAS_ID)으로 칠한다
-            elements: [...sceneFrame(first.crop, fileId), ...elements],
+            // 캔버스의 배경은 처음부터 깔아 둔다. 나중에 끼우면 엔진이 원본 요소의 순서를 고쳐, 그다음 배경색 변경이 되돌리기 기록에 남지 않는다
+            elements: [...(isCanvas ? [canvasElement(resultArea(base, elements, first.crop), backgroundOf(first))] : []), ...sceneFrame(first, fileId), ...elements],
             files,
             appState: { viewBackgroundColor: STAGE_BACKGROUND, ...toolAppState("select", styleRef.current, scale) } as AppState,
           },
@@ -296,10 +295,12 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
     // 되돌리기·장면 바꾸기가 바탕을 지울 수 있으니, 기억한 범위가 아니라 장면에 실제로 있는 바탕과 비교한다
     const present = all.find((element) => element.id === CANVAS_ID && !element.isDeleted);
     const presentRect = present === undefined ? null : { x: present.x, y: present.y, w: present.width, h: present.height };
-    const settled = expanded ? presentRect !== null && sameRect(presentRect, area) && present?.backgroundColor === backgroundRef.current : present === undefined;
+    const color = canvasColorOf(all);
+    setBackground(color);
+    const settled = expanded ? presentRect !== null && sameRect(presentRect, area) && present?.backgroundColor === color : present === undefined;
     if (!settled) {
       const rest = all.filter((element) => element.id !== CANVAS_ID);
-      api.updateScene({ elements: expanded ? [canvasElement(area, backgroundRef.current), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
+      api.updateScene({ elements: expanded ? [canvasElement(area, color), ...rest] : rest, captureUpdate: CaptureUpdateAction.NEVER });
     }
     const result = mode !== null ? mode.rect : area;
     setResultSize(`${Math.round(result.w)} × ${Math.round(result.h)}`);
@@ -365,21 +366,28 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   // 엔진이 준비되면 지난 편집을 되돌리기 기록으로 쌓고, 화면에 맞추고, 지금 도구를 켠다
   useEffect(() => {
     if (api === null || loaded === null) return;
-    const frame = requestAnimationFrame(() => {
+    let frame = 0;
+    const start = (): void => {
+      // 엔진이 첫 장면을 기록의 바탕으로 잡은 뒤에 쌓는다. 앞서면 원본 요소(배경색)의 변화가 기록에서 빠진다
+      if (api.getAppState().isLoading) {
+        frame = requestAnimationFrame(start);
+        return;
+      }
       for (const scene of loaded.replay) {
         const all = api.getSceneElementsIncludingDeleted();
         const baseElement = all.find((element) => element.id === BASE_ID) as (ExcalidrawElement & { fileId: string }) | undefined;
         if (baseElement === undefined) break;
-        const next: ExcalidrawElement[] = [...sceneFrame(scene.crop, baseElement.fileId), ...sceneElements(scene)];
+        const next: ExcalidrawElement[] = [...all.filter((element) => element.id === CANVAS_ID), ...sceneFrame(scene, baseElement.fileId), ...sceneElements(scene)];
         const kept = new Set(next.map((element) => element.id));
         const removed = all.filter((element) => !kept.has(element.id) && element.id !== CANVAS_ID && !element.isDeleted).map((element) => newElementWith(element, { isDeleted: true }));
         api.updateScene({ elements: [...next, ...removed], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       }
       fitCanvas(true);
       activateTool(api, toolRef.current, styleRef.current, scale);
-      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current));
+      initialJson.current = JSON.stringify(sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas));
       rootRef.current?.focus();
-    });
+    };
+    frame = requestAnimationFrame(start);
     return () => cancelAnimationFrame(frame);
   }, [api, loaded, base, scale, fitCanvas]);
 
@@ -738,9 +746,10 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
 
   /** 캔버스 배경색을 바꾼다 */
   const changeBackground = (color: string): void => {
-    if (api === null || color === backgroundRef.current) return;
-    backgroundRef.current = color;
-    setBackground(color);
+    if (api === null) return;
+    const all = api.getSceneElementsIncludingDeleted();
+    if (color === canvasColorOf(all)) return;
+    api.updateScene({ elements: all.map((element) => (element.id === BASE_ID ? canvasBaseElement(element, color) : element)), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     syncCanvas();
   };
 
@@ -1183,7 +1192,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       return;
     }
     removeEmptyTextBoxes(api);
-    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current);
+    const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
     if (JSON.stringify(scene) === initialJson.current) {
       onClose();
       return;
@@ -1203,7 +1212,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   useEffect(() => {
     if (api === null || loaded === null) return;
     return window.devnote.app.onBeforeClose(async () => {
-      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas, backgroundRef.current);
+      const scene = sceneFromElements(base, api.getSceneElementsIncludingDeleted(), isCanvas);
       const changed = JSON.stringify(scene) !== initialJson.current;
       askingClose.current = true;
       const choice = await new Promise<QuitEditorChoice>((resolve) => setAskClose({ changed, answer: resolve }));
