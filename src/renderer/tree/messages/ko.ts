@@ -36,7 +36,7 @@ export const ko: Translation<typeof en> = {
   panelLabel: "폴더",
   treeLabel: "폴더 트리",
   loadFailed: (reason) => `트리를 불러오지 못했습니다: ${reason}`,
-  empty: "아직 노트가 없습니다.",
+  empty: "노트가 없습니다. 아래 버튼으로 새 노트나 폴더를 만드세요.",
   newNote: "새 노트",
   newNoteWithShortcut: (shortcut) => `새 노트 (${shortcut})`,
   newFolder: "새 폴더",

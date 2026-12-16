@@ -35,7 +35,7 @@ export const en = {
   panelLabel: "Folders",
   treeLabel: "Folder tree",
   loadFailed: (reason: string) => `Couldn't load the folders: ${reason}`,
-  empty: "No notes yet.",
+  empty: "No notes yet. Use the buttons below to create a note or folder.",
   newNote: "New note",
   newNoteWithShortcut: (shortcut: string) => `New note (${shortcut})`,
   newFolder: "New folder",

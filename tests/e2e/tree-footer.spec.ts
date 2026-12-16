@@ -27,12 +27,12 @@ test.describe("트리 아래 단추 줄", () => {
     await expect(treeRow(page, "깊은 노트")).toHaveCount(0);
   });
 
-  test("빈 Vault: 접기·펼치기는 눌리지 않고, 안내 아래 단추로 새 노트를 만든다", async ({ page }) => {
-    await expect(page.getByText("아직 노트가 없습니다.")).toBeVisible();
+  test("빈 Vault: 접기·펼치기는 눌리지 않고, 아래 아이콘으로 새 노트를 만든다", async ({ page }) => {
+    await expect(page.getByText("노트가 없습니다. 아래 버튼으로 새 노트나 폴더를 만드세요.")).toBeVisible();
     await expect(page.locator(".tree-footer").getByRole("button", { name: "모두 펼치기" })).toBeDisabled();
     if (process.env.SHOTS !== undefined) await page.locator(".left-panel").screenshot({ path: process.env.SHOTS + "/real-empty.png" });
-    await page.locator(".tree-scroll").getByRole("button", { name: "새 노트" }).click();
+    await page.locator(".tree-footer").getByRole("button", { name: "새 노트" }).click();
     await expect(page.locator(".tree-row")).toHaveCount(1);
-    await expect(page.getByText("아직 노트가 없습니다.")).toHaveCount(0);
+    await expect(page.getByText("노트가 없습니다.")).toHaveCount(0);
   });
 });

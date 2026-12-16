@@ -618,20 +618,7 @@ export function CategoryTree() {
         >
           {loadError !== null && <p className="tree-message error">{text.loadFailed(loadError)}</p>}
           {root !== null && rows.length === 0 && (
-            <div className="tree-message">
-              <p>{text.empty}</p>
-              <button
-                type="button"
-                className="tree-empty-new-note"
-                onClick={(event) => {
-                  // 빈 곳을 누른 것으로 이어지면 트리가 초점을 가져간다
-                  event.stopPropagation();
-                  startCreateNote();
-                }}
-              >
-                {text.newNote}
-              </button>
-            </div>
+            <p className="tree-message">{text.empty}</p>
           )}
           <div
             ref={treeRef}

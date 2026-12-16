@@ -164,25 +164,6 @@
   color: var(--error);
 }
 
-.tree-message p {
-  margin: 0 0 10px;
-}
-
-.tree-empty-new-note {
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--control);
-  color: var(--text);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.tree-empty-new-note:hover {
-  background: var(--hover);
-}
-
 .tree-footer {
   flex: 0 0 auto;
   display: flex;
