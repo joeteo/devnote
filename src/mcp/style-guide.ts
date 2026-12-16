@@ -62,7 +62,7 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 - Put long raw material that readers only sometimes need (build logs, register dumps, full listings) in a toggle.
 - Highlight at most one or two spots per paragraph. Don't highlight whole sentences.
 - Always give the language of code blocks. Use inline <code> for commands, register names, and paths.
-- Give every image a caption (one line on what it shows).
+- Give every image a caption (one line on what it shows). Longer explanations are easier to read in the note text.
 - Cite sources in footnotes.
 - Write in the language the user is writing to you in.
 
@@ -84,7 +84,7 @@ Give a new image marks with data-marks (a JSON list) and, if needed, show only p
 - Write data-marks in single quotes; write ' inside it as &#39;. If a mark is wrong, nothing is saved and you get what to fix.
 - Keep the original whole and crop with data-crop, so the user can widen the crop later: a full datasheet page cropped to the pin table, a full-screen capture cropped to one window. Cut the file yourself only to leave out what must not be stored.
 - Don't draw marks or explanations into the image file yourself (with HTML, an image library, etc.). Marks given this way stay editable in the app.
-- Keep marks few and clear: outline or highlight the part that matters, number the steps with counters, and explain in the caption or the body (an ordered list that matches the numbers). Put short labels on the image only when the place itself needs a name. Hide secrets (tokens, passwords, emails, internal IPs) with mosaic or blur.
+- Keep marks few and clear: outline or highlight the part that matters, number the steps with counters, and explain what they mean in the note, in whatever form fits. Put short labels on the image only when the place itself needs a name. Hide secrets (tokens, passwords, emails, internal IPs) with mosaic or blur.
 - After saving, the result lists each image file. Open it and check that every mark is where it should be; fix misplaced ones with edit_image_marks (read_image_marks lists mark IDs). Coordinates stay in the original's pixels even when the image is cropped.
 - Converting PowerPoint or Word: write slide and page text as note text (headings, lists, tables), not as images. Extract each picture's original file for data-src. Turn shapes drawn over a picture (boxes, arrows, callouts, numbers) into data-marks: convert their position to the picture's pixels (pixel = (shape position − picture position) ÷ picture display size × picture pixel size, after the picture's own crop) and use the closest mark type. Drawings made only of shapes become a canvas (section 6) that keeps their layout, or a Mermaid diagram when they are a step-by-step flow (section 3 vs 6).
 - Datasheets and web pages: capture at full resolution (a whole PDF page, a full browser window), then crop and mark in DevNote.
@@ -101,7 +101,7 @@ Writing a canvas:
 - Parts are rect (rounded for software modules, square for hardware is a good default), ellipse, or diamond with a label. Give every part an id and connect parts with arrows whose from and to are those ids, so connectors follow the parts when the user moves them. Use "elbow" for block diagrams and data paths, "straight" for short direct links, "curved" when lines would otherwise cross or run along each other.
 - Group parts by drawing a bigger rect around them, listed before the parts inside it, with fill "none" or a light fill_color, line "dashed" for logical groups, and the group name as label with valign "top".
 - Put what flows on the connector's label (data format, rate, bus, protocol) and keep labels short; put explanations in the note text.
-- Use few colors with a meaning (one color per layer or per path), and say what each color means in the caption or the text.
+- Use few colors with a meaning (one color per layer or per path), and make clear what each color means.
 - Read the check list in the save result and open the image file. Fix overlaps and text that doesn't fit with edit_image_marks (update the shape size or position; connectors follow), and change the canvas size with its canvas argument.
 
 ${MARKS_GUIDE}
