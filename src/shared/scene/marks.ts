@@ -10,6 +10,19 @@ export type LineStyle = "solid" | "dashed" | "dotted";
 export type FillMode = "none" | "translucent" | "solid";
 export type TextAlign = "left" | "center" | "right";
 export type ArrowHead = "triangle" | "arrow" | "circle";
+export type HeadSize = "small" | "medium" | "large";
+/** 화살표 머리 길이(선 굵기의 배수). 요소의 customData.headRatio 에 두고 엔진 패치가 그린다. 이 값이 없는 예전 화살표는 엔진의 고정 크기 그대로다 */
+export const HEAD_RATIOS: Readonly<Record<HeadSize, number>> = { small: 2.8, medium: 4, large: 6 };
+
+export function headSizeOf(customData: unknown): HeadSize {
+  const ratio = (customData as { readonly headRatio?: unknown } | null | undefined)?.headRatio;
+  if (typeof ratio !== "number") return "medium";
+  return ratio < HEAD_RATIOS.medium ? "small" : ratio > HEAD_RATIOS.medium ? "large" : "medium";
+}
+
+export function withHeadSize(customData: Readonly<Record<string, unknown>> | undefined, size: HeadSize): Record<string, unknown> {
+  return { ...(customData ?? {}), headRatio: HEAD_RATIOS[size] };
+}
 export type TextVerticalAlign = "top" | "middle" | "bottom";
 export type MarkPoint = readonly [number, number];
 /** 연결선 종류: 직선 · 꺾인 선 · 곡선 */
@@ -68,6 +81,7 @@ export interface PathMark extends Named, Labeled {
   readonly line?: LineStyle;
   readonly both_ends?: boolean;
   readonly head?: ArrowHead;
+  readonly head_size?: HeadSize;
 }
 
 export interface TextMark extends Named {
@@ -222,7 +236,7 @@ const KEYS: Readonly<Record<MarkType, readonly string[]>> = {
   rect: [...SHAPE_KEYS, "rounded"],
   ellipse: SHAPE_KEYS,
   diamond: [...SHAPE_KEYS, "rounded"],
-  arrow: [...PATH_KEYS, "both_ends", "head"],
+  arrow: [...PATH_KEYS, "both_ends", "head", "head_size"],
   line: PATH_KEYS,
   text: [...COMMON_KEYS, "x", "y", "w", "h", "text", "size", "background", "border", "align", "valign", "rounded"],
   counter: [...COMMON_KEYS, "x", "y", "number", "size", "text_color"],
@@ -312,6 +326,7 @@ const SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 const FILL_MODES: readonly FillMode[] = ["none", "translucent", "solid"];
 const ALIGNS: readonly TextAlign[] = ["left", "center", "right"];
 const HEADS: readonly ArrowHead[] = ["triangle", "arrow", "circle"];
+const HEAD_SIZES: readonly HeadSize[] = ["small", "medium", "large"];
 
 /** 선 끝 하나: [x, y], 표시 이름, {"id": 이름, "side": 변, "at": 변 위 자리} */
 function endOf(value: unknown, path: string, problems: MarkProblems): MarkPoint | MarkAnchor | undefined {
@@ -447,7 +462,7 @@ export function readMark(value: unknown, path: string, problems: MarkProblems, o
         width: reader.number("width", { positive: true }),
         line: reader.oneOf("line", LINE_STYLES),
         ...labeled(),
-        ...(markType === "arrow" ? { both_ends: reader.boolean("both_ends"), head: reader.oneOf("head", HEADS) } : {}),
+        ...(markType === "arrow" ? { both_ends: reader.boolean("both_ends"), head: reader.oneOf("head", HEADS), head_size: reader.oneOf("head_size", HEAD_SIZES) } : {}),
       };
       if (shape !== undefined) mark = compact<PathMark>({ type: markType, id, ...shape, ...style });
       break;

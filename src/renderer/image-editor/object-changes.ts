@@ -23,8 +23,8 @@ export interface ObjectChanges {
 /** 같은 모양이면 같은 글자. 다시 저장하며 생기는 소수점 차이는 버린다 */
 function appearanceOf(element: ExcalidrawElement): string {
   const values = element as unknown as Readonly<Record<string, unknown>>;
-  const data = element.customData as { readonly devnote?: unknown; readonly strength?: unknown } | undefined;
-  return JSON.stringify([...VISIBLE.map((name) => values[name] ?? null), data?.devnote ?? null, data?.strength ?? null], (_key, value: unknown) =>
+  const data = element.customData as { readonly devnote?: unknown; readonly strength?: unknown; readonly headRatio?: unknown } | undefined;
+  return JSON.stringify([...VISIBLE.map((name) => values[name] ?? null), data?.devnote ?? null, data?.strength ?? null, data?.headRatio ?? null], (_key, value: unknown) =>
     typeof value === "number" ? Math.round(value * 100) / 100 : value,
   );
 }

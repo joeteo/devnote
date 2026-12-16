@@ -1,4 +1,5 @@
 import type { SceneElement, SceneV1 } from "./index.js";
+import { headSizeOf } from "./marks.js";
 import type { ArrowHead, ConnectorKind, FillMode, LineStyle, Mark, MarkAnchor, MarkPoint, MarkTarget, Side, TextAlign, TextVerticalAlign } from "./marks.js";
 
 /**
@@ -239,7 +240,8 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
       const start = str(element, "startArrowhead");
       const end = str(element, "endArrowhead");
       const head: ArrowHead = end === "circle" || start === "circle" ? "circle" : end === "triangle" || start === "triangle" ? "triangle" : "arrow";
-      return { ...common, type: "arrow", both_ends: start !== null, head } as MarkView;
+      const headSize = headSizeOf(element["customData"]);
+      return { ...common, type: "arrow", both_ends: start !== null, head, ...(headSize === "medium" ? {} : { head_size: headSize }) } as MarkView;
     }
     case "line":
       return { id, type: "line", points: absolutePoints(element), ...(color === undefined ? {} : { color }), width: round(width * 10) / 10, line: lineStyleOf(element) };

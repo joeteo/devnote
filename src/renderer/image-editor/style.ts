@@ -1,5 +1,5 @@
 import { PALETTE_ROWS } from "@shared/scene/index.js";
-import type { ConnectorKind } from "@shared/scene/marks.js";
+import type { ConnectorKind, HeadSize } from "@shared/scene/marks.js";
 export type { ConnectorKind } from "@shared/scene/marks.js";
 
 /**
@@ -32,6 +32,7 @@ export interface EditorStyle {
   readonly lineStyle: LineStyle;
   readonly arrowEnds: ArrowEnds;
   readonly arrowHead: ArrowHead;
+  readonly arrowHeadSize: HeadSize;
   /** 연결선 종류. 화살표·선이 따로 기억한다 */
   readonly arrowKind: ConnectorKind;
   readonly lineKind: ConnectorKind;
@@ -89,6 +90,7 @@ export const DEFAULT_STYLE: EditorStyle = {
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
+  arrowHeadSize: "medium",
   arrowKind: "straight",
   lineKind: "straight",
   rounded: false,

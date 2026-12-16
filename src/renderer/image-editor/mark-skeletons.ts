@@ -1,5 +1,5 @@
 import type { SceneSize } from "@shared/scene/index.js";
-import type { Mark, MarkPoint, PathMark } from "@shared/scene/marks.js";
+import { withHeadSize, type Mark, type MarkPoint, type PathMark } from "@shared/scene/marks.js";
 import { counterSkeletons } from "./counter-shape.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { DEFAULT_STYLE, levelValue, textPx, translucent } from "./style.js";
@@ -61,7 +61,7 @@ function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
     elbowed: false,
     startArrowhead: isArrow && mark.both_ends === true ? head : null,
     endArrowhead: isArrow ? head : null,
-    customData: { ...(isArrow ? {} : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
+    customData: { ...(isArrow ? withHeadSize(undefined, mark.head_size ?? "medium") : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
     ...(label === undefined ? {} : { label }),
   };
 }
@@ -128,6 +128,7 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         roundness: ROUND,
         startArrowhead: mark.both_ends === true ? head : null,
         endArrowhead: head,
+        customData: withHeadSize(undefined, mark.head_size ?? "medium"),
       }];
     }
     case "line":

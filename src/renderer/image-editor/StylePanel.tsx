@@ -6,6 +6,7 @@ import { CanvasSection, type CanvasSettings } from "./CanvasSection.js";
 import { PictureSection, type PictureSettings } from "./PictureSection.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { PanelKind } from "./engine.js";
+import type { HeadSize } from "@shared/scene/marks.js";
 import { HIGHLIGHT_COLORS, LEVEL_COUNT, TEXT_SIZE_MAX, TEXT_SIZE_MIN, levelValue, stepTextSize, widthKeyOf, type ArrowEnds, type ArrowHead, type TextAlign, type TextVerticalAlign, type EditorStyle, type ConnectorKind, type FillMode, type LineStyle } from "./style.js";
 import { imageEditorText } from "./messages/index.js";
 import { toolInfo, type ToolId } from "./tools.js";
@@ -66,6 +67,20 @@ function CornerIcon({ rounded }: { readonly rounded: boolean }) {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
       <rect x="1.5" y="2.5" width="11" height="9" rx={rounded ? 3 : 0} />
+    </svg>
+  );
+}
+
+/** 화살표 머리 크기 그림(24×12) */
+const HEAD_ICON_HALF: Readonly<Record<HeadSize, number>> = { small: 2.6, medium: 4.3, large: 6.6 };
+
+function HeadSizeIcon({ size }: { readonly size: HeadSize }) {
+  const half = HEAD_ICON_HALF[size];
+  const back = 26 - half * 1.5;
+  return (
+    <svg width="24" height="12" viewBox="0 0 28 14" aria-hidden stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <line x1="2" y1="7" x2={back} y2="7" />
+      <polygon points={`${back},${7 - half} 26,7 ${back},${7 + half}`} fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -332,6 +347,18 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
                     ["circle", <LineIcon end="circle" />, text.arrowheadCircle],
                   ]}
                   onPick={(arrowHead) => onChange({ arrowHead })}
+                />
+              </Section>
+              <Section label={text.arrowheadSize}>
+                <Segmented<HeadSize>
+                  label={text.arrowheadSizeLabel}
+                  value={style.arrowHeadSize}
+                  options={[
+                    ["small", <HeadSizeIcon size="small" />, text.arrowheadSmall],
+                    ["medium", <HeadSizeIcon size="medium" />, text.arrowheadMedium],
+                    ["large", <HeadSizeIcon size="large" />, text.arrowheadLarge],
+                  ]}
+                  onPick={(arrowHeadSize) => onChange({ arrowHeadSize })}
                 />
               </Section>
             </>

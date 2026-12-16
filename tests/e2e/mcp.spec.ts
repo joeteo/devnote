@@ -312,6 +312,40 @@ test.describe("MCP", () => {
       await mcp.close();
     }
   });
+  test("AI 가 그린 화살표 머리는 선 굵기를 따르고, 크기를 고르면 비율이 바뀐다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '준비');");
+    const mcp = await McpClient.start(vault);
+    try {
+      const row = (y: number, fields: object): object => ({ type: "arrow", points: [[40, y], [300, y]], color: "blue", ...fields });
+      const marks = [
+        row(40, { id: "thin", width: 2 }),
+        row(90, { id: "middle", width: 4 }),
+        row(150, { id: "thick", width: 9 }),
+        row(210, { id: "small", width: 4, head_size: "small" }),
+        row(260, { id: "large", width: 4, head_size: "large" }),
+        row(310, { id: "open", width: 4, head: "arrow" }),
+        row(360, { id: "dot", width: 4, head: "circle", both_ends: true }),
+      ];
+      const created = await mcp.tool("create_note", { folder: "", title: "머리 크기", body: `<figure data-canvas="340x400" data-marks='${JSON.stringify(marks)}'><figcaption>화살표</figcaption></figure>` });
+      const imageId = /(img_[0-9a-f]{12}) \(340×400\)/.exec(created)?.[1] ?? "";
+      const ratioOf = async (id: string): Promise<unknown> => {
+        const scene = (await sceneOf(vault, imageId)) as unknown as { elements: { id: string; customData?: { headRatio?: number } }[] };
+        return scene.elements.find((element) => element.id === id)?.customData?.headRatio;
+      };
+      const medium = await ratioOf("thin");
+      expect(medium).toBeGreaterThan(0);
+      expect(await ratioOf("thick")).toBe(medium);
+      expect(await ratioOf("small")).toBeLessThan(medium as number);
+      expect(await ratioOf("large")).toBeGreaterThan(medium as number);
+      const read = marksIn(await mcp.tool("read_image_marks", { image: imageId }));
+      expect(read.find((mark) => mark.id === "large")).toMatchObject({ head_size: "large" });
+      expect(read.find((mark) => mark.id === "thin")).not.toHaveProperty("head_size");
+      if (process.env["SHOTS"] !== undefined) await writeFile(join(process.env["SHOTS"], "heads.png"), await readFile(join(vault, "assets", imageId, "composite.png")));
+    } finally {
+      await mcp.close();
+    }
+  });
+
   test("앱이 켜진 채 AI 가 고치면 열린 노트에 바로 보이고, 버전 기록에 AI 로 남고, 지운 것은 휴지통으로 간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "부팅 순서");
     await openNote(page, "부팅 순서");
