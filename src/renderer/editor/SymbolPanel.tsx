@@ -21,7 +21,7 @@ interface Drag {
   readonly to: number;
 }
 
-/** 툴바 기호 창: 내가 모아 둔 기호를 눌러 넣고, 붙여 넣어 더하고, 끌어서 순서를 바꾼다 */
+/** 툴바 기호 창: 내가 모아 둔 기호를 눌러 넣고, 붙여 넣어 더한다. 순서를 바꾸고 지우는 것은 편집 중에만 한다 */
 export function SymbolPanel({ editor, close }: SymbolPanelProps) {
   const text = editorText();
   const symbols = useSettingsStore((state) => state.app.symbols);
@@ -140,7 +140,7 @@ export function SymbolPanel({ editor, close }: SymbolPanelProps) {
               key={symbol}
               className={cellClass(symbol, index)}
               onPointerDown={(event) => {
-                if (event.button !== 0) return;
+                if (!editing || event.button !== 0) return;
                 press.current = { index, x: event.clientX, y: event.clientY };
                 dragged.current = false;
               }}
@@ -150,15 +150,14 @@ export function SymbolPanel({ editor, close }: SymbolPanelProps) {
                 className="symbol-insert"
                 aria-label={text.insertSymbol(symbol)}
                 onClick={() => {
-                  // 끌어 옮긴 뒤의 누르기와 편집 중 누르기는 넣기가 아니다
-                  if (!dragged.current && !editing) insert(symbol);
+                  if (!editing) insert(symbol);
                 }}
               >
                 {symbol}
               </button>
               {editing && (
-                <button type="button" className="symbol-remove" aria-label={text.removeSymbol(symbol)} onClick={() => !dragged.current && save(symbols.filter((other) => other !== symbol))}>
-                  <X size={8} strokeWidth={3} aria-hidden />
+                <button type="button" className="symbol-remove" aria-label={text.removeSymbol(symbol)} onPointerDown={(event) => event.stopPropagation()} onClick={() => save(symbols.filter((other) => other !== symbol))}>
+                  <X size={9} strokeWidth={3} aria-hidden />
                 </button>
               )}
             </div>

@@ -64,7 +64,7 @@ export const HEADING_GAPS: Readonly<Record<SpacingStep, number>> = { extraNarrow
 
 
 /** 처음에 넣어 두는 내 기호. 사용자가 지우고 더한다 */
-export const DEFAULT_SYMBOLS: readonly string[] = ["→", "←", "↔", "↑", "↓", "±", "≈", "°", "≤", "≥", "≠", "Ω", "µ", "Δ", "✓"];
+export const DEFAULT_SYMBOLS: readonly string[] = ["→", "←", "↔", "↑", "↓", "±", "≈", "°", "≤", "≥", "≠", "Ω", "µ", "Δ", "✓", "🔗", "📄", "📁", "📌", "⚠️", "💡", "⚙️", "😊"];
 /** 기호 하나의 글자 수와 기호 수의 한도. kΩ 같은 짧은 묶음까지 받는다 */
 export const SYMBOL_MAX_LENGTH = 12;
 const SYMBOL_LIMIT = 200;

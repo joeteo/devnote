@@ -742,7 +742,7 @@
 
 /* 내 기호 창 */
 .symbol-panel {
-  width: 264px;
+  width: 292px;
   padding: 4px 6px 6px;
   font-size: 12.5px;
 }
@@ -775,9 +775,10 @@
 .symbol-grid {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px 3px;
   max-height: 240px;
-  margin: 0 -3px 5px;
-  padding: 3px;
+  margin: 0 -6px 2px;
+  padding: 6px;
   overflow-y: auto;
   touch-action: none;
 }
@@ -822,14 +823,14 @@
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: -1px;
+  left: -2.5px;
   width: 2px;
   background: var(--link);
   pointer-events: none;
 }
 
 .symbol-cell.drop-after::after {
-  right: -1px;
+  right: -2.5px;
   left: auto;
 }
 
@@ -840,12 +841,12 @@
 
 .symbol-remove {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: -4px;
+  right: -4px;
   display: grid;
   place-items: center;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   padding: 0;
   border: 0;
   border-radius: 50%;

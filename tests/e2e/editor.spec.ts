@@ -319,7 +319,7 @@ test.describe("긴 제목", () => {
 });
 
 test.describe("내 기호", () => {
-  test("눌러 넣고, 붙여 더하고, 끌어 순서를 바꾸고, 편집에서 지운다. 다시 열어도 남는다", async ({ page }) => {
+  test("눌러 넣고, 붙여 더하고, 편집에서만 끌어 순서를 바꾸고 지운다. 다시 열어도 남는다", async ({ page }) => {
     await seed(page, "await v.createNote('', '기호');");
     await openNote(page, "기호");
     await typeAtEnd(page, "범위 ");
@@ -338,22 +338,28 @@ test.describe("내 기호", () => {
     await expect(input).toBeFocused();
     await input.fill("π kΩ →");
     await input.press("Enter");
-    await expect(cells).toHaveCount(17);
+    await expect(cells).toHaveCount(25);
     expect((await cells.allTextContents()).slice(-2)).toEqual(["π", "kΩ"]);
 
     const from = (await panel.getByRole("button", { name: "π 넣기" }).boundingBox())!;
     const to = (await cells.first().boundingBox())!;
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + 4, to.y + to.height / 2, { steps: 5 });
-    await page.mouse.up();
-    await expect(cells.first()).toHaveText("π");
+    const dragToFront = async (): Promise<void> => {
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + 4, to.y + to.height / 2, { steps: 5 });
+      await page.mouse.up();
+    };
+    await dragToFront();
+    await expect(cells.first()).toHaveText("→");
     await expect(panel).toBeVisible();
 
     await panel.getByRole("button", { name: "편집" }).click();
+    await dragToFront();
+    await expect(cells.first()).toHaveText("π");
+    if (process.env["SHOTS"] !== undefined) await panel.screenshot({ path: `${process.env["SHOTS"]}/symbols-edit.png` });
     await panel.getByRole("button", { name: "Δ 지우기" }).click();
     await panel.getByRole("button", { name: "완료" }).click();
-    await expect(cells).toHaveCount(16);
+    await expect(cells).toHaveCount(24);
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
 
