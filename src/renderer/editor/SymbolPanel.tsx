@@ -46,14 +46,8 @@ export function SymbolPanel({ editor, close }: SymbolPanelProps) {
 
   const insert = (symbol: string): void => {
     close();
-    editor
-      .chain()
-      .focus()
-      .command(({ tr }) => {
-        tr.insertText(symbol);
-        return true;
-      })
-      .run();
+    editor.view.dispatch(editor.state.tr.insertText(symbol));
+    focusEditorNow(editor);
   };
 
   const entered = symbolsFromInput(input);
