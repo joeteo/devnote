@@ -643,19 +643,26 @@
   color: var(--faint);
 }
 
-/* 제목 칸과 즐겨찾기 별. 별은 제목 아래 여백(18px)만큼 올려 글줄 가운데에 둔다 */
+/* 제목 칸과 즐겨찾기 별. 별은 제목 첫 줄 가운데에 둔다 */
 .note-title-row {
+  --title-line: calc(var(--body-size) * 1.8 * 1.35);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .note-title-row .note-title {
   flex: 1 1 auto;
   min-width: 0;
+  field-sizing: content;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  resize: none;
+  color: inherit;
+  line-height: var(--title-line);
 }
 
 .note-title-row .favorite-mark {
-  margin-bottom: 18px;
+  margin-top: calc((var(--title-line) - 28px) / 2);
 }
 
 .note-title::placeholder {

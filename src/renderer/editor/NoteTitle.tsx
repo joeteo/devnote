@@ -11,11 +11,11 @@ interface NoteTitleProps {
   readonly onTitled: () => void;
 }
 
-/** 본문과 분리된 제목 칸. 확정하면 이름 바꾸기로 저장해 파일명도 함께 바뀐다. */
+/** 본문과 분리된 제목 칸. 길면 아래 줄로 이어진다. 확정하면 이름 바꾸기로 저장해 파일명도 함께 바뀐다. */
 export function NoteTitle({ title, untitled, onRename, onEnter, onTitled }: NoteTitleProps) {
   const [value, setValue] = useState(untitled ? "" : title);
   const editing = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!editing.current) setValue(untitled ? "" : title);
@@ -38,7 +38,7 @@ export function NoteTitle({ title, untitled, onRename, onEnter, onTitled }: Note
     onRename(next);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
@@ -54,8 +54,9 @@ export function NoteTitle({ title, untitled, onRename, onEnter, onTitled }: Note
 
   const text = editorText();
   return (
-    <input
+    <textarea
       ref={inputRef}
+      rows={1}
       className="note-title"
       aria-label={text.noteTitle}
       placeholder={text.titlePlaceholder}
@@ -63,7 +64,8 @@ export function NoteTitle({ title, untitled, onRename, onEnter, onTitled }: Note
       onFocus={() => {
         editing.current = true;
       }}
-      onChange={(event) => setValue(event.target.value)}
+      // 제목은 한 줄 글이다. 붙여 넣은 줄바꿈은 공백으로 받는다
+      onChange={(event) => setValue(event.target.value.replace(/[\r\n]+/g, " "))}
       onBlur={commit}
       onKeyDown={onKeyDown}
     />

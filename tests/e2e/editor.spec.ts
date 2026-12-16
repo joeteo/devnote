@@ -300,3 +300,20 @@ test.describe("목록", () => {
     await expect.poll(() => readText(noteFile(vault, "넷부터.html")), { timeout: 6000 }).toContain('<ol start="4">\n    <li>넷</li>\n    <li>다섯</li>');
   });
 });
+
+test.describe("긴 제목", () => {
+  test("제목이 길면 아래 줄로 이어져 다 보이고, 붙여 넣은 줄바꿈은 공백이 된다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '짧은 제목');");
+    await openNote(page, "짧은 제목");
+    const title = page.locator(".note-title");
+    const oneLine = await title.evaluate((element) => element.clientHeight);
+    const long = "아주 긴 노트 제목이 본문 폭을 넘으면 ".repeat(5).trim();
+    await title.fill(long.replace("노트 제목", "노트\n제목"));
+    await expect(title).toHaveValue(long);
+    await expect.poll(() => title.evaluate((element) => element.clientHeight)).toBeGreaterThan(oneLine * 1.5);
+    expect(await title.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+    await title.press("Enter");
+    await expect(editorBody(page)).toBeFocused();
+    await expect(title).toHaveValue(long);
+  });
+});
