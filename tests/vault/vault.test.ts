@@ -25,7 +25,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await vault.close();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("Vault 열기", () => {
@@ -671,7 +671,7 @@ describe("워처를 켠 Vault", () => {
       expect(changes.some((change) => change.path.includes("외부.html"))).toBe(true);
     } finally {
       await watched.close();
-      await rm(watched.layout.root, { recursive: true, force: true });
+      await rm(watched.layout.root, { recursive: true, force: true, maxRetries: 5 });
     }
   }, 10000);
 
@@ -702,7 +702,7 @@ describe("워처를 켠 Vault", () => {
       await expect.poll(() => seen, { timeout: 10_000 }).toContain(`notes/${outcome.record.fileName}`);
     } finally {
       await watched.close();
-      await rm(watched.layout.root, { recursive: true, force: true });
+      await rm(watched.layout.root, { recursive: true, force: true, maxRetries: 5 });
     }
   }, 10000);
 
@@ -725,7 +725,7 @@ describe("워처를 켠 Vault", () => {
       expect((await watched.tree()).children).toHaveLength(0);
     } finally {
       await watched.close();
-      await rm(watched.layout.root, { recursive: true, force: true });
+      await rm(watched.layout.root, { recursive: true, force: true, maxRetries: 5 });
     }
   }, 10000);
 });
