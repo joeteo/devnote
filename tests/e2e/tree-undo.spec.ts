@@ -94,6 +94,8 @@ test.describe("트리 되돌리기", () => {
 
     await page.locator(".tree-footer").getByRole("button", { name: "새 노트" }).click();
     await expect(treeRow(page, "제목 없음")).toBeVisible();
+    // 노트가 다 열리면 제목 칸이 초점을 가져간다. 그 전에 트리로 옮기면 Ctrl+Z 가 제목 칸으로 간다
+    await expect(page.getByRole("textbox", { name: "노트 제목" })).toBeFocused();
     await undo(page);
     await expect(treeRow(page, "제목 없음")).toHaveCount(0);
     await expect(page.locator(".note-body .ProseMirror")).toHaveCount(0);
