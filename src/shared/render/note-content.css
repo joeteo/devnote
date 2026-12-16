@@ -17,8 +17,10 @@ mark[data-color="purple"] { background: var(--mark-purple); }
 mark[data-color="pink"] { background: var(--mark-pink); }
 
 mark {
-  padding: 0 1px;
-  border-radius: 2px;
+  padding: 0.1em 0.15em;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   color: #18181b;
 }
 
