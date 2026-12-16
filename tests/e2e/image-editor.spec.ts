@@ -260,6 +260,26 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await expect.poll(async () => (await savedScene(vault, folder)).elements.some((element) => element.type === "text" && (element as unknown as { text: string }).text === "ab")).toBe(true);
   });
 
+  for (const [name, key] of [["화살표 선", "a"], ["선", "l"]] as const) {
+    test(`고른 ${name}을 끌면 양 끝 손잡이가 함께 움직인다`, async ({ page }) => {
+      await pastedNote(page, "손잡이");
+      await openImageEditor(page);
+      const box = await imageBox(page, [400, 200]);
+      await clickTool(page, key);
+      await drag(page, box, [0.2, 0.3], [0.6, 0.3]);
+      await clickTool(page, "v");
+      await click(page, box, [0.4, 0.3]);
+      const ends = page.locator(".image-curve-end");
+      await expect(ends).toHaveCount(2);
+      const places = async (): Promise<number[]> => (await Promise.all([ends.first().boundingBox(), ends.last().boundingBox()])).flatMap((end) => [end?.x ?? 0, end?.y ?? 0]);
+      const before = await places();
+      await drag(page, box, [0.4, 0.3], [0.5, 0.6]);
+      const [dx, dy] = [box.width * 0.1, box.height * 0.3];
+      await expect.poll(async () => (await places()).every((value, index) => Math.abs(value - (before[index] ?? 0) - (index % 2 === 0 ? dx : dy)) < 6)).toBe(true);
+      await leave(page);
+    });
+  }
+
   test("굵기는 도구마다 따로 기억한다", async ({ page }) => {
     await pastedNote(page, "도구별 굵기");
     await openImageEditor(page);

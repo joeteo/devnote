@@ -213,7 +213,9 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
   const [autoCounterNext, setAutoCounterNext] = useState(1);
   const [resultSize, setResultSize] = useState(`${base.w} × ${base.h}`);
   /** 고른 곡선 하나(노란 조절점을 보인다) */
-  const [handledLine, setHandledLine] = useState<ExcalidrawElement | null>(null);
+  // 엔진은 끄는 동안 같은 개체를 제자리에서 고친다. 그린 때의 버전을 따로 들고 있어야 바뀐 것을 안다
+  const [handled, setHandled] = useState<{ readonly line: ExcalidrawElement; readonly version: number } | null>(null);
+  const handledLine = handled?.line ?? null;
   /** 선 끝이 붙을 도형과 연결점(그리거나 끝을 끄는 동안) */
   const [siteHover, setSiteHover] = useState<ShapeSite | null>(null);
   /** 곡선 우클릭 메뉴: 화면 자리, 장면 자리, 지울 수 있는 점 */
@@ -944,7 +946,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
       const single = pickedNow.length === 1 ? pickedNow[0] : undefined;
       const kind = single === undefined ? undefined : connectorOf(single)?.kind;
       const curve = single !== undefined && kind !== undefined ? single : null;
-      setHandledLine((current) => (current?.id === curve?.id && current?.version === curve?.version ? current : curve));
+      setHandled((current) => (current?.line.id === curve?.id && current?.version === curve?.version ? current : curve === null ? null : { line: curve, version: curve.version }));
       // 연결선은 앱이 길을 그린다. 엔진의 점 손잡이 대신 앱의 끝 손잡이·조절점을 보인다
       if (curve !== null && appState.selectedLinearElement !== null) api.updateScene({ appState: { selectedLinearElement: null }, captureUpdate: CaptureUpdateAction.NEVER });
       setAutoCounterNext(nextCounterNumber(liveElements(api)));
