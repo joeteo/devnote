@@ -19,7 +19,7 @@ import { ExternalChangeBar } from "./ExternalChangeBar.js";
 import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
 import { figureIdAt, type FigureId } from "./figure-id.js";
 import { copyFigureImage } from "./figure-copy.js";
-import { ContextMenu, MENU_SEPARATOR } from "../ui/ContextMenu.js";
+import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
 import { copyReference, labeledId } from "../shell/copy-reference.js";
 import { documentProblem } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
@@ -38,6 +38,7 @@ import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { TableSelectionBar } from "./TableSelectionBar.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
+import { linkAt, setLinkButton } from "./link-editing.js";
 import { FootnoteList } from "./FootnoteList.js";
 import { Backlinks } from "./Backlinks.js";
 import { FolderContents } from "./FolderContents.js";
@@ -178,7 +179,8 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
   const [askClose, setAskClose] = useState<((choice: CloseConflictChoice) => void) | null>(null);
   /** 파일 링크 우클릭 메뉴 */
-  const [fileMenu, setFileMenu] = useState<{ readonly x: number; readonly y: number; readonly file: string } | null>(null);
+  /** 링크 우클릭 메뉴. file 은 파일 링크의 data-file */
+  const [linkMenu, setLinkMenu] = useState<{ readonly x: number; readonly y: number; readonly file: string | null; readonly pos: number } | null>(null);
   /** 열기 전에 물을 파일 링크(허용 목록 밖의 종류) */
   const [riskyFile, setRiskyFile] = useState<string | null>(null);
   const [fileLinks] = useState(() => createFileLinkServices(setRiskyFile));
@@ -500,6 +502,25 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
     }
   };
 
+  const linkMenuItems = (pos: number, file: string | null): readonly ContextMenuEntry[] => {
+    const link = readOnly ? null : linkAt(editor, pos);
+    return [
+      ...(file === null ? [] : [{ label: text.revealInFolder, run: () => revealFileLink(file) }, { label: text.copyPath, run: () => copyReference(absolutePathOfLink(file)) }, MENU_SEPARATOR] as const),
+      ...(link === null
+        ? []
+        : [
+            {
+              label: text.editLink,
+              run: () => {
+                editor.commands.setTextSelection({ from: link.from, to: link.to });
+                editLink();
+              },
+            },
+            { label: link.button ? text.showAsText : text.showAsButton, run: () => setLinkButton(editor, pos, !link.button) },
+          ]),
+    ];
+  };
+
   return (
     <div
       className={split ? (active ? "editor-pane split active" : "editor-pane split") : "editor-pane"}
@@ -553,18 +574,25 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             editor={editor}
             className="note-body"
             onContextMenu={(event) => {
-              // 파일 링크: 폴더에서 보기·경로 복사
-              const fileAnchor = event.target instanceof Element ? event.target.closest("a[data-file]") : null;
-              const file = fileAnchor?.getAttribute("data-file");
-              if (file !== null && file !== undefined) {
+              // 파일 링크는 표 안에서도 링크 메뉴가 먼저다(폴더에서 보기·경로 복사)
+              const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+              const file = link?.getAttribute("data-file") ?? null;
+              const openLinkMenu = (element: Element): void => {
                 event.preventDefault();
-                setFileMenu({ x: event.clientX, y: event.clientY, file });
+                setLinkMenu({ x: event.clientX, y: event.clientY, file, pos: editor.view.posAtDOM(element, 0) });
+              };
+              if (link !== null && file !== null) {
+                openLinkMenu(link);
                 return;
               }
               const anchor = tableMenuAnchor(editor, event.nativeEvent);
               if (anchor !== null) {
                 event.preventDefault();
                 setTableMenu(anchor);
+                return;
+              }
+              if (link !== null && !readOnly && editor.view.dom.contains(link)) {
+                openLinkMenu(link);
                 return;
               }
               // 구분선: 고르고 "선 색" 메뉴
@@ -626,17 +654,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           onClose={() => setFigureMenu(null)}
         />
       )}
-      {fileMenu !== null && (
-        <ContextMenu
-          x={fileMenu.x}
-          y={fileMenu.y}
-          items={[
-            { label: text.revealInFolder, run: () => revealFileLink(fileMenu.file) },
-            { label: text.copyPath, run: () => copyReference(absolutePathOfLink(fileMenu.file)) },
-          ]}
-          onClose={() => setFileMenu(null)}
-        />
-      )}
+      {linkMenu !== null && <ContextMenu x={linkMenu.x} y={linkMenu.y} items={linkMenuItems(linkMenu.pos, linkMenu.file)} onClose={() => setLinkMenu(null)} />}
       {riskyFile !== null && (
         <RiskyFileDialog
           path={absolutePathOfLink(riskyFile)}

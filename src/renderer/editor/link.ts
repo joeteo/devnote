@@ -8,7 +8,7 @@ import { isAllowedLinkHref } from "./link-href.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 
 /**
- * a[href]. 저장 형식은 href 와 파일 링크의 data-file 만 둔다(target·rel 은 내보낼 때 붙인다).
+ * a[href]. 저장 형식은 href, 파일 링크의 data-file, 버튼 모양의 data-button 만 둔다(target·rel 은 내보낼 때 붙인다).
  * 파일 링크의 href 는 저장할 때 data-file 로 다시 계산한다. 링크 끝에서 이어 쳐도 링크가 늘어나지 않는다.
  */
 export const StoredLink = Link.extend({
@@ -21,6 +21,11 @@ export const StoredLink = Link.extend({
         default: null,
         parseHTML: (element: HTMLElement) => element.getAttribute("data-file"),
         renderHTML: (attributes: Record<string, unknown>) => (typeof attributes["file"] === "string" ? { "data-file": attributes["file"] } : {}),
+      },
+      button: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute("data-button"),
+        renderHTML: (attributes: Record<string, unknown>) => (attributes["button"] === true ? { "data-button": "" } : {}),
       },
     };
   },
@@ -78,7 +83,13 @@ export interface NoteLinkOptions {
   readonly services: NoteLinkServices | null;
 }
 
-/** 노트 링크의 화면 동작: 깨진 링크 취소선, Ctrl+클릭으로 열기, Ctrl+K 입력창. */
+/** 링크를 여는 누르기인가: Ctrl+클릭, 버튼 모양 링크는 그냥 클릭 */
+export function opensLink(event: MouseEvent): boolean {
+  if (event.ctrlKey || event.metaKey) return true;
+  return event.button === 0 && !event.shiftKey && !event.altKey && (event.target as Element | null)?.closest("a[data-button]") != null;
+}
+
+/** 노트 링크의 화면 동작: 깨진 링크 취소선, 눌러 열기, Ctrl+K 입력창. */
 export const NoteLinks = Extension.create<NoteLinkOptions>({
   name: "noteLinks",
 
@@ -111,7 +122,7 @@ export const NoteLinks = Extension.create<NoteLinkOptions>({
         props: {
           decorations: (state) => noteLinkStateKey.getState(state),
           handleClick: (_view, _pos, event) => {
-            if (!(event.ctrlKey || event.metaKey)) return false;
+            if (!opensLink(event)) return false;
             const anchor = (event.target as Element | null)?.closest("a[href]");
             // 파일 링크는 FileLinks 가 연다
             if (anchor?.hasAttribute("data-file") === true) return false;

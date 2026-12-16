@@ -26,6 +26,16 @@ describe("파일 링크", () => {
   });
 });
 
+describe("모양을 정하는 속성", () => {
+  it("코드블록의 줄 번호와 버튼 모양 링크를 저장에 남긴다", () => {
+    const body = '<pre data-line-numbers=""><code data-lang="c">int a;</code></pre><p><a data-button="" href="https://example.com/">열기</a></p>';
+    const html = normalizeOrThrow(documentWith(body));
+    expect(html).toContain('<pre data-line-numbers=""><code data-lang="c">int a;</code></pre>');
+    expect(html).toContain('<a data-button="" href="https://example.com/">열기</a>');
+    expect(normalizeDocument(documentWith('<pre data-line-numbers="3"><code data-lang="c">a</code></pre>')).ok).toBe(false);
+  });
+});
+
 describe("정규 직렬화", () => {
   it("모든 허용 요소를 쓴 문서를 통과시킨다", () => {
     expect(normalizeDocument(FULL_DOCUMENT).ok).toBe(true);

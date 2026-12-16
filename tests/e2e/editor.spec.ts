@@ -1,4 +1,4 @@
-import { caretKeys, editorBody, expect, noteFile, openNote, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
+import { caretKeys, editorBody, expect, insertNoteLink, noteFile, openNote, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
 
 test.describe("문단 스타일", () => {
   test("제목 1 을 누르면 h2 로, 본문을 누르면 p 로 저장되고 지금 스타일이 눌려 보인다", async ({ page, vault }) => {
@@ -343,5 +343,32 @@ test.describe("코드블록 줄 번호", () => {
     await page.getByRole("menuitem", { name: "줄 번호 숨기기" }).click();
     await expect(numbers).toHaveCount(0);
     await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<pre><code data-lang="c">');
+  });
+});
+
+test.describe("버튼 모양 링크", () => {
+  test("우클릭으로 버튼이 되고, 그냥 눌러 노트가 열린다. 링크 창에서 글자로 되돌린다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '대상'); await v.createNote('', '버튼');");
+    const file = noteFile(vault, "버튼.html");
+    await openNote(page, "버튼");
+    await editorBody(page).click();
+    await insertNoteLink(page, "대상", "대상");
+    const link = editorBody(page).locator("a[href]");
+
+    await link.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "버튼으로 표시" }).click();
+    await expect(link).toHaveAttribute("data-button", "");
+    await expect.poll(() => readText(file), { timeout: 6000 }).toContain('<a data-button="" href="note://');
+
+    await link.click();
+    await expect(page.locator(".note-title")).toHaveValue("대상");
+
+    await openNote(page, "버튼");
+    await link.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "링크 편집" }).click();
+    const asButton = page.getByRole("dialog", { name: "링크" }).getByRole("checkbox", { name: "버튼으로 표시" });
+    await expect(asButton).toBeChecked();
+    await asButton.uncheck();
+    await expect(link).not.toHaveAttribute("data-button");
   });
 });

@@ -159,8 +159,9 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   u: { attributes: [], children: inline, block: false },
   s: { attributes: [], children: inline, block: false },
   br: { attributes: [], children: empty, block: false },
+  /** data-button: 버튼 모양으로 보이는 링크 */
   a: {
-    attributes: ["data-file", "href"],
+    attributes: ["data-button", "data-file", "href"],
     requiredAttributes: ["href"],
     children: inline,
     block: false,

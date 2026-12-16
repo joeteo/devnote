@@ -1654,9 +1654,25 @@ body.table-column-dragging {
   border-top: 1px solid var(--border);
 }
 
+.link-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.link-popover-button-style {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--text-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .link-popover-footer button {
   height: 28px;
-  width: 100%;
   padding: 0 10px;
   border: 0;
   border-radius: 4px;

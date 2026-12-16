@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { fileLinkHref, fileNameOf, filePathFromInput } from "@shared/vault-model/index.js";
 import { fileLinkFromPath, fileLinkState, inspectFileLinks, loadVaultRoot, onFileLinkStates } from "./file-link-status.js";
 import { isImageFile } from "./image-file.js";
+import { opensLink } from "./link.js";
 
 /** 편집기가 바깥에 맡기는 파일 링크 일. NoteEditor 가 만들어 넘긴다 */
 export interface FileLinkServices {
@@ -115,7 +116,7 @@ export const FileLinks = Extension.create<FileLinkOptions>({
         props: {
           decorations: (state) => fileLinkStateKey.getState(state),
           handleClick: (_view, _pos, event) => {
-            if (services === null || !(event.ctrlKey || event.metaKey)) return false;
+            if (services === null || !opensLink(event)) return false;
             const file = (event.target as Element | null)?.closest("a[data-file]")?.getAttribute("data-file");
             if (file === null || file === undefined) return false;
             services.open(file);

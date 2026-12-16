@@ -732,6 +732,24 @@ mark {
   text-decoration: line-through;
 }
 
+/* 버튼 모양 링크. 누르면 바로 열린다 */
+.note-body a[href][data-button] {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.2em 0.8em;
+  border: 1px solid color-mix(in srgb, var(--link) 35%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--link) 8%, transparent);
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.note-body a[href][data-button]:hover {
+  background: color-mix(in srgb, var(--link) 16%, transparent);
+}
+
 /* 파일 링크: 앞에 파일(폴더) 아이콘. 편집기는 링크의 첫 조각(.file-link-first), 내보낸 문서는 a.file-link 에 그린다 */
 .note-body .file-link-first::before,
 .note-body a.file-link::before {

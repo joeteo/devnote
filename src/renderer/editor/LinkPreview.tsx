@@ -15,6 +15,8 @@ interface Hovered {
   readonly href: string;
   /** 파일 링크의 data-file. 아니면 null */
   readonly file: string | null;
+  /** 버튼 모양 링크. 그냥 눌러 열리므로 Ctrl+클릭 안내를 뺀다 */
+  readonly button: boolean;
   readonly left: number;
   readonly top: number;
 }
@@ -33,7 +35,7 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
       const rect = anchor.getBoundingClientRect();
       const href = anchor.getAttribute("href") ?? "";
       const file = anchor.getAttribute("data-file");
-      timer = window.setTimeout(() => setHovered({ href, file, left: rect.left, top: rect.bottom + 6 }), SHOW_DELAY_MS);
+      timer = window.setTimeout(() => setHovered({ href, file, button: anchor.hasAttribute("data-button"), left: rect.left, top: rect.bottom + 6 }), SHOW_DELAY_MS);
     };
     const onOut = (event: MouseEvent): void => {
       const anchor = (event.target as Element | null)?.closest("a[href]");
@@ -70,10 +72,10 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
       ) : (
         <NotePreview noteId={noteId} />
       )}
-      <div className="link-preview-hint">
+      {!hovered.button && <div className="link-preview-hint">
         <kbd>{MOD_KEY_LABEL}</kbd>
         {external ? editorText().modifierClickToOpenInBrowser : editorText().modifierClickToOpen}
-      </div>
+      </div>}
     </div>
   );
 }

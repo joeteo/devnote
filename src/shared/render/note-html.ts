@@ -234,7 +234,7 @@ class NoteRenderer {
       `<div class="code-block" data-lang="${escapeAttribute(language)}">`,
       `<div class="code-block-header"><span class="code-block-language">${escapeHtml(codeLanguageName(language))}</span>`,
       `<button type="button" class="code-block-copy" aria-label="${escapeAttribute(label.copyCode)}">${iconSvg(COPY_ICON, 13)}<span>${escapeHtml(label.copy)}</span></button></div>`,
-      `<pre><code>${body}</code></pre></div>`,
+      `${open}<code>${codeHtml}</code></pre></div>`,
     ].join("");
   }
 
@@ -349,18 +349,19 @@ class NoteRenderer {
   private link(anchor: ParsedElement): string {
     const href = attributeValueOf(anchor, "href") ?? "";
     const content = this.inline(anchor);
+    const button = attributeValueOf(anchor, "data-button") === undefined ? "" : " data-button";
     const dataFile = attributeValueOf(anchor, "data-file");
     if (dataFile !== undefined) {
-      return `<a class="file-link" href="${escapeAttribute(this.services.fileHref(dataFile))}" title="${escapeAttribute(dataFile)}">${content}</a>`;
+      return `<a class="file-link"${button} href="${escapeAttribute(this.services.fileHref(dataFile))}" title="${escapeAttribute(dataFile)}">${content}</a>`;
     }
     const noteId = parseNoteLink(href);
-    if (noteId === null) return `<a href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
+    if (noteId === null) return `<a${button} href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
     if (!this.services.noteExists(noteId)) {
       this.brokenLinks += 1;
       return `<span class="note-link broken" title="${escapeAttribute(renderText().linkedNoteMissing)}">${content}</span>`;
     }
     const target = this.services.noteHref(noteId);
-    return target === null ? `<span class="note-link">${content}</span>` : `<a class="note-link" href="${escapeAttribute(target)}">${content}</a>`;
+    return target === null ? `<span class="note-link">${content}</span>` : `<a class="note-link"${button} href="${escapeAttribute(target)}">${content}</a>`;
   }
 
   private footnoteReference(reference: ParsedElement): string {

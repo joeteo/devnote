@@ -163,6 +163,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
   "a.href": validateLinkHref,
   "pre.data-line-numbers": (value) => oneOf(value, [""]),
+  "a.data-button": (value) => oneOf(value, [""]),
   "a.data-file": (value) => (isValidFileLink(value) ? null : invalid(schemaText().fileLinkFormat(value))),
   "mark.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),
   "hr.data-color": (value) => oneOf(value, HIGHLIGHT_COLORS),

@@ -36,6 +36,13 @@ describe("renderNote", () => {
     await expect(rendered!.bodyHtml).toMatchFileSnapshot("./__snapshots__/reference-note.body.html");
   });
 
+  it("줄 번호를 켠 코드블록은 줄마다 감싸고 글자는 그대로 둔다. 버튼 모양 링크는 표시를 남긴다", () => {
+    const body = '<pre data-line-numbers=""><code data-lang="text">a\n\nb</code></pre><p><a data-button="" href="https://example.com/">열기</a></p>';
+    const html = renderNote(`<!-- devnote v1 -->\n<article data-id="n_0123456789ab"><h1>t</h1>${body}</article>`, services())!.bodyHtml;
+    expect(html).toContain('<pre data-line-numbers style="--line-digits: 1"><code><span class="code-line">a\n</span><span class="code-line">\n</span><span class="code-line">b</span></code></pre>');
+    expect(html).toContain('<a data-button href="https://example.com/"');
+  });
+
   it("제목은 본문에서 빼고 따로 준다. 제목 1·2·3 은 목차용 id 를 단다", () => {
     const rendered = renderNote(referenceNoteHtml(IMAGE), services({ idPrefix: "n1-" }))!;
     expect(rendered.title).toBe("내보내기 기준 노트");
