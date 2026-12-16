@@ -24,7 +24,7 @@ export interface EditorStyle {
   readonly labelColor: string;
   readonly fill: FillMode;
   readonly fillColor: string;
-  /** 굵기 단계 0~8. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
+  /** 굵기 단계 0~7. 도구마다 따로 기억한다(사각형·동그라미 / 화살표 / 선 / 펜) */
   readonly width: number;
   readonly arrowWidth: number;
   readonly lineWidth: number;
@@ -82,10 +82,10 @@ export const DEFAULT_STYLE: EditorStyle = {
   labelColor: RED,
   fill: "none",
   fillColor: RED,
-  width: 4,
-  arrowWidth: 4,
-  lineWidth: 4,
-  penWidth: 4,
+  width: 3,
+  arrowWidth: 3,
+  lineWidth: 3,
+  penWidth: 3,
   lineStyle: "solid",
   arrowEnds: "end",
   arrowHead: "triangle",
@@ -112,7 +112,7 @@ const RECENT_LIMIT = 8;
 
 /** 단계별 값(노트에 보이는 px). 노트 폭보다 넓은 그림은 노트에서 줄어 보이므로 그만큼 키워 그린다 */
 const LEVEL_VALUES = {
-  width: [0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 12],
+  width: [0.75, 1, 1.5, 2, 3, 5, 8, 12],
   counterRadius: [10, 13, 16, 20, 26],
   highlightWidth: [10, 16, 24, 32, 44],
   mosaic: [6, 10, 14, 20, 28],
@@ -183,7 +183,7 @@ export function withRecentColor(style: EditorStyle, hex: string): EditorStyle {
 const STORAGE_KEY = "devnote.imageEditor.style";
 /** 굵기 단계표가 바뀌면 올린다. 없으면 0단계가 2px 이던 다섯 단계표로 저장한 값이다 */
 const WIDTH_TABLE = 2;
-const FIVE_LEVEL_OFFSET = 4;
+const FIVE_LEVEL_OFFSET = 3;
 
 export function loadStyle(): EditorStyle {
   try {

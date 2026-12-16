@@ -288,7 +288,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await clickTool(page, "r");
     await level.fill("8");
     await clickTool(page, "a");
-    await expect(level).toHaveValue("5");
+    await expect(level).toHaveValue("4");
     await clickTool(page, "r");
     await expect(level).toHaveValue("8");
     await leave(page);
