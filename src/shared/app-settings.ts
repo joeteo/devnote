@@ -37,6 +37,8 @@ export interface AppSettings {
   readonly pageView: boolean;
   /** 페이지 여백. PDF 내보내기와 페이지 구분 표시가 함께 쓴다 */
   readonly pdfMargin: PdfMargin;
+  /** 툴바 기호 창의 내 기호(보이는 순서) */
+  readonly symbols: readonly string[];
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -61,7 +63,23 @@ export const LINE_HEIGHTS: Readonly<Record<SpacingStep, number>> = { extraNarrow
 export const HEADING_GAPS: Readonly<Record<SpacingStep, number>> = { extraNarrow: 0.5, narrow: 0.75, normal: 1, wide: 1.3, extraWide: 1.6 };
 
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pageView: false, pdfMargin: "normal" };
+/** 처음에 넣어 두는 내 기호. 사용자가 지우고 더한다 */
+export const DEFAULT_SYMBOLS: readonly string[] = ["→", "←", "↔", "↑", "↓", "±", "≈", "°", "≤", "≥", "≠", "Ω", "µ", "Δ", "✓"];
+/** 기호 하나의 글자 수와 기호 수의 한도. kΩ 같은 짧은 묶음까지 받는다 */
+export const SYMBOL_MAX_LENGTH = 12;
+const SYMBOL_LIMIT = 200;
+
+/** 붙여 넣은 글을 기호로 나눈다. 띄어 쓴 것은 따로, 붙여 쓴 것은 하나다 */
+export function symbolsFromInput(input: string): string[] {
+  return [...new Set(input.split(/\s+/).filter((symbol) => symbol !== "" && [...symbol].length <= SYMBOL_MAX_LENGTH))];
+}
+
+function normalizeSymbols(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return DEFAULT_SYMBOLS;
+  return symbolsFromInput(value.filter((symbol) => typeof symbol === "string").join(" ")).slice(0, SYMBOL_LIMIT);
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pageView: false, pdfMargin: "normal", symbols: DEFAULT_SYMBOLS };
 
 /** 확대 배율(%) 범위와 단계. 앱 전체와 노트 본문이 같이 쓴다 */
 export const ZOOM_RANGE = { min: 50, max: 200, step: 10 } as const;
@@ -113,6 +131,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     bodyZoom: normalizeZoom(record["bodyZoom"]),
     pageView: record["pageView"] === true,
     pdfMargin: PDF_MARGINS_LIST.find((margin) => margin === record["pdfMargin"]) ?? "normal",
+    symbols: normalizeSymbols(record["symbols"]),
   };
 }
 

@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from "@tiptap/react";
-import { AlignCenter, AlignLeft, AlignRight, Asterisk, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Plus, Subscript, Superscript } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Asterisk, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Omega, Plus, Subscript, Superscript } from "lucide-react";
 import { blockCatalog } from "./block-catalog.js";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
@@ -13,6 +13,7 @@ import {
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
 import { NumberingPanel } from "./NumberingPanel.js";
+import { SymbolPanel } from "./SymbolPanel.js";
 import { orderedListAt } from "./list-start.js";
 import { editorText } from "./messages/index.js";
 
@@ -296,6 +297,9 @@ export function EditorToolbar({ editor, onEditLink, numberingOpen, onNumberingOp
       <ToolbarButton label={text.footnote} shortcut="Ctrl+Alt+F" active={false} onRun={() => chain().insertFootnote().run()}>
         <Asterisk size={15} aria-hidden />
       </ToolbarButton>
+      <ToolbarPopover label={text.symbols} title={text.symbols} alignEnd face={<Omega size={15} aria-hidden />}>
+        {(close) => <SymbolPanel editor={editor} close={close} />}
+      </ToolbarPopover>
       <Divider />
 
       <ToolbarPopover

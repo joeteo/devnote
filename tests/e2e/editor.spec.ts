@@ -318,6 +318,53 @@ test.describe("긴 제목", () => {
   });
 });
 
+test.describe("내 기호", () => {
+  test("눌러 넣고, 붙여 더하고, 끌어 순서를 바꾸고, 편집에서 지운다. 다시 열어도 남는다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '기호');");
+    await openNote(page, "기호");
+    await typeAtEnd(page, "범위 ");
+    const open = page.getByRole("button", { name: "기호", exact: true });
+    const panel = page.getByRole("dialog", { name: "내 기호" });
+    const cells = panel.locator(".symbol-insert");
+
+    await open.click();
+    await panel.getByRole("button", { name: "± 넣기" }).click();
+    await expect(panel).toBeHidden();
+    await page.keyboard.type("5");
+    await expect(editorBody(page).locator("p").first()).toHaveText("범위 ±5");
+
+    await open.click();
+    const input = panel.getByRole("textbox");
+    await expect(input).toBeFocused();
+    await input.fill("π kΩ →");
+    await input.press("Enter");
+    await expect(cells).toHaveCount(17);
+    expect((await cells.allTextContents()).slice(-2)).toEqual(["π", "kΩ"]);
+
+    const from = (await panel.getByRole("button", { name: "π 넣기" }).boundingBox())!;
+    const to = (await cells.first().boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 4, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(cells.first()).toHaveText("π");
+    await expect(panel).toBeVisible();
+
+    await panel.getByRole("button", { name: "편집" }).click();
+    await panel.getByRole("button", { name: "Δ 지우기" }).click();
+    await panel.getByRole("button", { name: "완료" }).click();
+    await expect(cells).toHaveCount(16);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+
+    await page.reload();
+    await openNote(page, "기호");
+    await open.click();
+    await expect(cells.first()).toHaveText("π");
+    await expect(panel.getByRole("button", { name: "Δ 넣기" })).toHaveCount(0);
+  });
+});
+
 test.describe("코드블록 줄 번호", () => {
   test("우클릭해 그 블록만 켜고 끈다. 저장되고, 코드 글자에는 번호가 섞이지 않는다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '줄 번호');");
