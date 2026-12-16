@@ -22,10 +22,12 @@ function insideParent(dialog: HTMLElement, from: Offset, to: Offset): Offset {
 
 /**
  * 가운데 놓인 창을 머리줄로 끌어 옮긴다. 앱 창 밖으로는 나가지 않고, 닫았다 열면 다시 가운데다.
+ * moved 는 한 번이라도 끌었는지다. 바탕을 걷어 뒤를 보여 줄 때 쓴다
  * 자리는 left·top 으로 준다. transform 을 쓰면 창 안의 fixed 메뉴가 엉뚱한 자리에 뜬다
  */
 export function useDialogDrag(dialog: RefObject<HTMLElement | null>) {
   const [offset, setOffset] = useState(CENTERED);
+  const [moved, setMoved] = useState(false);
   const current = useRef(offset);
   current.current = offset;
   const start = useRef<{ readonly pointer: Offset; readonly offset: Offset } | null>(null);
@@ -47,6 +49,7 @@ export function useDialogDrag(dialog: RefObject<HTMLElement | null>) {
     start.current = null;
   };
   return {
+    moved,
     dialogStyle: { position: "relative", left: offset.x, top: offset.y } satisfies CSSProperties,
     handleProps: {
       onPointerDown: (event: PointerEvent<HTMLElement>): void => {
@@ -57,6 +60,8 @@ export function useDialogDrag(dialog: RefObject<HTMLElement | null>) {
       onPointerMove: (event: PointerEvent<HTMLElement>): void => {
         if (start.current === null) return;
         const { pointer, offset: from } = start.current;
+        if (event.clientX === pointer.x && event.clientY === pointer.y) return;
+        setMoved(true);
         moveTo({ x: from.x + event.clientX - pointer.x, y: from.y + event.clientY - pointer.y });
       },
       onPointerUp: stop,

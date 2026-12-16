@@ -93,7 +93,7 @@ test.describe("설정", () => {
     await expect.poll(async () => (await readFile(join(other, "vault.json"), "utf8")).includes("schemaVersion")).toBe(true);
   });
 
-  test("머리줄을 끌면 창이 옮겨지고 앱 창 밖으로는 나가지 않는다. 옮긴 자리에서도 드롭다운이 제자리에 뜨고, 다시 열면 가운데다", async ({ page }) => {
+  test("머리줄을 끌면 창이 옮겨지고 앱 창 밖으로는 나가지 않는다. 옮기면 어두운 바탕이 걷히고 드롭다운이 제자리에 뜬다. 다시 열면 처음대로다", async ({ page }) => {
     const open = () => page.getByRole("button", { name: "설정" }).click();
     const dialog = page.getByRole("dialog", { name: "설정" });
     const boxOf = async (target: Locator) => (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -104,9 +104,14 @@ test.describe("설정", () => {
       await page.mouse.move(header.x + 100 + dx, header.y + 20 + dy, { steps: 4 });
       await page.mouse.up();
     };
+    const backdrop = page.locator(".settings-backdrop");
+    const dimmed = "rgba(0, 0, 0, 0.28)";
     await open();
     const centered = await boxOf(dialog);
+    await dragBy(0, 0);
+    await expect(backdrop).toHaveCSS("background-color", dimmed);
     await dragBy(-40, 24);
+    await expect(backdrop).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const moved = await boxOf(dialog);
     expect([moved.x - centered.x, moved.y - centered.y]).toEqual([-40, 24]);
 
@@ -121,13 +126,14 @@ test.describe("설정", () => {
 
     await dragBy(-5000, 5000);
     const corner = await boxOf(dialog);
-    const area = await boxOf(page.locator(".settings-backdrop"));
+    const area = await boxOf(backdrop);
     expect(Math.abs(corner.x - area.x)).toBeLessThan(1);
     expect(Math.abs(corner.y + corner.height - (area.y + area.height))).toBeLessThan(1);
 
     await dialog.getByRole("button", { name: "닫기" }).click();
     await open();
     expect(await boxOf(dialog)).toEqual(centered);
+    await expect(backdrop).toHaveCSS("background-color", dimmed);
   });
 
   test("툴바에 글꼴·글자 크기 선택이 없다", async ({ page }) => {
