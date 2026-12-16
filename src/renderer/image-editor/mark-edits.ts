@@ -283,7 +283,13 @@ class Editing {
       if (!("w" in fields)) delete start["w"];
       if (!("h" in fields)) delete start["h"];
     }
-    const merged = readMark({ ...start, ...fields }, path, this.problems);
+    const given: Record<string, unknown> = { ...fields };
+    // label 을 비우면 도형·선의 글을 지운다
+    if (given["label"] === null || given["label"] === "") {
+      delete given["label"];
+      delete start["label"];
+    }
+    const merged = readMark({ ...start, ...given }, path, this.problems);
     if (merged === undefined) return;
     const fresh = markElements(merged, this.base, view.type === "counter" ? (view.number ?? 1) : 1, this.noteWidth);
     // 새 요소 ID → 옛 요소 ID(주 요소끼리, 딸린 글끼리)

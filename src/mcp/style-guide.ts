@@ -2,7 +2,7 @@ import { MARKS_GUIDE } from "./marks-guide.js";
 
 /**
  * AI 에게 주는 안내(설계서 11.5절). INSTRUCTIONS 는 세션을 열 때 읽히는 짧은 안내(4,096자 안),
- * STYLE_GUIDE 는 get_style_guide 가 돌려주는 형식·작성 규칙 전문이다.
+ * styleGuide 는 get_style_guide 가 돌려주는 형식·작성 규칙이다. 글만 쓰는 노트가 그림 안내까지 읽지 않게 둘로 나눈다.
  * AI 만 읽으므로 메시지 묶음을 거치지 않고 영어로 쓴다.
  */
 
@@ -12,19 +12,19 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - Users point at things by pasting what they copied from the app's context menu. Notes look like "Title (n_…)", images and diagrams like "Caption (img_…)" and "Caption (dg_…)", where the part in parentheses is the ID. Folders look like "firmware/drivers (DevNote folder)", with the tag in the app's language: the part before the parentheses is the folder path (a top-level folder is just its name), and tools accept it with or without the tag. When you get an ID, check what it is and where it lives with find first.
 - Positions such as "create it below this note" or "move it to the top" are set with before/after (an anchor note ID or folder path) and at (first/last) on create_note, move_note, create_folder, and move_folder.
 - If the user refers to a note by name or content instead of an ID, look it up with search_notes or get_tree. If there are several candidates, ask the user which one.
-- Read get_style_guide once before creating a note or making major edits. Saving goes through the app's format check; if something is wrong, you get back what to fix, so fix it and send again.
+- Read get_style_guide once before creating a note or making major edits; when the note will have marks on images or a canvas, ask for part "all" in that one call. Saving goes through the app's format check; if something is wrong, you get back what to fix, so fix it and send again.
 - Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, state, class, and more).
 - To bring another document (docx, pptx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
-- To point things out on an image (boxes, arrows, numbers, text, highlights, mosaic), give data-marks on its figure instead of drawing them into the image file: the original stays and the user can edit the marks in the app (get_style_guide section 5). The save result lists each image file; open it to check the marks, and fix them with edit_image_marks.
-- Draw structure pictures (software architecture, module blocks, data and audio paths, signal chains, hardware blocks) on a blank canvas: <figure data-canvas="WIDTHxHEIGHT" data-marks='…'> with shapes and attached connectors (get_style_guide section 6). Steps, decisions, and message order are Mermaid diagrams.
-- For a long note, read its outline with read_note (outline) and then only the section you need (heading). Put all the changes to one note in a single edit_note call.
+- To point things out on an image (boxes, arrows, numbers, text, highlights, mosaic), give data-marks on its figure instead of drawing them into the image file: the original stays and the user can edit the marks in the app (get_style_guide part "images"). The save result lists each image file; open it to check the marks, and fix them with edit_image_marks.
+- Draw structure pictures (software architecture, module blocks, data and audio paths, signal chains, hardware blocks) on a blank canvas: <figure data-canvas="WIDTHxHEIGHT" data-marks='…'> with shapes and attached connectors (get_style_guide part "images"). Steps, decisions, and message order are Mermaid diagrams.
+- For a long note (search_notes and find show the size), read its outline with read_note (outline) and then only the section you need (heading), not the whole body. Put all the changes to one note in a single edit_note call.
 - Export HTML, PDF, and Markdown files with export_notes, which produces the same result as the app. For other formats such as PowerPoint or Word, build them from the material returned by export_note_for_ai (including image file paths).
 - Use delete_note and delete_folder only when the user asks you to delete something. Deleted items go to the DevNote trash for 30 days; list_trash and restore_from_trash bring them back.
 - When you edit a note, the before and after are kept in the version history as "AI". list_versions, read_note (version), and restore_version read and restore them.
 - After creating or editing a note the user wants to see, open it in the app with open_in_app.
 - Write note content (titles, body, captions, diagram labels) in the language the user is writing to you in, unless they ask for another.`;
 
-export const STYLE_GUIDE = `# DevNote note format and writing rules
+const TEXT_GUIDE = `# DevNote note format and writing rules
 
 ## 1. Body HTML format
 
@@ -46,7 +46,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Block equation: <div data-math="E = mc^2"></div> (LaTeX, leave the element empty).
 - Divider: <hr>. A colored line takes data-color with a highlight color name: <hr data-color="blue">
 - Page break: <div data-page-break></div>. What follows starts on a new page in PDF and print. Use it to give each topic its own page, like slides; for wide content and slide-like pages, create the note with landscape.
-- Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them.
+- Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them. Refer to each footnote only once; cite the same source again with a new number.
 
 ### Inline (inside paragraphs, headings, cells, and captions)
 <strong> <em> <u> <s> <code> <br>, superscript <sup> and subscript <sub> (2<sup>10</sup>, f<sub>PCLK2</sub>), links <a href="https://…"> (http, https, mailto), links to other notes <a href="note://n_…">note title</a> (data-button on any link shows it as a button; data-button="soft-COLOR" or "solid-COLOR" sets its look, COLOR: green, red, orange, purple, gray, and solid-blue),
@@ -77,8 +77,9 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 ## 4. Export
 - HTML, PDF, Markdown: export_notes (same result as the app's Export).
 - PowerPoint, Word, etc.: get the material (outline, blocks, image paths) with export_note_for_ai and build from it.
+`;
 
-## 5. Marks on images (point out, number, explain)
+const IMAGES_GUIDE = `## 5. Marks on images (point out, number, explain)
 Give a new image marks with data-marks (a JSON list) and, if needed, show only part of it with data-crop="x,y,w,h" (pixels of the original):
 <figure data-src="C:\\captures\\settings.png" data-crop="0,80,1280,620" data-marks='[{"type":"rect","x":412,"y":230,"w":180,"h":64},{"type":"counter","x":398,"y":224},{"type":"text","x":604,"y":238,"text":"Click Save"}]'><figcaption>caption</figcaption></figure>
 - Write data-marks in single quotes; write ' inside it as &#39;. If a mark is wrong, nothing is saved and you get what to fix.
@@ -106,3 +107,12 @@ Writing a canvas:
 
 ${MARKS_GUIDE}
 `;
+
+export const STYLE_GUIDE_PARTS = ["text", "images", "all"] as const;
+
+/** text: 1~4절(글·표·다이어그램), images: 5~6절(그림 표시·캔버스), all: 둘 다 */
+export function styleGuide(part: (typeof STYLE_GUIDE_PARTS)[number]): string {
+  if (part === "images") return IMAGES_GUIDE;
+  if (part === "all") return `${TEXT_GUIDE}\n${IMAGES_GUIDE}`;
+  return `${TEXT_GUIDE}\nSections 5 (marks on images) and 6 (canvas) are in part "images". Read it before drawing marks or a canvas.\n`;
+}

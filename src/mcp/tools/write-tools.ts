@@ -21,7 +21,7 @@ function countOccurrences(text: string, needle: string): number {
 
 const BODY_SCHEMA = {
   type: "string",
-  description: "Body HTML, without the h1 title. See get_style_guide for the format. Images can be written with their file path (figure data-src), with marks to draw on them (data-marks) and a crop (data-crop); they are imported when saving.",
+  description: "Body HTML, without the h1 title. See get_style_guide for the format (part \"all\" for marks or a canvas). Images can be written with their file path (figure data-src), with marks to draw on them (data-marks) and a crop (data-crop); they are imported when saving.",
 } as const;
 
 interface TextEdit {

@@ -9,7 +9,7 @@ import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, type ToolContext } from "../tool-context
 import { describeNote, folderTitleOf, loadTree, normalizeFolderPath, requireFolder, requireNote, TOP_LEVEL, type VaultTree } from "../vault-notes.js";
 import { diagramsOf, imagesOf, outlineOf, readableBody, sectionOf, splitNote } from "../note-parts.js";
 import type { OpenedVault } from "../vault-access.js";
-import { STYLE_GUIDE } from "../style-guide.js";
+import { STYLE_GUIDE_PARTS, styleGuide } from "../style-guide.js";
 import { countOf } from "../counts.js";
 
 /** 읽기 도구: 작성 규칙, 트리, 검색, ID 찾기, 노트 읽기 */
@@ -68,8 +68,10 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
     const note = requireNote(tree, id);
     await vault.search.refresh();
     const linking = (await vault.search.backlinks(note.id)).filter((other) => !isAiHiddenNote(tree.full, other.categoryPath, other.fileName));
+    const long = await longNoteHint(vault, note.categoryPath, note.fileName);
     return [
       `Note ${describeNote(tree, note)}`,
+      ...(long === null ? [] : [long]),
       `Folder path: ${note.categoryPath}`,
       `Modified: ${note.updated ?? "unknown"}`,
       linking.length === 0 ? "Linked from: no notes" : "Linked from:",
@@ -108,6 +110,22 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
     return lines.join("\n");
   }
   throw new ToolError(`Unknown ID: ${id}. DevNote IDs start with n_ (note), dg_ (diagram), or img_ (image).`);
+}
+
+/** 이보다 긴 본문은 통째로 읽기 전에 크기를 알린다 */
+const LONG_NOTE_CHARS = 4000;
+
+/** 긴 노트면 크기와 나눠 읽는 방법. 짧거나 제목이 없거나 읽지 못하면 null */
+async function longNoteHint(vault: OpenedVault, categoryPath: string, fileName: string): Promise<string | null> {
+  try {
+    const body = splitNote(await vault.session.readNote(categoryPath, fileName)).body;
+    if (body.length < LONG_NOTE_CHARS) return null;
+    const sections = outlineOf(body).filter((item) => item.index > 0).length;
+    if (sections < 2) return null;
+    return `Long note: ${body.length} characters in ${sections} sections. Read the outline, then only the section you need (heading).`;
+  } catch {
+    return null;
+  }
 }
 
 /** search_notes 의 field 값과 검색 엔진의 칸 */
@@ -166,9 +184,14 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "get_style_guide",
       title: "Read the style guide",
       description: "Returns the HTML format and writing rules for DevNote notes. Read it once before creating a note or making major edits.",
-      inputSchema: { type: "object", properties: {} },
+      inputSchema: {
+        type: "object",
+        properties: {
+          part: { type: "string", enum: STYLE_GUIDE_PARTS, description: "text (default): body format, writing rules, Mermaid diagrams. images: marks on images and canvases (structure pictures). all: both, when the note will have marks or a canvas" },
+        },
+      },
       readOnly: true,
-      run: async () => STYLE_GUIDE,
+      run: async (args) => styleGuide(oneOf(optionalString(args, "part") ?? "text", STYLE_GUIDE_PARTS, "part")),
     },
     {
       name: "check_notes",
@@ -221,11 +244,14 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
         const options = { ...(folder === undefined ? {} : { scope: normalizeFolderPath(folder) }), ...(fieldFilter === undefined ? {} : { field: fieldFilter }) };
         const hits = await searchVisible(vault, tree, query, options, Math.max(1, Math.min(100, Math.floor(optionalNumber(args, "limit", 20)))));
         if (hits.length === 0) return `No notes match "${query}".`;
+        const long = await Promise.all(hits.map((hit) => longNoteHint(vault, hit.categoryPath, hit.fileName)));
         const lines: string[] = [];
         hits.forEach((hit, index) => {
           lines.push(`${index + 1}. ${hit.title} (${hit.id ?? "no ID"}) · ${hit.categoryTitles === "" ? TOP_LEVEL : hit.categoryTitles}`);
           for (const line of hit.lines) lines.push(`   ${line.field === "body" ? "" : `[${line.field}] `}${line.snippet.cutBefore ? "…" : ""}${line.snippet.text}${line.snippet.cutAfter ? "…" : ""}`);
           if (hit.lines.length === 0 && hit.lead !== null) lines.push(`   ${hit.lead.text}`);
+          const hint = long[index];
+          if (hint !== null && hint !== undefined) lines.push(`   ${hint}`);
         });
         return lines.join("\n");
       },

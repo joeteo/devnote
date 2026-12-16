@@ -206,16 +206,24 @@ export async function placeFigureSources(
   await check(withPlacedImages(body, placeholders));
 
   const pngs = new Map<string, Uint8Array>();
+  const unreadable = new Set<string>();
+  const problems: string[] = [];
   for (const source of sources) {
-    if (pngs.has(source.path)) continue;
+    if (pngs.has(source.path) || unreadable.has(source.path)) continue;
     if (source.canvas !== null) {
       pngs.set(source.path, whitePng(source.canvas.w, source.canvas.h));
       continue;
     }
     const bytes = await readFile(source.path);
     const isPng = PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
-    pngs.set(source.path, isPng ? bytes : await jobs.convertImage(source.path));
+    try {
+      pngs.set(source.path, isPng ? bytes : await jobs.convertImage(source.path));
+    } catch (cause) {
+      problems.push(`- ${source.path}: ${cause instanceof Error ? cause.message : String(cause)}`);
+      unreadable.add(source.path);
+    }
   }
+  if (problems.length > 0) throw new ToolError(["Nothing was saved. Couldn't read these image files; fix them and send again:", ...problems].join("\n"));
   const drawn = await drawAll(vault, jobs, sources.filter((source) => edits.has(source.key)), pngs, edits, noteWidth);
 
   const placed = new Map<string, PlacedImage>();

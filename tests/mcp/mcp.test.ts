@@ -14,6 +14,7 @@ import { writeTools } from "../../src/mcp/tools/write-tools.js";
 import { historyTools } from "../../src/mcp/tools/history-tools.js";
 import { appTools } from "../../src/mcp/tools/app-tools.js";
 import { imageTools } from "../../src/mcp/tools/image-tools.js";
+import { INSTRUCTIONS } from "../../src/mcp/style-guide.js";
 import { outlineOf, readableBody, sectionOf } from "../../src/mcp/note-parts.js";
 import { figureSourcesOf, withPlacedImages } from "../../src/mcp/figure-sources.js";
 
@@ -131,7 +132,9 @@ describe("MCP 도구(Vault)", () => {
   const opened: string[] = [];
   const drawings: MarksDrawing[][] = [];
   const jobs: AppJobs = {
-    convertImage: async () => new Uint8Array(),
+    convertImage: async () => {
+      throw new ToolError("읽지 못함");
+    },
     exportNotes: async () => ({ path: "", bytes: 0, noteCount: 0, warnings: [] }),
     openNote: async (noteId) => {
       opened.push(noteId);
@@ -171,6 +174,45 @@ describe("MCP 도구(Vault)", () => {
     const access = new VaultAccess({ pinnedVault: other, userData: null });
     await expect(access.open()).rejects.toThrow("Not a DevNote vault");
     await rm(other, { recursive: true, force: true });
+  });
+
+  it("안내문과 도구 설명은 AI 도구가 자르는 4,096자 안이다", () => {
+    expect(INSTRUCTIONS.length).toBeLessThanOrEqual(4096);
+    for (const tool of tools.values()) expect(tool.description.length, tool.name).toBeLessThanOrEqual(4096);
+  });
+
+  it("작성 가이드는 글과 그림을 나눠 주고, all 이면 함께 준다", async () => {
+    const text = await call("get_style_guide", {});
+    expect(text).toContain("## 1. Body HTML format");
+    expect(text).not.toContain("## 5. Marks on images");
+    expect(text).toContain('part "images"');
+    const images = await call("get_style_guide", { part: "images" });
+    expect(images).toMatch(/^## 5\. Marks on images[\s\S]*## 6\. Canvas[\s\S]*Mark fields/);
+    expect(images).not.toContain("## 1. Body HTML format");
+    const all = await call("get_style_guide", { part: "all" });
+    expect(all).toContain("## 4. Export");
+    expect(all).toContain(images);
+    await expect(call("get_style_guide", { part: "모름" })).rejects.toThrow("part must be one of");
+  });
+
+  it("긴 노트는 찾은 결과에 크기를 알려 필요한 절만 읽게 한다", async () => {
+    const section = (name: string): string => `<h2>${name}</h2><p>${"설명 ".repeat(900)}</p>`;
+    const long = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "보드 설명", body: section("전원") + section("클럭") }))?.[1] ?? "";
+    await call("create_note", { folder: "", title: "보드 메모", body: "<h2>전원</h2><p>짧다</p><h2>클럭</h2><p>짧다</p>" });
+    const hint = /Long note: \d+ characters in 2 sections\. Read the outline/;
+    expect(await call("find", { id: long })).toMatch(hint);
+    const found = await call("search_notes", { query: "보드", field: "title" });
+    expect(found).toMatch(hint);
+    expect(found.match(/Long note/g)).toHaveLength(1);
+  });
+
+  it("읽지 못한 그림은 어느 파일인지 모두 알리고 아무것도 넣지 않는다", async () => {
+    const files = ["a", "b"].map((name) => join(root, `${name}.jpg`));
+    for (const path of files) await writeFile(path, "그림이 아님");
+    const body = files.map((path) => `<figure data-src="${path}"><figcaption>x</figcaption></figure>`).join("");
+    const failure = await call("create_note", { folder: "", title: "깨진 그림", body }).catch((cause: unknown) => String(cause));
+    for (const path of files) expect(failure).toContain(`- ${path}: 읽지 못함`);
+    expect(await call("get_tree", {})).not.toContain("깨진 그림");
   });
 
   it("없는 노트 ID 는 지금 연 Vault 경로와 함께 알린다(다른 Vault 에서 복사한 ID)", async () => {
@@ -300,7 +342,7 @@ describe("MCP 도구(Vault)", () => {
       const copy = /own copy, (img_[0-9a-f]{12})/.exec(edited)?.[1] ?? "";
       expect(copy).not.toBe("");
       expect(edited).toContain("Crop: [0, 0, 3, 2]");
-      expect(edited).toMatch(/Marks \(1\):\n\{"id":"m\d+-0","type":"rect"/);
+      expect(edited).toMatch(/Added or changed marks \(1 mark on the image now; .*\):\n\{"id":"m\d+-0","type":"rect"/);
       const firstBody = await call("read_note", { id: first });
       expect(firstBody).toContain(`data-img="${copy}"`);
       expect(firstBody).toMatch(/width="3" height="2"/);
@@ -311,6 +353,10 @@ describe("MCP 도구(Vault)", () => {
       const again = await call("edit_image_marks", { note: first, image: copy, add: [{ type: "rect", x: 0, y: 0, w: 1, h: 1 }] });
       expect(again).toContain(`Saved the marks on image ${copy} in`);
       expect(again).not.toContain("own copy");
+      // 앞서 그린 표시는 다시 적지 않는다
+      expect(again).toContain("2 marks on the image now");
+      expect(again.match(/^\{"id"/gm)).toHaveLength(1);
+      expect(await call("read_image_marks", { image: copy })).toContain("Marks (2):");
       expect(drawings.at(-1)?.[0]?.scene).toMatchObject({ crop: { x: 0, y: 0, w: 3, h: 2 } });
     } finally {
       await rm(picture, { force: true });

@@ -242,8 +242,10 @@ test.describe("MCP", () => {
       const mosaic = read.find((mark) => mark.type === "mosaic");
       const edited = await mcp.tool("edit_image_marks", { note: noteId, image: imageId, update: [{ target: 2, x: 430, y: 90 }, { target: rect?.id, color: "green" }], remove: [mosaic?.id] });
       expect(edited).toContain(`Saved the marks on image ${imageId}`);
+      // 결과에는 고친 표시만 있고, 전체는 다시 읽어 본다
       const after = marksIn(edited);
-      expect(after.map((mark) => mark.type)).toEqual(["rect", "counter", "counter", "arrow", "text", "highlight"]);
+      expect(after.map((mark) => mark.type)).toEqual(["rect", "counter"]);
+      expect(marksIn(await mcp.tool("read_image_marks", { image: imageId })).map((mark) => mark.type)).toEqual(["rect", "counter", "counter", "arrow", "text", "highlight"]);
       expect(after.find((mark) => mark.number === 2)).toMatchObject({ x: 430, y: 90 });
       expect(after.find((mark) => mark.type === "rect")).toMatchObject({ id: rect?.id, color: "#37b24d" });
       await expect(image).toHaveAttribute("src", /\?v=\d+/);
@@ -305,6 +307,14 @@ test.describe("MCP", () => {
       expect(end[0]).toBeCloseTo(300, 0);
       expect(end[1]).toBeLessThan(520);
       expect((await sceneOf(vault, imageId)).crop).toEqual({ x: 0, y: 0, w: 1200, h: 640 });
+
+      // 묶음 상자와 선의 글을 지운다. 이어진 선과 나머지 모양은 그대로다
+      const bare = marksIn(await mcp.tool("edit_image_marks", { image: imageId, update: [{ target: "dsp", label: null }, { target: followed?.id, label: "" }] }));
+      expect(bare.find((mark) => mark.id === "dsp")).toMatchObject({ type: "rect", x: 200, y: 520, color: "#37b24d" });
+      expect(bare.find((mark) => mark.id === "dsp")).not.toHaveProperty("label");
+      const unlabeled = bare.find((mark) => mark.id === followed?.id);
+      expect(unlabeled).toMatchObject({ kind: "elbow", from: { id: "codec" }, to: { id: "dsp", side: "top" } });
+      expect(unlabeled).not.toHaveProperty("label");
 
       // 없는 도형을 가리키면 아무것도 저장하지 않는다
       await expect(mcp.tool("edit_image_marks", { note: noteId, image: imageId, add: [{ type: "arrow", from: "mic", to: "nowhere" }] })).rejects.toThrow(/no mark has that id/);

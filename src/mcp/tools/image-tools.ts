@@ -7,12 +7,12 @@ import { markViews, markViewsOfV1 } from "@shared/scene/mark-views.js";
 import { viewsInNotePx } from "@shared/scene/mark-units.js";
 import { MarkProblems, readCrop, readMarks, readOrder, readPatch, readTarget, type MarkEdits } from "@shared/scene/marks.js";
 import type { ImageId } from "@shared/vault-model/index.js";
-import { MARKS_GUIDE } from "../marks-guide.js";
 import { pictureFileProblems } from "../picture-files.js";
 import { saveNoteFile } from "../note-writer.js";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { NOTE_ID_SCHEMA, writing, type ToolContext } from "../tool-context.js";
 import { requiredString } from "../tool-args.js";
+import { countOf } from "../counts.js";
 import type { OpenedVault } from "../vault-access.js";
 import { describeNote, loadTree, pastedId, requireNote, type VaultTree } from "../vault-notes.js";
 import { imageFileOf, isHiddenImage, notesContaining } from "./read-tools.js";
@@ -27,11 +27,24 @@ function imageIdOf(raw: string): ImageId {
   return id as ImageId;
 }
 
-/** 표시 목록(한 줄에 하나, JSON) */
-function marksLines(scene: Scene, noteWidth: number): string[] {
-  const views = viewsInNotePx(scene.version === 2 ? markViews(scene.elements) : markViewsOfV1(scene), scene.base, noteWidth);
-  if (views.length === 0) return ["Marks: none"];
-  return [`Marks (${views.length}):`, ...views.map((view) => JSON.stringify(view))];
+/** 표시마다 JSON 한 줄 */
+function markLinesOf(scene: Scene, noteWidth: number): string[] {
+  return viewsInNotePx(scene.version === 2 ? markViews(scene.elements) : markViewsOfV1(scene), scene.base, noteWidth).map((view) => JSON.stringify(view));
+}
+
+/** 표시 전체 목록 */
+function allMarks(scene: Scene, noteWidth: number): string[] {
+  const lines = markLinesOf(scene, noteWidth);
+  return lines.length === 0 ? ["Marks: none"] : [`Marks (${lines.length}):`, ...lines];
+}
+
+/** 고친 뒤 달라진 표시만. 나머지는 AI 가 이미 안다 */
+function changedMarks(before: Scene, after: Scene, noteWidth: number): string[] {
+  const known = new Set(markLinesOf(before, noteWidth));
+  const lines = markLinesOf(after, noteWidth);
+  const changed = lines.filter((line) => !known.has(line));
+  const total = `${countOf(lines.length, "mark")} on the image now; read_image_marks lists them all`;
+  return changed.length === 0 ? [`Added or changed marks: none (${total})`] : [`Added or changed marks (${total}):`, ...changed];
 }
 
 async function imageSize(path: string): Promise<string> {
@@ -40,7 +53,7 @@ async function imageSize(path: string): Promise<string> {
   return size === null ? "" : ` (${size.width}×${size.height})`;
 }
 
-async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene, noteWidth: number): Promise<string[]> {
+async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene, marks: readonly string[]): Promise<string[]> {
   const layout = vault.session.layout;
   const composite = assetFile(layout, imageId, COMPOSITE_FILE);
   const crop = scene.crop === null ? "none" : `[${scene.crop.x}, ${scene.crop.y}, ${scene.crop.w}, ${scene.crop.h}]`;
@@ -52,7 +65,7 @@ async function imageReport(vault: OpenedVault, imageId: ImageId, scene: Scene, n
       : `Original: ${scene.base.w}×${scene.base.h} px (mark coordinates are in this space) — ${assetFile(layout, imageId, ORIGINAL_FILE)}`,
     ...(canvas ? [] : [`Crop: ${crop}`]),
     `Shown in notes: ${composite}${await imageSize(composite)}`,
-    ...marksLines(scene, noteWidth),
+    ...marks,
   ];
 }
 
@@ -140,21 +153,20 @@ export function imageTools(context: ToolContext): readonly ToolSpec[] {
         const scene = await vault.session.readScene(imageId).catch((cause: unknown) => {
           throw new ToolError(`Couldn't read image ${imageId}: ${cause instanceof Error ? cause.message : String(cause)}`);
         });
-        return [`Image ${imageId}`, ...(await imageReport(vault, imageId, scene, await noteWidthShowing(vault, imageId)))].join("\n");
+        return [`Image ${imageId}`, ...(await imageReport(vault, imageId, scene, allMarks(scene, await noteWidthShowing(vault, imageId))))].join("\n");
       },
     },
     {
       name: "edit_image_marks",
       title: "Edit image marks",
-      description: `Changes the marks on an image in a note: remove, update, add, then order, in that order; clear first removes every mark (pictures too); crop sets the visible area ([x, y, w, h] of the original, null for none). Point at existing marks with their ID from read_image_marks, or with the number shown on a counter. update changes only the fields you pass; passing only x and y moves the mark as it is. If other notes use the same image, this note gets its own copy and the others stay as they were. Returns the marks with their IDs and the image file to look at.
-
-${MARKS_GUIDE}`,
+      description: `Changes the marks on an image in a note: remove, update, add, then order, in that order; clear first removes every mark (pictures too); crop sets the visible area ([x, y, w, h] of the original, null for none). Point at existing marks with their ID from read_image_marks, or with the number shown on a counter. update changes only the fields you pass; passing only x and y moves the mark as it is. If other notes use the same image, this note gets its own copy and the others stay as they were. Returns the added and changed marks with their IDs and the image file to look at.
+Mark fields are the ones read_image_marks shows (label: null removes a label). Before adding marks, read their format once with get_style_guide part "images".`,
       inputSchema: {
         type: "object",
         properties: {
           note: { ...NOTE_ID_SCHEMA, description: "The note that shows the image (starts with n_). Needed only when more than one note shows it" },
           image: IMAGE_SCHEMA,
-          add: { type: "array", items: { type: "object" }, description: "Marks to draw, in the format above" },
+          add: { type: "array", items: { type: "object" }, description: "Marks to draw (format: get_style_guide part \"images\")" },
           update: { type: "array", items: { type: "object" }, description: 'Changes like {"target": "<mark ID or counter number>", "color": "blue"} or {"target": 2, "x": 410, "y": 96}' },
           remove: { type: "array", items: { type: ["string", "integer"] }, description: "Mark IDs or counter numbers to remove" },
           clear: { type: "boolean", description: "Remove every existing mark first (default false)" },
@@ -200,7 +212,7 @@ ${MARKS_GUIDE}`,
           if (after !== html) await saveNoteFile(vault, note, html, after);
           const copied = target === imageId ? "" : ` Other notes use ${imageId}, so this note now has its own copy, ${target}.`;
           const checks = drawn.warnings.length === 0 ? [] : ["Check these (look at the image file and fix what isn't intended):", ...drawn.warnings.map((warning) => `- ${warning}`)];
-          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene, noteWidth)), ...checks].join("\n");
+          return [`Saved the marks on image ${target} in ${describeNote(tree, note)}.${copied}`, ...(await imageReport(vault, target, drawn.scene, changedMarks(scene, drawn.scene, noteWidth))), ...checks].join("\n");
         }),
     },
   ];
