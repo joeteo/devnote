@@ -122,8 +122,8 @@ test.describe("제목 링크", () => {
     await page.getByRole("menuitem", { name: "링크 복사" }).click();
     await expect.poll(() => readText(noteFile(vault, "긴노트.html")), { timeout: 6000 }).toMatch(/<h2 data-id="h_[0-9a-f]{12}">설정<\/h2>/);
     const headingId = /<h2 data-id="(h_[0-9a-f]{12})">/.exec(await readText(noteFile(vault, "긴노트.html")))?.[1] ?? "";
-    // 노트 밖에 붙이면 "제목 (n_…#h_…)" 글자다
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toMatch(new RegExp(`^설정 \\(n_[0-9a-f]{12}#${headingId}\\)$`));
+    // 노트 밖에 붙이면 "노트 › 제목 (n_…#h_…)" 글자고, 같은 노트에 붙이면 링크 문구에서 노트 이름을 뗀다
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toMatch(new RegExp(`^긴노트 › 설정 \\(n_[0-9a-f]{12}#${headingId}\\)$`));
 
     await editorBody(page).locator("p", { hasText: "맨 위" }).click();
     await page.keyboard.press("End");
@@ -155,7 +155,7 @@ test.describe("제목 링크", () => {
     await input.press("Enter");
 
     const link = editorBody(page).locator("a[href*='#h_']");
-    await expect(link).toHaveText("설정");
+    await expect(link).toHaveText("대상 › 설정");
     await expect.poll(() => readText(noteFile(vault, "대상.html")), { timeout: 6000 }).toMatch(/<h2 data-id="h_[0-9a-f]{12}">설정<\/h2>/);
     const after = await readText(noteFile(vault, "대상.html"));
     expect(after.replace(/ data-id="h_[0-9a-f]{12}"/, "")).toBe(before);

@@ -430,8 +430,9 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       await scheduler.flush();
     }
     const href = buildNoteLink(noteId as NoteId, headingId as HeadingId);
-    const title = heading.textContent.replace(/\s+/g, " ").trim();
-    copyLinkReference(labeledId(title, href.slice("note://".length)), href, title);
+    const headingText = heading.textContent.replace(/\s+/g, " ").trim();
+    const linkText = text.headingLinkText(noteLinks.titleOf(noteId) ?? "", headingText);
+    copyLinkReference(labeledId(linkText, href.slice("note://".length)), href, linkText);
   };
 
   const showDocument = (next: NoteDocument): void => {

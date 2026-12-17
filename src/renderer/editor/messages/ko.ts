@@ -190,6 +190,7 @@ export const ko: Translation<typeof en> = {
   headingLinkFailed: "제목에 링크를 걸지 못했습니다",
   headingLinkReadOnly: "읽기 전용 노트라 이 제목에는 링크를 걸 수 없습니다",
   copyHeadingLink: "링크 복사",
+  headingLinkText: (note: string, heading: string) => `${note} › ${heading}`,
   linkTo: "연결",
   close: "닫기",
   modifierClickToOpen: "+클릭으로 엽니다",

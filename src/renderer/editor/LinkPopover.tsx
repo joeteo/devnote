@@ -158,7 +158,8 @@ export function LinkPopover({ editor, services, onClose }: LinkPopoverProps) {
       reportNotice({ level: "info", text: text.headingLinkFailed });
       return;
     }
-    link(buildNoteLink(note.id as NoteId, headingId as HeadingId), heading.text);
+    const linkText = note.id === services.currentNoteId ? heading.text : text.headingLinkText(note.title, heading.text);
+    link(buildNoteLink(note.id as NoteId, headingId as HeadingId), linkText);
   };
 
   const choose = (row: Row): void => {

@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { isFileLinkHref, isValidFileLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
@@ -8,6 +8,7 @@ import { buttonLookOf, buttonValueOf } from "@shared/render/link-button.js";
 import { headingExistsIn, onHeadingLinkStates } from "./heading-link-status.js";
 import { headingIdsIn } from "./heading-id.js";
 import { isAllowedLinkHref } from "./link-href.js";
+import { editorText } from "./messages/index.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 
 /**
@@ -94,6 +95,25 @@ function noteLinkDecorations(doc: ProseMirrorNode, services: NoteLinkServices): 
   return DecorationSet.create(doc, decorations);
 }
 
+/** 이 노트의 제목 링크를 붙이면 "노트 › 제목" 문구에서 노트 이름을 뗀다 */
+function withoutOwnNoteName(slice: Slice, services: NoteLinkServices): Slice {
+  const title = services.titleOf(services.currentNoteId);
+  if (title === null) return slice;
+  const prefix = editorText().headingLinkText(title, "");
+  const strip = (fragment: Fragment): Fragment => {
+    const children: ProseMirrorNode[] = [];
+    fragment.forEach((child) => {
+      const target = child.isText ? parseNoteLinkTarget(String(child.marks.find((mark) => mark.type.name === "link")?.attrs["href"] ?? "")) : null;
+      const text = child.text ?? "";
+      if (target?.noteId === services.currentNoteId && target.headingId !== null && text.startsWith(prefix) && text.length > prefix.length) {
+        children.push(child.type.schema.text(text.slice(prefix.length), child.marks));
+      } else children.push(child.isText ? child : child.copy(strip(child.content)));
+    });
+    return Fragment.from(children);
+  };
+  return new Slice(strip(slice.content), slice.openStart, slice.openEnd);
+}
+
 export interface NoteLinkOptions {
   readonly services: NoteLinkServices | null;
 }
@@ -141,6 +161,7 @@ export const NoteLinks = Extension.create<NoteLinkOptions>({
         },
         props: {
           decorations: (state) => noteLinkStateKey.getState(state),
+          transformPasted: (slice) => withoutOwnNoteName(slice, services),
           handleClick: (_view, _pos, event) => {
             if (!opensLink(event)) return false;
             const anchor = (event.target as Element | null)?.closest("a[href]");

@@ -191,6 +191,8 @@ export const en = {
   headingLinkFailed: "Couldn't link to the heading.",
   headingLinkReadOnly: "This note is read-only, so you can't link to this heading.",
   copyHeadingLink: "Copy link",
+  /** 다른 노트의 제목에 거는 링크의 기본 문구. 같은 노트에 붙이면 앞의 노트 이름을 뗀다(link.ts) */
+  headingLinkText: (note: string, heading: string) => `${note} › ${heading}`,
   linkTo: "Link",
   close: "Close",
   modifierClickToOpen: "+click to open",
