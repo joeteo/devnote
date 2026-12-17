@@ -59,7 +59,7 @@
   /* 형광 11색(글자 바탕) · 표 칸 배경 11색. 글자색과 같은 계열 */
   --mark-gray: #e9ecef;
   --mark-brown: #f3e9e1;
-  --mark-red: #ffe3e3;
+  --mark-red: #ffc9c9;
   --mark-orange: #ffe8cc;
   --mark-yellow: #fff3a3;
   --mark-lime: #e9fac8;
@@ -67,10 +67,10 @@
   --mark-teal: #c3fae8;
   --mark-blue: #d0ebff;
   --mark-purple: #e5dbff;
-  --mark-pink: #ffdeeb;
+  --mark-pink: #ffe2f0;
   --cell-gray: #f1f3f5;
   --cell-brown: #f7f0ea;
-  --cell-red: #fff0f0;
+  --cell-red: #ffe0e0;
   --cell-orange: #fff3e3;
   --cell-yellow: #fff8c5;
   --cell-lime: #f2fce0;
@@ -78,7 +78,7 @@
   --cell-teal: #dcfcf1;
   --cell-blue: #e0f0ff;
   --cell-purple: #efe9ff;
-  --cell-pink: #ffe8f1;
+  --cell-pink: #fff0f7;
 
   --font-body: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
   --font-code: D2Coding, monospace;
