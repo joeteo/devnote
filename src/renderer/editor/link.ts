@@ -1,9 +1,9 @@
 import { Extension, type Editor } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
-import { Fragment, Slice, type MarkType, type Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Mark, type MarkType, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { isFileLinkHref, isValidFileLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { buttonLookOf, buttonValueOf } from "@shared/render/link-button.js";
 import { headingExistsIn, onHeadingLinkStates } from "./heading-link-status.js";
@@ -65,27 +65,88 @@ export const StoredLink = Link.extend({
   shouldAutoLink: (url) => /^(https?:\/\/|www\.)/i.test(url),
 });
 
+/** 링크 끝을 고쳐 쓰는 중인 범위. start 는 남은 링크 글자의 끝, end 는 이어 친 글자의 끝. closed 면 링크를 입히고 끝낸다 */
+interface LinkRewrite {
+  readonly mark: Mark;
+  readonly start: number;
+  readonly end: number;
+  readonly closed: boolean;
+}
+
+const linkRewriteKey = new PluginKey<LinkRewrite | null>("linkEndRewrite");
+
+/** 마지막 단계가 링크 글자를 지우고 커서가 남은 링크의 끝에 있으면 그 링크 */
+function linkEndAfterDeletion(tr: Transaction, state: EditorState, linkType: MarkType): Mark | null {
+  if (!tr.docChanged || !state.selection.empty) return null;
+  const deletedLink = tr.steps.some((step, index) => {
+    if (!(step instanceof ReplaceStep) || step.slice.size !== 0 || step.from === step.to) return false;
+    return tr.docs[index]?.rangeHasMark(step.from, step.to, linkType) === true;
+  });
+  if (!deletedLink) return null;
+  const $cursor = state.selection.$from;
+  const link = $cursor.nodeBefore?.marks.find((mark) => mark.type === linkType);
+  if (link === undefined || link.isInSet($cursor.nodeAfter?.marks ?? [])) return null;
+  return link;
+}
+
 /**
- * 링크 끝 글자를 지운 바로 뒤에 이어 치면 링크 문구로 잇는다(끝을 고쳐 쓰기).
- * 커서를 옮기면 저장된 서식이 풀려 링크 끝에서 친 글자는 링크 밖이 된다.
+ * 링크 끝 글자를 지운 바로 뒤에 이어 친 글자는 링크 문구로 잇는다(끝을 고쳐 쓰기).
+ * 친 범위를 따라가며 링크를 입힌다. 띄어쓰기·Enter 나 커서 이동에서 끝나고, 그 앞까지만 링크다.
  */
-function linkEndRewrite(linkType: MarkType): Plugin {
-  return new Plugin({
-    appendTransaction: (transactions: readonly Transaction[], _old: EditorState, state: EditorState) => {
+function linkEndRewrite(linkType: MarkType): Plugin<LinkRewrite | null> {
+  return new Plugin<LinkRewrite | null>({
+    key: linkRewriteKey,
+    state: {
+      init: () => null,
+      apply: (tr, value) => {
+        const meta = tr.getMeta(linkRewriteKey) as LinkRewrite | null | undefined;
+        if (meta !== undefined) return meta;
+        if (value === null) return null;
+        const start = tr.mapping.map(value.start, -1);
+        const closed = { ...value, start, end: tr.mapping.map(value.end, -1), closed: true };
+        if (value.closed) return closed;
+        const { empty, from } = tr.selection;
+        if (!tr.docChanged) return tr.selectionSet && from !== value.end ? closed : value;
+        const end = Math.max(tr.mapping.map(value.end, 1), from);
+        if (!empty || from < start || from > end || !tr.doc.resolve(start).sameParent(tr.doc.resolve(end))) return closed;
+        const space = tr.doc.textBetween(start, end, "", "\ufffc").search(/\s/);
+        return space < 0 ? { ...value, start, end } : { ...value, start, end: start + space, closed: true };
+      },
+    },
+    appendTransaction: (transactions, _old, state) => {
       const last = transactions[transactions.length - 1];
-      if (last === undefined || !last.docChanged || !state.selection.empty) return null;
-      const deletedLink = last.steps.some((step, index) => {
-        if (!(step instanceof ReplaceStep) || step.slice.size !== 0 || step.from === step.to) return false;
-        return last.docs[index]?.rangeHasMark(step.from, step.to, linkType) === true;
-      });
-      if (!deletedLink) return null;
-      const $cursor = state.selection.$from;
-      const before = $cursor.nodeBefore;
-      const link = before?.marks.find((mark) => mark.type === linkType);
-      if (before === null || link === undefined || link.isInSet($cursor.nodeAfter?.marks ?? [])) return null;
-      return state.tr.setStoredMarks(before.marks);
+      const link = last === undefined ? null : linkEndAfterDeletion(last, state, linkType);
+      if (link === null) return null;
+      const from = state.selection.from;
+      return state.tr.setMeta(linkRewriteKey, { mark: link, start: from, end: from, closed: false });
+    },
+    view: () => ({ update: (view) => linkRewrittenText(view) }),
+    props: {
+      handleDOMEvents: {
+        // 조합이 끝난 글자에 입힌다
+        compositionend: (view) => {
+          setTimeout(() => linkRewrittenText(view));
+          return false;
+        },
+      },
     },
   });
+}
+
+/** 고쳐 쓰는 범위에 링크가 빠진 글자가 있으면 입힌다. 조합 중에는 서식을 바꾸지 않는다(입력기 조합이 끊긴다) */
+function linkRewrittenText(view: EditorView): void {
+  if (view.isDestroyed || view.composing) return;
+  const rewrite = linkRewriteKey.getState(view.state);
+  if (rewrite == null) return;
+  let unlinked = false;
+  if (rewrite.end > rewrite.start) {
+    view.state.doc.nodesBetween(rewrite.start, rewrite.end, (node) => {
+      if (node.isText && !rewrite.mark.isInSet(node.marks)) unlinked = true;
+    });
+  }
+  if (!unlinked && !rewrite.closed) return;
+  const tr = unlinked ? view.state.tr.addMark(rewrite.start, rewrite.end, rewrite.mark).setMeta("addToHistory", false) : view.state.tr;
+  view.dispatch(rewrite.closed ? tr.setMeta(linkRewriteKey, null) : tr);
 }
 
 const noteLinkStateKey = new PluginKey<DecorationSet>("noteLinkState");

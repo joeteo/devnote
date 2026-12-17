@@ -219,22 +219,39 @@ test.describe("제목 링크", () => {
 });
 
 test.describe("링크", () => {
-  test("링크 끝 글자를 지우고 이어 치면 링크 문구가 이어지고, 커서를 옮겼다 오면 링크 밖에 쳐진다", async ({ page, vault }) => {
-    await seed(page, notesWithBodies({ 인사: '<p>끝에 <a href="https://example.com">감사합니다</a></p>' }));
+  test("링크 끝 글자를 지우고 이어 치면(한글 조합 포함) 링크 문구가 이어지고, 띄어쓰기·Enter 뒤는 링크 밖에 쳐진다", async ({ page, vault }) => {
+    await seed(page, notesWithBodies({ 인사: '<p>끝에 <a href="https://example.com" data-button="solid-green">감사합니다</a></p>' }));
     await openNote(page, "인사");
-    await editorBody(page).locator("p", { hasText: "끝에" }).click();
+    await editorBody(page).locator("p", { hasText: "끝에" }).click({ position: { x: 2, y: 5 } });
     await page.keyboard.press("End");
     await page.keyboard.press("Backspace");
-    // 한글 입력기로 치듯 조합해 넣는다
+    await page.keyboard.press("Backspace");
+    // 한글 입력기로 치듯 글자마다 여러 단계로 조합해 넣는다
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.imeSetComposition", { text: "ㅗ", selectionStart: 1, selectionEnd: 1 });
-    await cdp.send("Input.insertText", { text: "ㅗ" });
-    await expect(editorBody(page).locator("a")).toHaveText("감사합니ㅗ");
+    for (const [first, done] of [["ㄴ", "니"], ["ㄷ", "다"]] as const) {
+      await cdp.send("Input.imeSetComposition", { text: first, selectionStart: 1, selectionEnd: 1 });
+      await cdp.send("Input.imeSetComposition", { text: done, selectionStart: 1, selectionEnd: 1 });
+      await cdp.send("Input.insertText", { text: done });
+    }
+    await expect(editorBody(page).locator("a")).toHaveText("감사합니다");
 
+    await page.keyboard.press("Space");
+    await page.keyboard.insertText("뒤");
+    await page.keyboard.press("Enter");
+    await cdp.send("Input.imeSetComposition", { text: "ㄷ", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.imeSetComposition", { text: "다", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.insertText", { text: "다" });
+    await expect.poll(() => readText(noteFile(vault, "인사.html")), { timeout: 6000 }).toMatch(
+      /<a [^>]*data-button="solid-green"[^>]*>감사합니다<\/a> 뒤<\/p>\s*<p>다<\/p>/,
+    );
+
+    // 지우지 않고 링크 끝에 커서를 두고 치면 링크 밖이다
+    await editorBody(page).locator("p", { hasText: "끝에" }).click({ position: { x: 2, y: 5 } });
+    await page.keyboard.press("End");
     await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
     await page.keyboard.insertText("!");
-    await expect.poll(() => readText(noteFile(vault, "인사.html")), { timeout: 6000 }).toContain('<a href="https://example.com">감사합니ㅗ</a>!</p>');
+    await expect(editorBody(page).locator("a")).toHaveText("감사합니다");
   });
 
   test("글을 고르고 Ctrl+K 에 주소를 넣으면 그 글에 링크가 걸린다", async ({ page, vault }) => {
