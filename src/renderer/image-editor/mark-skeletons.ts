@@ -15,8 +15,8 @@ export type Skeleton = Readonly<Record<string, unknown>> & { readonly type: stri
 
 const SANS = 2;
 const COMMON = { roughness: 0, fillStyle: "solid", opacity: 100 } as const;
-/** 편집기 형광펜과 같은 불투명도 */
-export const HIGHLIGHT_OPACITY = 40;
+/** 형광펜 불투명도(0~100). 편집기 도구와 저장된 형광 표시가 함께 쓴다 */
+export const HIGHLIGHT_OPACITY = 35;
 /** 편집기 화살표·선은 곧게 그려지고 가운데 점을 끌면 휜다(엔진의 round 화살표) */
 const ROUND = { type: 2 } as const;
 /** 상자 안 글의 여백(엔진과 같다) */

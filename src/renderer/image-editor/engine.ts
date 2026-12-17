@@ -3,6 +3,7 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excal
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterCircleStyle, counterGroupOf, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
+import { HIGHLIGHT_OPACITY } from "./mark-skeletons.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
@@ -25,7 +26,6 @@ const PEN_WIDTH_FACTOR = 6;
 const HIGHLIGHT_WIDTH_FACTOR = 5;
 /** 텍스트 상자·가리기 영역을 끄는 동안 보이는 안내 선 */
 const GUIDE = "#868e96";
-const HIGHLIGHT_OPACITY = 40;
 
 function fillOf(style: EditorStyle): string {
   if (style.fill === "none") return "transparent";
