@@ -29,14 +29,15 @@ mark {
   color: inherit;
 }
 
+/* 노트 이름. 본문 제목 1(22/15)과 한눈에 갈리게 크기와 아래 여백을 벌린다 */
 .note-title {
   width: 100%;
-  margin: 0 0 18px;
+  margin: 0 0 28px;
   padding: 0;
   border: 0;
   background: transparent;
   font-family: var(--font-reading);
-  font-size: calc(var(--body-size) * 1.8);
+  font-size: calc(var(--body-size) * 2.2);
   font-weight: 700;
   letter-spacing: -0.02em;
   outline: none;
