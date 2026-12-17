@@ -22,6 +22,22 @@ export function copyReference(reference: string): void {
     .catch((cause: unknown) => reportError(text.couldNotCopy, cause));
 }
 
+/** 참조 글과 함께 링크(HTML)를 복사한다. 노트에 붙이면 링크 글자, 다른 곳에 붙이면 참조 글이다 */
+export function copyLinkReference(reference: string, href: string, linkText: string): void {
+  const text = shellText();
+  const anchor = document.createElement("a");
+  anchor.setAttribute("href", href);
+  anchor.textContent = linkText;
+  const item = new ClipboardItem({
+    "text/plain": new Blob([reference], { type: "text/plain" }),
+    "text/html": new Blob([anchor.outerHTML], { type: "text/html" }),
+  });
+  void navigator.clipboard
+    .write([item])
+    .then(() => reportNotice({ level: "info", text: text.copiedText(shortened(reference)) }))
+    .catch((cause: unknown) => reportError(text.couldNotCopy, cause));
+}
+
 /** "UART 초기화 (n_3fa91c0d2e47)". 이름이 없으면 ID 만 */
 export function labeledId(name: string, id: string): string {
   const label = name.replace(/\s+/g, " ").trim();

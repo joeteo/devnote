@@ -5,6 +5,7 @@ import {
   childElementsOf,
   findArticle,
   parseDocumentFragment,
+  removeAttribute,
   setAttributeValue,
   type ParsedElement,
   type ParsedFragment,
@@ -67,6 +68,21 @@ function assignDiagramIds(node: ParsedNode, ids: NonNullable<NormalizeOptions["d
   }
 }
 
+const HEADING_TAGS = new Set(["h2", "h3", "h4"]);
+
+/** 제목 ID 는 노트 안에서 하나씩. 겹치면 뒤의 것을 지운다(복사해 붙인 제목, 설계서 4.6절). */
+function dropDuplicateHeadingIds(node: ParsedNode, seen: Set<string>): void {
+  for (const element of childElementsOf(node)) {
+    const id = HEADING_TAGS.has(element.tagName) ? attributeValueOf(element, "data-id") : undefined;
+    if (id === undefined) {
+      dropDuplicateHeadingIds(element, seen);
+      continue;
+    }
+    if (seen.has(id)) removeAttribute(element, "data-id");
+    else seen.add(id);
+  }
+}
+
 /**
  * 저장 직전 단일 관문.
  * 시각 기록 → 검증 → 각주 번호 재부여 → 정규 직렬화 순으로 처리하고,
@@ -94,6 +110,7 @@ export function normalizeFragment(
   if (options.imageSource !== undefined) retargetImageSources(article, options.imageSource);
   if (options.fileHref !== undefined) retargetFileLinks(article, options.fileHref);
   if (options.diagramIds !== undefined) assignDiagramIds(article, options.diagramIds, new Set());
+  dropDuplicateHeadingIds(article, new Set());
 
   const violations = validateFragment(fragment);
   if (violations.length > 0) return { ok: false, violations };

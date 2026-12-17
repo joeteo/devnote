@@ -6,6 +6,8 @@ import { useOutlineStore, type OutlineHeading } from "./outline-store.js";
 
 /** 제목이 화면 위에서 이만큼 안에 들어오면 그 구간에 있다고 본다. */
 const ACTIVE_OFFSET_PX = 80;
+/** 제목으로 갈 때 화면 위에 남기는 틈 */
+const HEADING_TOP_MARGIN_PX = 24;
 
 function headingsOf(editor: Editor): readonly OutlineHeading[] {
   const headings: OutlineHeading[] = [];
@@ -23,6 +25,17 @@ function sameHeadings(a: readonly OutlineHeading[] | null, b: readonly OutlineHe
     const other = b[index];
     return other !== undefined && heading.pos === other.pos && heading.level === other.level && heading.text === other.text;
   });
+}
+
+/** pos 의 제목이 화면 위쪽에 오게 스크롤한다. 접힌 접기 글 안이면 펼친다. 제목이 화면에 없으면 false */
+export function scrollToHeading(editor: Editor, container: HTMLElement, pos: number): boolean {
+  if (editor.isDestroyed) return false;
+  revealDetails(editor.view, pos);
+  const element = editor.view.nodeDOM(pos);
+  if (!(element instanceof HTMLElement) || element.offsetParent === null) return false;
+  const offset = element.getBoundingClientRect().top - container.getBoundingClientRect().top - HEADING_TOP_MARGIN_PX;
+  container.scrollTo({ top: container.scrollTop + offset, behavior: "smooth" });
+  return true;
 }
 
 /** 편집기의 제목을 목차 스토어에 올리고, 스크롤 위치로 지금 구간을 따라간다. 작업 중인 칸(active)만 올린다 */
@@ -57,13 +70,8 @@ export function useOutline(editor: Editor, scrollRef: RefObject<HTMLDivElement |
 
     const jump = (index: number): void => {
       const heading = useOutlineStore.getState().headings?.[index];
-      if (heading !== undefined && !editor.isDestroyed) revealDetails(editor.view, heading.pos);
-      const container = scrollRef.current;
-      const element = headingElement(index);
-      if (container === null || element === null) return;
-      const offset = element.getBoundingClientRect().top - container.getBoundingClientRect().top - 24;
-      container.scrollTo({ top: container.scrollTop + offset, behavior: "smooth" });
-      useOutlineStore.getState().setActive(index);
+      if (heading === undefined || scrollRef.current === null) return;
+      if (scrollToHeading(editor, scrollRef.current, heading.pos)) useOutlineStore.getState().setActive(index);
     };
 
     const publish = (): void => {

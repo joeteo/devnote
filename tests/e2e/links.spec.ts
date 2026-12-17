@@ -103,6 +103,95 @@ test.describe("노트 링크", () => {
   });
 });
 
+/** 노트를 만들고 h1 다음에 body 를 넣는다. 제목 → 본문 */
+function notesWithBodies(notes: Record<string, string>): string {
+  return Object.entries(notes)
+    .map(([title, body]) => `{ await v.createNote('', ${JSON.stringify(title)}); const f = ${JSON.stringify(`${title}.html`)}; const h = await v.readNote('', f); await v.saveNote('', f, h.replace('</h1>', '</h1>' + ${JSON.stringify(body)})); }`)
+    .join(" ");
+}
+
+const FILLER = "<p>앞 문단</p>".repeat(60);
+
+test.describe("제목 링크", () => {
+  test("제목을 우클릭해 링크 복사하고 노트에 붙이면 제목 글자 링크가 되고, Ctrl+클릭하면 그 제목으로 간다", async ({ page, app, vault }) => {
+    await seed(page, notesWithBodies({ 긴노트: `<p>맨 위</p>${FILLER}<h2>설정</h2><p>끝</p>` }));
+    await openNote(page, "긴노트");
+    const heading = editorBody(page).locator("h2", { hasText: "설정" });
+    await heading.scrollIntoViewIfNeeded();
+    await heading.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "링크 복사" }).click();
+    await expect.poll(() => readText(noteFile(vault, "긴노트.html")), { timeout: 6000 }).toMatch(/<h2 data-id="h_[0-9a-f]{12}">설정<\/h2>/);
+    const headingId = /<h2 data-id="(h_[0-9a-f]{12})">/.exec(await readText(noteFile(vault, "긴노트.html")))?.[1] ?? "";
+    // 노트 밖에 붙이면 "제목 (n_…#h_…)" 글자다
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toMatch(new RegExp(`^설정 \\(n_[0-9a-f]{12}#${headingId}\\)$`));
+
+    await editorBody(page).locator("p", { hasText: "맨 위" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ControlOrMeta+v");
+    const link = editorBody(page).locator(`a[href$='#${headingId}']`);
+    await expect(link).toHaveText("설정");
+    await expect(heading).not.toBeInViewport();
+
+    await link.click({ modifiers: ["ControlOrMeta"] });
+    await expect(heading).toBeInViewport();
+  });
+
+  test("Ctrl+K 에서 다른 노트를 고르면 그 노트의 제목을 고를 수 있고, 그 노트 파일에는 제목 ID 만 붙는다", async ({ page, vault }) => {
+    await seed(page, notesWithBodies({ 본문: "<p>참고 </p>", 대상: "<h2>설치</h2><p>설치 내용</p><h3>세부</h3><h2>설정</h2><p>설정 내용</p>" }));
+    const before = await readText(noteFile(vault, "대상.html"));
+    await openNote(page, "본문");
+    await typeAtEnd(page, "");
+    await page.keyboard.press("ControlOrMeta+k");
+    const input = page.getByRole("textbox", { name: "링크 주소, 파일 경로 또는 노트 제목" });
+    await input.fill("대상");
+    const list = page.getByRole("listbox", { name: "링크 대상" });
+    await expect(list.getByRole("option").first()).toContainText("대상");
+    await input.press("Enter");
+    await expect(list.getByRole("option")).toHaveText(["노트 맨 위", "설치", "세부", "설정"]);
+    await expect(list.getByRole("option", { name: "노트 맨 위" })).toHaveAttribute("aria-selected", "true");
+    await input.fill("설정");
+    await expect(list.getByRole("option")).toHaveText(["노트 맨 위", "설정"]);
+    await input.press("ArrowDown");
+    await input.press("Enter");
+
+    const link = editorBody(page).locator("a[href*='#h_']");
+    await expect(link).toHaveText("설정");
+    await expect.poll(() => readText(noteFile(vault, "대상.html")), { timeout: 6000 }).toMatch(/<h2 data-id="h_[0-9a-f]{12}">설정<\/h2>/);
+    const after = await readText(noteFile(vault, "대상.html"));
+    expect(after.replace(/ data-id="h_[0-9a-f]{12}"/, "")).toBe(before);
+
+    // 마우스를 올리면 그 제목부터 미리 보인다
+    await link.hover();
+    const preview = page.getByRole("tooltip");
+    await expect(preview).toContainText("설정 설정 내용");
+    await expect(preview).not.toContainText("설치 내용");
+  });
+
+  test("이 노트의 제목에 링크를 걸고, 그 제목을 문단으로 바꾸면 취소선이 되고 되돌리면 풀린다", async ({ page }) => {
+    await seed(page, notesWithBodies({ 본문: "<h2>개요</h2><p>내용</p>" }));
+    await openNote(page, "본문");
+    await typeAtEnd(page, " ");
+    await page.keyboard.press("ControlOrMeta+k");
+    const list = page.getByRole("listbox", { name: "링크 대상" });
+    await expect(list.getByRole("option").first()).toHaveText("이 노트의 제목");
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("option")).toHaveText(["노트 맨 위", "개요"]);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    const link = editorBody(page).locator("a[href*='#h_']");
+    await expect(link).toHaveText("개요");
+    await expect(editorBody(page).locator(".note-link.broken")).toHaveCount(0);
+
+    await editorBody(page).locator("h2").click();
+    await page.keyboard.press("ControlOrMeta+Alt+Digit4");
+    await expect(editorBody(page).locator("h2")).toHaveCount(0);
+    await expect(editorBody(page).locator(".note-link.broken")).toHaveCount(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editorBody(page).locator("h2")).toHaveCount(1);
+    await expect(editorBody(page).locator(".note-link.broken")).toHaveCount(0);
+  });
+});
+
 test.describe("링크", () => {
   test("글을 고르고 Ctrl+K 에 주소를 넣으면 그 글에 링크가 걸린다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '바깥');");

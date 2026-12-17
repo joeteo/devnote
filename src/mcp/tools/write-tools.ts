@@ -7,6 +7,7 @@ import { FOLDER_SCHEMA, NOTE_ID_SCHEMA, writing, type ToolContext } from "../too
 import { describeNote, folderTitleOf, fullFolderOf, loadTree, pastedId, requireFolder, requireNote } from "../vault-notes.js";
 import { applyPosition, POSITION_NOTE, POSITION_PROPERTIES, readPosition, targetFolder } from "../placement.js";
 import { diagramsOf, readableBody, splitNote, withDiagramCode } from "../note-parts.js";
+import { commitHeadingIds, NEW_NOTE_ID, resolveHeadingLinks, withSelfId } from "../heading-links.js";
 import { addedDiagramsLine, assertValidBody, assertValidFormat, saveNoteBody, saveNoteFile } from "../note-writer.js";
 import { placeFigureSources, placedFiguresLines } from "../figure-sources.js";
 import { countOf } from "../counts.js";
@@ -76,19 +77,21 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const written = optionalString(args, "body")?.trim() ?? "";
           const landscape = optionalBoolean(args, "landscape", false);
           // 본문이 틀렸으면 빈 노트를 남기지 않게 만들기 전에 본다
-          const figures = written === "" ? { body: "", placed: [] } : await placeFigureSources(vault, context.jobs, written, assertValidBody, noteWidthOf(landscape ? "landscape" : "portrait"));
-          const body = figures.body;
-          if (body !== "") await assertValidBody(body);
+          const linked = await resolveHeadingLinks(vault, tree, NEW_NOTE_ID, written);
+          const figures = written === "" ? { body: "", placed: [] } : await placeFigureSources(vault, context.jobs, linked.body, assertValidBody, noteWidthOf(landscape ? "landscape" : "portrait"));
+          if (figures.body !== "") await assertValidBody(figures.body);
           const created = await vault.session.createNote(folder.path, title, "ai");
           if (!created.outcome.ok) throw new ToolError(`Couldn't create the note: ${created.outcome.violations[0]?.detail ?? "format error"}`);
           const note = { ...created.outcome.record, kind: "note" as const };
+          const body = withSelfId(figures.body, NEW_NOTE_ID, note.id);
           const saved = body === "" ? "" : await saveNoteBody(vault, note, body);
+          const marked = await commitHeadingIds(vault, tree, linked.pending);
           if (landscape) {
             const current = await vault.session.readNote(note.categoryPath, note.fileName);
             await saveNoteFile(vault, note, current, current.replace(/<article\b/, '<article data-page="landscape"'));
           }
           if (position !== null) await applyPosition(vault, folder.path, note.fileName, position);
-          return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}${placedFiguresLines(figures.placed)}`;
+          return `Created note: "${note.title}" (${note.id}, folder: ${folderTitleOf(tree, folder.path)})${addedDiagramsLine("", saved)}${placedFiguresLines(figures.placed)}${marked}`;
         }),
     },
     {
@@ -103,9 +106,11 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const note = requireNote(tree, requiredString(args, "id"));
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
-          const figures = await placeFigureSources(vault, context.jobs, requiredString(args, "body"), assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
+          const linked = await resolveHeadingLinks(vault, tree, note.id, requiredString(args, "body"));
+          const figures = await placeFigureSources(vault, context.jobs, linked.body, assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
           const saved = await saveNoteBody(vault, note, figures.body);
-          return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
+          const marked = await commitHeadingIds(vault, tree, linked.pending);
+          return `Saved the body: ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}${marked}`;
         }),
     },
     {
@@ -141,9 +146,11 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const edits = textEditsOf(args);
           const before = await vault.session.readNote(note.categoryPath, note.fileName);
           const edited = applyTextEdits(readableBody(splitNote(before).body), edits);
-          const figures = await placeFigureSources(vault, context.jobs, edited.body, assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
+          const linked = await resolveHeadingLinks(vault, tree, note.id, edited.body);
+          const figures = await placeFigureSources(vault, context.jobs, linked.body, assertValidFormat, noteWidthOf(readDocumentMeta(before)?.page ?? "portrait"));
           const saved = await saveNoteBody(vault, note, figures.body);
-          return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}`;
+          const marked = await commitHeadingIds(vault, tree, linked.pending);
+          return `Applied ${countOf(edits.length, "edit")} (${countOf(edited.replaced, "replacement")}): ${describeNote(tree, note)}${addedDiagramsLine(before, saved)}${placedFiguresLines(figures.placed)}${marked}`;
         }),
     },
     {

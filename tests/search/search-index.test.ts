@@ -13,7 +13,7 @@ function put(path: string, categoryPath: string, categoryTitles: string, text: P
     categoryTitles,
     mtimeMs: 1,
     size: 1,
-    text: { id: `n_${path.length.toString().padStart(12, "0")}`, body: "", code: "", captions: "", links: [], ...text },
+    text: { id: `n_${path.length.toString().padStart(12, "0")}`, body: "", code: "", captions: "", links: [], headingIds: [], headingLinks: [], ...text },
     problem,
   });
 }
@@ -87,6 +87,24 @@ describe("검색 색인", () => {
     expect(index.backlinks("n_target000001").map((note) => note.title)).toEqual(["가리키는 노트", "또 가리키는 노트"]);
     index.remove("notes/x.html");
     expect(index.backlinks("n_target000001").map((note) => note.title)).toEqual(["또 가리키는 노트"]);
+  });
+
+  it("제목 ID 를 노트마다 알고, 그 제목이 없는 제목 링크만 깨진 링크로 꼽는다", () => {
+    put("notes/t.html", "", "", { id: "n_target000001", title: "대상", headingIds: ["h_000000000001"] });
+    put("notes/f.html", "", "", {
+      id: "n_from00000001",
+      title: "가리키는 노트",
+      headingLinks: [
+        { noteId: "n_target000001", headingId: "h_000000000001", text: "있는 제목" },
+        { noteId: "n_target000001", headingId: "h_000000000002", text: "없는 제목" },
+        { noteId: "n_gone00000001", headingId: "h_000000000001", text: "노트가 없음" },
+      ],
+    });
+    expect(index.headingIds("n_target000001")).toEqual(["h_000000000001"]);
+    expect(index.headingIds("n_gone00000001")).toBeNull();
+    expect(index.brokenHeadingLinks()).toEqual([{ fromId: "n_from00000001", text: "없는 제목", toId: "n_target000001", headingId: "h_000000000002" }]);
+    put("notes/t.html", "", "", { id: "n_target000001", title: "대상", headingIds: ["h_000000000001", "h_000000000002"] });
+    expect(index.brokenHeadingLinks()).toEqual([]);
   });
 
   it("저장 형식에 맞지 않는 노트를 이유와 함께 모아 보인다", () => {

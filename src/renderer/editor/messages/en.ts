@@ -182,6 +182,15 @@ export const en = {
   insertSymbol: (symbol: string) => `Insert ${symbol}`,
   removeSymbol: (symbol: string) => `Remove ${symbol}`,
   noMatchingNotes: "No matching notes",
+  noMatchingHeadings: "No matching headings",
+  thisNoteHeadings: "Headings in this note",
+  notesGroup: "Notes",
+  noteTop: "Top of the note",
+  backToNotes: "Back to notes",
+  headingFilterPlaceholder: (title: string) => `Find a heading in ${title}`,
+  headingLinkFailed: "Couldn't link to the heading.",
+  headingLinkReadOnly: "This note is read-only, so you can't link to this heading.",
+  copyHeadingLink: "Copy link",
   linkTo: "Link",
   close: "Close",
   modifierClickToOpen: "+click to open",
@@ -274,6 +283,7 @@ export const en = {
   imageEditUndoFailed: "Couldn't undo the image edit",
   openLinkFailed: "Couldn't open the link",
   linkTargetMissing: "The linked note doesn't exist.",
+  headingTargetMissing: "The linked heading doesn't exist, so the note opens at the top.",
   insertImageFailed: "Couldn't insert the image",
 
   // 마크다운. 손실 이름은 알림·내보내기 창의 목록에 들어간다

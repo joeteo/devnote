@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
-import { parseNoteLink } from "@shared/vault-model/index.js";
+import { parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { categoryTrail, findNoteById } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
 import { notePreviewText } from "./note-preview.js";
@@ -60,17 +60,17 @@ export function LinkPreview({ editor }: { readonly editor: Editor }) {
   }, [editor]);
 
   if (hovered === null) return null;
-  const noteId = parseNoteLink(hovered.href);
+  const target = parseNoteLinkTarget(hovered.href);
   const left = Math.min(hovered.left, window.innerWidth - 360);
-  const external = noteId === null && hovered.file === null;
+  const external = target === null && hovered.file === null;
   return (
     <div className="link-preview" role="tooltip" style={{ left, top: hovered.top }}>
       {hovered.file !== null ? (
         <ExternalPreview href={absolutePathOfLink(hovered.file)} />
-      ) : noteId === null ? (
+      ) : target === null ? (
         <ExternalPreview href={hovered.href} />
       ) : (
-        <NotePreview noteId={noteId} />
+        <NotePreview noteId={target.noteId} headingId={target.headingId} />
       )}
       {!hovered.button && <div className="link-preview-hint">
         <kbd>{MOD_KEY_LABEL}</kbd>
@@ -84,7 +84,7 @@ function ExternalPreview({ href }: { readonly href: string }) {
   return <div className="link-preview-url">{href}</div>;
 }
 
-function NotePreview({ noteId }: { readonly noteId: string }) {
+function NotePreview({ noteId, headingId }: { readonly noteId: string; readonly headingId: string | null }) {
   const index = useTreeStore((state) => state.index);
   const note = findNoteById(index, noteId);
   if (note === null) return <div className="link-preview-missing">{editorText().linkedNoteMissing}</div>;
@@ -93,22 +93,22 @@ function NotePreview({ noteId }: { readonly noteId: string }) {
     <>
       {trail !== "" && <div className="link-preview-trail">{trail}</div>}
       <div className="link-preview-title">{note.title}</div>
-      <NoteExcerpt note={note} />
+      <NoteExcerpt note={note} headingId={headingId} />
     </>
   );
 }
 
-function NoteExcerpt({ note }: { readonly note: TreeNoteNode }) {
+function NoteExcerpt({ note, headingId }: { readonly note: TreeNoteNode; readonly headingId: string | null }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    notePreviewText(note)
+    notePreviewText(note, headingId)
       .then((preview) => !cancelled && setText(preview))
       .catch(() => !cancelled && setText(""));
     return () => {
       cancelled = true;
     };
-  }, [note]);
+  }, [note, headingId]);
   if (text === null) return <div className="link-preview-text muted">{editorText().loading}</div>;
   if (text === "") return <div className="link-preview-text muted">{editorText().noContent}</div>;
   return <div className="link-preview-text">{text}</div>;

@@ -57,6 +57,7 @@ const CASES: Record<string, string> = {
   "표 머리글 행": "<table><thead><tr><th>이름</th><th>값</th></tr></thead><tbody><tr><td>a</td><td><strong>b</strong></td></tr><tr><td></td><td>c<br>d</td></tr></tbody></table>",
   "표 병합·정렬·배경·너비": '<table><tbody><tr><td colspan="2" data-align="center" data-valign="middle" data-bg="yellow" data-width="60,40">합침</td></tr><tr><td rowspan="2" data-bg="blue">세로</td><td data-align="right">a</td></tr><tr><td>b</td></tr></tbody></table>',
   "머리글 열": "<table><tbody><tr><th>행 머리</th><td>값</td></tr></tbody></table>",
+  "제목 ID 와 제목 링크": '<h2 data-id="h_0123456789ab">개요</h2><h3 data-align="center" data-id="h_00000000000a">세부</h3><p><a href="note://n_0123456789ab#h_0123456789ab">개요로</a></p>',
   "링크": '<p><a href="note://n_0123456789ab">다른 노트</a> 와 <a href="https://example.com/a?b=1">바깥</a>, <a href="mailto:a@b.co">메일</a></p>',
   "파일 링크": '<p><a data-file="datasheets/STM32 F4.pdf" href="../../datasheets/STM32%20F4.pdf">데이터시트</a> 와 <a data-file="D:\\HW\\회로도.pdf" href="file:///D:/HW/%ED%9A%8C%EB%A1%9C%EB%8F%84.pdf"><strong>회로도</strong></a></p>',
   "각주": '<p>가<sup data-fn="1">1</sup> 나<sup data-fn="2">2</sup></p><section data-footnotes=""><ol><li id="fn-1">첫째 <strong>굵게</strong></li><li id="fn-2">둘째</li></ol></section>',

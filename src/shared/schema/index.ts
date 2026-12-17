@@ -14,6 +14,7 @@ export {
 } from "./document-meta.js";
 export { validateDocument, validateFragment } from "./validate.js";
 export { documentProblem } from "./problem.js";
+export { headingsOf, withHeadingId, type HeadingEntry, type HeadingIdOutcome } from "./headings.js";
 export { serializeFragment } from "./serialize.js";
 export {
   collectFootnoteReferences,
@@ -42,6 +43,7 @@ export {
   DIAGRAM_ID_PATTERN,
   FIGURE_WIDTH_MAX,
   FIGURE_WIDTH_MIN,
+  HEADING_ID_PATTERN,
   HIGHLIGHT_COLORS,
   IMAGE_ID_PATTERN,
   INLINE_KEYS,

@@ -1,5 +1,5 @@
 import type { Fragment, Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { fileUrlOf, isAbsoluteFilePath, parseNoteLink } from "@shared/vault-model/index.js";
+import { fileUrlOf, isAbsoluteFilePath, parseNoteLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -40,6 +40,80 @@ export interface MarkdownOptions {
   readonly footnotePrefix?: string;
   /** 파일 링크(data-file)의 주소. 없으면 절대 경로는 file:// 주소, Vault 안 경로는 그대로 적는다 */
   readonly fileUrl?: (dataFile: string) => string;
+  /**
+   * 제목 링크를 파일 안 앵커로 잇는다(파일 내보내기). 제목 링크는 자리표시(headingLinkPlaceholder)로, 링크가 걸린 제목은 줄 끝 표시(headingMarker)로 적고
+   * 파일을 다 이은 뒤 resolveHeadingLinks 가 바꾼다. 없으면 제목 링크는 글자로 남는다
+   */
+  readonly headingLinks?: HeadingLinkTable;
+}
+
+/** 파일 내보내기에서 모은 제목 링크. 자리표시의 번호가 인덱스다 */
+export interface HeadingLinkTable {
+  readonly links: { readonly text: string; readonly noteId: string; readonly headingId: string }[];
+  /** 지금 쓰는 노트의 ID. 그 노트의 제목 표시에 쓴다 */
+  readonly noteId: string;
+}
+
+const LINK_MARK = "\u0001";
+const HEADING_MARK = "\u0002";
+
+/** 제목 줄 끝에 붙는 표시. 파일 안 제목 링크의 갈 곳을 찾는 데만 쓰고 지운다 */
+function headingMarker(noteId: string, headingId: string): string {
+  return `${HEADING_MARK}${noteId}#${headingId}${HEADING_MARK}`;
+}
+
+/** GitHub 이 제목에 붙이는 앵커. 소문자로, 글자·숫자·공백·하이픈만 남기고 공백은 하이픈. 같은 이름은 -1, -2 */
+export function headingSlug(text: string, used: Map<string, number>): string {
+  const base = text
+    .replace(/\\(.)/g, "$1")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M} _-]/gu, "")
+    .replace(/ /g, "-");
+  const count = used.get(base) ?? 0;
+  used.set(base, count + 1);
+  return count === 0 ? base : `${base}-${count}`;
+}
+
+/** 코드 펜스 밖의 맨 바깥 제목 줄들. 줄 번호와 단계·글자 */
+export function headingLines(lines: readonly string[]): { readonly index: number; readonly level: number; readonly text: string }[] {
+  const found: { index: number; level: number; text: string }[] = [];
+  let fence: string | null = null;
+  lines.forEach((line, index) => {
+    const opener = /^(```|~~~)/.exec(line)?.[1];
+    if (opener !== undefined && (fence === null || fence === opener)) {
+      fence = fence === null ? opener : null;
+      return;
+    }
+    const heading = fence === null ? /^(#{1,6}) (.*)$/.exec(line) : null;
+    if (heading !== null) found.push({ index, level: heading[1]!.length, text: heading[2]! });
+  });
+  return found;
+}
+
+/** 자리표시를 파일 안 제목 앵커 링크로 바꾼다. 파일에 없는 제목은 글자로 남기고 lost 로 알린다(설계서 10.3절) */
+export function resolveHeadingLinks(markdown: string, table: HeadingLinkTable): { readonly markdown: string; readonly lost: boolean } {
+  const lines = markdown.split("\n");
+  const anchors = new Map<string, string>();
+  const used = new Map<string, number>();
+  const markerPattern = new RegExp(`${HEADING_MARK}([^${HEADING_MARK}]*)${HEADING_MARK}$`);
+  for (const heading of headingLines(lines)) {
+    const marker = markerPattern.exec(heading.text);
+    const text = marker === null ? heading.text : heading.text.slice(0, marker.index);
+    const slug = headingSlug(text, used);
+    if (marker !== null) anchors.set(marker[1]!, slug);
+  }
+  let lost = false;
+  const resolved = markdown
+    .replace(new RegExp(`${HEADING_MARK}[^${HEADING_MARK}]*${HEADING_MARK}`, "g"), "")
+    .replace(new RegExp(`${LINK_MARK}(\\d+)${LINK_MARK}`, "g"), (_whole, index: string) => {
+      const link = table.links[Number(index)];
+      if (link === undefined) return "";
+      const slug = anchors.get(`${link.noteId}#${link.headingId}`);
+      if (slug !== undefined) return `[${link.text}](#${slug})`;
+      lost = true;
+      return link.text;
+    });
+  return { markdown: resolved, lost };
 }
 
 function defaultFileUrl(dataFile: string): string {
@@ -109,9 +183,14 @@ class Writer {
         case "link": {
           const href = mark.attrs["href"] as string;
           const dataFile = mark.attrs["file"];
+          const target = parseNoteLinkTarget(href);
+          const table = this.options.headingLinks;
           if (typeof dataFile === "string") out = `[${out}](${(this.options.fileUrl ?? defaultFileUrl)(dataFile)})`;
-          else if (parseNoteLink(href) === null) out = `[${out}](${href})`;
-          else this.lose(editorText().lostNoteLinks);
+          else if (target === null) out = `[${out}](${href})`;
+          else if (target.headingId !== null && table !== undefined) {
+            table.links.push({ text: out, noteId: target.noteId, headingId: target.headingId });
+            out = `${LINK_MARK}${table.links.length - 1}${LINK_MARK}`;
+          } else this.lose(editorText().lostNoteLinks);
           break;
         }
         default:
@@ -134,8 +213,12 @@ class Writer {
       // 마크다운에는 페이지가 없다
       case "pageBreak":
         return "";
-      case "heading":
-        return `${"#".repeat((node.attrs["level"] as number) - 1 + (this.options.headingOffset ?? 0))} ${this.inline(node)}`;
+      case "heading": {
+        const id = node.attrs["id"];
+        const table = this.options.headingLinks;
+        const marker = table !== undefined && typeof id === "string" ? headingMarker(table.noteId, id) : "";
+        return `${"#".repeat((node.attrs["level"] as number) - 1 + (this.options.headingOffset ?? 0))} ${this.inline(node)}${marker}`;
+      }
       case "blockquote":
         return quote(this.blocks(node));
       case "callout": {

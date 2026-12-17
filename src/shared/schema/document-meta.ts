@@ -127,6 +127,16 @@ export function withAiHidden(html: string, hidden: boolean): NormalizeResult {
 
 /** 같은 내용의 새 노트로 바꾼다(복제). ID·만든 시각·제목을 새로 준다. */
 /** 다이어그램 ID 도 새로 준다(원본과 겹치지 않게). */
+/** 원본 노트의 제목을 가리키던 링크를 사본의 제목으로(설계서 4.6절). 노트만 가리키는 링크는 원본 그대로 둔다 */
+function retargetSelfLinks(node: ParsedElement, sourceId: string, copyId: string): void {
+  const prefix = `note://${sourceId}#`;
+  for (const element of childElementsOf(node)) {
+    const href = element.tagName === "a" ? attributeValueOf(element, "href") : undefined;
+    if (href?.startsWith(prefix) === true) setAttributeValue(element, "href", `note://${copyId}#${href.slice(prefix.length)}`);
+    retargetSelfLinks(element, sourceId, copyId);
+  }
+}
+
 export function asNewDocument(html: string, id: string, title: string, createdAt: string, createDiagramId: () => string): NormalizeResult {
   const fragment = parseDocumentFragment(html);
   const article = findArticle(fragment);
@@ -137,6 +147,8 @@ export function asNewDocument(html: string, id: string, title: string, createdAt
   if (heading === null) {
     return { ok: false, violations: [{ kind: "invalidStructure", path: "article", detail: schemaText().missingTitleHeading }] };
   }
+  const sourceId = attributeValueOf(article, "data-id");
+  if (sourceId !== undefined) retargetSelfLinks(article, sourceId, id);
   setAttributeValue(article, "data-id", id);
   setAttributeValue(article, "data-created", createdAt);
   replaceChildren(heading, [createTextNode(title, heading)]);

@@ -3,8 +3,10 @@ import Link from "@tiptap/extension-link";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { isFileLinkHref, isValidFileLink, parseNoteLink } from "@shared/vault-model/index.js";
+import { isFileLinkHref, isValidFileLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { buttonLookOf, buttonValueOf } from "@shared/render/link-button.js";
+import { headingExistsIn, onHeadingLinkStates } from "./heading-link-status.js";
+import { headingIdsIn } from "./heading-id.js";
 import { isAllowedLinkHref } from "./link-href.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 
@@ -65,18 +67,27 @@ export function refreshNoteLinks(editor: Editor): void {
   editor.view.dispatch(editor.state.tr.setMeta(noteLinkStateKey, "refresh"));
 }
 
-function noteLinkDecorations(doc: ProseMirrorNode, exists: (id: string) => boolean): DecorationSet {
+/** 노트가 없거나, 제목 링크인데 그 제목이 없으면 깨진 링크다. 지금 노트의 제목은 편집 중인 글에서 본다 */
+function noteLinkDecorations(doc: ProseMirrorNode, services: NoteLinkServices): DecorationSet {
   const decorations: Decoration[] = [];
+  let ownHeadings: ReadonlySet<string> | null = null;
+  const intact = (noteId: string, headingId: string | null): boolean => {
+    if (!services.exists(noteId)) return false;
+    if (headingId === null) return true;
+    if (noteId !== services.currentNoteId) return headingExistsIn(noteId, headingId) !== false;
+    ownHeadings ??= headingIdsIn(doc);
+    return ownHeadings.has(headingId);
+  };
   doc.descendants((node, pos) => {
     if (!node.isText) return;
     const link = node.marks.find((mark) => mark.type.name === "link");
     const href = link?.attrs["href"];
     if (typeof href !== "string") return;
-    const noteId = parseNoteLink(href);
-    if (noteId === null) return;
+    const target = parseNoteLinkTarget(href);
+    if (target === null) return;
     decorations.push(
       Decoration.inline(pos, pos + node.nodeSize, {
-        class: exists(noteId) ? "note-link" : "note-link broken",
+        class: intact(target.noteId, target.headingId) ? "note-link" : "note-link broken",
       }),
     );
   });
@@ -117,11 +128,16 @@ export const NoteLinks = Extension.create<NoteLinkOptions>({
       new Plugin<DecorationSet>({
         key: noteLinkStateKey,
         state: {
-          init: (_, state) => noteLinkDecorations(state.doc, (id) => services.exists(id)),
+          init: (_, state) => noteLinkDecorations(state.doc, services),
           apply: (tr, previous) =>
-            tr.docChanged || tr.getMeta(noteLinkStateKey) !== undefined
-              ? noteLinkDecorations(tr.doc, (id) => services.exists(id))
-              : previous,
+            tr.docChanged || tr.getMeta(noteLinkStateKey) !== undefined ? noteLinkDecorations(tr.doc, services) : previous,
+        },
+        // 다른 노트의 제목을 색인에서 받으면 다시 그린다
+        view: (view) => {
+          const stop = onHeadingLinkStates(() => {
+            if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(noteLinkStateKey, "refresh"));
+          });
+          return { destroy: stop };
         },
         props: {
           decorations: (state) => noteLinkStateKey.getState(state),

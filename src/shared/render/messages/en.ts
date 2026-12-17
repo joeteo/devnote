@@ -2,6 +2,7 @@ export const en = {
   copyCode: "Copy code",
   copy: "Copy",
   linkedNoteMissing: "The linked note doesn't exist",
+  linkedHeadingMissing: "The linked heading doesn't exist",
   backToText: "Back to text",
   footnotes: "Footnotes",
   plainText: "Plain text",

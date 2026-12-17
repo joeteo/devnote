@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_HEADER, normalizeDocument, validateDocument } from "@shared/schema/index.js";
+import { DOCUMENT_HEADER, asNewDocument, headingsOf, normalizeDocument, validateDocument, withHeadingId } from "@shared/schema/index.js";
 import { FULL_DOCUMENT, documentWith } from "./fixtures.js";
 
 function normalizeOrThrow(html: string): string {
@@ -153,5 +153,36 @@ describe("다이어그램 ID", () => {
   it("renew 면 모두 새로 준다(노트 복제)", () => {
     const result = normalizeDocument(documentWith(diagram("dg_aaaaaaaaaaaa")), { diagramIds: { create: sequence(), renew: true } });
     expect(result.ok && idsOf(result.html)).toEqual(["dg_000000000001"]);
+  });
+});
+
+describe("제목 ID", () => {
+  it("겹치는 제목 ID 는 뒤의 것을 지운다(같은 노트에 복사해 붙인 제목)", () => {
+    const output = normalizeOrThrow(documentWith('<h2 data-id="h_0123456789ab">가</h2><details><summary>접기</summary><h3 data-id="h_0123456789ab">나</h3></details>'));
+    expect(output).toContain('<h2 data-id="h_0123456789ab">가</h2>');
+    expect(output).toContain("<h3>나</h3>");
+  });
+
+  it("노트를 복사하면 자기 제목을 가리키던 링크만 사본으로 바꾼다", () => {
+    const source = documentWith('<h2 data-id="h_0123456789ab">가</h2><p><a href="note://n_0123456789ab#h_0123456789ab">위</a> <a href="note://n_0123456789ab">노트</a> <a href="note://n_aaaaaaaaaaaa#h_0123456789ab">남</a></p>').replace(/data-id="n_[0-9a-f]+"/, 'data-id="n_0123456789ab"');
+    const copied = asNewDocument(source, "n_bbbbbbbbbbbb", "사본", "2026-12-17T00:00:00.000Z", () => "dg_000000000001");
+    expect(copied.ok).toBe(true);
+    const html = copied.ok ? copied.html : "";
+    expect(html).toContain('<h2 data-id="h_0123456789ab">가</h2>');
+    expect(html).toContain('href="note://n_bbbbbbbbbbbb#h_0123456789ab"');
+    expect(html).toContain('href="note://n_0123456789ab">노트');
+    expect(html).toContain('href="note://n_aaaaaaaaaaaa#h_0123456789ab"');
+  });
+
+  it("다른 노트의 제목에 ID 를 줄 때 수정일은 그대로 두고, 제목 글자가 다르면 주지 않는다", () => {
+    const stamped = normalizeDocument(documentWith('<h2>가</h2><div data-callout="info"><h3>나</h3></div>'), { updatedAt: "2026-12-01T00:00:00.000Z" });
+    const html = stamped.ok ? stamped.html : "";
+    expect(headingsOf(html).map((heading) => [heading.level, heading.text, heading.id])).toEqual([[1, "가", null], [2, "나", null]]);
+    const given = withHeadingId(html, 1, "나", () => "h_00000000000b");
+    expect(given.ok && given.id).toBe("h_00000000000b");
+    const updated = (text: string): string | undefined => /data-updated="([^"]*)"/.exec(text)?.[1];
+    expect(given.ok && given.html !== null && updated(given.html)).toBe("2026-12-01T00:00:00.000Z");
+    expect(given.ok && given.html).toContain('<h3 data-id="h_00000000000b">나</h3>');
+    expect(withHeadingId(html, 1, "다", () => "h_00000000000c").ok).toBe(false);
   });
 });

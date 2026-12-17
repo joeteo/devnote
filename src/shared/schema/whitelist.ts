@@ -13,6 +13,7 @@ export const ALLOWED_STYLE_PROPERTIES = [
 export const NOTE_ID_PATTERN = /^n_[0-9a-f]{12}$/;
 export const IMAGE_ID_PATTERN = /^img_[0-9a-f]{12}$/;
 export const DIAGRAM_ID_PATTERN = /^dg_[0-9a-f]{12}$/;
+export const HEADING_ID_PATTERN = /^h_[0-9a-f]{12}$/;
 export const CODE_LANGUAGE_PATTERN = /^[a-z0-9+#.-]{1,24}$/;
 export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 
@@ -67,9 +68,9 @@ export const ELEMENT_RULES: Readonly<Record<string, ElementRule>> = {
   },
 
   h1: { attributes: [], children: inline, block: true },
-  h2: { attributes: ["data-align"], children: inline, block: true },
-  h3: { attributes: ["data-align"], children: inline, block: true },
-  h4: { attributes: ["data-align"], children: inline, block: true },
+  h2: { attributes: ["data-align", "data-id"], children: inline, block: true },
+  h3: { attributes: ["data-align", "data-id"], children: inline, block: true },
+  h4: { attributes: ["data-align", "data-id"], children: inline, block: true },
   p: { attributes: ["data-align"], children: inline, block: true },
   hr: { attributes: ["data-color"], children: empty, block: true },
 

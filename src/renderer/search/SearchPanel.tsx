@@ -87,7 +87,7 @@ function openHit(hit: SearchHit, query: string, line: SearchLine | null, occurre
   const tree = useTreeStore.getState();
   const node = tree.index.get(noteKey(hit.categoryPath, hit.fileName));
   const note = node?.kind === "note" ? node : hit.id === null ? null : findNoteById(tree.index, hit.id);
-  if (note !== null) revealAndOpenNote(note, { needles: needlesOf(query), line: line?.text ?? null, occurrence });
+  if (note !== null) revealAndOpenNote(note, { kind: "matches", needles: needlesOf(query), line: line?.text ?? null, occurrence });
 }
 
 /** 결과 목록의 한 줄: 노트 머리 줄, 또는 그 노트에서 찾은 줄 */

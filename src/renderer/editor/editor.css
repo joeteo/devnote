@@ -1722,6 +1722,30 @@ body.table-column-dragging {
   background: var(--selected);
 }
 
+.link-menu-item.disabled {
+  cursor: default;
+}
+
+.link-menu-item.disabled .link-menu-name {
+  color: var(--faint);
+}
+
+/* 제목 목록은 단계만큼 들여 쓴다 */
+.link-menu-item.heading-level-2 {
+  padding-left: 24px;
+}
+
+.link-menu-item.heading-level-3 {
+  padding-left: 38px;
+}
+
+.link-menu-chevron {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-left: auto;
+  color: var(--faint);
+}
+
 .link-menu-name {
   min-width: 0;
   overflow: hidden;

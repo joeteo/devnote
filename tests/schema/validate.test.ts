@@ -160,6 +160,13 @@ describe("속성 값 검증", () => {
     expectRejected('<figure data-diagram="mermaid" data-id="img_0123456789ab"><pre><code data-lang="mermaid">a</code></pre></figure>', "invalidAttributeValue");
   });
 
+  it("제목 ID 와 제목 링크: h2~h4 의 data-id 는 h_ ID 만, note 링크는 #h_ 만 받는다", () => {
+    expectAccepted('<h2 data-id="h_0123456789ab">가</h2><h4 data-id="h_00000000000f">나</h4><p><a href="note://n_0123456789ab#h_0123456789ab">링크</a></p>');
+    expectRejected('<h2 data-id="dg_0123456789ab">가</h2>', "invalidAttributeValue");
+    expectRejected('<p><a href="note://n_0123456789ab#개요">링크</a></p>', "invalidAttributeValue");
+    expectRejected('<p data-id="h_0123456789ab">문단</p>', "disallowedAttribute");
+  });
+
   it("형식에 맞지 않는 이미지 ID 를 거부한다", () => {
     expectRejected('<figure data-img="img_zz"><img src="../a.png"></figure>', "invalidAttributeValue");
   });

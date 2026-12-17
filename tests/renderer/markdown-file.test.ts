@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { noteToMarkdown, withMarkdownToc } from "../../src/renderer/export/markdown-file.js";
+import { resolveHeadingLinks, type HeadingLinkTable } from "../../src/renderer/editor/markdown-export.js";
 import { referenceNoteHtml } from "../fixtures/reference-note.js";
 
 const IMAGE = "img_0123456789ab";
@@ -44,6 +45,27 @@ describe("noteToMarkdown (파일 내보내기)", () => {
   it("각주 이름에 앞머리를 붙여 여러 노트를 이어도 겹치지 않는다", () => {
     expect(file.markdown).toContain("구한다[^2-1].");
     expect(file.markdown).toContain("[^2-1]: TW8819 데이터시트 9.3절");
+  });
+});
+
+describe("제목 링크 (파일 내보내기)", () => {
+  it("같은 파일에 든 제목이면 GitHub 앵커로(같은 제목은 -1), 파일 밖 제목이면 글자로 남기고 손실로 알린다", () => {
+    const links: HeadingLinkTable["links"] = [];
+    const first = noteToMarkdown(
+      '<!-- devnote v1 -->\n<article data-id="n_aaaaaaaaaaaa"><h1>가</h1><h2>설치</h2><p><a href="note://n_bbbbbbbbbbbb#h_222222222222">나의 설치</a> <a href="note://n_cccccccccccc#h_333333333333">밖</a></p></article>\n',
+      "x.assets",
+      "1-",
+      { links, noteId: "n_aaaaaaaaaaaa" },
+    );
+    const second = noteToMarkdown(
+      '<!-- devnote v1 -->\n<article data-id="n_bbbbbbbbbbbb"><h1>나</h1><h2 data-id="h_222222222222">설치</h2></article>\n',
+      "x.assets",
+      "2-",
+      { links, noteId: "n_bbbbbbbbbbbb" },
+    );
+    const resolved = resolveHeadingLinks(`${first.markdown}\n\n${second.markdown}`, { links, noteId: "" });
+    expect(resolved.markdown).toBe("# 가\n\n## 설치\n\n[나의 설치](#설치-1) 밖\n\n# 나\n\n## 설치");
+    expect(resolved.lost).toBe(true);
   });
 });
 

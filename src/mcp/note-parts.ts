@@ -41,6 +41,8 @@ export interface OutlineItem {
   /** h2~h4. 첫 제목 앞의 글은 2 */
   readonly level: number;
   readonly text: string;
+  /** 제목 ID. 링크가 걸린 적이 없으면 null */
+  readonly id: string | null;
   /** 이 절(아래 단계 절 포함)의 글자 수 */
   readonly chars: number;
 }
@@ -50,7 +52,8 @@ interface Section extends OutlineItem {
   readonly end: number;
 }
 
-const HEADING_LINE = /^(\s*)<h([2-4])(?:\s[^>]*)?>(.*)<\/h\2>\s*$/;
+const HEADING_LINE = /^(\s*)<h([2-4])(\s[^>]*)?>(.*)<\/h\2>\s*$/;
+const HEADING_ID_ATTRIBUTE = /\sdata-id="(h_[0-9a-f]{12})"/;
 
 function plainText(html: string): string {
   return html
@@ -96,16 +99,18 @@ function sectionsOf(body: string): { readonly lines: readonly string[]; readonly
   const indent = /^\s*/.exec(stored.find((line) => line.trim() !== "") ?? "")?.[0] ?? "";
   const headings = stored.flatMap((line, at) => {
     const match = HEADING_LINE.exec(line);
-    return match !== null && match[1] === indent ? [{ at, level: Number(match[2]), text: plainText(match[3] ?? "") }] : [];
+    return match !== null && match[1] === indent
+      ? [{ at, level: Number(match[2]), id: HEADING_ID_ATTRIBUTE.exec(match[3] ?? "")?.[1] ?? null, text: plainText(match[4] ?? "") }]
+      : [];
   });
   const size = (start: number, end: number): number => lines.slice(start, end).join("\n").length;
   const sections: Section[] = [];
   const firstAt = headings[0]?.at ?? lines.length;
-  if (lines.slice(0, firstAt).some((line) => line.trim() !== "")) sections.push({ index: 0, level: 2, text: "(before the first heading)", chars: size(0, firstAt), start: 0, end: firstAt });
+  if (lines.slice(0, firstAt).some((line) => line.trim() !== "")) sections.push({ index: 0, level: 2, text: "(before the first heading)", id: null, chars: size(0, firstAt), start: 0, end: firstAt });
   headings.forEach((heading, order) => {
     const next = headings.slice(order + 1).find((other) => other.level <= heading.level);
     const end = next?.at ?? lines.length;
-    sections.push({ index: order + 1, level: heading.level, text: heading.text, chars: size(heading.at, end), start: heading.at, end });
+    sections.push({ index: order + 1, level: heading.level, text: heading.text, id: heading.id, chars: size(heading.at, end), start: heading.at, end });
   });
   return { lines, sections };
 }
@@ -114,17 +119,18 @@ function sectionsOf(body: string): { readonly lines: readonly string[]; readonly
 export function outlineOf(body: string): OutlineItem[] {
   const { sections } = sectionsOf(body);
   if (!sections.some((section) => section.index > 0)) return [];
-  return sections.map(({ index, level, text, chars }) => ({ index, level, text, chars }));
+  return sections.map(({ index, level, text, id, chars }) => ({ index, level, text, id, chars }));
 }
 
-/** 제목(글이나 outline 번호)의 절. 보기 형식이라 edit_note 의 old_text 로 그대로 쓸 수 있다 */
+/** 제목(글, outline 번호, 제목 ID)의 절. 보기 형식이라 edit_note 의 old_text 로 그대로 쓸 수 있다 */
 export function sectionOf(body: string, heading: string): string {
   const { lines, sections } = sectionsOf(body);
   const wanted = heading.trim();
   const byNumber = /^\d+$/.test(wanted) ? sections.filter((section) => section.index === Number(wanted)) : [];
+  const byId = sections.filter((section) => section.id !== null && section.id === wanted);
   const exact = sections.filter((section) => section.index > 0 && section.text === wanted);
   const loose = sections.filter((section) => section.index > 0 && section.text.toLowerCase().includes(wanted.toLowerCase()));
-  const found = [byNumber, exact, loose].find((list) => list.length > 0) ?? [];
+  const found = [byNumber, byId, exact, loose].find((list) => list.length > 0) ?? [];
   if (found.length === 0) throw new ToolError(`No heading matches "${heading}". Get the headings with outline.`);
   if (found.length > 1) throw new ToolError(`${found.length} headings match "${heading}": ${found.map((section) => `${section.index}. ${section.text}`).join(", ")}. Pass the number from outline.`);
   const section = found[0] as Section;

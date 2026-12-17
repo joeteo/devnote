@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { readFile } from "node:fs/promises";
-import { readDocumentMeta, withAiHidden, withTitle } from "@shared/schema/index.js";
-import { NOTES_FOLDER, joinCategoryPath, placeInOrder, splitCategoryPath } from "@shared/vault-model/index.js";
+import { documentProblem, readDocumentMeta, withAiHidden, withHeadingId, withTitle } from "@shared/schema/index.js";
+import { NOTES_FOLDER, createHeadingId, joinCategoryPath, placeInOrder, splitCategoryPath } from "@shared/vault-model/index.js";
 import {
   COMPOSITE_FILE,
   assetFile,
@@ -96,10 +96,17 @@ function isEmptyNote(html: string): boolean {
   return /<\/h1>\s*(?:<p><\/p>\s*)?<\/article>/.test(html);
 }
 
-/** 그림 크기만 다른가. 이미지 편집이 끝난 뒤 노트에 새 크기를 적는 저장이 그렇다 */
-function differsOnlyInImageSize(before: string, after: string): boolean {
-  const withoutSize = (html: string): string => html.replace(/ data-updated="[^"]*"/, "").replace(/(<img\b[^>]*?) width="\d+" height="\d+"/g, "$1");
-  return before !== after && withoutSize(before) === withoutSize(after);
+/**
+ * 그림 크기나 제목 ID 만 다른가. 이미지 편집이 끝난 뒤 노트에 새 크기를 적는 저장, 제목에 링크를 걸며 ID 를 붙인 저장이 그렇다.
+ * 둘 다 고친 것으로 보지 않아 버전을 남기지 않는다
+ */
+function differsOnlyInUntrackedAttributes(before: string, after: string): boolean {
+  const untracked = (html: string): string =>
+    html
+      .replace(/ data-updated="[^"]*"/, "")
+      .replace(/(<img\b[^>]*?) width="\d+" height="\d+"/g, "$1")
+      .replace(/(<h[234]\b[^>]*?) data-id="h_[0-9a-f]{12}"/g, "$1");
+  return before !== after && untracked(before) === untracked(after);
 }
 
 /** 노트 파일의 자리 */
@@ -156,6 +163,11 @@ export interface VaultSession {
    * 밖에서 바뀐 것을 편집기가 아직 모르는 것이다. 덮어쓰지 않고 돌려준다. 감시 알림이 늦어도 바깥 변경을 잃지 않는다
    */
   saveEditedNote(categoryPath: string, fileName: string, html: string, expected: string): Promise<EditedSaveOutcome>;
+  /**
+   * headingIndex 번째 제목(글자가 headingText)에 ID 를 주고 돌려준다. 이미 있으면 그 ID. 수정일·버전 기록은 그대로다(설계서 4.6절).
+   * 제목이 바뀌었거나 저장 형식에 맞지 않는 노트에 새로 줘야 하면 null. preferredId 를 주면 노트 안에서 겹치지 않는 한 그것을 준다
+   */
+  assignHeadingId(categoryPath: string, fileName: string, headingIndex: number, headingText: string, preferredId?: string): Promise<string | null>;
   createNote(
     categoryPath: string,
     title: string,
@@ -322,8 +334,8 @@ export async function openVault(
    * 내 편집은 마지막 버전에서 10분이 지났을 때만 고치기 전 상태를 남기고, AI 가 쓰면 고치기 전과 뒤를 바로 남긴다
    */
   async function keepSaveVersions(noteId: string, before: string | null, ownBefore: string | null, after: string, author: ChangeAuthor): Promise<void> {
-    // 그림 크기만 바꾸는 저장은 이미지 편집의 끝이다. 고치기 전 상태는 그 편집이 남겼다
-    if (before !== null && before !== after && !differsOnlyInImageSize(before, after)) await keepBeforeEdit(noteId, before, ownBefore, author);
+    // 그림 크기만 바꾸는 저장은 이미지 편집의 끝이다. 고치기 전 상태는 그 편집이 남겼다. 제목 ID 만 붙인 저장은 글이 그대로다
+    if (before !== null && before !== after && !differsOnlyInUntrackedAttributes(before, after)) await keepBeforeEdit(noteId, before, ownBefore, author);
     if (author === "ai") await versions.snapshot(noteId, after, "ai");
     await versions.markOwn(noteId, after);
   }
@@ -597,6 +609,27 @@ export async function openVault(
       const before = await readNoteHtml(layout, categoryPath, fileName).catch(() => null);
       if (before !== expected && before !== lastWritten.get(noteFile(layout, categoryPath, fileName))) return { ok: false, changedOnDisk: before };
       return writeNote(categoryPath, fileName, html, "user", before);
+    },
+
+    async assignHeadingId(categoryPath, fileName, headingIndex, headingText, preferredId) {
+      const before = await readNoteHtml(layout, categoryPath, fileName);
+      let preferred = preferredId;
+      const create = (): string => {
+        const id = preferred ?? createHeadingId();
+        preferred = undefined;
+        return id;
+      };
+      const outcome = withHeadingId(before, headingIndex, headingText, create);
+      if (!outcome.ok) return null;
+      if (outcome.html === null) return outcome.id;
+      if (documentProblem(before) !== null) return null;
+      const file = noteFile(layout, categoryPath, fileName);
+      ownFileChanges.beforeWrite?.(file, outcome.html);
+      await writeFile(toLongPath(file), outcome.html, "utf8");
+      announce([remember(file, outcome.html)]);
+      const noteId = readDocumentMeta(outcome.html)?.id;
+      if (noteId !== undefined) await versions.markOwn(noteId, outcome.html);
+      return outcome.id;
     },
 
     async createNote(categoryPath, title, author = "user") {

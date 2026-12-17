@@ -41,6 +41,8 @@ const WHOLE_BLOCKS = new Set(["figure", "diagram", "mathBlock", "pageBreak"]);
 const LIST_ITEMS = new Set(["listItem", "taskItem"]);
 /** 저장하지 않는 속성(이미지 편집 판, 바뀐 개체의 자리) */
 const UNSTORED_ATTRS = new Set(["sceneRevision", "sceneMarks"]);
+/** 바뀐 것으로 보지 않는 속성. 제목 ID 는 링크를 걸 때 붙을 뿐 글이 바뀐 것이 아니다(설계서 4.6절) */
+const IGNORED_ATTRS: Readonly<Record<string, ReadonlySet<string>>> = { heading: new Set(["id"]) };
 /** 옛 줄과 새 줄에서 겹치는 단어가 이보다 적으면 줄 안을 칠하지 않는다 */
 const MIN_WORD_OVERLAP = 0.5;
 /** 바뀐 블록 앞뒤로 남기는 글 블록 수 */
@@ -210,7 +212,10 @@ function columnCount(table: PmNode): number {
 }
 
 function sameAttrs(older: PmNode, newer: PmNode): boolean {
-  return Object.keys(newer.attrs).every((name) => UNSTORED_ATTRS.has(name) || JSON.stringify(older.attrs[name]) === JSON.stringify(newer.attrs[name]));
+  const ignored = IGNORED_ATTRS[newer.type.name];
+  return Object.keys(newer.attrs).every(
+    (name) => UNSTORED_ATTRS.has(name) || ignored?.has(name) === true || JSON.stringify(older.attrs[name]) === JSON.stringify(newer.attrs[name]),
+  );
 }
 
 /** 옛 줄과 새 줄을 위아래로 둔다 */

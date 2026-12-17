@@ -1,6 +1,7 @@
 export type NoteId = `n_${string}`;
 export type ImageId = `img_${string}`;
 export type DiagramId = `dg_${string}`;
+export type HeadingId = `h_${string}`;
 
 /**
  * 48비트. 노트 10만 개에서도 충돌 확률이 무시할 수준이다.
@@ -27,15 +28,32 @@ export function createDiagramId(): DiagramId {
   return `dg_${randomHex(ID_BYTE_COUNT)}`;
 }
 
-const NOTE_LINK_PREFIX = "note://";
-
-export function buildNoteLink(id: NoteId): string {
-  return `${NOTE_LINK_PREFIX}${id}`;
+/** 노트 안 제목(h2~h4) 하나. 노트 안에서만 겹치지 않으면 된다(설계서 4.6절) */
+export function createHeadingId(): HeadingId {
+  return `h_${randomHex(ID_BYTE_COUNT)}`;
 }
 
-/** note:// 링크에서 노트 ID 를 꺼낸다. 링크가 아니면 null. */
+const NOTE_LINK_PREFIX = "note://";
+const NOTE_LINK_PATTERN = /^note:\/\/(n_[0-9a-f]{12})(?:#(h_[0-9a-f]{12}))?$/;
+
+export interface NoteLinkTarget {
+  readonly noteId: NoteId;
+  /** 제목 링크면 그 제목 ID */
+  readonly headingId: HeadingId | null;
+}
+
+export function buildNoteLink(id: NoteId, headingId: HeadingId | null = null): string {
+  return headingId === null ? `${NOTE_LINK_PREFIX}${id}` : `${NOTE_LINK_PREFIX}${id}#${headingId}`;
+}
+
+/** note:// 링크(제목 링크 포함)가 가리키는 노트와 제목. 링크가 아니면 null. */
+export function parseNoteLinkTarget(href: string): NoteLinkTarget | null {
+  const match = NOTE_LINK_PATTERN.exec(href);
+  if (match === null) return null;
+  return { noteId: match[1] as NoteId, headingId: (match[2] as HeadingId | undefined) ?? null };
+}
+
+/** note:// 링크에서 노트 ID 를 꺼낸다. 제목 링크도 그 노트다. 링크가 아니면 null. */
 export function parseNoteLink(href: string): NoteId | null {
-  if (!href.startsWith(NOTE_LINK_PREFIX)) return null;
-  const id = href.slice(NOTE_LINK_PREFIX.length);
-  return /^n_[0-9a-f]{12}$/.test(id) ? (id as NoteId) : null;
+  return parseNoteLinkTarget(href)?.noteId ?? null;
 }

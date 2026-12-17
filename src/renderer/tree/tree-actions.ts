@@ -177,7 +177,7 @@ export async function sortCategory(categoryPath: string, sort: TreeSort): Promis
 /** 트리 밖(검색·팔레트·백링크·다시 열기)에서 노트를 연다. 트리에서도 펼쳐 골라 둔다. reveal 을 주면 그 낱말을 칠해 그 줄로 간다 */
 export function revealAndOpenNote(note: TreeNoteNode, reveal?: NoteReveal): void {
   revealNote(note);
-  if (reveal === undefined || reveal.needles.length === 0) useWorkspaceStore.getState().open(note.id);
+  if (reveal === undefined || (reveal.kind === "matches" && reveal.needles.length === 0)) useWorkspaceStore.getState().open(note.id);
   else useWorkspaceStore.getState().openAt(note.id, reveal);
 }
 

@@ -2,11 +2,11 @@ import contentCss from "@shared/render/note-content.css?raw";
 import tokensCss from "@shared/render/tokens.css?raw";
 import { HEADING_GAPS, LINE_HEIGHTS, type VaultAppearance } from "@shared/app-settings.js";
 import { codeHighlighter, highlightedHtml, isHighlightable, loadCodeLanguage } from "@shared/render/code-tokens.js";
-import { escapeAttribute, escapeHtml, renderNote, type RenderedHeading, type RenderedNote } from "@shared/render/note-html.js";
+import { escapeAttribute, escapeHtml, headingAnchorId, renderNote, type RenderedHeading, type RenderedNote } from "@shared/render/note-html.js";
 import { visibleText } from "@shared/render/visible-text.js";
 import { RESAMPLE_MAX_WIDTH, type ExportEntry, type ExportNoteRef } from "@shared/export.js";
 import { activeLocale } from "@shared/i18n/index.js";
-import { readDocumentMeta } from "@shared/schema/index.js";
+import { headingsOf, readDocumentMeta } from "@shared/schema/index.js";
 import { embeddedFontCss, embeddedKatexCss } from "./export-fonts.js";
 import { imageDataUrls, type EncodeImage, type ReadImage } from "./export-images.js";
 import pageCss from "./export-page.css?raw";
@@ -121,13 +121,17 @@ export async function buildExportDocument(request: DocumentRequest, sources: Exp
 
   const bundle = noteEntries.length > 1;
   const included = new Set(noteEntries.map((entry) => entry.note.id));
+  const includedHeadings = new Map(
+    noteEntries.map((entry, index) => [entry.note.id, new Set(headingsOf(files[index] ?? "").flatMap((heading) => (heading.id === null ? [] : [heading.id])))]),
+  );
   const rendered: (RenderedNote | null)[] = files.map((file, index) =>
     renderNote(file, {
       idPrefix: bundle ? `${index + 1}-` : "",
       highlight: (code, language) => (highlighter !== null && highlighter.getLoadedLanguages().includes(language) ? highlightedHtml(highlighter, code, language) : null),
       imageSource: (imageId) => images.get(imageId) ?? null,
       diagramSvg: (source) => request.diagrams[source] ?? null,
-      noteHref: (noteId) => (included.has(noteId) ? `#${noteId}` : null),
+      noteHref: (noteId, headingId) => (!included.has(noteId) ? null : headingId === null ? `#${noteId}` : `#${headingAnchorId(noteId, headingId)}`),
+      headingExists: (noteId, headingId) => includedHeadings.get(noteId)?.has(headingId) ?? null,
       noteExists: (noteId) => sources.noteExists(noteId),
       fileHref: (dataFile) => sources.fileUrl(dataFile),
       openDetails: request.forPrint,

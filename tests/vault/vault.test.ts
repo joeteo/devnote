@@ -189,6 +189,23 @@ describe("노트", () => {
     expect(html).toContain("WSL2 세팅");
   });
 
+  it("다른 노트의 제목에 ID 를 주면 파일에 ID 만 적고 수정일·버전 기록은 그대로다", async () => {
+    const { outcome } = await vault.createNote("", "대상");
+    if (!outcome.ok) throw new Error("생성 실패");
+    const { fileName, id } = outcome.record;
+    const saved = await vault.saveNote("", fileName, outcome.html.replace("</h1>", "</h1><h2>개요</h2><p>본문</p>"));
+    if (!saved.ok) throw new Error("저장 실패");
+    const versionsBefore = (await vault.versions(id)).length;
+
+    const headingId = await vault.assignHeadingId("", fileName, 0, "개요");
+    expect(headingId).toMatch(/^h_[0-9a-f]{12}$/);
+    const after = await vault.readNote("", fileName);
+    expect(after).toBe(saved.html.replace("<h2>개요</h2>", `<h2 data-id="${headingId}">개요</h2>`));
+    expect(await vault.versions(id)).toHaveLength(versionsBefore);
+    expect(await vault.assignHeadingId("", fileName, 0, "개요")).toBe(headingId);
+    expect(await vault.assignHeadingId("", fileName, 0, "다른 글")).toBeNull();
+  });
+
   it("스키마를 어기는 저장은 거부한다", async () => {
     const category = (await vault.createCategory("", "거부")).path;
     const { outcome } = await vault.createNote(category, "노트");

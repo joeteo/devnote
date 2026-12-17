@@ -1,7 +1,8 @@
 import { COMPOSITE_FILE, CURRENT_SCHEMA_VERSION, ORIGINAL_FILE, aiHiddenNotes, assetFile, isAiHiddenNote, type TreeCategory, type TreeNote } from "@main/vault/index.js";
 import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN, validateDocument } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
-import type { SearchHit, SearchOptions } from "@shared/search/index.js";
+import type { SearchHit, SearchOptions, UnreadableNote } from "@shared/search/index.js";
+import type { BrokenHeadingLink } from "@main/search/search-index.js";
 import { existsSync } from "node:fs";
 import { ToolError, type ToolSpec } from "../protocol.js";
 import { oneOf, optionalBoolean, optionalNumber, optionalString, requiredString } from "../tool-args.js";
@@ -152,14 +153,33 @@ const VIOLATIONS_PER_NOTE = 10;
 /** 앱이 읽지 못하는(저장 형식에 맞지 않는) 노트와 고칠 곳(설계서 13절) */
 async function checkNotes(context: ToolContext): Promise<string> {
   const vault = await context.vault.open();
-  const { full } = await loadTree(vault.session);
+  const tree = await loadTree(vault.session);
+  const { full } = tree;
   await vault.search.refresh();
   const broken = (await vault.search.unreadable()).filter((note) => !isAiHiddenNote(full, note.categoryPath, note.fileName));
   const lines = [`DevNote storage format version: ${CURRENT_SCHEMA_VERSION}`];
-  if (broken.length === 0) {
-    lines.push("No unreadable notes.");
-    return lines.join("\n");
+  if (broken.length === 0) lines.push("No unreadable notes.");
+  else await unreadableNoteLines(vault, broken, lines);
+  brokenHeadingLinkLines(tree, await vault.search.brokenHeadingLinks(), lines);
+  return lines.join("\n");
+}
+
+/** 가리키는 제목이 없는 제목 링크(설계서 4.6절). 숨긴 노트에 있거나 숨긴 노트를 가리키는 링크는 뺀다 */
+function brokenHeadingLinkLines(tree: VaultTree, links: readonly BrokenHeadingLink[], lines: string[]): void {
+  const shown = links.filter((link) => tree.notes.has(link.fromId) && tree.notes.has(link.toId));
+  if (shown.length === 0) return;
+  lines.push(
+    `${countOf(shown.length, "broken heading link")}: the linked note exists but the heading doesn't (it was deleted, turned into a paragraph, or moved to another note). The app opens these links at the top of the note.`,
+    "How to fix: read the linked note's outline with read_note, then point the link at the right heading (note://n_…#heading text) with edit_note, or link to the note itself.",
+  );
+  for (const link of shown) {
+    const from = tree.notes.get(link.fromId);
+    const to = tree.notes.get(link.toId);
+    lines.push(`- In "${from?.title ?? ""}" (${link.fromId}): "${link.text}" → "${to?.title ?? ""}" (${link.toId}#${link.headingId})`);
   }
+}
+
+async function unreadableNoteLines(vault: OpenedVault, broken: readonly UnreadableNote[], lines: string[]): Promise<void> {
   lines.push(
     `${countOf(broken.length, "unreadable note")}. The app opens them as read-only.`,
     "How to fix: read the current format with get_style_guide, read each note with read_note, and rewrite the whole body in the correct format with write_note. Don't drop elements the format doesn't allow; move their content into the closest allowed element (paragraph, code block, table, etc.) so nothing is lost.",
@@ -175,7 +195,6 @@ async function checkNotes(context: ToolContext): Promise<string> {
     for (const violation of result.violations.slice(0, VIOLATIONS_PER_NOTE)) lines.push(`  · ${violation.path}: ${violation.detail}`);
     if (result.violations.length > VIOLATIONS_PER_NOTE) lines.push(`  · and ${result.violations.length - VIOLATIONS_PER_NOTE} more`);
   }
-  return lines.join("\n");
 }
 
 export function readTools(context: ToolContext): readonly ToolSpec[] {
@@ -197,7 +216,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "check_notes",
       title: "Find unreadable notes",
       description:
-        "Returns the notes the DevNote app can't read (they don't match the storage format) and what to fix, along with how to fix them. Use it when notes open as read-only after an app update or after a file was edited in another program.",
+        "Returns the notes the DevNote app can't read (they don't match the storage format) and what to fix, along with how to fix them, and heading links whose heading no longer exists. Use it when notes open as read-only after an app update or after a file was edited in another program.",
       inputSchema: { type: "object", properties: {} },
       readOnly: true,
       run: async () => checkNotes(context),
@@ -275,7 +294,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
         properties: {
           id: NOTE_ID_SCHEMA,
           outline: { type: "boolean", description: "Return only the numbered list of headings and the size of each section, instead of the body" },
-          heading: { type: "string", description: "Return only this section: the heading (its text or its number from the outline) and everything under it up to the next heading of the same or higher level" },
+          heading: { type: "string", description: "Return only this section: the heading (its text, its number from the outline, or its heading ID h_…) and everything under it up to the next heading of the same or higher level" },
           version: { type: "string", description: "Read an earlier version (an ID from list_versions) instead of the current body" },
         },
         required: ["id"],
@@ -297,7 +316,11 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
         if (optionalBoolean(args, "outline", false)) {
           const outline = outlineOf(body);
           if (outline.length === 0) return [...head, "No headings. Read the whole body without outline."].join("\n");
-          return [...head, "----- Outline (number. heading — characters in the section) -----", ...outline.map((item) => `${"  ".repeat(Math.max(0, item.level - 2))}${item.index}. ${item.text} — ${item.chars}`)].join("\n");
+          return [
+            ...head,
+            "----- Outline (number. heading [heading ID, if it has one] — characters in the section) -----",
+            ...outline.map((item) => `${"  ".repeat(Math.max(0, item.level - 2))}${item.index}. ${item.text}${item.id === null ? "" : ` [${item.id}]`} — ${item.chars}`),
+          ].join("\n");
         }
         const part = heading === undefined ? readableBody(body) : sectionOf(body, heading);
         return [

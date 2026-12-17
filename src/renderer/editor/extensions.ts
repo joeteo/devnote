@@ -48,6 +48,7 @@ import { ListStart } from "./list-start.js";
 import { MarginDragSelection } from "./margin-drag-selection.js";
 import { FindInNote } from "./find-in-note.js";
 import { ScriptShortcuts, Subscript, Superscript } from "./script-marks.js";
+import { HeadingIds } from "./heading-id.js";
 import { HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { rgbToHex } from "./css-color.js";
 import { editorText } from "./messages/index.js";
@@ -387,6 +388,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     ListKeymap,
     TaskShortcut,
     BlockAlign,
+    HeadingIds,
     ...tableExtensions(options.interactive === true),
     UndoRedo,
     Dropcursor,

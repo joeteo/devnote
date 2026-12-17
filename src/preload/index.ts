@@ -92,6 +92,8 @@ const api: DevNoteApi = {
       invokeAfterVaultOpens(VAULT_CHANNEL.saveNote, categoryPath, fileName, html, author),
     saveEditedNote: (categoryPath, fileName, html, expected) =>
       invokeAfterVaultOpens(VAULT_CHANNEL.saveEditedNote, categoryPath, fileName, html, expected),
+    assignHeadingId: (categoryPath, fileName, headingIndex, headingText) =>
+      invokeAfterVaultOpens(VAULT_CHANNEL.assignHeadingId, categoryPath, fileName, headingIndex, headingText),
     createNote: (categoryPath, title, author: ChangeAuthor = "user") =>
       invokeAfterVaultOpens(VAULT_CHANNEL.createNote, categoryPath, title, author),
     copyNote: (fromCategoryPath, fileName, toCategoryPath) => invokeAfterVaultOpens(VAULT_CHANNEL.copyNote, fromCategoryPath, fileName, toCategoryPath),
@@ -157,6 +159,7 @@ const api: DevNoteApi = {
   search: {
     query: (input, options) => invokeAfterVaultOpens(SEARCH_CHANNEL.query, input, options),
     backlinks: (noteId) => invokeAfterVaultOpens(SEARCH_CHANNEL.backlinks, noteId),
+    headingIds: (noteId) => invokeAfterVaultOpens(SEARCH_CHANNEL.headingIds, noteId),
     rebuild: () => invokeAfterVaultOpens(SEARCH_CHANNEL.rebuild),
     unreadable: () => invokeAfterVaultOpens(SEARCH_CHANNEL.unreadable),
     onUpdated(listener) {

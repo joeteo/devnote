@@ -32,7 +32,7 @@ A note is a title (change it with rename_note) plus a body. Tools read and write
 class, id, style (except on the span below), script, div (except the data-* forms below), h1, h5, h6, and img outside figure are rejected.
 
 ### Blocks
-- Headings: <h2>Heading 1</h2> <h3>Heading 2</h3> <h4>Heading 3</h4>. Don't use h1 in the body (it is the note title). Don't skip levels.
+- Headings: <h2>Heading 1</h2> <h3>Heading 2</h3> <h4>Heading 3</h4>. Don't use h1 in the body (it is the note title). Don't skip levels. A heading that something links to has data-id="h_…"; keep it when you edit the heading, or those links break.
 - Paragraph: <p>text</p>. Center or right alignment: <p data-align="center"> (same for h2–h4).
 - Lists: <ul><li>item</li></ul>, <ol><li>item</li></ol>. A numbered list that continues after other blocks starts at its number: <ol start="4">. Nest a ul/ol inside an li. To-do list: <ul><li data-checked="false">task</li></ul> ("true" when done).
 - Quote: <blockquote><p>quote</p></blockquote>
@@ -49,7 +49,7 @@ class, id, style (except on the span below), script, div (except the data-* form
 - Footnotes: <sup data-fn="1">1</sup> in the body, and <section data-footnotes><ol><li id="fn-1">source</li></ol></section> at the end of the document. The app renumbers them. Refer to each footnote only once; cite the same source again with a new number.
 
 ### Inline (inside paragraphs, headings, cells, and captions)
-<strong> <em> <u> <s> <code> <br>, superscript <sup> and subscript <sub> (2<sup>10</sup>, f<sub>PCLK2</sub>), links <a href="https://…"> (http, https, mailto), links to other notes <a href="note://n_…">note title</a> (data-button on any link shows it as a button; data-button="soft-COLOR" or "solid-COLOR" sets its look, COLOR: green, red, orange, purple, gray, and solid-blue),
+<strong> <em> <u> <s> <code> <br>, superscript <sup> and subscript <sub> (2<sup>10</sup>, f<sub>PCLK2</sub>), links <a href="https://…"> (http, https, mailto), links to other notes <a href="note://n_…">note title</a>, links to a heading in a note <a href="note://n_…#heading text or its outline number">text</a> and in the note you're writing <a href="note://#heading text">text</a> (saving finds the heading and turns it into #h_…; a known heading ID h_… also works; if no heading or several headings match, nothing is saved and the candidates come back) (data-button on any link shows it as a button; data-button="soft-COLOR" or "solid-COLOR" sets its look, COLOR: green, red, orange, purple, gray, and solid-blue),
 links to files and folders on this PC <a data-file="D:\\HW\\schematic v2.pdf">schematic</a> (an absolute path, or a path relative to the vault folder like datasheets/STM32F4.pdf; saving fills in href. Open the file yourself when you need its contents),
 highlight <mark data-color="yellow"> (gray, brown, red, orange, yellow, lime, green, teal, blue, purple, pink),
 text color and size <span style="color: #c00000"> (color and font-size only), inline equation <span data-math="I = V/R"></span>.

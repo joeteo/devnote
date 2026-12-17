@@ -50,4 +50,13 @@ describe("노트 글자 뽑기", () => {
     const text = extractNoteText(html('<p><a href="note://n_aaaaaaaaaaaa">가</a> <a href="https://x.y">밖</a> <a href="note://n_aaaaaaaaaaaa">또</a></p>'));
     expect(text.links).toEqual(["n_aaaaaaaaaaaa"]);
   });
+
+  it("제목 ID 와 제목 링크를 모으고, 제목 링크도 그 노트의 백링크로 센다", () => {
+    const text = extractNoteText(
+      html('<h2 data-id="h_111111111111">개요</h2><h3>ID 없음</h3><p><a href="note://n_aaaaaaaaaaaa#h_222222222222">자세한 <b>절</b></a></p>'),
+    );
+    expect(text.headingIds).toEqual(["h_111111111111"]);
+    expect(text.links).toEqual(["n_aaaaaaaaaaaa"]);
+    expect(text.headingLinks).toEqual([{ noteId: "n_aaaaaaaaaaaa", headingId: "h_222222222222", text: "자세한 절" }]);
+  });
 });

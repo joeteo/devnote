@@ -9,6 +9,7 @@ import {
   CELL_VERTICAL_ALIGNMENTS,
   DIAGRAM_ENGINES,
   DIAGRAM_ID_PATTERN,
+  HEADING_ID_PATTERN,
   CODE_LANGUAGE_PATTERN,
   FIGURE_GROUP_SIZES,
   FIGURE_WIDTH_MAX,
@@ -28,6 +29,7 @@ const COLUMN_PERCENTS_PATTERN = /^(?:100|[1-9]\d?)(?:,(?:100|[1-9]\d?))*$/;
 const FOOTNOTE_NUMBER_PATTERN = /^[1-9]\d{0,2}$/;
 const FOOTNOTE_ID_PATTERN = /^fn-[1-9]\d{0,2}$/;
 const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+const NOTE_LINK_TARGET_PATTERN = new RegExp(`^${NOTE_ID_PATTERN.source.slice(1, -1)}(?:#${HEADING_ID_PATTERN.source.slice(1, -1)})?$`);
 const MAX_MATH_LENGTH = 2000;
 
 export interface AttributeProblem {
@@ -57,7 +59,7 @@ function matching(
 
 function validateLinkHref(value: string): AttributeProblem | null {
   if (value.startsWith("note://")) {
-    return matching(value.slice("note://".length), NOTE_ID_PATTERN, schemaText().noteLinkIdFormat);
+    return matching(value.slice("note://".length), NOTE_LINK_TARGET_PATTERN, schemaText().noteLinkIdFormat);
   }
   if (value.startsWith("https://") || value.startsWith("http://")) return null;
   if (value.startsWith("mailto:")) return null;
@@ -135,6 +137,9 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-ai": (value) => oneOf(value, AI_VISIBILITIES),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
+  "h2.data-id": (value) => matching(value, HEADING_ID_PATTERN, schemaText().headingIdFormat),
+  "h3.data-id": (value) => matching(value, HEADING_ID_PATTERN, schemaText().headingIdFormat),
+  "h4.data-id": (value) => matching(value, HEADING_ID_PATTERN, schemaText().headingIdFormat),
   "figure[data-diagram].data-id": (value) => matching(value, DIAGRAM_ID_PATTERN, schemaText().diagramIdFormat),
   "figure[data-diagram].data-width": validateFigureWidth,
   "figure.data-img": (value) => matching(value, IMAGE_ID_PATTERN, schemaText().imageIdFormat),

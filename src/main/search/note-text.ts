@@ -8,7 +8,7 @@ import {
   type ParsedElement,
   type ParsedNode,
 } from "@shared/schema/index.js";
-import { parseNoteLink } from "@shared/vault-model/index.js";
+import { parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { diagramSearchText } from "@shared/diagram/diagram-text.js";
 
 /** 검색에 쓰는 노트의 글자. 필드마다 가중치가 다르다(설계서 6.2절). */
@@ -20,9 +20,22 @@ export interface NoteText {
   readonly code: string;
   /** 이미지·다이어그램 캡션과 다이어그램 글자(Mermaid 문법 낱말은 뺀다) */
   readonly captions: string;
-  /** 이 노트가 가리키는 노트 ID(note:// 링크). 백링크에 쓴다. */
+  /** 이 노트가 가리키는 노트 ID(note:// 링크, 제목 링크 포함). 백링크에 쓴다. */
   readonly links: readonly string[];
+  /** 이 노트의 제목 ID(h2~h4 의 data-id). 다른 노트의 제목 링크가 깨졌는지 본다 */
+  readonly headingIds: readonly string[];
+  /** 이 노트의 제목 링크 */
+  readonly headingLinks: readonly HeadingLink[];
 }
+
+export interface HeadingLink {
+  readonly noteId: string;
+  readonly headingId: string;
+  /** 링크 글자 */
+  readonly text: string;
+}
+
+const HEADING_TAGS = new Set(["h2", "h3", "h4"]);
 
 /** 이 요소가 끝나면 줄을 바꾼다. 앞뒤 블록의 글자가 붙어 없는 낱말이 생기지 않게 한다. */
 const BLOCK_TAGS = new Set([
@@ -36,12 +49,14 @@ interface Collected {
   code: string[];
   captions: string[];
   links: Set<string>;
+  headingIds: string[];
+  headingLinks: HeadingLink[];
 }
 
 /** 저장 형식 HTML 에서 필드별 글자와 링크를 뽑는다. 검증하지 않는다(밖에서 고친 파일도 색인한다). */
 export function extractNoteText(html: string): NoteText {
   const article = findArticle(parseDocumentFragment(html));
-  const collected: Collected = { title: [], body: [], code: [], captions: [], links: new Set() };
+  const collected: Collected = { title: [], body: [], code: [], captions: [], links: new Set(), headingIds: [], headingLinks: [] };
   if (article !== null) walk(article, collected, "body");
   return {
     id: article === null ? null : attributeValueOf(article, "data-id") ?? null,
@@ -50,6 +65,8 @@ export function extractNoteText(html: string): NoteText {
     code: tidy(collected.code),
     captions: tidy(collected.captions),
     links: [...collected.links],
+    headingIds: collected.headingIds,
+    headingLinks: collected.headingLinks,
   };
 }
 
@@ -104,9 +121,15 @@ function fieldOf(element: ParsedElement, parent: Field): Field {
 function collectAttributes(element: ParsedElement, collected: Collected, field: Field): void {
   const latex = attributeValueOf(element, "data-math");
   if (latex !== undefined) collected[field].push(` ${latex} `);
+  const headingId = HEADING_TAGS.has(element.tagName) ? attributeValueOf(element, "data-id") : undefined;
+  if (headingId !== undefined) collected.headingIds.push(headingId);
   const href = element.tagName === "a" ? attributeValueOf(element, "href") : undefined;
-  const target = href === undefined ? null : parseNoteLink(href);
-  if (target !== null) collected.links.add(target);
+  const target = href === undefined ? null : parseNoteLinkTarget(href);
+  if (target === null) return;
+  collected.links.add(target.noteId);
+  if (target.headingId !== null) {
+    collected.headingLinks.push({ noteId: target.noteId, headingId: target.headingId, text: textOf(element).replace(/\s+/g, " ").trim() });
+  }
 }
 
 /** 줄마다 앞뒤 공백을 걷고 빈 줄을 뺀다. */

@@ -1,5 +1,6 @@
+import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
@@ -20,7 +21,7 @@ import { UnreadableNoteBar } from "./UnreadableNoteBar.js";
 import { figureIdAt, type FigureId } from "./figure-id.js";
 import { copyFigureImage } from "./figure-copy.js";
 import { ContextMenu, MENU_SEPARATOR, type ContextMenuEntry } from "../ui/ContextMenu.js";
-import { copyReference, labeledId } from "../shell/copy-reference.js";
+import { copyLinkReference, copyReference, labeledId } from "../shell/copy-reference.js";
 import { documentProblem } from "@shared/schema/index.js";
 import { useExternalNoteChange } from "./external-change.js";
 import { useNoteReload } from "./note-reload.js";
@@ -28,6 +29,8 @@ import { useHistoryDialogs } from "../history/history-store.js";
 import { editorExtensions } from "./extensions.js";
 import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./note-document.js";
 import { articleAttributeOf, registerOpenNote, withArticleAttribute } from "./article-attribute.js";
+import { ensureHeadingId, headingEntriesIn, headingPosAt } from "./heading-id.js";
+import { registerOpenNoteHeadings } from "./heading-link-target.js";
 import { pageOf, setNotePage } from "./page-orientation.js";
 import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
@@ -45,7 +48,7 @@ import { Backlinks } from "./Backlinks.js";
 import { FolderContents } from "./FolderContents.js";
 import { FootnotePopover } from "./FootnotePopover.js";
 import { MathPopover } from "./MathPopover.js";
-import { useOutline } from "./useOutline.js";
+import { scrollToHeading, useOutline } from "./useOutline.js";
 import { useEditorCommands } from "./editor-commands.js";
 import { FindBar } from "./FindBar.js";
 import { registerCommand } from "../shell/commands.js";
@@ -56,7 +59,7 @@ import { LinkPreview } from "./LinkPreview.js";
 import type { NoteLinkServices } from "./note-link-services.js";
 import { registerNoteDropTarget } from "./note-drop.js";
 import { searchNotes } from "../tree/note-search.js";
-import { buildNoteLink, parseNoteLink, type NoteId } from "@shared/vault-model/index.js";
+import { buildNoteLink, parseNoteLinkTarget, type HeadingId, type NoteId } from "@shared/vault-model/index.js";
 import { registerPendingSave } from "./pending-saves.js";
 import { useSaveStatusStore } from "./save-status-store.js";
 import { editorToStoredHtml, storedToEditorHtml } from "./schema-bridge.js";
@@ -175,6 +178,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId } | null>(null);
   const [listMenu, setListMenu] = useState<{ readonly x: number; readonly y: number; readonly continued: number | null } | null>(null);
   const [ruleMenu, setRuleMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const [headingMenu, setHeadingMenu] = useState<{ readonly x: number; readonly y: number; readonly pos: number } | null>(null);
   const [ruleColorRequest, setRuleColorRequest] = useState(0);
   const [numberingOpen, setNumberingOpen] = useState(false);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
@@ -193,7 +197,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   }, [index, note]);
 
   const [linkEditing, setLinkEditing] = useState(false);
-  const [noteLinks] = useState(() => createNoteLinkServices(() => setLinkEditing(true)));
+  const [noteLinks] = useState(() => createNoteLinkServices(noteId, () => setLinkEditing(true)));
   /** 고치고 있는 각주 참조의 위치 */
   const [footnoteAt, setFootnoteAt] = useState<number | null>(null);
   /** 고치고 있는 수식의 위치 */
@@ -296,13 +300,17 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
 
   /** 노트 안 찾기. 열 때 고른 글자(한 줄)로 채운다 */
   const [find, setFind] = useState<{ readonly initial: string; readonly request: number; readonly replacing: boolean } | null>(null);
-  // 모든 노트 검색 결과로 열렸으면 찾기 줄 없이 그 낱말을 칠하고 고른 줄로 간다.
+  // 제목 링크로 열렸으면 그 제목으로 간다. 모든 노트 검색 결과로 열렸으면 찾기 줄 없이 그 낱말을 칠하고 고른 줄로 간다.
   // 초점은 검색 결과 목록에 둔다(↑↓ 로 계속 고른다). 편집기를 누르거나 글을 고치면 칠한 것이 사라진다
   const revealRequest = useWorkspaceStore((state) => (state.reveal?.noteId === noteId ? state.reveal.request : 0));
   useEffect(() => {
     const reveal = useWorkspaceStore.getState().takeReveal(noteId);
     if (reveal === null) return;
     setFind(null);
+    if (reveal.kind === "heading") {
+      revealHeading(editor, scrollRef, reveal.headingId);
+      return;
+    }
     editor.commands.revealMatches(reveal.needles, reveal.line, reveal.occurrence);
     requestAnimationFrame(() => editor.view.dom.querySelector(".find-match.current")?.scrollIntoView({ block: "center" }));
   }, [editor, noteId, revealRequest]);
@@ -323,6 +331,24 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       for (const stop of stops) stop();
     };
   }, [editor, noteId, active]);
+
+  // 제목 링크를 걸 때 이 노트의 제목 ID 는 편집기가 주고 저장한다(설계서 4.6절)
+  useEffect(
+    () =>
+      registerOpenNoteHeadings(noteId, {
+        headings: () => ({ headings: headingEntriesIn(editor.state.doc), readOnly }),
+        assign: async (index, headingText) => {
+          const entry = headingEntriesIn(editor.state.doc)[index];
+          if (entry === undefined || entry.text !== headingText) return null;
+          if (entry.id !== null || readOnly) return entry.id;
+          const id = ensureHeadingId(editor.view, entry.pos);
+          scheduler.markDirty();
+          await scheduler.flush();
+          return id;
+        },
+      }),
+    [editor, noteId, readOnly, scheduler],
+  );
 
   // article 속성(페이지 방향·AI 에게 숨기기). 열린 노트는 여기서 바꿔 자동 저장으로 쓴다
   useEffect(
@@ -389,6 +415,24 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       }),
     [editor],
   );
+
+  /** 제목 우클릭 "링크 복사". 노트에 붙이면 제목 글자의 링크, 노트 밖에는 "제목 (n_…#h_…)" 이다(설계서 9절 "제목 링크") */
+  const copyHeadingLink = async (pos: number): Promise<void> => {
+    const heading = editor.state.doc.nodeAt(pos);
+    const existing = heading?.attrs["id"];
+    const headingId = typeof existing === "string" ? existing : readOnly ? null : ensureHeadingId(editor.view, pos);
+    if (heading === null || headingId === null) {
+      reportNotice({ level: "info", text: text.headingLinkFailed });
+      return;
+    }
+    if (existing !== headingId) {
+      scheduler.markDirty();
+      await scheduler.flush();
+    }
+    const href = buildNoteLink(noteId as NoteId, headingId as HeadingId);
+    const title = heading.textContent.replace(/\s+/g, " ").trim();
+    copyLinkReference(labeledId(title, href.slice("note://".length)), href, title);
+  };
 
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
@@ -633,6 +677,12 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
                 setFigureMenu({ x: event.clientX, y: event.clientY, figure });
                 return;
               }
+              const headingPos = headingPosAt(editor, event.target);
+              if (headingPos !== null) {
+                event.preventDefault();
+                setHeadingMenu({ x: event.clientX, y: event.clientY, pos: headingPos });
+                return;
+              }
               // 번호 목록 안: 번호 매기기 메뉴. 누른 자리가 고른 범위 밖이면 커서를 그리로 옮긴다
               const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
               const place = hit === null ? null : orderedListAround(editor.state.doc.resolve(hit.pos));
@@ -655,6 +705,14 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       {linkEditing && <LinkPopover editor={editor} services={noteLinks} onClose={() => setLinkEditing(false)} />}
       {tableMenu !== null && (
         <TableContextMenu editor={editor} x={tableMenu.x} y={tableMenu.y} onClose={() => setTableMenu(null)} />
+      )}
+      {headingMenu !== null && (
+        <ContextMenu
+          x={headingMenu.x}
+          y={headingMenu.y}
+          items={[{ label: text.copyHeadingLink, run: () => void copyHeadingLink(headingMenu.pos) }]}
+          onClose={() => setHeadingMenu(null)}
+        />
       )}
       {figureMenu !== null && (
         <ContextMenu
@@ -756,25 +814,47 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   );
 }
 
+/** 제목 링크의 제목을 화면 위쪽에 보인다. 그 제목이 없으면 노트 처음을 보이고 알린다(설계서 8절 "깨진 링크") */
+function revealHeading(editor: Editor, scrollRef: RefObject<HTMLDivElement | null>, headingId: string): void {
+  let found: number | null = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (found !== null) return false;
+    if (node.type.name !== "heading") return true;
+    if (node.attrs["id"] === headingId) found = pos;
+    return false;
+  });
+  requestAnimationFrame(() => {
+    const container = scrollRef.current;
+    if (container === null) return;
+    if (found === null) {
+      container.scrollTo({ top: 0 });
+      reportNotice({ level: "info", text: editorText().headingTargetMissing });
+    } else scrollToHeading(editor, container, found);
+  });
+}
+
 /** 편집기 확장이 쓰는 노트 링크 기능. 트리·작업 공간 스토어를 그때그때 읽는다. */
-function createNoteLinkServices(editLink: () => void): NoteLinkServices {
+function createNoteLinkServices(currentNoteId: string, editLink: () => void): NoteLinkServices {
   return {
+    currentNoteId,
     search: (query) =>
       searchNotes(useTreeStore.getState().index, query).map(({ note, trail }) => ({ id: note.id, title: note.title, trail })),
     exists: (noteId) => findNoteById(useTreeStore.getState().index, noteId) !== null,
+    locate: (noteId) => findNoteById(useTreeStore.getState().index, noteId),
+    titleOf: (noteId) => findNoteById(useTreeStore.getState().index, noteId)?.title ?? null,
     open: (href) => {
-      const noteId = parseNoteLink(href);
-      if (noteId === null) {
+      const target = parseNoteLinkTarget(href);
+      if (target === null) {
         void window.devnote.app.openExternal(href).catch((cause: unknown) => reportError(editorText().openLinkFailed, cause));
         return;
       }
-      const note = findNoteById(useTreeStore.getState().index, noteId);
+      const note = findNoteById(useTreeStore.getState().index, target.noteId);
       if (note === null) {
         reportNotice({ level: "info", text: editorText().linkTargetMissing });
         return;
       }
       // 트리 밖에서 여는 길이다. 트리에서도 펼쳐 골라 둔다
-      treeActions.revealAndOpenNote(note);
+      treeActions.revealAndOpenNote(note, target.headingId === null ? undefined : { kind: "heading", headingId: target.headingId });
     },
     editLink,
   };

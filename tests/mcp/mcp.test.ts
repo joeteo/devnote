@@ -379,6 +379,39 @@ describe("MCP 도구(Vault)", () => {
     expect(await call("read_note", { id })).toContain("<p>포트</p>");
   });
 
+  it("제목 링크: 제목 글자·번호·note://#제목 으로 쓰면 제목 ID 로 바꾸고, 다른 노트에는 수정일을 바꾸지 않고 ID 만 적는다", async () => {
+    const target = /\((n_[0-9a-f]{12})/.exec(await call("create_note", { folder: "", title: "대상", body: "<h2>설치</h2><p>a</p><h2>설정</h2><p>b</p>" }))?.[1] ?? "";
+    const before = await readFile(join(root, "notes", "대상.html"), "utf8");
+    const updatedBefore = /data-updated="([^"]*)"/.exec(before)?.[1];
+    const created = await call("create_note", {
+      folder: "",
+      title: "참조",
+      body: `<h2>요약</h2><p><a href="note://${target}#설정">설정 보기</a> <a href="note://${target}#1">설치 보기</a> <a href="note://#요약">위로</a></p>`,
+    });
+    const id = /\((n_[0-9a-f]{12})/.exec(created)?.[1] ?? "";
+    const body = await call("read_note", { id });
+    const own = /<h2 data-id="(h_[0-9a-f]{12})">요약<\/h2>/.exec(body)?.[1];
+    expect(own).toBeDefined();
+    expect(body).toContain(`href="note://${id}#${own}"`);
+    const outline = await call("read_note", { id: target, outline: true });
+    const setting = /2\. 설정 \[(h_[0-9a-f]{12})\]/.exec(outline)?.[1];
+    const install = /1\. 설치 \[(h_[0-9a-f]{12})\]/.exec(outline)?.[1];
+    expect(body).toContain(`href="note://${target}#${setting}"`);
+    expect(body).toContain(`href="note://${target}#${install}"`);
+    expect(await call("read_note", { id: target, heading: setting })).toContain("<p>b</p>");
+    const after = await readFile(join(root, "notes", "대상.html"), "utf8");
+    expect(/data-updated="([^"]*)"/.exec(after)?.[1]).toBe(updatedBefore);
+
+    await expect(call("edit_note", { id, edits: [{ old_text: "위로", new_text: `<a href="note://${target}#없는 제목">x</a>` }] })).rejects.toThrow("Headings: 1. 설치, 2. 설정");
+    await expect(call("edit_note", { id, edits: [{ old_text: "위로", new_text: `<a href="note://${target}#설">x</a>` }] })).rejects.toThrow("2 headings");
+    expect(await call("check_notes", {})).not.toContain("broken heading link");
+    // 제목을 문단으로 바꾸면 그 제목 링크는 깨진다
+    await call("edit_note", { id: target, edits: [{ old_text: `<h2 data-id="${setting}">설정</h2>`, new_text: "<p>설정</p>" }] });
+    const report = await call("check_notes", {});
+    expect(report).toContain("1 broken heading link");
+    expect(report).toContain(`"설정 보기" → "대상" (${target}#${setting})`);
+  });
+
   it("보기 형식으로 읽은 본문을 그대로 저장하면 파일이 같고, 보기 형식 글로 고칠 수 있다", async () => {
     const picture = join(root, "그림.png");
     await writeFile(picture, Buffer.from(ONE_PIXEL_PNG, "base64"));

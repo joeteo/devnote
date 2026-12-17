@@ -14,6 +14,10 @@ export function registerSearchBridge(search: SearchService, windowOf: () => Brow
     if (typeof noteId !== "string") throw new Error(ipcText().noteIdNotString);
     return search.backlinks(noteId);
   });
+  ipcMain.handle(SEARCH_CHANNEL.headingIds, (_event, noteId: unknown) => {
+    if (typeof noteId !== "string") throw new Error(ipcText().noteIdNotString);
+    return search.headingIds(noteId);
+  });
   ipcMain.handle(SEARCH_CHANNEL.rebuild, () => search.rebuild());
   ipcMain.handle(SEARCH_CHANNEL.unreadable, () => search.unreadable());
   const unsubscribe = search.onUpdated(() => windowOf()?.webContents.send(SEARCH_EVENT.updated));

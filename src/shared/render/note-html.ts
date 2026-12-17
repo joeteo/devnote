@@ -9,7 +9,7 @@ import {
   type ParsedNode,
   CALLOUT_KINDS,
 } from "../schema/index.js";
-import { parseNoteLink } from "../vault-model/index.js";
+import { parseNoteLinkTarget } from "../vault-model/index.js";
 import { codeLanguageName } from "./code-languages.js";
 import { COPY_ICON, DETAILS_TOGGLE_ICON, calloutIconSvg, calloutName, iconSvg, type CalloutKind } from "./icons.js";
 import { renderText } from "./messages/index.js";
@@ -32,8 +32,10 @@ export interface RenderServices {
   readonly imageSource: (imageId: string) => string | null;
   /** 다이어그램 코드를 그린 SVG. 없으면 null(코드블록으로 보인다) */
   readonly diagramSvg: (source: string) => string | null;
-  /** 노트 링크의 갈 곳. 같은 파일에 든 노트면 "#…", 아니면 null(글자로만 남긴다) */
-  readonly noteHref: (noteId: string) => string | null;
+  /** 노트 링크의 갈 곳. 같은 파일에 든 노트면 "#…"(제목 링크는 그 제목 자리, headingAnchorId), 아니면 null(글자로만 남긴다) */
+  readonly noteHref: (noteId: string, headingId: string | null) => string | null;
+  /** 그 노트에 그 제목이 있는가. 같은 파일에 들지 않아 모르면 null */
+  readonly headingExists: (noteId: string, headingId: string) => boolean | null;
   /** 가리키는 노트가 Vault 에 있는가. 없으면 깨진 링크다 */
   readonly noteExists: (noteId: string) => boolean;
   /** 파일 링크(data-file)의 갈 곳. 절대 file:// 주소 */
@@ -61,6 +63,11 @@ export interface RenderedNote {
   readonly codeText: string;
   /** 수식이 그린 글자. 수식 글꼴 서브셋에 쓴다. 수식이 없으면 빈 글자 */
   readonly mathText: string;
+}
+
+/** 제목 링크가 가는 제목의 앵커. 묶음에서도 겹치지 않게 노트 ID 를 붙인다 */
+export function headingAnchorId(noteId: string, headingId: string): string {
+  return `${noteId}-${headingId}`;
 }
 
 export function escapeHtml(value: string): string {
@@ -117,7 +124,11 @@ class NoteRenderer {
   /** 각주 번호 → 내용 HTML */
   private footnotes = new Map<string, string>();
 
-  constructor(private readonly services: RenderServices) {}
+  constructor(
+    private readonly services: RenderServices,
+    /** 그리는 노트의 ID. 링크가 걸린 제목의 앵커에 쓴다 */
+    private readonly noteId: string | null,
+  ) {}
 
   private id(name: string): string {
     return `${this.services.idPrefix}${name}`;
@@ -147,7 +158,8 @@ class NoteRenderer {
       case "h2":
       case "h3":
       case "h4": {
-        const id = this.id(`h-${this.headings.length + 1}`);
+        const headingId = attributeValueOf(element, "data-id");
+        const id = headingId === undefined || this.noteId === null ? this.id(`h-${this.headings.length + 1}`) : headingAnchorId(this.noteId, headingId);
         this.headings.push({ level: Number(tag.slice(1)) as 2 | 3 | 4, text: textOf(element).trim(), id });
         return `<${tag}${attributes([["id", id], ["data-align", attributeValueOf(element, "data-align")]])}>${this.inline(element)}</${tag}>`;
       }
@@ -355,14 +367,22 @@ class NoteRenderer {
     if (dataFile !== undefined) {
       return `<a class="file-link"${button} href="${escapeAttribute(this.services.fileHref(dataFile))}" title="${escapeAttribute(dataFile)}">${content}</a>`;
     }
-    const noteId = parseNoteLink(href);
-    if (noteId === null) return `<a${button} href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
+    const linked = parseNoteLinkTarget(href);
+    if (linked === null) return `<a${button} href="${escapeAttribute(href)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
+    const { noteId, headingId } = linked;
     if (!this.services.noteExists(noteId)) {
       this.brokenLinks += 1;
       return `<span class="note-link broken" title="${escapeAttribute(renderText().linkedNoteMissing)}">${content}</span>`;
     }
-    const target = this.services.noteHref(noteId);
-    return target === null ? `<span class="note-link">${content}</span>` : `<a class="note-link"${button} href="${escapeAttribute(target)}">${content}</a>`;
+    // 가리키는 제목이 없으면 노트 자리로 가고 깨진 링크로 센다
+    const headingMissing = headingId !== null && this.services.headingExists(noteId, headingId) === false;
+    if (headingMissing) this.brokenLinks += 1;
+    const target = this.services.noteHref(noteId, headingMissing ? null : headingId);
+    const classes = headingMissing ? "note-link broken" : "note-link";
+    const title = headingMissing ? ` title="${escapeAttribute(renderText().linkedHeadingMissing)}"` : "";
+    return target === null
+      ? `<span class="${classes}"${title}>${content}</span>`
+      : `<a class="${classes}"${button}${title} href="${escapeAttribute(target)}">${content}</a>`;
   }
 
   private footnoteReference(reference: ParsedElement): string {
@@ -387,7 +407,7 @@ class NoteRenderer {
 export function renderNote(fileHtml: string, services: RenderServices): RenderedNote | null {
   const article = findArticle(parseDocumentFragment(fileHtml));
   if (article === null) return null;
-  const renderer = new NoteRenderer(services);
+  const renderer = new NoteRenderer(services, attributeValueOf(article, "data-id") ?? null);
   const children = childNodesOf(article).filter(isElement);
   const heading = children.find((child) => child.tagName === "h1");
   const footnotes = children.find((child) => child.tagName === "section");

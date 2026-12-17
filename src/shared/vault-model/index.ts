@@ -1,12 +1,16 @@
 export {
   buildNoteLink,
   createDiagramId,
+  createHeadingId,
   createImageId,
   createNoteId,
   parseNoteLink,
+  parseNoteLinkTarget,
   type DiagramId,
+  type HeadingId,
   type ImageId,
   type NoteId,
+  type NoteLinkTarget,
 } from "./ids.js";
 export {
   absoluteFileOf,

@@ -20,6 +20,7 @@ export const VAULT_CHANNEL = {
   readNote: "vault:read-note",
   saveNote: "vault:save-note",
   saveEditedNote: "vault:save-edited-note",
+  assignHeadingId: "vault:assign-heading-id",
   createNote: "vault:create-note",
   copyNote: "vault:copy-note",
   renameNote: "vault:rename-note",
@@ -81,6 +82,7 @@ export const VAULT_EVENT = {
 export const SEARCH_CHANNEL = {
   query: "search:query",
   backlinks: "search:backlinks",
+  headingIds: "search:heading-ids",
   rebuild: "search:rebuild",
   /** 저장 형식에 맞지 않는 노트들 */
   unreadable: "search:unreadable",
@@ -408,6 +410,8 @@ export interface DevNoteApi {
     ): Promise<SaveNoteReply>;
     /** 편집기가 저장한다. expected 는 편집기가 마지막으로 읽거나 쓴 파일 내용이다 */
     saveEditedNote(categoryPath: string, fileName: string, html: string, expected: string): Promise<EditedNoteSaveReply>;
+    /** 다른 노트의 headingIndex 번째 제목(글자가 headingText)에 ID 를 주고 돌려준다. 수정일·버전 기록은 그대로. 줄 수 없으면 null */
+    assignHeadingId(categoryPath: string, fileName: string, headingIndex: number, headingText: string): Promise<string | null>;
     createNote(
       categoryPath: string,
       title: string,
@@ -496,6 +500,8 @@ export interface DevNoteApi {
     query(input: string, options?: SearchOptions): Promise<readonly SearchHit[]>;
     /** 이 노트를 가리키는 노트들 */
     backlinks(noteId: string): Promise<readonly LinkedNote[]>;
+    /** 그 노트의 제목 ID. 노트가 색인에 없으면 null. 다른 노트의 제목 링크가 깨졌는지 본다 */
+    headingIds(noteId: string): Promise<readonly string[] | null>;
     /** 색인을 비우고 다시 만든다 */
     rebuild(): Promise<void>;
     /** 저장 형식에 맞지 않아 읽기 전용으로 열리는 노트들(색인이 노트를 읽을 때 검사한 것) */

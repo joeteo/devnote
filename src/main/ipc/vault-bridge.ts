@@ -167,6 +167,10 @@ export function registerVaultBridge(
     },
   );
 
+  handle(VAULT_CHANNEL.assignHeadingId, (categoryPath: string, fileName: string, headingIndex: number, headingText: string): Promise<string | null> =>
+    vault.assignHeadingId(categoryPath, fileName, headingIndex, headingText),
+  );
+
   handle(
     VAULT_CHANNEL.createNote,
     async (

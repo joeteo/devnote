@@ -13,7 +13,7 @@ import {
 import { documentProblem } from "@shared/schema/index.js";
 import type { UnreadableNote } from "@shared/search/index.js";
 import { extractNoteText } from "./note-text.js";
-import { SearchIndex, type FileSignature, type IndexedNote, type LinkedNote, type SearchHit, type SearchOptions } from "./search-index.js";
+import { SearchIndex, type BrokenHeadingLink, type FileSignature, type IndexedNote, type LinkedNote, type SearchHit, type SearchOptions } from "./search-index.js";
 import { parseSearchQuery } from "@shared/search/query.js";
 
 export interface SearchService {
@@ -21,6 +21,10 @@ export interface SearchService {
   readonly ready: Promise<void>;
   search(input: string, options?: SearchOptions): Promise<SearchHit[]>;
   backlinks(noteId: string): Promise<LinkedNote[]>;
+  /** 그 노트의 제목 ID. 노트가 색인에 없으면 null */
+  headingIds(noteId: string): Promise<string[] | null>;
+  /** 가리키는 제목이 없는 제목 링크 */
+  brokenHeadingLinks(): Promise<BrokenHeadingLink[]>;
   /** 저장 형식에 맞지 않는 노트들. 색인이 노트를 읽을 때 검사해 둔 것이다 */
   unreadable(): Promise<UnreadableNote[]>;
   /** 색인을 비우고 처음부터 다시 만든다(전체 재색인). */
@@ -171,6 +175,8 @@ export function startSearchService(layout: VaultLayout, options: SearchServiceOp
     },
 
     backlinks: async (noteId) => index.backlinks(noteId),
+    headingIds: async (noteId) => index.headingIds(noteId),
+    brokenHeadingLinks: async () => index.brokenHeadingLinks(),
 
     // 색인에 적힌 이유는 색인을 만든 프로세스의 언어(MCP 는 영어)다. 지금 화면 언어로 다시 검사해 돌려준다
     unreadable: async () =>

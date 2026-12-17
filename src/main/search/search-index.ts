@@ -9,7 +9,7 @@ import { searchText } from "./messages/index.js";
 export type { LinkedNote, SearchField, SearchHit, SearchOptions };
 
 /** 색인 형식이 바뀌면 올린다. 다르면 지우고 다시 만든다(색인은 파생물이다). */
-const SCHEMA_VERSION = "2";
+const SCHEMA_VERSION = "3";
 
 /** 색인 칸. 순서가 bm25 가중치 순서다. */
 const COLUMNS: readonly SearchField[] = ["title", "category", "captions", "body", "code"];
@@ -32,6 +32,13 @@ export interface IndexedNote {
   readonly text: NoteText;
   /** 저장 형식에 맞지 않으면 그 이유. 맞으면 null */
   readonly problem: string | null;
+}
+
+export interface BrokenHeadingLink {
+  readonly fromId: string;
+  readonly text: string;
+  readonly toId: string;
+  readonly headingId: string;
 }
 
 export interface FileSignature {
@@ -109,6 +116,10 @@ export class SearchIndex {
       CREATE TABLE links (from_rowid INTEGER NOT NULL, to_id TEXT NOT NULL);
       CREATE INDEX links_to ON links (to_id);
       CREATE INDEX links_from ON links (from_rowid);
+      CREATE TABLE headings (from_rowid INTEGER NOT NULL, heading_id TEXT NOT NULL);
+      CREATE INDEX headings_from ON headings (from_rowid);
+      CREATE TABLE heading_links (from_rowid INTEGER NOT NULL, to_id TEXT NOT NULL, heading_id TEXT NOT NULL, text TEXT NOT NULL);
+      CREATE INDEX heading_links_from ON heading_links (from_rowid);
       INSERT INTO meta (key, value) VALUES ('schema', '${SCHEMA_VERSION}');
     `);
   }
@@ -152,6 +163,10 @@ export class SearchIndex {
       .run(rowid, note.text.title, note.categoryTitles, note.text.captions, note.text.body, note.text.code);
     const link = this.db.prepare("INSERT INTO links (from_rowid, to_id) VALUES (?, ?)");
     for (const target of note.text.links) link.run(rowid, target);
+    const heading = this.db.prepare("INSERT INTO headings (from_rowid, heading_id) VALUES (?, ?)");
+    for (const headingId of note.text.headingIds) heading.run(rowid, headingId);
+    const headingLink = this.db.prepare("INSERT INTO heading_links (from_rowid, to_id, heading_id, text) VALUES (?, ?, ?, ?)");
+    for (const target of note.text.headingLinks) headingLink.run(rowid, target.noteId, target.headingId, target.text);
   }
 
   remove(path: string): void {
@@ -159,11 +174,13 @@ export class SearchIndex {
     if (row === undefined) return;
     this.db.prepare("DELETE FROM note_text WHERE rowid = ?").run(row.rowid);
     this.db.prepare("DELETE FROM links WHERE from_rowid = ?").run(row.rowid);
+    this.db.prepare("DELETE FROM headings WHERE from_rowid = ?").run(row.rowid);
+    this.db.prepare("DELETE FROM heading_links WHERE from_rowid = ?").run(row.rowid);
     this.db.prepare("DELETE FROM notes WHERE rowid = ?").run(row.rowid);
   }
 
   clear(): void {
-    this.db.exec("DELETE FROM note_text; DELETE FROM links; DELETE FROM notes;");
+    this.db.exec("DELETE FROM note_text; DELETE FROM links; DELETE FROM headings; DELETE FROM heading_links; DELETE FROM notes;");
   }
 
   get size(): number {
@@ -221,6 +238,29 @@ export class SearchIndex {
          FROM notes WHERE problem IS NOT NULL ORDER BY category_path, title`,
       )
       .all() as unknown as UnreadableNote[];
+  }
+
+  /** 그 노트에 있는 제목 ID. 노트가 색인에 없으면 null */
+  headingIds(noteId: string): string[] | null {
+    const note = this.db.prepare("SELECT rowid FROM notes WHERE id = ?").get(noteId) as { rowid: number } | undefined;
+    if (note === undefined) return null;
+    const rows = this.db.prepare("SELECT heading_id AS headingId FROM headings WHERE from_rowid = ?").all(note.rowid) as { headingId: string }[];
+    return rows.map((row) => row.headingId);
+  }
+
+  /** 가리키는 노트는 있는데 그 제목이 없는 제목 링크(설계서 4.6절). 노트가 없는 링크는 뺀다 */
+  brokenHeadingLinks(): BrokenHeadingLink[] {
+    return this.db
+      .prepare(
+        `SELECT f.id AS fromId, hl.text AS text, hl.to_id AS toId, hl.heading_id AS headingId
+         FROM heading_links hl
+         JOIN notes f ON f.rowid = hl.from_rowid
+         JOIN notes t ON t.id = hl.to_id
+         WHERE f.id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM headings h WHERE h.from_rowid = t.rowid AND h.heading_id = hl.heading_id)
+         ORDER BY f.category_path, f.title`,
+      )
+      .all() as unknown as BrokenHeadingLink[];
   }
 
   /** 이 노트를 가리키는 노트들. 자기 자신은 뺀다. */

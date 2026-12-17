@@ -24,6 +24,7 @@ function services(overrides: Partial<RenderServices> = {}): RenderServices {
     diagramSvg: (source) => `<svg data-source="${source.length}"></svg>`,
     noteHref: () => null,
     noteExists: () => true,
+    headingExists: () => null,
     fileHref: (dataFile) => `file:///vault/${dataFile}`,
     ...overrides,
   };
@@ -93,6 +94,22 @@ describe("renderNote", () => {
     const broken = renderNote(referenceNoteHtml(IMAGE), services({ noteExists: () => false }))!;
     expect(broken.brokenLinks).toBe(1);
     expect(broken.bodyHtml).toContain('<span class="note-link broken"');
+  });
+
+  it("제목 링크: 같은 파일에 든 제목이면 그 제목 자리로, 제목이 없으면 노트 자리로 가며 깨진 링크로 센다", () => {
+    const note = (body: string): string => `<!-- devnote v1 -->\n<article data-id="n_aaaaaaaaaaaa"><h1>노트</h1>${body}</article>`;
+    const body = '<h2 data-id="h_111111111111">개요</h2><p><a href="note://n_aaaaaaaaaaaa#h_111111111111">개요로</a> <a href="note://n_aaaaaaaaaaaa#h_222222222222">없는 제목</a></p>';
+    const rendered = renderNote(
+      note(body),
+      services({
+        noteHref: (id, heading) => (heading === null ? `#${id}` : `#${id}-${heading}`),
+        headingExists: (_id, heading) => heading === "h_111111111111",
+      }),
+    )!;
+    expect(rendered.bodyHtml).toContain('<h2 id="n_aaaaaaaaaaaa-h_111111111111">개요</h2>');
+    expect(rendered.bodyHtml).toContain('<a class="note-link" href="#n_aaaaaaaaaaaa-h_111111111111">개요로</a>');
+    expect(rendered.bodyHtml).toMatch(/<a class="note-link broken" title="[^"]+" href="#n_aaaaaaaaaaaa">없는 제목<\/a>/);
+    expect(rendered.brokenLinks).toBe(1);
   });
 
   it("수식은 KaTeX 로, 바깥 링크는 새 창으로 연다", () => {

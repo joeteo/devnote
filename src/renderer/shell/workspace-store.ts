@@ -11,13 +11,17 @@ export type PaneNote = string | null;
 
 const isNote = (paneNote: PaneNote): paneNote is string => paneNote !== null;
 
-export interface NoteReveal {
-  readonly needles: readonly string[];
-  /** 찾아갈 줄. 없으면 첫 결과 */
-  readonly line: string | null;
-  /** 같은 내용의 줄이 여럿일 때 그중 몇 번째인가(0부터) */
-  readonly occurrence: number;
-}
+/** 노트를 연 뒤 갈 자리. matches: 검색 결과의 낱말을 칠하고 그 줄로, heading: 제목 링크의 제목으로 */
+export type NoteReveal =
+  | {
+      readonly kind: "matches";
+      readonly needles: readonly string[];
+      /** 찾아갈 줄. 없으면 첫 결과 */
+      readonly line: string | null;
+      /** 같은 내용의 줄이 여럿일 때 그중 몇 번째인가(0부터) */
+      readonly occurrence: number;
+    }
+  | { readonly kind: "heading"; readonly headingId: string };
 
 interface WorkspaceState {
   /** 본문 칸에 열린 노트들(왼쪽·위가 먼저). 둘까지이고 같은 노트는 한 번만 든다. 빈 칸(null)은 노트 칸과 함께일 때만 있다 */
@@ -32,14 +36,14 @@ interface WorkspaceState {
   readonly history: readonly string[];
   /** history 에서 지금 노트의 자리 */
   readonly historyIndex: number;
-  /** 검색 결과로 연 노트에서 칠해 보일 낱말과 찾아갈 줄. 편집기가 받아 칠하고 그 자리로 옮긴 뒤 비운다 */
-  readonly reveal: (NoteReveal & { readonly noteId: string; readonly request: number }) | null;
+  /** 연 노트에서 갈 자리(검색 결과의 줄, 제목 링크의 제목). 편집기가 받아 그 자리로 옮긴 뒤 비운다 */
+  readonly reveal: { readonly target: NoteReveal; readonly noteId: string; readonly request: number } | null;
   /** 이미지·다이어그램 편집 화면이 노트 위에 열려 있다. 그동안 다른 노트로 바꾸지 않는다 */
   readonly overlayOpen: boolean;
   /** 편집 화면을 연 노트들. overlayOpen 은 이것이 비었는지다 */
   readonly overlayNotes: readonly string[];
   setOverlayOpen(noteId: string, open: boolean): void;
-  /** 노트를 열고 그 안에서 낱말을 칠해 line 이 있는 곳으로 간다 */
+  /** 노트를 열고 그 안의 자리로 간다 */
   openAt(noteId: string, reveal: NoteReveal): void;
   takeReveal(noteId: string): NoteReveal | null;
   /** 작업 중인 칸에 연다. 반대쪽 칸에 열려 있으면 그 칸을 작업 중인 칸으로 바꾼다 */
@@ -140,14 +144,14 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     set((state) => ({
       ...placedInActivePane(state, noteId),
       untitledNoteId: null,
-      reveal: { ...reveal, noteId, request: (state.reveal?.request ?? 0) + 1 },
+      reveal: { target: reveal, noteId, request: (state.reveal?.request ?? 0) + 1 },
       ...pushed(state, noteId),
     })),
   takeReveal(noteId) {
     const pending = get().reveal;
     if (pending === null || pending.noteId !== noteId) return null;
     set({ reveal: null });
-    return { needles: pending.needles, line: pending.line, occurrence: pending.occurrence };
+    return pending.target;
   },
   titled: () => set({ untitledNoteId: null }),
   openBeside: (noteId, direction) =>
