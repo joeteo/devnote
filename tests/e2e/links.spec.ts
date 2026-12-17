@@ -219,6 +219,24 @@ test.describe("제목 링크", () => {
 });
 
 test.describe("링크", () => {
+  test("링크 끝 글자를 지우고 이어 치면 링크 문구가 이어지고, 커서를 옮겼다 오면 링크 밖에 쳐진다", async ({ page, vault }) => {
+    await seed(page, notesWithBodies({ 인사: '<p>끝에 <a href="https://example.com">감사합니다</a></p>' }));
+    await openNote(page, "인사");
+    await editorBody(page).locator("p", { hasText: "끝에" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    // 한글 입력기로 치듯 조합해 넣는다
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "ㅗ", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.insertText", { text: "ㅗ" });
+    await expect(editorBody(page).locator("a")).toHaveText("감사합니ㅗ");
+
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.insertText("!");
+    await expect.poll(() => readText(noteFile(vault, "인사.html")), { timeout: 6000 }).toContain('<a href="https://example.com">감사합니ㅗ</a>!</p>');
+  });
+
   test("글을 고르고 Ctrl+K 에 주소를 넣으면 그 글에 링크가 걸린다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '바깥');");
     await openNote(page, "바깥");

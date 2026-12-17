@@ -1,7 +1,8 @@
 import { Extension, type Editor } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
-import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Fragment, Slice, type MarkType, type Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { isFileLinkHref, isValidFileLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { buttonLookOf, buttonValueOf } from "@shared/render/link-button.js";
@@ -17,6 +18,10 @@ import type { NoteLinkServices } from "./note-link-services.js";
  */
 export const StoredLink = Link.extend({
   inclusive: false,
+
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), linkEndRewrite(this.type)];
+  },
 
   addAttributes() {
     return {
@@ -59,6 +64,29 @@ export const StoredLink = Link.extend({
   isAllowedUri: (url) => isAllowedLinkHref(url) || isFileLinkHref(url),
   shouldAutoLink: (url) => /^(https?:\/\/|www\.)/i.test(url),
 });
+
+/**
+ * 링크 끝 글자를 지운 바로 뒤에 이어 치면 링크 문구로 잇는다(끝을 고쳐 쓰기).
+ * 커서를 옮기면 저장된 서식이 풀려 링크 끝에서 친 글자는 링크 밖이 된다.
+ */
+function linkEndRewrite(linkType: MarkType): Plugin {
+  return new Plugin({
+    appendTransaction: (transactions: readonly Transaction[], _old: EditorState, state: EditorState) => {
+      const last = transactions[transactions.length - 1];
+      if (last === undefined || !last.docChanged || !state.selection.empty) return null;
+      const deletedLink = last.steps.some((step, index) => {
+        if (!(step instanceof ReplaceStep) || step.slice.size !== 0 || step.from === step.to) return false;
+        return last.docs[index]?.rangeHasMark(step.from, step.to, linkType) === true;
+      });
+      if (!deletedLink) return null;
+      const $cursor = state.selection.$from;
+      const before = $cursor.nodeBefore;
+      const link = before?.marks.find((mark) => mark.type === linkType);
+      if (before === null || link === undefined || link.isInSet($cursor.nodeAfter?.marks ?? [])) return null;
+      return state.tr.setStoredMarks(before.marks);
+    },
+  });
+}
 
 const noteLinkStateKey = new PluginKey<DecorationSet>("noteLinkState");
 
