@@ -15,6 +15,7 @@ const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/;
 const ALLOWED: Readonly<Record<string, string>> = {
   "shared/i18n/locales.ts": "언어 고르기의 언어 이름은 그 언어로 적는다",
   "shared/i18n/korean.ts": "한국어 조사 규칙",
+  "shared/i18n/hangul-keyboard.ts": "두벌식 자판 글쇠표",
   "renderer/image-editor/migrate-v1.ts": "버전 1 글상자 폭을 어림할 때 한글을 넓은 글자로 센다",
   "shared/vault-model/folder-reference.ts": "폴더 경로 꼬리표는 어느 언어로 붙여 넣어도 떼야 해서 모든 언어 것을 한곳에 둔다",
 };

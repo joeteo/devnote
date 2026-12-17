@@ -1,6 +1,8 @@
 import type { ChainedCommands } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
 import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, SeparatorHorizontal, Shapes, Sigma, Superscript, Table, Workflow } from "lucide-react";
+import { activeLocale } from "@shared/i18n/index.js";
+import { hangulToKeys } from "@shared/i18n/hangul-keyboard.js";
 import { editorText } from "./messages/index.js";
 
 /**
@@ -152,7 +154,10 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
 export function filterCatalog(items: readonly BlockCatalogItem[], query: string): readonly BlockCatalogItem[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return items;
-  return items.filter((item) =>
-    [item.name, item.description, ...item.keywords].some((text) => text.toLowerCase().includes(needle)),
-  );
+  const matching = (read: (text: string) => string): readonly BlockCatalogItem[] =>
+    items.filter((item) => [item.name, item.description, ...item.keywords].some((text) => read(text).toLowerCase().includes(needle)));
+  const found = matching((text) => text);
+  // 한국어 화면에서 영문으로 맞는 것이 없으면 한영 전환을 잊고 친 글쇠로 보고 한글을 찾는다
+  if (found.length > 0 || activeLocale() !== "ko" || !/^[a-z ]+$/.test(needle)) return found;
+  return matching(hangulToKeys);
 }
