@@ -6,6 +6,8 @@ import { X } from "lucide-react";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { errorMessageOf, reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore } from "../shell/workspace-store.js";
+import { rememberNoteView, type NoteView } from "../shell/note-view-memory.js";
+import { TextSelection } from "@tiptap/pm/state";
 import * as treeActions from "../tree/tree-actions.js";
 import { categoryTrail, findNoteById, folderOfIntro } from "../tree/tree-model.js";
 import { useTreeStore } from "../tree/tree-store.js";
@@ -311,9 +313,28 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
       revealHeading(editor, scrollRef, reveal.headingId);
       return;
     }
+    if (reveal.kind === "view") {
+      restoreView(editor, scrollRef, reveal.view);
+      return;
+    }
     editor.commands.revealMatches(reveal.needles, reveal.line, reveal.occurrence);
     requestAnimationFrame(() => editor.view.dom.querySelector(".find-match.current")?.scrollIntoView({ block: "center" }));
   }, [editor, noteId, revealRequest]);
+  // 뒤로·앞으로에서 되살릴 수 있게 보던 자리를 적어 둔다
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container === null) return;
+    const remember = (): void => {
+      const { anchor, head } = editor.state.selection;
+      rememberNoteView(noteId, { scrollTop: container.scrollTop, anchor, head });
+    };
+    container.addEventListener("scroll", remember, { passive: true });
+    editor.on("selectionUpdate", remember);
+    return () => {
+      container.removeEventListener("scroll", remember);
+      editor.off("selectionUpdate", remember);
+    };
+  }, [editor, noteId]);
   useEffect(() => {
     if (!active) return;
     const open = (replacing: boolean) => (): void => {
@@ -830,8 +851,32 @@ function revealHeading(editor: Editor, scrollRef: RefObject<HTMLDivElement | nul
     if (found === null) {
       container.scrollTo({ top: 0 });
       reportNotice({ level: "info", text: editorText().headingTargetMissing });
-    } else scrollToHeading(editor, container, found);
+    } else if (scrollToHeading(editor, container, found, "instant")) flashHeading(editor, found);
   });
+}
+
+/** 뒤로·앞으로로 돌아온 노트를 떠날 때의 스크롤·커서로 되돌린다. 글이 줄었으면 끝에 맞춘다 */
+function restoreView(editor: Editor, scrollRef: RefObject<HTMLDivElement | null>, view: NoteView): void {
+  const size = editor.state.doc.content.size;
+  try {
+    const selection = TextSelection.between(editor.state.doc.resolve(Math.min(view.anchor, size)), editor.state.doc.resolve(Math.min(view.head, size)));
+    editor.view.dispatch(editor.state.tr.setSelection(selection).setMeta("addToHistory", false));
+  } catch {
+    // 커서를 둘 수 없는 자리면 스크롤만 되살린다
+  }
+  requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: view.scrollTop }));
+}
+
+const HEADING_FLASH_MS = 1200;
+
+/** 링크로 온 제목에 옅은 바탕을 잠깐 띄워 어디에 왔는지 보인다 */
+function flashHeading(editor: Editor, pos: number): void {
+  const element = editor.view.nodeDOM(pos);
+  if (!(element instanceof HTMLElement)) return;
+  element.classList.remove("heading-flash");
+  void element.offsetWidth;
+  element.classList.add("heading-flash");
+  window.setTimeout(() => element.classList.remove("heading-flash"), HEADING_FLASH_MS);
 }
 
 /** 편집기 확장이 쓰는 노트 링크 기능. 트리·작업 공간 스토어를 그때그때 읽는다. */

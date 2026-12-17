@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { rememberNoteView } from "../../src/renderer/shell/note-view-memory.js";
 import { useWorkspaceStore } from "../../src/renderer/shell/workspace-store.js";
 
 const store = useWorkspaceStore.getState;
@@ -6,7 +7,7 @@ const layout = () => ({ panes: store().panes, split: store().split, active: stor
 
 describe("본문 나눠 열기", () => {
   beforeEach(() => {
-    useWorkspaceStore.setState({ panes: [], split: null, openNoteId: null, untitledNoteId: null, history: [], historyIndex: -1, overlayNotes: [], overlayOpen: false });
+    useWorkspaceStore.setState({ panes: [], split: null, openNoteId: null, untitledNoteId: null, history: [], historyIndex: -1, historyViews: [], reveal: null, overlayNotes: [], overlayOpen: false });
   });
 
   it("한 화면에서는 작업 중인 칸의 노트를 바꾼다", () => {
@@ -71,6 +72,17 @@ describe("본문 나눠 열기", () => {
     expect(layout()).toEqual({ panes: ["b", "c"], split: "right", active: "b" });
     store().step(-1, () => true);
     expect(layout()).toEqual({ panes: ["a", "c"], split: "right", active: "a" });
+  });
+
+  it("뒤로·앞으로 가면 그 노트를 떠날 때 보던 자리로 간다", () => {
+    store().open("a");
+    rememberNoteView("a", { scrollTop: 300, anchor: 5, head: 5 });
+    store().open("b");
+    rememberNoteView("b", { scrollTop: 80, anchor: 2, head: 2 });
+    store().step(-1, () => true);
+    expect(store().takeReveal("a")).toEqual({ kind: "view", view: { scrollTop: 300, anchor: 5, head: 5 } });
+    store().step(1, () => true);
+    expect(store().takeReveal("b")).toEqual({ kind: "view", view: { scrollTop: 80, anchor: 2, head: 2 } });
   });
 
   it("편집 화면은 칸마다 따로 센다", () => {

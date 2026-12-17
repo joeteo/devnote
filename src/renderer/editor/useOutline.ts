@@ -28,13 +28,13 @@ function sameHeadings(a: readonly OutlineHeading[] | null, b: readonly OutlineHe
 }
 
 /** pos 의 제목이 화면 위쪽에 오게 스크롤한다. 접힌 접기 글 안이면 펼친다. 제목이 화면에 없으면 false */
-export function scrollToHeading(editor: Editor, container: HTMLElement, pos: number): boolean {
+export function scrollToHeading(editor: Editor, container: HTMLElement, pos: number, behavior: ScrollBehavior = "smooth"): boolean {
   if (editor.isDestroyed) return false;
   revealDetails(editor.view, pos);
   const element = editor.view.nodeDOM(pos);
   if (!(element instanceof HTMLElement) || element.offsetParent === null) return false;
   const offset = element.getBoundingClientRect().top - container.getBoundingClientRect().top - HEADING_TOP_MARGIN_PX;
-  container.scrollTo({ top: container.scrollTop + offset, behavior: "smooth" });
+  container.scrollTo({ top: container.scrollTop + offset, behavior });
   return true;
 }
 

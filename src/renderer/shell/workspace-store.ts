@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { lastNoteView, type NoteView } from "./note-view-memory.js";
 
 /** 뒤로·앞으로 기록의 최대 길이 */
 const HISTORY_LIMIT = 100;
@@ -11,7 +12,7 @@ export type PaneNote = string | null;
 
 const isNote = (paneNote: PaneNote): paneNote is string => paneNote !== null;
 
-/** 노트를 연 뒤 갈 자리. matches: 검색 결과의 낱말을 칠하고 그 줄로, heading: 제목 링크의 제목으로 */
+/** 노트를 연 뒤 갈 자리. matches: 검색 결과의 낱말을 칠하고 그 줄로, heading: 제목 링크의 제목으로, view: 뒤로·앞으로에서 보던 자리로 */
 export type NoteReveal =
   | {
       readonly kind: "matches";
@@ -21,7 +22,8 @@ export type NoteReveal =
       /** 같은 내용의 줄이 여럿일 때 그중 몇 번째인가(0부터) */
       readonly occurrence: number;
     }
-  | { readonly kind: "heading"; readonly headingId: string };
+  | { readonly kind: "heading"; readonly headingId: string }
+  | { readonly kind: "view"; readonly view: NoteView };
 
 interface WorkspaceState {
   /** 본문 칸에 열린 노트들(왼쪽·위가 먼저). 둘까지이고 같은 노트는 한 번만 든다. 빈 칸(null)은 노트 칸과 함께일 때만 있다 */
@@ -36,6 +38,8 @@ interface WorkspaceState {
   readonly history: readonly string[];
   /** history 에서 지금 노트의 자리 */
   readonly historyIndex: number;
+  /** history 의 칸마다 그 노트를 떠날 때 보던 자리 */
+  readonly historyViews: readonly (NoteView | null)[];
   /** 연 노트에서 갈 자리(검색 결과의 줄, 제목 링크의 제목). 편집기가 받아 그 자리로 옮긴 뒤 비운다 */
   readonly reveal: { readonly target: NoteReveal; readonly noteId: string; readonly request: number } | null;
   /** 이미지·다이어그램 편집 화면이 노트 위에 열려 있다. 그동안 다른 노트로 바꾸지 않는다 */
@@ -76,10 +80,19 @@ interface WorkspaceState {
 type Placement = Pick<WorkspaceState, "panes" | "split" | "openNoteId">;
 
 /** 새로 열면 앞으로 기록은 버리고 뒤에 붙인다. 지금 노트를 다시 열면 그대로 둔다. */
-function pushed(state: WorkspaceState, noteId: string): Pick<WorkspaceState, "history" | "historyIndex"> {
-  if (state.history[state.historyIndex] === noteId) return { history: state.history, historyIndex: state.historyIndex };
+function pushed(state: WorkspaceState, noteId: string): Pick<WorkspaceState, "history" | "historyIndex" | "historyViews"> {
+  if (state.history[state.historyIndex] === noteId) return { history: state.history, historyIndex: state.historyIndex, historyViews: state.historyViews };
   const history = [...state.history.slice(0, state.historyIndex + 1), noteId].slice(-HISTORY_LIMIT);
-  return { history, historyIndex: history.length - 1 };
+  const historyViews = [...viewsLeaving(state).slice(0, state.historyIndex + 1), null].slice(-HISTORY_LIMIT);
+  return { history, historyIndex: history.length - 1, historyViews };
+}
+
+/** 지금 칸의 노트를 떠나며 보던 자리를 그 칸에 담는다 */
+function viewsLeaving(state: WorkspaceState): (NoteView | null)[] {
+  const views = state.history.map((_, index) => state.historyViews[index] ?? null);
+  const current = state.history[state.historyIndex];
+  if (current !== undefined) views[state.historyIndex] = lastNoteView(current);
+  return views;
 }
 
 /** 작업 중인 칸(빈 칸 포함)에 둔다. 다른 칸에 이미 있으면 그 칸으로 옮겨 가기만 한다 */
@@ -129,6 +142,7 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
   untitledNoteId: null,
   history: [],
   historyIndex: -1,
+  historyViews: [],
   reveal: null,
   overlayOpen: false,
   overlayNotes: [],
@@ -179,7 +193,12 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     for (let index = historyIndex + direction; index >= 0 && index < history.length; index += direction) {
       const noteId = history[index];
       if (noteId === undefined || !exists(noteId)) continue;
-      set((state) => ({ ...placedInActivePane(state, noteId), untitledNoteId: null, historyIndex: index }));
+      set((state) => {
+        const historyViews = viewsLeaving(state);
+        const view = historyViews[index] ?? null;
+        const reveal = view === null ? state.reveal : { target: { kind: "view" as const, view }, noteId, request: (state.reveal?.request ?? 0) + 1 };
+        return { ...placedInActivePane(state, noteId), untitledNoteId: null, historyIndex: index, historyViews, reveal };
+      });
       return true;
     }
     return false;

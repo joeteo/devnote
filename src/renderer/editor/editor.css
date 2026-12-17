@@ -220,6 +220,22 @@
   background: color-mix(in srgb, #f59f00 28%, transparent);
 }
 
+/* 제목 링크로 온 제목. NoteEditor 의 HEADING_FLASH_MS 와 길이를 맞춘다 */
+.heading-flash {
+  border-radius: 4px;
+  animation: heading-flash 1.2s ease-out;
+}
+
+@keyframes heading-flash {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--link) 14%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
 .find-match.current {
   background: color-mix(in srgb, #f59f00 70%, transparent);
   box-shadow: 0 0 0 1px #e67700;

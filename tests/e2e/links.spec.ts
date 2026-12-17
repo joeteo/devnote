@@ -167,6 +167,32 @@ test.describe("제목 링크", () => {
     await expect(preview).not.toContainText("설치 내용");
   });
 
+  test("링크로 다른 노트에 갔다가 Alt+← 로 돌아오면 링크를 누른 자리가 보이고, Alt+→ 로 가면 그 제목 자리로 간다", async ({ page }) => {
+    await seed(page, notesWithBodies({ 출발: `<p>맨 위</p>${FILLER}<p>여기 링크</p>`, 도착: `<p>도착 맨 위</p>${FILLER}<h2>목표</h2><p>끝</p>` }));
+    await openNote(page, "출발");
+    await editorBody(page).locator("p", { hasText: "여기 링크" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByRole("textbox", { name: "링크 주소, 파일 경로 또는 노트 제목" }).fill("도착");
+    const list = page.getByRole("listbox", { name: "링크 대상" });
+    await expect(list.getByRole("option").first()).toContainText("도착");
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("option", { name: "목표" })).toBeVisible();
+    await list.getByRole("option", { name: "목표" }).click();
+    const link = editorBody(page).locator("a[href*='#h_']");
+    await expect(link).toHaveText("도착 › 목표");
+
+    await link.click({ modifiers: ["ControlOrMeta"] });
+    const target = editorBody(page).locator("h2", { hasText: "목표" });
+    await expect(target).toBeInViewport();
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(page.locator(".note-title")).toHaveValue("출발");
+    await expect(editorBody(page).locator("a[href*='#h_']")).toBeInViewport();
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.locator(".note-title")).toHaveValue("도착");
+    await expect(target).toBeInViewport();
+  });
+
   test("이 노트의 제목에 링크를 걸고, 그 제목을 문단으로 바꾸면 취소선이 되고 되돌리면 풀린다", async ({ page }) => {
     await seed(page, notesWithBodies({ 본문: "<h2>개요</h2><p>내용</p>" }));
     await openNote(page, "본문");
