@@ -1480,7 +1480,25 @@
   color: var(--error);
 }
 
-/* 열 글자가 위 문단에 겹치지 않게 그동안만 표 위를 띄운다 */
+/* 식의 주소와 가리키는 칸(끄는 범위 포함)을 같은 색으로 */
+.note-body .formula-ref-0 { --formula-ref: #2563eb; }
+.note-body .formula-ref-1 { --formula-ref: #dc2626; }
+.note-body .formula-ref-2 { --formula-ref: #9333ea; }
+.note-body .formula-ref-3 { --formula-ref: #16a34a; }
+.note-body .formula-ref-4 { --formula-ref: #ea580c; }
+.note-body .formula-ref-5 { --formula-ref: #0d9488; }
+
+.note-body td.formula-ref-cell,
+.note-body th.formula-ref-cell {
+  background-color: color-mix(in srgb, var(--formula-ref) 10%, transparent);
+}
+
+.note-body .formula-ref-text {
+  color: var(--formula-ref);
+}
+
+/* 열 글자가 위 문단에 겹치지 않게 표 위를 띄운다. 식이 든 표는 늘 띄워 식 칸을 드나들 때 표가 움직이지 않는다 */
+.note-body .table-block.formula-table,
 .note-body .table-block.formula-referencing {
   margin-top: calc(1em + 10px);
 }

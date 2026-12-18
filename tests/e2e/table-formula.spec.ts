@@ -38,7 +38,7 @@ test.describe("표 수식", () => {
     await expect(cell(page, 2, 2)).toHaveText("45000");
   });
 
-  test("식을 고치는 중에 칸을 누르면 주소를, 끌면 범위를 넣는다", async ({ page }) => {
+  test("식을 고치는 중에 칸을 누르면 주소를, 끌면 범위를 넣고, 식의 주소와 그 칸을 같은 색으로 칠한다", async ({ page }) => {
     await seedTable(page, "주소", ["가", "나", "합"], [["1", "2", ""], ["3", "4", ""]]);
     await cell(page, 2, 2).click();
     await page.keyboard.type("=");
@@ -46,6 +46,10 @@ test.describe("표 수식", () => {
     await page.keyboard.type("*");
     await cell(page, 2, 1).click();
     await expect(cell(page, 2, 2)).toHaveText("=A2*B2");
+    // 주소마다 색: 글의 주소와 가리키는 칸이 같은 색 번호
+    await expect(cell(page, 2, 2).locator(".formula-ref-text")).toHaveText(["A2", "B2"]);
+    await expect(cell(page, 2, 0)).toHaveClass(/formula-ref-0/);
+    await expect(cell(page, 2, 1)).toHaveClass(/formula-ref-1/);
 
     await cell(page, 3, 2).click();
     await expect(cell(page, 2, 2)).toHaveText("2");
@@ -55,6 +59,8 @@ test.describe("표 수식", () => {
     await page.mouse.move(from!.x + 8, from!.y + from!.height / 2);
     await page.mouse.down();
     await page.mouse.move(to!.x + 8, to!.y + to!.height / 2, { steps: 4 });
+    // 끄는 동안 고른 범위를 칠한다
+    await expect(editorBody(page).locator(".formula-ref-cell")).toHaveCount(4);
     await page.mouse.up();
     await page.keyboard.type(")");
     await expect(cell(page, 3, 2)).toHaveText("=SUM(A2:B3)");
@@ -62,7 +68,7 @@ test.describe("표 수식", () => {
     await expect(cell(page, 3, 2)).toHaveText("10");
   });
 
-  test("'= 로 시작하면 글로 두고, 못 내는 식은 #오류 와 까닭을 보인다", async ({ page, vault }) => {
+  test("'= 로 시작하면 글로 두고 다시 들어가면 ' 를 보이며, 못 내는 식은 #오류 와 까닭을 보인다", async ({ page, vault }) => {
     await seedTable(page, "오류", ["가", "나"], [["", ""]]);
     await cell(page, 2, 0).click();
     await page.keyboard.type("'=0x1F");
@@ -74,6 +80,32 @@ test.describe("표 수식", () => {
     await expect(cell(page, 2, 1)).toHaveText("#오류");
     await expect(cell(page, 2, 1)).toHaveAttribute("title", "0으로 나눌 수 없습니다");
     await expect.poll(() => readText(noteFile(vault, "오류.html")), { timeout: 6000 }).toMatch(/<td>=0x1F<\/td>\s*<td data-formula="=1\/0">#오류<\/td>/);
+
+    // 다시 들어가면 ' 를 붙여 보이고, 고쳐도 글로 남는다
+    await cell(page, 2, 0).click();
+    await expect(cell(page, 2, 0)).toHaveText("'=0x1F");
+    await page.keyboard.press("End");
+    await page.keyboard.type("0");
+    await editorBody(page).locator("p", { hasText: "아래" }).click();
+    await expect(cell(page, 2, 0)).toHaveText("=0x1F0");
+    await expect(cell(page, 2, 0)).not.toHaveAttribute("data-formula");
+  });
+
+  test("식을 고치다 Esc 를 누르면 고친 것을 버리고 칸을 나간다", async ({ page }) => {
+    await seedTable(page, "취소", ["수량", "단가", "금액"], [["3", "1500", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=A2*B2");
+    await cell(page, 2, 0).click();
+    await expect(cell(page, 2, 2)).toHaveText("4500");
+
+    await cell(page, 2, 2).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("+1");
+    await expect(cell(page, 2, 2)).toHaveText("=A2*B2+1");
+    await page.keyboard.press("Escape");
+    await expect(cell(page, 2, 2)).toHaveText("4500");
+    await cell(page, 2, 2).click();
+    await expect(cell(page, 2, 2)).toHaveText("=A2*B2");
   });
 
   test("16진수·비트 연산으로 바이트를 합치고, 숫자 서식은 보이는 모양만 바꾼다", async ({ page, vault }) => {
