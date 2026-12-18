@@ -372,8 +372,9 @@ export function CategoryTree() {
     if (single) items.push({ label: text.copyId, run: () => copyReference(labeledId(target.title, target.id)) });
     items.push(MENU_SEPARATOR, favoriteMenuItem(notes), aiHiddenMenuItem(index, picked));
     if (single) {
+      // 페이지 묶음: PDF 로 낼 때의 모양
       const landscape = target.page === "landscape";
-      items.push({
+      items.push(MENU_SEPARATOR, {
         label: landscape ? text.toPortraitPage : text.toLandscapePage,
         run: () => void setNotePage(target, landscape ? "portrait" : "landscape").catch((cause: unknown) => reportError(text.pageChangeFailed, cause)),
       });
