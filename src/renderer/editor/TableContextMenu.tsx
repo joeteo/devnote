@@ -1,7 +1,9 @@
 import type { Editor } from "@tiptap/core";
-import { Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Check, DecimalsArrowLeft, DecimalsArrowRight } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { selectedCellSpan } from "./table.js";
+import { sortableRows, type NumberFormatChange } from "./table-data-commands.js";
+import { shortcutLabel } from "../ui/shortcut-label.js";
 import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { focusEditorNow } from "./focus-now.js";
@@ -71,15 +73,44 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
   const span = selectedCellSpan(editor.state);
   const headerRow = firstRowIsHeader(editor);
 
-  const item = (label: string, command: (editor: Editor) => void, options: { danger?: boolean; enabled?: boolean } = {}) => (
+  const cellAttributes = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
+  const canSort = sortableRows(editor.state) !== null;
+
+  /** reason: 못 쓸 때 마우스를 올리면 보일 까닭(흐린 항목도 툴팁이 뜨게 disabled 대신 aria-disabled) */
+  const item = (
+    label: string,
+    command: (editor: Editor) => void,
+    options: { danger?: boolean; enabled?: boolean; reason?: string; shortcut?: string } = {},
+  ) => {
+    const explained = options.enabled === false && options.reason !== undefined;
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        className={options.danger === true ? "table-menu-item danger" : "table-menu-item"}
+        disabled={options.enabled === false && !explained}
+        aria-disabled={explained ? true : undefined}
+        title={explained ? options.reason : undefined}
+        onClick={explained ? undefined : run(command)}
+      >
+        {label}
+        {options.shortcut !== undefined && <span className="table-menu-shortcut">{shortcutLabel(options.shortcut)}</span>}
+      </button>
+    );
+  };
+
+  const numberChoice = (change: NumberFormatChange, label: string, icon: ReactNode, checked?: boolean) => (
     <button
+      key={change}
       type="button"
-      role="menuitem"
-      className={options.danger === true ? "table-menu-item danger" : "table-menu-item"}
-      disabled={options.enabled === false}
-      onClick={run(command)}
+      role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      className={checked === true ? "table-menu-icon active" : "table-menu-icon"}
+      onClick={run((e) => e.chain().changeNumberFormat(change).run())}
     >
-      {label}
+      {icon}
     </button>
   );
 
@@ -100,6 +131,10 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       <div className="table-menu-divider" />
       {item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
       {item(text.splitCell, (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
+      <div className="table-menu-divider" />
+      {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
+      {item(text.sortAscending, (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
+      {item(text.sortDescending, (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       <div className="table-menu-divider" />
       <div className="table-menu-row" role="group" aria-label={text.alignment}>
         <span className="table-menu-label">{text.alignment}</span>
@@ -139,14 +174,21 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
         <span className="table-menu-label">{text.cellBackground}</span>
         <CellBackgroundSwatches current={currentBackground} onPick={(color) => run((e) => e.chain().setCellBackground(color).run())()} />
       </div>
+      <div className="table-menu-row" role="group" aria-label={text.numberFormat}>
+        <span className="table-menu-label">{text.numberFormat}</span>
+        {numberChoice("comma", text.thousandsSeparator, <span className="table-menu-glyph">,</span>, cellAttributes["comma"] === "on")}
+        {numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={14} aria-hidden />)}
+        {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={14} aria-hidden />)}
+        {numberChoice("hex", text.hexadecimal, <span className="table-menu-glyph">0x</span>, cellAttributes["hex"] === "on")}
+      </div>
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>
         {text.headerRow}
         {headerRow && <Check size={14} aria-hidden />}
       </button>
       <div className="table-menu-divider" />
-      {item(text.deleteRow, (e) => e.chain().deleteRow().run())}
-      {item(text.deleteColumn, (e) => e.chain().deleteColumn().run())}
+      {item(text.deleteRow, (e) => e.chain().deleteRows().run())}
+      {item(text.deleteColumn, (e) => e.chain().deleteColumns().run())}
       {item(text.deleteTable, (e) => e.chain().deleteTable().run(), { danger: true })}
     </div>
   );

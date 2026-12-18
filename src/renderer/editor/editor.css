@@ -1474,6 +1474,50 @@
   pointer-events: none;
 }
 
+/* 표 수식: 값을 못 낸 칸, 식을 고치는 동안 표 위 열 글자·왼쪽 행 번호 */
+.note-body td.formula-error,
+.note-body th.formula-error {
+  color: var(--error);
+}
+
+/* 열 글자가 위 문단에 겹치지 않게 그동안만 표 위를 띄운다 */
+.note-body .table-block.formula-referencing {
+  margin-top: calc(1em + 10px);
+}
+
+.note-body .formula-referencing [data-column-label],
+.note-body .formula-referencing [data-row-label] {
+  position: relative;
+}
+
+.note-body .formula-referencing [data-column-label]::before,
+.note-body .formula-referencing [data-row-label]::after {
+  position: absolute;
+  color: var(--muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.note-body .formula-referencing [data-column-label]::before {
+  content: attr(data-column-label);
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 2px);
+  text-align: center;
+}
+
+.note-body .formula-referencing [data-row-label]::after {
+  content: attr(data-row-label);
+  top: 50%;
+  right: 100%;
+  margin-right: 6px;
+  transform: translateY(-50%);
+  text-align: right;
+}
+
 /* 열 경계 손잡이: 경계에 마우스를 올리면 파란 선 */
 .note-body .table-column-handle {
   position: absolute;
@@ -1608,6 +1652,29 @@ body.table-column-dragging {
 
 .table-menu-item.danger {
   color: var(--error);
+}
+
+.table-menu-item[aria-disabled="true"] {
+  color: var(--faint);
+  cursor: default;
+}
+
+.table-menu-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.table-menu-shortcut {
+  margin-left: 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 숫자 서식 단추의 글자 아이콘(쉼표·0x) */
+.table-menu-glyph {
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .table-menu-divider {

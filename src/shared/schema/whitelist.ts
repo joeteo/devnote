@@ -35,8 +35,26 @@ export const AI_VISIBILITIES = ["hidden"] as const;
 /** 표 칸 세로 맞춤. 위가 기본이라 저장하지 않는다. */
 export const CELL_VERTICAL_ALIGNMENTS = ["middle", "bottom"] as const;
 
-/** 표 칸: 병합(colspan·rowspan), 정렬, 세로 맞춤, 배경색(형광과 같은 11색), 열 너비(표 폭 대비 %, 병합 칸은 쉼표로 나열). */
-const TABLE_CELL_ATTRIBUTES = ["colspan", "rowspan", "data-align", "data-valign", "data-bg", "data-width"];
+/** 표 칸 숫자 서식 켜기(천 단위 쉼표·16진수). 꺼짐은 적지 않는다 */
+export const CELL_NUMBER_FLAGS = ["on"] as const;
+
+/**
+ * 표 칸: 병합(colspan·rowspan), 정렬, 세로 맞춤, 배경색(형광과 같은 11색), 열 너비(표 폭 대비 %, 병합 칸은 쉼표로 나열),
+ * 수식(data-formula)·서식을 입힌 친 숫자(data-value)와 숫자 서식(data-comma·data-decimals·data-hex). 칸 글은 보이는 결과다
+ */
+const TABLE_CELL_ATTRIBUTES = [
+  "colspan",
+  "rowspan",
+  "data-align",
+  "data-valign",
+  "data-bg",
+  "data-width",
+  "data-formula",
+  "data-value",
+  "data-comma",
+  "data-decimals",
+  "data-hex",
+];
 
 /** 인라인 요소 키 */
 export const INLINE_KEYS = [

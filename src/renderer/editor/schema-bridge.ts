@@ -4,6 +4,7 @@
  * 저장 형식은 편집기와 무관하게 유지하므로 이 차이를 여기 한 곳에서 흡수한다.
  */
 
+import { writeTableResults } from "@shared/table-formula/index.js";
 import { rgbToHex } from "./css-color.js";
 
 const LIST_TAGS = new Set(["UL", "OL"]);
@@ -121,6 +122,14 @@ function restorePaletteColors(element: Element): void {
   element.setAttribute("style", declarations.join("; "));
 }
 
+/** 수식으로 읽히지 않게 앞에 붙인 ' 는 칸을 고치는 동안만 보인다(table-formula) */
+function dropEscapeApostrophe(cell: Element): void {
+  if (cell.hasAttribute("data-formula") || !(cell.textContent ?? "").startsWith("'=")) return;
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  const first = walker.nextNode();
+  if (first !== null && first.textContent?.startsWith("'")) first.textContent = first.textContent.slice(1);
+}
+
 /**
  * 편집기 표를 저장 형식으로. 칸 문단을 풀고, 맨 위의 머리글 칸만으로 된 행은 thead 로 옮긴다.
  * 본문 행이 하나도 없으면 tbody 를 비울 수 없어 그대로 둔다.
@@ -131,7 +140,10 @@ function restoreStoredTable(table: Element): void {
   for (const cell of Array.from(table.querySelectorAll("th, td"))) {
     unwrapParagraphs(cell);
     cell.removeAttribute("style");
+    dropEscapeApostrophe(cell);
   }
+  // 고치는 중인 수식 칸은 편집기에 식이 보이므로 저장할 때 결과로 되돌린다
+  writeTableResults(table);
 
   const rows = Array.from(table.querySelectorAll("tr"));
   const headerRows: Element[] = [];

@@ -138,6 +138,15 @@ export const en = {
   deleteRow: "Delete row",
   deleteColumn: "Delete column",
   deleteTable: "Delete table",
+  fillDown: "Fill down",
+  sortAscending: "Sort ascending",
+  sortDescending: "Sort descending",
+  sortUnavailable: "Rows with cells merged across them can't be sorted",
+  numberFormat: "Number",
+  thousandsSeparator: "Thousands separator",
+  fewerDecimals: "Decrease decimal places",
+  moreDecimals: "Increase decimal places",
+  hexadecimal: "Hexadecimal",
 
   // 블록 안 단추·팝오버
   calloutType: "Callout type",

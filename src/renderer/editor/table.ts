@@ -1,12 +1,14 @@
 import { Table, TableCell, TableHeader, TableRow, type TableOptions } from "@tiptap/extension-table";
 import type { Extensions } from "@tiptap/core";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
-import { CellSelection, TableMap, addColumn, addRow, isInTable, selectedRect } from "@tiptap/pm/tables";
+import { CellSelection, TableMap, addColumn, addRow, deleteColumn, deleteRow, isInTable, selectedRect } from "@tiptap/pm/tables";
 import { CELL_VERTICAL_ALIGNMENTS, HIGHLIGHT_COLORS } from "@shared/schema/index.js";
 import { parseColumnWidths } from "@shared/render/table-columns.js";
 import { DevNoteTableView } from "./table-view.js";
 import { tablePointer } from "./table-pointer.js";
 import { tableWidthSync } from "./table-widths.js";
+import { tableFormulas } from "./table-formula.js";
+import { afterLinesInserted, changeNumberFormat, deleteLines, fillDown, sortRows, type NumberFormatChange } from "./table-data-commands.js";
 
 /**
  * 표. 저장 형식은 table>thead/tbody>tr>th/td, 칸 안은 인라인이다.
@@ -26,6 +28,15 @@ declare module "@tiptap/core" {
       insertRows: (side: "above" | "below") => ReturnType;
       /** 고른 열 수만큼(커서만 있으면 하나) 왼쪽·오른쪽에 열을 넣는다 */
       insertColumns: (side: "left" | "right") => ReturnType;
+      /** 고른 행·열을 지우고 다른 칸 수식의 주소를 고친다 */
+      deleteRows: () => ReturnType;
+      deleteColumns: () => ReturnType;
+      /** 아래로 채우기(수식은 $ 없는 주소를 민다) */
+      fillDown: () => ReturnType;
+      /** 커서가 든 열로 행을 정렬한다 */
+      sortRows: (direction: "ascending" | "descending") => ReturnType;
+      /** 고른 칸의 숫자 서식 */
+      changeNumberFormat: (change: NumberFormatChange) => ReturnType;
     };
   }
 }
@@ -56,6 +67,7 @@ function insertLines(state: EditorState, tr: Transaction, kind: "row" | "column"
     else addColumn(step, current, index);
     for (const change of step.steps) tr.step(change);
   }
+  afterLinesInserted(tr, tablePos, kind, index, count);
 }
 
 function alignOf(element: HTMLElement): string | null {
@@ -106,6 +118,35 @@ function storedCellAttributes() {
       renderHTML: (attributes: Record<string, unknown>) =>
         attributes["background"] ? { "data-bg": attributes["background"] as string } : {},
     },
+    ...formulaCellAttributes(),
+  };
+}
+
+/** 저장 이름 그대로 읽고 쓰는 글 속성. 없으면 null */
+function storedText(name: string) {
+  return {
+    default: null,
+    parseHTML: (element: HTMLElement) => element.getAttribute(name),
+    renderHTML: (attributes: Record<string, unknown>) => {
+      const value = attributes[attributeKey(name)];
+      return typeof value === "string" ? { [name]: value } : {};
+    },
+  };
+}
+
+/** data-formula → formula, data-value → value */
+function attributeKey(name: string): string {
+  return name.replace(/^data-/, "");
+}
+
+/** 수식과 숫자 서식(설계서 4절 표). 칸 글은 보이는 결과이고 고치는 동안만 식을 보인다(table-formula) */
+function formulaCellAttributes() {
+  return {
+    formula: storedText("data-formula"),
+    value: storedText("data-value"),
+    comma: storedText("data-comma"),
+    decimals: storedText("data-decimals"),
+    hex: storedText("data-hex"),
   };
 }
 
@@ -137,7 +178,15 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
 
   addProseMirrorPlugins() {
     const plugins = [...(this.parent?.() ?? []), tableWidthSync()];
-    return this.options.interactive ? [...plugins, tablePointer()] : plugins;
+    // 수식 칸 누르기(주소 넣기)가 표 플러그인의 끌어 고르기보다 먼저 받는다
+    return this.options.interactive ? [tableFormulas(), ...plugins, tablePointer()] : plugins;
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      "Mod-d": () => this.editor.commands.fillDown(),
+    };
   },
 
   addCommands() {
@@ -161,6 +210,26 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
           if (dispatch) insertLines(state, tr, "column", side === "left");
           return true;
         },
+      deleteRows:
+        () =>
+        ({ state, tr, dispatch }) =>
+          dispatch ? deleteLines(state, tr, "row", deleteRow) : deleteRow(state),
+      deleteColumns:
+        () =>
+        ({ state, tr, dispatch }) =>
+          dispatch ? deleteLines(state, tr, "column", deleteColumn) : deleteColumn(state),
+      fillDown:
+        () =>
+        ({ state, tr, dispatch }) =>
+          fillDown(state, dispatch ? tr : state.tr),
+      sortRows:
+        (direction) =>
+        ({ state, tr, dispatch }) =>
+          sortRows(state, dispatch ? tr : state.tr, direction),
+      changeNumberFormat:
+        (change) =>
+        ({ state, tr, dispatch }) =>
+          changeNumberFormat(state, dispatch ? tr : state.tr, change),
     };
   },
 });

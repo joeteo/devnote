@@ -1,4 +1,5 @@
 import { BUTTON_VALUES } from "../render/link-button.js";
+import { MAX_DECIMALS, parseCellNumber } from "../table-formula/number-format.js";
 import { isFileLinkHref, isValidFileLink } from "../vault-model/file-link.js";
 import { schemaText } from "./messages/index.js";
 import { parseStyleAttribute } from "./style.js";
@@ -6,6 +7,7 @@ import type { ViolationKind } from "./types.js";
 import {
   BLOCK_ALIGNMENTS,
   CALLOUT_KINDS,
+  CELL_NUMBER_FLAGS,
   CELL_VERTICAL_ALIGNMENTS,
   DIAGRAM_ENGINES,
   DIAGRAM_ID_PATTERN,
@@ -28,6 +30,9 @@ const POSITIVE_INTEGER_PATTERN = /^[1-9]\d{0,4}$/;
 const CELL_SPAN_PATTERN = /^[1-9]\d?$/;
 const COLUMN_PERCENTS_PATTERN = /^(?:100|[1-9]\d?)(?:,(?:100|[1-9]\d?))*$/;
 const FOOTNOTE_NUMBER_PATTERN = /^[1-9]\d{0,2}$/;
+/** = 로 시작하는 한 줄 */
+const CELL_FORMULA_PATTERN = /^=[^\n\r]{1,2000}$/;
+const CELL_DECIMALS_PATTERN = new RegExp(`^(?:${Array.from({ length: MAX_DECIMALS + 1 }, (_, index) => index).join("|")})$`);
 const FOOTNOTE_ID_PATTERN = /^fn-[1-9]\d{0,2}$/;
 const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 const NOTE_LINK_TARGET_PATTERN = new RegExp(`^${NOTE_ID_PATTERN.source.slice(1, -1)}(?:#${HEADING_ID_PATTERN.source.slice(1, -1)})?$`);
@@ -126,6 +131,11 @@ function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
     [`${tag}.data-valign`]: (value) => oneOf(value, CELL_VERTICAL_ALIGNMENTS),
     [`${tag}.data-bg`]: (value) => oneOf(value, HIGHLIGHT_COLORS),
     [`${tag}.data-width`]: (value) => matching(value, COLUMN_PERCENTS_PATTERN, schemaText().columnWidthsFormat),
+    [`${tag}.data-formula`]: (value) => matching(value, CELL_FORMULA_PATTERN, schemaText().cellFormulaFormat),
+    [`${tag}.data-value`]: (value) => (parseCellNumber(value) === null ? invalid(schemaText().cellNumberFormat(value)) : null),
+    [`${tag}.data-comma`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
+    [`${tag}.data-hex`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
+    [`${tag}.data-decimals`]: (value) => matching(value, CELL_DECIMALS_PATTERN, schemaText().cellDecimalsFormat(MAX_DECIMALS)),
   };
 }
 

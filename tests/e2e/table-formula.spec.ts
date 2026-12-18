@@ -1,0 +1,142 @@
+import { editorBody, expect, noteFile, openNote, readText, seed, test } from "./app.js";
+import type { Page } from "@playwright/test";
+
+/** 머리글 행과 본문 행으로 된 표 하나짜리 노트 */
+async function seedTable(page: Page, title: string, header: readonly string[], rows: readonly (readonly string[])[]): Promise<void> {
+  const row = (cells: readonly string[], tag: string) => `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join("")}</tr>`;
+  const table = `<table><thead>${row(header, "th")}</thead><tbody>${rows.map((cells) => row(cells, "td")).join("")}</tbody></table>`;
+  await seed(
+    page,
+    `const r = await v.createNote('', '${title}'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id="' + n.id + '"><h1>${title}</h1>${table}<p>아래</p></article>');`,
+  );
+  await openNote(page, title);
+}
+
+/** 행(머리글 포함 1부터)·열(0부터)의 칸 */
+function cell(page: Page, row: number, column: number) {
+  return editorBody(page).locator("tr").nth(row - 1).locator("td, th").nth(column);
+}
+
+test.describe("표 수식", () => {
+  test("= 로 시작하는 식은 칸을 나가면 결과를 보이고, 들어가면 식을 보이며, 가리킨 칸이 바뀌면 다시 계산한다", async ({ page, vault }) => {
+    await seedTable(page, "금액", ["수량", "단가", "금액"], [["3", "1,500", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=A2*B2");
+    await cell(page, 2, 0).click();
+    await expect(cell(page, 2, 2)).toHaveText("4500");
+    await expect.poll(() => readText(noteFile(vault, "금액.html")), { timeout: 6000 }).toContain('<td data-formula="=A2*B2">4500</td>');
+
+    await cell(page, 2, 2).click();
+    await expect(cell(page, 2, 2)).toHaveText("=A2*B2");
+    // 식을 고치는 동안 표 위에 열 글자, 왼쪽에 행 번호
+    await expect(cell(page, 1, 1)).toHaveAttribute("data-column-label", "B");
+    await expect(cell(page, 2, 0)).toHaveAttribute("data-row-label", "2");
+
+    await cell(page, 2, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("0");
+    await expect(cell(page, 2, 2)).toHaveText("45000");
+  });
+
+  test("식을 고치는 중에 칸을 누르면 주소를, 끌면 범위를 넣는다", async ({ page }) => {
+    await seedTable(page, "주소", ["가", "나", "합"], [["1", "2", ""], ["3", "4", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=");
+    await cell(page, 2, 0).click();
+    await page.keyboard.type("*");
+    await cell(page, 2, 1).click();
+    await expect(cell(page, 2, 2)).toHaveText("=A2*B2");
+
+    await cell(page, 3, 2).click();
+    await expect(cell(page, 2, 2)).toHaveText("2");
+    await page.keyboard.type("=SUM(");
+    const from = await cell(page, 2, 0).boundingBox();
+    const to = await cell(page, 3, 1).boundingBox();
+    await page.mouse.move(from!.x + 8, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + 8, to!.y + to!.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.type(")");
+    await expect(cell(page, 3, 2)).toHaveText("=SUM(A2:B3)");
+    await editorBody(page).locator("p", { hasText: "아래" }).click();
+    await expect(cell(page, 3, 2)).toHaveText("10");
+  });
+
+  test("'= 로 시작하면 글로 두고, 못 내는 식은 #오류 와 까닭을 보인다", async ({ page, vault }) => {
+    await seedTable(page, "오류", ["가", "나"], [["", ""]]);
+    await cell(page, 2, 0).click();
+    await page.keyboard.type("'=0x1F");
+    await cell(page, 2, 1).click();
+    await page.keyboard.type("=1/0");
+    await editorBody(page).locator("p", { hasText: "아래" }).click();
+
+    await expect(cell(page, 2, 0)).toHaveText("=0x1F");
+    await expect(cell(page, 2, 1)).toHaveText("#오류");
+    await expect(cell(page, 2, 1)).toHaveAttribute("title", "0으로 나눌 수 없습니다");
+    await expect.poll(() => readText(noteFile(vault, "오류.html")), { timeout: 6000 }).toMatch(/<td>=0x1F<\/td>\s*<td data-formula="=1\/0">#오류<\/td>/);
+  });
+
+  test("16진수·비트 연산으로 바이트를 합치고, 숫자 서식은 보이는 모양만 바꾼다", async ({ page, vault }) => {
+    await seedTable(page, "레지스터", ["상위", "하위", "값"], [["0x1F", "0x34", ""], ["1500000", "", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=(A2<<8)|B2");
+    await cell(page, 3, 1).click();
+    await expect(cell(page, 2, 2)).toHaveText("7988");
+
+    const menu = page.getByRole("menu", { name: "표" });
+    await cell(page, 2, 2).click({ button: "right" });
+    await menu.getByRole("menuitemcheckbox", { name: "16진수" }).click();
+    await cell(page, 3, 1).click();
+    await expect(cell(page, 2, 2)).toHaveText("0x1F34");
+
+    await cell(page, 3, 0).click({ button: "right" });
+    await menu.getByRole("menuitemcheckbox", { name: "천 단위 쉼표" }).click();
+    await cell(page, 3, 0).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "소수 자리 늘리기" }).click();
+    await cell(page, 3, 1).click();
+    await expect(cell(page, 3, 0)).toHaveText("1,500,000.0");
+    await cell(page, 3, 0).click();
+    await expect(cell(page, 3, 0)).toHaveText("1500000");
+    await cell(page, 3, 1).click();
+    await expect.poll(() => readText(noteFile(vault, "레지스터.html")), { timeout: 6000 }).toContain(
+      '<td data-value="1500000" data-comma="on" data-decimals="1">1,500,000.0</td>',
+    );
+  });
+
+  test("Ctrl+D 로 위 칸의 식을 아래로 채우고, 위에 행을 넣으면 식의 주소가 따라간다", async ({ page }) => {
+    await seedTable(page, "채우기", ["수량", "단가", "금액"], [["2", "10", ""], ["3", "20", ""], ["4", "30", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=A2*B2");
+    await cell(page, 3, 2).click();
+    await page.keyboard.press("Control+D");
+    await cell(page, 4, 1).click();
+    await expect(cell(page, 3, 2)).toHaveText("60");
+
+    // 여러 칸을 골라 맨 위 칸을 채운다
+    await cell(page, 2, 2).click();
+    await page.keyboard.down("Shift");
+    await cell(page, 4, 2).click();
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Control+D");
+    await cell(page, 4, 1).click();
+    await expect(cell(page, 4, 2)).toHaveText("120");
+
+    await cell(page, 2, 0).click({ button: "right" });
+    await page.getByRole("menu", { name: "표" }).getByRole("menuitem", { name: "위에 행 추가" }).click();
+    await cell(page, 4, 2).click();
+    await expect(cell(page, 4, 2)).toHaveText("=A4*B4");
+  });
+
+  test("열로 정렬하면 머리글은 두고 숫자는 크기대로, 빈 칸은 맨 아래로 간다", async ({ page }) => {
+    await seedTable(page, "정렬", ["핀", "번호"], [["R10", "3"], ["", "1"], ["R2", "10"], ["LED", "2"]]);
+    const menu = page.getByRole("menu", { name: "표" });
+    await cell(page, 2, 1).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "내림차순 정렬" }).click();
+    await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["R2", "R10", "LED", ""]);
+
+    await cell(page, 2, 0).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "오름차순 정렬" }).click();
+    await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["LED", "R2", "R10", ""]);
+    await expect(cell(page, 1, 0)).toHaveText("핀");
+  });
+});
