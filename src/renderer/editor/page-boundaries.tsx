@@ -141,19 +141,20 @@ async function measure(editor: Editor, sheet: HTMLElement, layout: Layout): Prom
   }
 }
 
-/** 설정 > 보기의 페이지 구분 표시가 켜져 있으면 편집기 본문에 쪽 경계를 겹쳐 그린다 */
+/** 노트에 페이지 구분 표시가 켜져 있으면(enabled) 편집기 본문에 쪽 경계를 겹쳐 그린다 */
 export function PageBoundaries({
   editor,
   sheetRef,
   title,
   orientation,
+  enabled,
 }: {
   readonly editor: Editor;
   readonly sheetRef: RefObject<HTMLElement | null>;
   readonly title: string;
   readonly orientation: PageOrientation;
+  readonly enabled: boolean;
 }) {
-  const enabled = useSettingsStore((state) => state.app.pageView);
   const margin = useSettingsStore((state) => state.app.pdfMargin);
   const fontSize = useSettingsStore((state) => state.appearance.bodyFontSize);
   const bodyFont = useSettingsStore((state) => state.appearance.bodyFont);

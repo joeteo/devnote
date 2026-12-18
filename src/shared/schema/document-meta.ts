@@ -23,6 +23,8 @@ export interface DocumentMeta {
   readonly updated: string | null;
   /** 페이지 방향. data-page 가 없으면 세로 */
   readonly page: PageOrientation;
+  /** 페이지 구분 표시를 켠 노트인가(data-page-view="on") */
+  readonly pageView: boolean;
   /** AI 에게 숨긴 노트인가. 위 폴더 때문에 숨은 것은 모른다 */
   readonly aiHidden: boolean;
 }
@@ -60,6 +62,7 @@ export function readDocumentMeta(html: string): DocumentMeta | null {
     created: attributeValueOf(article, "data-created") ?? null,
     updated: attributeValueOf(article, "data-updated") ?? null,
     page: attributeValueOf(article, "data-page") === "landscape" ? "landscape" : "portrait",
+    pageView: attributeValueOf(article, "data-page-view") === "on",
     aiHidden: attributeValueOf(article, "data-ai") === "hidden",
   };
 }

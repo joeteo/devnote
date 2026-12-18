@@ -34,7 +34,7 @@ import { composeNoteDocument, parseNoteDocument, type NoteDocument } from "./not
 import { articleAttributeOf, registerOpenNote, withArticleAttribute } from "./article-attribute.js";
 import { ensureHeadingId, headingEntriesIn, headingPosAt } from "./heading-id.js";
 import { registerOpenNoteHeadings } from "./heading-link-target.js";
-import { pageOf, setNotePage } from "./page-orientation.js";
+import { pageOf, pageViewOf, setNotePage, setNotePageView } from "./page-orientation.js";
 import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
@@ -171,6 +171,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   /** article 속성(ID·만든 시각)의 출처. 바깥 내용을 불러오면 바뀐다. */
   const baseDocument = useRef(document);
   const [page, setPage] = useState(() => pageOf(document));
+  const [pageView, setPageView] = useState(() => pageViewOf(document));
   const knownHtml = useRef(fileHtml);
   const [conflict, setConflict] = useState<{ readonly document: NoteDocument; readonly html: string } | null>(null);
   const conflicted = useRef(false);
@@ -379,6 +380,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
         if (articleAttributeOf(baseDocument.current, name) === value) return;
         baseDocument.current = withArticleAttribute(baseDocument.current, name, value);
         setPage(pageOf(baseDocument.current));
+        setPageView(pageViewOf(baseDocument.current));
         scheduler.markDirty();
         await scheduler.flush();
       }),
@@ -397,6 +399,12 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
         );
     return stopCommand;
   }, [note, page, active]);
+
+  // 페이지 구분 표시 명령(명령 팔레트)
+  useEffect(() => {
+    if (!active) return undefined;
+    return registerCommand({ id: "note.pageView", title: pageView ? text.hidePageView : text.showPageView, run: () => void setNotePageView(note, !pageView) });
+  }, [note, pageView, active]);
 
   const imageEditing = useImageEditing(editor, noteId);
   const diagramEditing = useDiagramEditing(editor);
@@ -460,6 +468,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const showDocument = (next: NoteDocument): void => {
     baseDocument.current = next;
     setPage(pageOf(next));
+    setPageView(pageViewOf(next));
     editor.commands.setContent(imageEditing.withRevisions(storedToEditorHtml(next.bodyHtml)), { emitUpdate: false });
     restoreOpenDetails(editor.view);
   };
@@ -647,7 +656,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
           <RuleActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
           <TableSelectionBar editor={editor} sheetRef={sheetRef} readOnly={readOnly} />
-          <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} />
+          <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} enabled={pageView} />
           <Breadcrumb trail={trail} />
           <div className="note-title-row">
             <NoteTitle

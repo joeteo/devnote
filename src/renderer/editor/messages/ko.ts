@@ -108,6 +108,8 @@ export const ko: Translation<typeof en> = {
   deleteDivider: "구분선 삭제",
   toLandscapePage: "이 노트를 가로 페이지로 바꾸기",
   toPortraitPage: "이 노트를 세로 페이지로 바꾸기",
+  showPageView: "이 노트에 페이지 구분 표시",
+  hidePageView: "이 노트의 페이지 구분 숨기기",
   pageBreakDescription: "PDF·인쇄에서 다음 내용을 새 페이지에서 시작합니다",
   pageBreakKeywords: "page break, 페이지, 페이지 나누기, 새 페이지, 슬라이드",
   image: "이미지",

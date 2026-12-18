@@ -15,6 +15,8 @@ export interface TreeNote {
   readonly updated: string | null;
   /** 가로 페이지 노트만 있다(세로가 기본) */
   readonly page?: "landscape";
+  /** 페이지 구분 표시를 켠 노트만 있다 */
+  readonly pageView?: true;
   /** 자기에게 켠 "AI에게 숨기기" 만 있다. 위 폴더 때문에 숨은 것은 적지 않는다 */
   readonly aiHidden?: true;
 }
@@ -109,6 +111,7 @@ async function buildNote(
     created: meta.created,
     updated: meta.updated,
     ...(meta.page === "landscape" ? { page: "landscape" as const } : {}),
+    ...(meta.pageView ? { pageView: true as const } : {}),
     ...(meta.aiHidden ? { aiHidden: true as const } : {}),
   };
 }

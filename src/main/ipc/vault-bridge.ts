@@ -87,6 +87,7 @@ function toTreeNode(entry: TreeEntry): TreeNode {
       created: entry.created,
       updated: entry.updated,
       ...(entry.page === undefined ? {} : { page: entry.page }),
+      ...(entry.pageView === undefined ? {} : { pageView: entry.pageView }),
       ...(entry.aiHidden === undefined ? {} : { aiHidden: entry.aiHidden }),
     };
   }

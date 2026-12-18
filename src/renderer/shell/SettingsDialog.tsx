@@ -162,26 +162,13 @@ function AppearanceSection() {
   );
 }
 
-/** 보기. 이 PC 의 앱 설정이다(AppSettings.pageView·pdfMargin) */
+/** 보기. 이 PC 의 앱 설정이다(AppSettings.pdfMargin) */
 function ViewSection() {
   const text = shellText();
-  const pageView = useSettingsStore((state) => state.app.pageView);
   const pdfMargin = useSettingsStore((state) => state.app.pdfMargin);
   const { updateApp } = useSettingsStore.getState();
   return (
     <>
-      <SettingsRow name={text.pageView} description={text.pageViewDescription}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={pageView}
-          aria-label={text.pageView}
-          className={pageView ? "settings-switch on" : "settings-switch"}
-          onClick={() => void updateApp({ pageView: !pageView })}
-        >
-          <span className="settings-switch-knob" />
-        </button>
-      </SettingsRow>
       <SettingsRow name={text.pageMargin} description={text.pageMarginDescription}>
         <SelectMenu triggerClassName="settings-select" label={text.pageMargin} value={pdfMargin} options={marginChoices()} onChange={(margin) => void updateApp({ pdfMargin: margin })} width={160} />
       </SettingsRow>

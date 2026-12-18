@@ -86,8 +86,6 @@ export const en = {
   generalSection: "General",
   appearanceSection: "Appearance",
   viewSection: "View",
-  pageView: "Show page breaks",
-  pageViewDescription: "Draws a dashed line where each PDF page would start.",
   pageMargin: "Page margins",
   pageMarginDescription: "Used for PDF export and for showing page breaks.",
   mcpSection: "MCP",

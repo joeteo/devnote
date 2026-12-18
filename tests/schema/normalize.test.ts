@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_HEADER, asNewDocument, headingsOf, normalizeDocument, validateDocument, withHeadingId } from "@shared/schema/index.js";
+import { DOCUMENT_HEADER, asNewDocument, headingsOf, normalizeDocument, readDocumentMeta, validateDocument, withHeadingId } from "@shared/schema/index.js";
 import { FULL_DOCUMENT, documentWith } from "./fixtures.js";
 
 function normalizeOrThrow(html: string): string {
@@ -23,6 +23,17 @@ describe("파일 링크", () => {
     expect(normalizeDocument(documentWith('<p><a href="file:///C:/a.pdf">글</a></p>')).ok).toBe(false);
     expect(normalizeDocument(documentWith('<p><a data-file="../a.pdf" href="../../a.pdf">글</a></p>')).ok).toBe(false);
     expect(normalizeDocument(documentWith('<p><a data-file="a.pdf" href="javascript:alert(1)">글</a></p>')).ok).toBe(false);
+  });
+});
+
+describe("노트 속성", () => {
+  it("페이지 구분 표시는 data-page-view=\"on\" 만 받고 메타로 읽는다", () => {
+    const on = '<article data-id="n_0123456789ab" data-page-view="on"><h1>t</h1><p></p></article>';
+    const result = normalizeDocument(on);
+    expect(result.ok && result.html).toContain('data-page-view="on"');
+    expect(readDocumentMeta(on)?.pageView).toBe(true);
+    expect(readDocumentMeta('<article data-id="n_0123456789ab"><h1>t</h1></article>')?.pageView).toBe(false);
+    expect(normalizeDocument(on.replace('"on"', '"yes"')).ok).toBe(false);
   });
 });
 

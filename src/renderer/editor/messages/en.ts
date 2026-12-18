@@ -107,6 +107,8 @@ export const en = {
   deleteDivider: "Delete divider",
   toLandscapePage: "Change this note to landscape pages",
   toPortraitPage: "Change this note to portrait pages",
+  showPageView: "Show page breaks in this note",
+  hidePageView: "Hide page breaks in this note",
   pageBreakDescription: "Start what follows on a new page in PDF and print",
   pageBreakKeywords: "page break, page, new page, slide, break",
   image: "Image",

@@ -89,8 +89,6 @@ export const ko: Translation<typeof en> = {
   generalSection: "일반",
   appearanceSection: "모양",
   viewSection: "보기",
-  pageView: "페이지 구분 표시",
-  pageViewDescription: "PDF로 찍을 때 새 페이지가 시작되는 자리에 점선을 그립니다.",
   pageMargin: "페이지 여백",
   pageMarginDescription: "PDF 내보내기와 페이지 구분 표시에 쓰입니다.",
   mcpSection: "MCP",

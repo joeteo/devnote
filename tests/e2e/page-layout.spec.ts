@@ -72,8 +72,8 @@ test.describe("가로 페이지 노트와 페이지 나누기", () => {
 });
 
 test.describe("페이지 구분 표시", () => {
-  test("설정 > 보기에서 켜면 PDF 쪽이 시작되는 자리에 점선과 쪽 번호가 보인다. 여백은 내보내기 창과 같은 값이다", async ({ page }) => {
-    await seed(page, "await v.createNote('', '긴 글');");
+  test("노트 우클릭으로 켜면 PDF 쪽이 시작되는 자리에 점선과 쪽 번호가 보이고 노트에 남는다. 여백은 내보내기 창과 같은 값이다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '긴 글'); await v.createNote('', '다른 노트');");
     await openNote(page, "긴 글");
     await editorBody(page).click();
     for (let line = 1; line <= 60; line += 1) {
@@ -83,13 +83,22 @@ test.describe("페이지 구분 표시", () => {
     const boundaries = page.locator(".page-boundary");
     await expect(boundaries).toHaveCount(0);
 
+    await treeRow(page, "긴 글").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "페이지 구분 표시" }).click();
+    // 번호는 선 위에서 끝나는 쪽이다
+    await expect(boundaries.first()).toHaveText("1");
+    await expect.poll(() => readText(noteFile(vault, "긴-글.html"))).toContain('data-page-view="on"');
+    // 다른 노트에는 보이지 않는다
+    await openNote(page, "다른 노트");
+    await expect(boundaries).toHaveCount(0);
+    await openNote(page, "긴 글");
+    await expect(boundaries.first()).toHaveText("1");
+
     await page.getByRole("button", { name: "설정" }).click();
     const dialog = page.getByRole("dialog", { name: "설정" });
     await dialog.getByRole("button", { name: "보기", exact: true }).click();
-    await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
+    await expect(dialog.getByRole("switch", { name: "페이지 구분 표시" })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "페이지 여백" })).toHaveText("보통");
-    // 번호는 선 위에서 끝나는 쪽이다
-    await expect(boundaries.first()).toHaveText("1");
     const normalTop = await boundaries.first().evaluate((element) => element.getBoundingClientRect().top);
 
     // 여백을 넓히면 한 쪽에 들어가는 줄이 줄어 경계가 위로 온다
@@ -117,10 +126,12 @@ test.describe("페이지 구분 표시", () => {
     await expect(exportDialog.getByRole("button", { name: "여백" })).toHaveText("넓게");
     await page.keyboard.press("Escape");
 
-    // 끄면 사라진다
-    await page.getByRole("button", { name: "설정" }).click();
-    await dialog.getByRole("button", { name: "보기", exact: true }).click();
-    await dialog.getByRole("switch", { name: "페이지 구분 표시" }).click();
+    // 명령 팔레트로 끄면 사라지고 노트에서도 빠진다
+    await editorBody(page).click();
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    await page.keyboard.type("이 노트의 페이지 구분 숨기기");
+    await page.keyboard.press("Enter");
     await expect(boundaries).toHaveCount(0);
+    await expect.poll(() => readText(noteFile(vault, "긴-글.html"))).not.toContain("data-page-view");
   });
 });

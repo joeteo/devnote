@@ -33,8 +33,6 @@ export interface AppSettings {
   readonly appZoom: number;
   /** 노트 본문 확대 배율(%). 본문 위 Ctrl+휠 */
   readonly bodyZoom: number;
-  /** 편집기에 PDF 쪽 경계를 보인다(설정 > 보기) */
-  readonly pageView: boolean;
   /** 페이지 여백. PDF 내보내기와 페이지 구분 표시가 함께 쓴다 */
   readonly pdfMargin: PdfMargin;
   /** 툴바 기호 창의 내 기호(보이는 순서) */
@@ -79,7 +77,7 @@ function normalizeSymbols(value: unknown): readonly string[] {
   return symbolsFromInput(value.filter((symbol) => typeof symbol === "string").join(" ")).slice(0, SYMBOL_LIMIT);
 }
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pageView: false, pdfMargin: "normal", symbols: DEFAULT_SYMBOLS };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pdfMargin: "normal", symbols: DEFAULT_SYMBOLS };
 
 /** 확대 배율(%) 범위와 단계. 앱 전체와 노트 본문이 같이 쓴다 */
 export const ZOOM_RANGE = { min: 50, max: 200, step: 10 } as const;
@@ -129,7 +127,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     updateDeferredVersion: typeof deferred === "string" && /^\d+\.\d+\.\d+/.test(deferred) ? deferred : null,
     appZoom: normalizeZoom(record["appZoom"]),
     bodyZoom: normalizeZoom(record["bodyZoom"]),
-    pageView: record["pageView"] === true,
     pdfMargin: PDF_MARGINS_LIST.find((margin) => margin === record["pdfMargin"]) ?? "normal",
     symbols: normalizeSymbols(record["symbols"]),
   };

@@ -50,7 +50,7 @@ import { useTreeSync } from "./useTreeSync.js";
 import "./tree.css";
 import { dropNotesAt } from "../editor/note-drop.js";
 import { aiHiddenMenuItem } from "./ai-hidden.js";
-import { setNotePage } from "../editor/page-orientation.js";
+import { setNotePage, setNotePageView } from "../editor/page-orientation.js";
 import { reportError } from "../shell/notice-store.js";
 import { useExportStore } from "../export/export-store.js";
 import { useKeyboardPreview } from "./keyboard-preview.js";
@@ -372,6 +372,11 @@ export function CategoryTree() {
       items.push({
         label: landscape ? text.toPortraitPage : text.toLandscapePage,
         run: () => void setNotePage(target, landscape ? "portrait" : "landscape").catch((cause: unknown) => reportError(text.pageChangeFailed, cause)),
+      });
+      const pageView = target.pageView === true;
+      items.push({
+        label: pageView ? text.hidePageView : text.showPageView,
+        run: () => void setNotePageView(target, !pageView).catch((cause: unknown) => reportError(text.pageViewChangeFailed, cause)),
       });
     }
     items.push(MENU_SEPARATOR);

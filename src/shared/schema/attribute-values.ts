@@ -18,6 +18,7 @@ import {
   IMAGE_ID_PATTERN,
   NOTE_ID_PATTERN,
   PAGE_ORIENTATIONS,
+  PAGE_VIEWS,
   AI_VISIBILITIES,
 } from "./whitelist.js";
 
@@ -134,6 +135,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
   "article.data-created": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
   "article.data-updated": (value) => matching(value, TIMESTAMP_PATTERN, schemaText().timestampFormat),
   "article.data-page": (value) => oneOf(value, PAGE_ORIENTATIONS),
+  "article.data-page-view": (value) => oneOf(value, PAGE_VIEWS),
   "article.data-ai": (value) => oneOf(value, AI_VISIBILITIES),
 
   "figure[data-diagram].data-diagram": (value) => oneOf(value, DIAGRAM_ENGINES),
