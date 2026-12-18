@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron as electron, type Page } from "@playwright/test";
 import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
-import { TEST_APP_SWITCHES, closeApp, editorBody, expect, fitTestWindow, openNote, prepareProfile, seed, test, treeRow } from "./app.js";
+import { TEST_APP_SWITCHES, closeApp, closeSettingsWithEscape, editorBody, expect, fitTestWindow, openNote, openSettings, prepareProfile, seed, settingsRoot, test, treeRow } from "./app.js";
 import { imageEditorDialog, leave, openImageEditor } from "./image-editor-kit.js";
 
 /**
@@ -38,7 +38,7 @@ async function saveBody(page: Page, folder: string, fileName: string, body: stri
   if (!reply.ok) throw new Error(`not a valid note: ${JSON.stringify(reply.violations)}`);
 }
 
-test("영어 화면: 셸·명령·설정·트리·기록·내보내기·찾기에 한글 문구가 없다", async ({ page }) => {
+test("영어 화면: 셸·명령·설정·트리·기록·내보내기·찾기에 한글 문구가 없다", async ({ app, page }) => {
   await seed(page, "const { path } = await v.createCategory('', 'Firmware'); await v.createNote(path, 'UART setup');");
   await treeRow(page, "Firmware").click();
   await openNote(page, "UART setup");
@@ -66,14 +66,14 @@ test("영어 화면: 셸·명령·설정·트리·기록·내보내기·찾기�
   await page.keyboard.press("Escape");
 
   // 설정의 모든 섹션
-  await page.getByRole("button", { name: "Settings" }).click();
-  const settings = page.getByRole("dialog", { name: "Settings" });
+  const settingsWindow = await openSettings(app, page, "Settings");
+  const settings = settingsRoot(settingsWindow);
   for (const section of ["General", "Appearance", "MCP", "About"]) {
     await settings.getByRole("button", { name: section, exact: true }).click();
-    await expectEnglish(page);
+    await expectEnglish(settingsWindow);
   }
-  await page.keyboard.press("Escape");
-  await expect(settings).toHaveCount(0);
+  await expect(settingsWindow).toHaveTitle(/^Settings - /);
+  await closeSettingsWithEscape(settingsWindow);
 
   // 트리 우클릭 메뉴, 버전 기록, 내보내기
   await treeRow(page, "UART setup").click({ button: "right" });
@@ -131,17 +131,18 @@ test("영어 화면: 다이어그램 편집과 이미지 편집에 한글 문구
   await leave(page);
 });
 
-test("영어 화면: 설정에서 한국어로 바꾸면 창을 다시 읽어 한국어가 되고, 다시 영어로 돌아온다", async ({ page }) => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Language" }).click();
-  await page.getByRole("listbox", { name: "Language" }).getByRole("option", { name: "한국어" }).click();
+test("영어 화면: 설정에서 한국어로 바꾸면 두 창을 다시 읽어 한국어가 되고, 다시 영어로 돌아온다", async ({ app, page }) => {
+  const settings = await openSettings(app, page, "Settings");
+  await settingsRoot(settings).getByRole("button", { name: "Language" }).click();
+  await settings.getByRole("listbox", { name: "Language" }).getByRole("option", { name: "한국어" }).click();
   await expect(page.getByRole("button", { name: "설정" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("ko");
+  await expect(settingsRoot(settings).getByRole("button", { name: "언어" })).toBeVisible();
 
-  await page.getByRole("button", { name: "설정" }).click();
-  await page.getByRole("dialog", { name: "설정" }).getByRole("button", { name: "언어" }).click();
-  await page.getByRole("listbox", { name: "언어" }).getByRole("option", { name: "English" }).click();
+  await settingsRoot(settings).getByRole("button", { name: "언어" }).click();
+  await settings.getByRole("listbox", { name: "언어" }).getByRole("option", { name: "English" }).click();
   await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await expect(settingsRoot(settings).getByRole("button", { name: "Language" })).toBeVisible();
 });
 
 test("영어 화면: 첫 화면과 새 Vault 의 샘플 노트가 영어다", async () => {

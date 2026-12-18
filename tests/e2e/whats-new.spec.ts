@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
 import { parseReleaseNotes } from "../../src/shared/release-notes.js";
-import { APP_VERSION, TEST_APP_SWITCHES, closeApp, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { APP_VERSION, TEST_APP_SWITCHES, closeApp, editorBody, expect, fitTestWindow, openNote, openSettings, seed, settingsRoot, test, treeRow } from "./app.js";
 
 /** 업데이트 뒤 새 기능 안내(설계서 13.1절) */
 
@@ -107,20 +107,18 @@ test.describe("새 기능 안내", () => {
   test.describe("알림을 끈 사용자", () => {
     test.use({ profileSettings: { lastRunVersion: "0.2.2", showWhatsNew: false } });
 
-    test("업데이트 뒤에도 띄우지 않고, 설정 > 정보의 [보기] 로 접은 패널에서도 다시 본다", async ({ page, vault }) => {
+    test("업데이트 뒤에도 띄우지 않고, 설정 > 정보의 [보기] 로 접은 패널에서도 다시 본다", async ({ app, page, vault }) => {
       test.skip(!ANNOUNCED, `${APP_VERSION} 노트에 주요 변경이 없어 안내하지 않는 판이다`);
       await expectNothingAnnounced(page);
       expect((await savedSettings(vault))["lastRunVersion"]).toBe(APP_VERSION);
 
       await outlinePanel(page).getByRole("button", { name: "패널 접기" }).click();
       await expect(page.locator(".side-panel.collapsed")).toBeVisible();
-      await page.getByRole("button", { name: "설정" }).click();
-      const dialog = page.getByRole("dialog", { name: "설정" });
+      const dialog = settingsRoot(await openSettings(app, page));
       await dialog.getByRole("button", { name: "정보" }).click();
       await expect(dialog.getByRole("switch", { name: "업데이트 후 새 기능 보기" })).toHaveAttribute("aria-checked", "false");
       // 정보 화면의 [보기]
       await dialog.getByRole("main").getByRole("button", { name: "보기", exact: true }).click();
-      await expect(dialog).toHaveCount(0);
       await expect(whatsNew(page).getByRole("region", { name: `DevNote ${APP_VERSION}` })).toBeVisible();
 
       // 닫으면 접어 둔 패널로 돌아간다

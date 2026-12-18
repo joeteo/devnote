@@ -1,7 +1,7 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
+import { closeSettingsWithEscape, editorBody, expect, openNote, openSettings, seed, settingsRoot, statusBar, test, treeRow } from "./app.js";
 
 test.describe("설정", () => {
   test("모양: 테마·본문 글꼴·글자 크기·줄 간격·제목 위 여백을 드롭다운으로 바꾸면 바로 적용되고, 테마 밖은 Vault 에 남는다", async ({ app, page, vault }) => {
@@ -16,16 +16,16 @@ test.describe("설정", () => {
     // 글 줄끼리는 블로그 편집기처럼 간격 없이 붙는다
     await expect(editorBody(page).locator("p").nth(1)).toHaveCSS("margin-top", "0px");
 
-    await page.getByRole("button", { name: "설정" }).click();
-    const dialog = page.getByRole("dialog", { name: "설정" });
+    const settings = await openSettings(app, page);
+    const dialog = settingsRoot(settings);
     await dialog.getByRole("button", { name: "모양" }).click();
 
     await dialog.getByRole("button", { name: "테마" }).click();
-    await page.getByRole("listbox", { name: "테마" }).getByRole("option", { name: "다크" }).click();
+    await settings.getByRole("listbox", { name: "테마" }).getByRole("option", { name: "다크" }).click();
     await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe("dark");
 
     await dialog.getByRole("button", { name: "본문 글자 크기" }).click();
-    await page.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
+    await settings.getByRole("listbox", { name: "본문 글자 크기" }).getByRole("option", { name: "18" }).click();
     await expect(editorBody(page)).toHaveCSS("font-size", "18px");
 
     // 줄 간격 보통은 본문 크기의 1.75 배, 제목 1 위 여백 보통은 본문 크기의 2 배다
@@ -35,22 +35,22 @@ test.describe("설정", () => {
     await expect.poll(headingGap).toBeCloseTo(36, 1);
 
     await dialog.getByRole("button", { name: "줄 간격" }).click();
-    await page.getByRole("listbox", { name: "줄 간격" }).getByRole("option", { name: "넓게", exact: true }).click();
+    await settings.getByRole("listbox", { name: "줄 간격" }).getByRole("option", { name: "넓게", exact: true }).click();
     await expect.poll(lineHeight).toBeCloseTo(35.1, 1);
     await dialog.getByRole("button", { name: "제목 위 여백" }).click();
-    await page.getByRole("listbox", { name: "제목 위 여백" }).getByRole("option", { name: "아주 넓게" }).click();
+    await settings.getByRole("listbox", { name: "제목 위 여백" }).getByRole("option", { name: "아주 넓게" }).click();
     await expect.poll(headingGap).toBeCloseTo(57.6, 1);
 
     // 글꼴은 이 PC 에 설치된 것 중에서 고른다. 찾기 칸에 몇 글자 치고 Enter
     await dialog.getByRole("button", { name: "본문 글꼴" }).click();
-    const options = page.getByRole("listbox", { name: "본문 글꼴" }).getByRole("option");
+    const options = settings.getByRole("listbox", { name: "본문 글꼴" }).getByRole("option");
     await expect(options.first()).toHaveText("Pretendard (기본)");
     const installed = (await options.count()) > 1 ? ((await options.nth(1).textContent()) ?? "") : null;
     if (installed === null) {
-      await page.keyboard.press("Escape");
+      await settings.keyboard.press("Escape");
     } else {
-      await page.getByRole("searchbox", { name: "본문 글꼴 찾기" }).fill(installed);
-      await page.keyboard.press("Enter");
+      await settings.getByRole("searchbox", { name: "본문 글꼴 찾기" }).fill(installed);
+      await settings.keyboard.press("Enter");
       await expect.poll(() => editorBody(page).evaluate((element) => getComputedStyle(element).fontFamily)).toContain(installed);
     }
 
@@ -58,10 +58,19 @@ test.describe("설정", () => {
       .poll(async () => JSON.parse(await readFile(join(vault, "vault.json"), "utf8")).appearance)
       .toEqual({ bodyFont: installed, bodyFontSize: 18, lineSpacing: "wide", headingSpacing: "extraWide" });
 
+    // 설정 창을 연 채로 노트를 고친다
+    await editorBody(page).locator("p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" 더");
+    await expect(editorBody(page).locator("p").first()).toHaveText("본문 글 더");
+
+    // 다시 누르면 새 창을 띄우지 않고 열린 창을 앞으로 가져온다
+    await openSettings(app, page);
+    expect(app.windows().filter((window) => window.url().includes("screen=settings"))).toHaveLength(1);
+
     // Esc 는 열린 목록이 없으면 설정 창을 닫는다
-    await expect(page.getByRole("listbox", { name: "본문 글꼴" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
+    await expect(settings.getByRole("listbox", { name: "본문 글꼴" })).toHaveCount(0);
+    await closeSettingsWithEscape(settings);
 
     // 다시 읽은 뒤에도 제목이 남아 있어야 여백을 잰다
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
@@ -74,8 +83,7 @@ test.describe("설정", () => {
 
   test("일반: Vault 위치를 보이고, 다른 폴더를 열면 그 Vault 로 바뀐다", async ({ app, page, vault }) => {
     await seed(page, "await v.createNote('', '처음 Vault 노트');");
-    await page.getByRole("button", { name: "설정" }).click();
-    const dialog = page.getByRole("dialog", { name: "설정" });
+    const dialog = settingsRoot(await openSettings(app, page));
     await expect(dialog.getByText(vault)).toBeVisible();
 
     // 폴더 고르기 창 대신 새 폴더를 돌려준다
@@ -87,6 +95,7 @@ test.describe("설정", () => {
     await dialog.getByRole("button", { name: "다른 Vault 열기…" }).click();
 
     await expect(page.locator(".top-bar-vault")).toHaveText(other.split(/[\\/]/).pop() ?? "");
+    await expect(dialog.getByText(other)).toBeVisible();
     await expect(treeRow(page, "처음 Vault 노트")).toHaveCount(0);
     await expect.poll(async () => JSON.parse(await readFile(join(vault, ".profile", "settings.json"), "utf8")).vaultPath).toBe(other);
     await expect.poll(async () => (await readFile(join(other, "vault.json"), "utf8")).includes("schemaVersion")).toBe(true);
@@ -98,9 +107,9 @@ test.describe("설정", () => {
     await expect(page.getByRole("button", { name: "글꼴" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "글자 크기" })).toHaveCount(0);
   });
-test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이트 스위치는 설정에 남는다", async ({ page, vault }) => {
-    await page.getByRole("button", { name: "설정" }).click();
-    const dialog = page.getByRole("dialog", { name: "설정" });
+test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이트 스위치는 설정에 남는다", async ({ app, page, vault }) => {
+    const settings = await openSettings(app, page);
+    const dialog = settingsRoot(settings);
     await dialog.getByRole("button", { name: "정보" }).click();
 
     const version = JSON.parse(await readFile("package.json", "utf8")).version as string;
@@ -127,12 +136,12 @@ test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이�
     const row = licenses.getByRole("button", { name: /@excalidraw\/excalidraw/ });
     await row.click();
     await expect(licenses.getByText("Copyright (c) 2020 Excalidraw")).toBeVisible();
-    await page.screenshot({ path: "test-results/about-licenses.png" });
+    await settings.screenshot({ path: "test-results/about-licenses.png" });
 
     // Esc 는 설정 창을 닫기 전에 정보로 돌아간다
-    await page.keyboard.press("Escape");
+    await settings.keyboard.press("Escape");
     await expect(dialog.getByRole("button", { name: "라이선스 보기" })).toBeVisible();
-    await page.screenshot({ path: "test-results/about.png" });
+    await settings.screenshot({ path: "test-results/about.png" });
   });
 });
 

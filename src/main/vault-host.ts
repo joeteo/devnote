@@ -92,8 +92,9 @@ export class VaultHost {
       await this.opening?.catch(() => undefined);
       if (this.session !== null) await shell.openPath(this.session.layout.root);
     });
-    ipcMain.handle(APP_CHANNEL.pickVaultFolder, async (): Promise<string | null> => {
-      const window = this.windowOf();
+    ipcMain.handle(APP_CHANNEL.pickVaultFolder, async (event): Promise<string | null> => {
+      // 고르기 창은 누른 창(설정 창) 위에 띄운다
+      const window = BrowserWindow.fromWebContents(event.sender) ?? this.windowOf();
       const text = appText();
       const options = { title: text.chooseVaultFolderTitle, properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
       const picked = window === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options);

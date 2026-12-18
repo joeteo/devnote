@@ -3,6 +3,7 @@ import { DEFAULT_APP_SETTINGS, DEFAULT_APPEARANCE, HEADING_GAPS, LINE_HEIGHTS, t
 import { setDrawingFont } from "../styles/fonts.js";
 import { shellText } from "./messages/index.js";
 import { reportError } from "./notice-store.js";
+import { reloadIfLanguageChanged } from "./language.js";
 
 interface SettingsState {
   /** 이 PC 의 설정(테마·연 Vault) */
@@ -34,6 +35,16 @@ function applyReading(appearance: VaultAppearance, bodyZoom: number): void {
   root.setProperty("--line-height", String(LINE_HEIGHTS[appearance.lineSpacing]));
   root.setProperty("--heading-gap", String(HEADING_GAPS[appearance.headingSpacing]));
   setDrawingFont(appearance.bodyFont);
+}
+
+/** 다른 창(설정 창·노트 창)이 설정을 바꾸면 다시 읽어 이 창에 적용한다. 언어가 바뀌었으면 저장을 거쳐 창을 다시 읽는다 */
+export function followSettingsChanges(): () => void {
+  return window.devnote.app.onSettingsChanged(() => {
+    void useSettingsStore
+      .getState()
+      .load()
+      .then(() => reloadIfLanguageChanged(useSettingsStore.getState().app.language));
+  });
 }
 
 /** 테마는 main 이 nativeTheme 로 바꾸고 CSS 가 prefers-color-scheme 으로 따른다. */

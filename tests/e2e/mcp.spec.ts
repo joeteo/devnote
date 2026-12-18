@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type Page } from "@playwright/test";
-import { REVEAL_LABEL, TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, seed, test, treeRow } from "./app.js";
+import { REVEAL_LABEL, TEST_APP_SWITCHES, prepareProfile, statusBar, editorBody, expect, fitTestWindow, openNote, openSettings, seed, settingsRoot, test, treeRow } from "./app.js";
 import { chooseTool, drag, imageBox, leave, openImageEditor } from "./image-editor-kit.js";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -580,8 +580,8 @@ test.describe("AI 도구 연결", () => {
       const page = await app.firstWindow();
       await fitTestWindow(app);
       await page.locator(".tree-panel").waitFor();
-      await page.getByRole("button", { name: "설정" }).click();
-      const settings = page.getByRole("dialog", { name: "설정" });
+      const settingsWindow = await openSettings(app, page);
+      const settings = settingsRoot(settingsWindow);
       await settings.getByRole("button", { name: "MCP", exact: true }).click();
       await expect(settings).toContainText("MCP를 지원하는 AI 도구라면 어디에서나 쓸 수 있습니다.");
       // 줄은 도구 이름으로 묶여 있다. [연결]은 묻지 않고 바로 등록한다(허락은 그 도구가 묻는다)
@@ -589,7 +589,7 @@ test.describe("AI 도구 연결", () => {
       await expect(dialog.getByText("연결 안 됨")).toBeVisible();
       await dialog.getByRole("button", { name: "연결", exact: true }).click();
       await expect(dialog.getByText("연결됨", { exact: true })).toBeVisible();
-      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      await expect(settingsWindow.getByRole("alertdialog")).toHaveCount(0);
       const registered = await readFile(join(vault, "registered"), "utf8");
       expect(registered).toContain("ELECTRON_RUN_AS_NODE=1");
       expect(registered.replace(/"/g, "")).toContain("--scope user devnote --");
@@ -628,7 +628,7 @@ test.describe("AI 도구 연결", () => {
       await expect(codex.getByText("연결 안 됨")).toBeVisible();
       await codex.getByRole("button", { name: "연결", exact: true }).click();
       await expect(codex.getByText("연결됨", { exact: true })).toBeVisible();
-      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      await expect(settingsWindow.getByRole("alertdialog")).toHaveCount(0);
       const connected = await readFile(codexConfig, "utf8");
       expect(connected.startsWith(otherServer)).toBe(true);
       expect(connected).toContain("[mcp_servers.devnote]");
@@ -654,11 +654,11 @@ test.describe("AI 도구 연결", () => {
       expect(generic?.args).toContain("--user-data");
       expect(generic?.env).toEqual({ ELECTRON_RUN_AS_NODE: "1" });
       await others.getByRole("button", { name: "도구" }).click();
-      await page.getByRole("option", { name: "VS Code (Copilot)" }).click();
+      await settingsWindow.getByRole("option", { name: "VS Code (Copilot)" }).click();
       await expect(others).toContainText("mcp-config.json");
       await expect(others).toContainText('"type": "stdio"');
       await others.getByRole("button", { name: "도구" }).click();
-      await page.getByRole("option", { name: "LM Studio" }).click();
+      await settingsWindow.getByRole("option", { name: "LM Studio" }).click();
       await expect(others).toContainText("Edit mcp.json");
     } finally {
       await app.close().catch(() => undefined);

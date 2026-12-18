@@ -16,6 +16,7 @@ import { deferToRunningInstall } from "@main/update/install-wait.js";
 import { VaultHost } from "@main/vault-host.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { followAppZoom, followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
+import { closeSettingsWindow, registerSettingsWindowChannels } from "@main/settings-window.js";
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -45,6 +46,7 @@ function createMainWindow(welcome: boolean): BrowserWindow {
   guardWindowClose(window);
   window.on("closed", () => {
     if (window === mainWindow) mainWindow = null;
+    closeSettingsWindow();
   });
 
   void loadRenderer(window, welcome ? { screen: "welcome" } : {});
@@ -100,6 +102,7 @@ export function startApp(): void {
     registerOpenNoteRequestChannel();
     registerExternalLinkChannel();
     registerSettingsChannel();
+    registerSettingsWindowChannels(() => mainWindow);
     registerAiToolsChannel();
     prepareUpdateOnQuit = registerAboutChannel().prepareQuit;
     registerWhatsNewChannel();

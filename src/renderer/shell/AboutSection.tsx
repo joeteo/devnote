@@ -8,7 +8,6 @@ import { SettingsRow } from "./SettingsRow.js";
 import { useSettingsStore } from "./settings-store.js";
 import { useUpdateStore } from "./update-store.js";
 import { UpdateControl, updateText } from "./UpdateStatus.js";
-import { showLatestWhatsNew } from "./whats-new-store.js";
 
 /** 문제 신고 이슈. 버전·OS 를 미리 적어 둔다 */
 function issueUrl(about: AboutInfo): string {
@@ -17,7 +16,7 @@ function issueUrl(about: AboutInfo): string {
 }
 
 /** 설정 "정보": 앱 이름·버전, 업데이트, 새 기능 안내, 의견 보내기, 라이선스(설계서 13절) */
-export function AboutSection({ onClose }: { readonly onClose: () => void }) {
+export function AboutSection() {
   const text = shellText();
   const [about, setAbout] = useState<AboutInfo | null>(null);
   const [licensesOpen, setLicensesOpen] = useState(false);
@@ -61,10 +60,7 @@ export function AboutSection({ onClose }: { readonly onClose: () => void }) {
         <button
           type="button"
           className="settings-button"
-          onClick={() => {
-            onClose();
-            void showLatestWhatsNew();
-          }}
+          onClick={() => void window.devnote.app.askNoteWindow({ kind: "showWhatsNew" })}
         >
           {text.viewWhatsNew}
         </button>

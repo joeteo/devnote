@@ -69,6 +69,22 @@ const api: DevNoteApi = {
     locale: ipcRenderer.sendSync(APP_CHANNEL.locale) as DevNoteApi["app"]["locale"],
     takeWhatsNew: () => ipcRenderer.invoke(APP_CHANNEL.takeWhatsNew),
     currentReleaseNotes: () => ipcRenderer.invoke(APP_CHANNEL.currentReleaseNotes),
+    openSettings: () => ipcRenderer.invoke(APP_CHANNEL.openSettings),
+    askNoteWindow: (request) => ipcRenderer.invoke(APP_CHANNEL.askNoteWindow, request),
+    onSettingsChanged(listener) {
+      const handler = (): void => listener();
+      ipcRenderer.on(APP_EVENT.settingsChanged, handler);
+      return () => {
+        ipcRenderer.removeListener(APP_EVENT.settingsChanged, handler);
+      };
+    },
+    onNoteWindowRequest(listener) {
+      const handler = (_event: unknown, request: Parameters<typeof listener>[0]): void => listener(request);
+      ipcRenderer.on(APP_EVENT.noteWindowRequest, handler);
+      return () => {
+        ipcRenderer.removeListener(APP_EVENT.noteWindowRequest, handler);
+      };
+    },
   },
   update: {
     state: () => ipcRenderer.invoke(UPDATE_CHANNEL.state),

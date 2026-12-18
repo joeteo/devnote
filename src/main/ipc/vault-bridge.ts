@@ -38,6 +38,7 @@ import type {
 } from "@main/vault/index.js";
 import { ipcText } from "./messages/index.js";
 import { writePngToClipboard } from "./clipboard-bridge.js";
+import { broadcastSettingsChanged } from "@main/settings-window.js";
 
 /** renderer 가 보낸 그림들. ID 가 파일 이름에 쓸 수 없는 형식이면 거부한다 */
 function picturesOf(value: readonly ScenePicture[]): ScenePicture[] {
@@ -302,7 +303,11 @@ export function registerVaultBridge(
   );
 
   handle(VAULT_CHANNEL.appearance, () => vault.config.appearance);
-  handle(VAULT_CHANNEL.updateAppearance, (patch: Partial<VaultAppearance>) => vault.updateAppearance(patch));
+  handle(VAULT_CHANNEL.updateAppearance, async (patch: Partial<VaultAppearance>) => {
+    const saved = await vault.updateAppearance(patch);
+    broadcastSettingsChanged();
+    return saved;
+  });
   handle(VAULT_CHANNEL.favorites, () => vault.config.favorites);
   handle(VAULT_CHANNEL.updateFavorites, (noteIds: readonly string[]) => vault.updateFavorites(noteIds));
 

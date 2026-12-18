@@ -37,6 +37,23 @@ export interface AppSettings {
   readonly pdfMargin: PdfMargin;
   /** 툴바 기호 창의 내 기호(보이는 순서) */
   readonly symbols: readonly string[];
+  /** 설정 창을 마지막으로 닫을 때의 자리와 크기. null 이면 노트 창 가운데 */
+  readonly settingsWindowBounds: WindowBounds | null;
+}
+
+export interface WindowBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function normalizeBounds(value: unknown): WindowBounds | null {
+  const record = asRecord(value);
+  const [x, y, width, height] = [record["x"], record["y"], record["width"], record["height"]];
+  if (![x, y, width, height].every((part) => typeof part === "number" && Number.isFinite(part))) return null;
+  if ((width as number) < 200 || (height as number) < 200) return null;
+  return { x: Math.round(x as number), y: Math.round(y as number), width: Math.round(width as number), height: Math.round(height as number) };
 }
 
 /** Vault 의 보기 설정. vault.json 의 appearance. */
@@ -77,7 +94,7 @@ function normalizeSymbols(value: unknown): readonly string[] {
   return symbolsFromInput(value.filter((symbol) => typeof symbol === "string").join(" ")).slice(0, SYMBOL_LIMIT);
 }
 
-export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pdfMargin: "normal", symbols: DEFAULT_SYMBOLS };
+export const DEFAULT_APP_SETTINGS: AppSettings = { theme: "system", vaultPath: null, lastNoteByVault: {}, exportFolder: null, confirmSingleDelete: false, autoUpdate: true, language: null, lastRunVersion: null, showWhatsNew: true, updateDeferredVersion: null, appZoom: 100, bodyZoom: 100, pdfMargin: "normal", symbols: DEFAULT_SYMBOLS, settingsWindowBounds: null };
 
 /** 확대 배율(%) 범위와 단계. 앱 전체와 노트 본문이 같이 쓴다 */
 export const ZOOM_RANGE = { min: 50, max: 200, step: 10 } as const;
@@ -129,6 +146,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     bodyZoom: normalizeZoom(record["bodyZoom"]),
     pdfMargin: PDF_MARGINS_LIST.find((margin) => margin === record["pdfMargin"]) ?? "normal",
     symbols: normalizeSymbols(record["symbols"]),
+    settingsWindowBounds: normalizeBounds(record["settingsWindowBounds"]),
   };
 }
 

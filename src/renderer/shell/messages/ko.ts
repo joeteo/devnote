@@ -86,6 +86,7 @@ export const ko: Translation<typeof en> = {
 
   // 설정
   settingsSections: "설정 분류",
+  settingsWindowTitle: (vault) => `설정 - ${vault}`,
   generalSection: "일반",
   appearanceSection: "모양",
   mcpSection: "MCP",

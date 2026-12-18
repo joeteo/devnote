@@ -98,6 +98,28 @@ export const test = base.extend<AppFixtures>({
 
 export { expect } from "@playwright/test";
 
+/** 상단 바 설정 단추로 설정 창(별도 창)을 열고 그 화면을 돌려준다. 이미 열려 있으면 그 창이다 */
+export async function openSettings(app: ElectronApplication, page: Page, buttonName = "설정"): Promise<Page> {
+  const existing = app.windows().find((window) => window.url().includes("screen=settings"));
+  const opened = existing === undefined ? app.waitForEvent("window") : Promise.resolve(existing);
+  await page.getByRole("button", { name: buttonName }).click();
+  const settings = await opened;
+  await settings.locator(".settings-window").waitFor();
+  return settings;
+}
+
+/** 설정 창에서 Esc 를 눌러 닫히기를 기다린다. 키를 누르는 동안 창이 닫혀 키 떼기를 보낼 곳이 없어지므로 그 실패는 버린다 */
+export async function closeSettingsWithEscape(settings: Page): Promise<void> {
+  const closed = settings.waitForEvent("close");
+  await settings.keyboard.press("Escape").catch(() => undefined);
+  await closed;
+}
+
+/** 설정 창의 뿌리. 분류·항목을 이 안에서 찾는다 */
+export function settingsRoot(settings: Page) {
+  return settings.locator(".settings-window");
+}
+
 
 const within = <T>(work: Promise<T>, ms: number): Promise<T | "timeout"> =>
   Promise.race([work, new Promise<"timeout">((done) => setTimeout(() => done("timeout"), ms))]);

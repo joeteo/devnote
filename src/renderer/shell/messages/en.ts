@@ -83,6 +83,7 @@ export const en = {
 
   // 설정
   settingsSections: "Settings sections",
+  settingsWindowTitle: (vault: string) => `Settings - ${vault}`,
   generalSection: "General",
   appearanceSection: "Appearance",
   mcpSection: "MCP",

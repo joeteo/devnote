@@ -1,18 +1,15 @@
-import { X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BODY_FONT_SIZES, SPACING_STEPS, type SpacingStep, type ThemeChoice } from "@shared/app-settings.js";
 import { compareText } from "@shared/i18n/index.js";
-import { prepareAllToClose } from "../editor/pending-saves.js";
 import { reportError } from "./notice-store.js";
 import { SelectMenu, type SelectOption } from "../ui/SelectMenu.js";
-import { useSettingsStore } from "./settings-store.js";
+import { followSettingsChanges, useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { McpSection } from "./McpSection.js";
 import { AboutSection } from "./AboutSection.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
 import { shellText } from "./messages/index.js";
-import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /** 설정 분류 */
 type Section = "general" | "appearance" | "mcp" | "about";
@@ -55,17 +52,17 @@ function GeneralSection() {
   const text = shellText();
   const [root, setRoot] = useState("");
   const confirmSingle = useSettingsStore((state) => state.app.confirmSingleDelete);
+  // 노트 창이 Vault 를 바꾸면 설정이 바뀌었다는 알림으로 다시 읽는다
+  const vaultPath = useSettingsStore((state) => state.app.vaultPath);
   useEffect(() => {
     void window.devnote.vault.info().then((info) => setRoot(info.root));
-  }, []);
+  }, [vaultPath]);
 
+  // 편집 중인 노트가 노트 창에 있으니 저장을 거쳐 바꾸는 일은 노트 창에 맡긴다(note-window-requests)
   const switchVault = async (): Promise<void> => {
     try {
       const folder = await window.devnote.app.pickVaultFolder();
-      if (folder === null) return;
-      // 열린 노트의 저장할 것을 먼저 흘려보낸다
-      if (!(await prepareAllToClose())) return;
-      await window.devnote.app.switchVault(folder);
+      if (folder !== null) await window.devnote.app.askNoteWindow({ kind: "switchVault", folder });
     } catch (cause) {
       reportError(text.couldNotOpenVault, cause);
     }
@@ -160,48 +157,62 @@ function AppearanceSection() {
   );
 }
 
-/** 설정 창. 왼쪽에 분류, 오른쪽에 그 분류의 항목. */
-export function SettingsDialog({ onClose }: { readonly onClose: () => void }) {
-  useRestoreFocus();
+/** 설정 창(별도 창). 위에 제목 막대, 왼쪽에 분류, 오른쪽에 그 분류의 항목. Esc 로 닫는다 */
+export function SettingsWindow() {
   const text = shellText();
   const [section, setSection] = useState<Section>("general");
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [vaultName, setVaultName] = useState("");
+  const vaultPath = useSettingsStore((state) => state.app.vaultPath);
 
   useEffect(() => {
-    dialogRef.current?.focus();
+    void window.devnote.vault.info().then((info) => setVaultName(lastPathSegment(info.root)));
+  }, [vaultPath]);
+
+  const windowTitle = vaultName === "" ? text.settings : text.settingsWindowTitle(vaultName);
+  useEffect(() => {
+    document.title = windowTitle;
+  }, [windowTitle]);
+
+  useEffect(() => {
+    void useSettingsStore.getState().load();
+    const stopFollowing = followSettingsChanges();
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") onClose();
+      // 열린 고르기 목록이 먼저 Esc 를 받는다
+      if (event.key === "Escape" && !event.defaultPrevented) window.close();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      stopFollowing();
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   const titleMessage = SECTIONS.find(([id]) => id === section)?.[1];
   const title = titleMessage === undefined ? "" : text[titleMessage];
 
   return (
-    <div className="settings-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={dialogRef} className="settings-dialog" role="dialog" aria-label={text.settings} tabIndex={-1}>
-        <header className="settings-header">
-          <h2>{text.settings}</h2>
-          <button type="button" className="settings-close" aria-label={text.close} title={text.closeWithEsc} onClick={onClose}>
-            <X size={15} aria-hidden />
-          </button>
-        </header>
-        <div className="settings-body">
-          <nav className="settings-nav" aria-label={text.settingsSections}>
-            {SECTIONS.map(([id, message]) => (
-              <button key={id} type="button" aria-current={id === section ? "page" : undefined} onClick={() => setSection(id)}>
-                {text[message]}
-              </button>
-            ))}
-          </nav>
-          <main className="settings-content">
-            <h3>{title}</h3>
-            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection onClose={onClose} />}
-          </main>
-        </div>
+    <div className="settings-window" aria-label={text.settings}>
+      <header className="top-bar settings-title-bar">
+        <span className="settings-window-title">{windowTitle}</span>
+      </header>
+      <div className="settings-body">
+        <nav className="settings-nav" aria-label={text.settingsSections}>
+          {SECTIONS.map(([id, message]) => (
+            <button key={id} type="button" aria-current={id === section ? "page" : undefined} onClick={() => setSection(id)}>
+              {text[message]}
+            </button>
+          ))}
+        </nav>
+        <main className="settings-content">
+          <h3>{title}</h3>
+          {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection />}
+        </main>
       </div>
     </div>
   );
+}
+
+function lastPathSegment(path: string): string {
+  const segments = path.split(/[\\/]/).filter((segment) => segment !== "");
+  return segments[segments.length - 1] ?? path;
 }

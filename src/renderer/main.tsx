@@ -21,6 +21,15 @@ if (job === "export") {
   void import("./export/export-job.js").then((module) => module.runExportJob());
 } else if (job === "marks") {
   void import("./image-editor/marks-job.js").then((module) => module.runMarksJob());
+} else if (new URLSearchParams(window.location.search).get("screen") === "settings") {
+  // 설정 창(main/settings-window). 노트 창이 Vault 를 연 뒤에만 열린다
+  void import("./shell/SettingsWindow.js").then(({ SettingsWindow }) => {
+    createRoot(container).render(
+      <StrictMode>
+        <SettingsWindow />
+      </StrictMode>,
+    );
+  });
 } else {
   // 열 Vault 가 없으면(첫 실행, 지난번 Vault 를 찾지 못함) 첫 화면에서 고른다
   void window.devnote.app.startup().then((state) => {

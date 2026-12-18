@@ -182,7 +182,14 @@ export const APP_CHANNEL = {
   takeWhatsNew: "app:take-whats-new",
   /** 지금 버전의 릴리스 노트(설정 > 정보의 [보기]) */
   currentReleaseNotes: "app:current-release-notes",
+  /** 설정 창을 연다. 이미 열려 있으면 앞으로 가져온다 */
+  openSettings: "app:open-settings",
+  /** 설정 창이 노트 창에 맡기는 일(Vault 바꾸기·새 기능 보기) */
+  askNoteWindow: "app:ask-note-window",
 } as const;
+
+/** 설정 창이 노트 창에 맡기는 일. 편집 중인 노트가 노트 창에 있어 저장을 거쳐야 하는 일은 노트 창이 한다 */
+export type NoteWindowRequest = { readonly kind: "switchVault"; readonly folder: string } | { readonly kind: "showWhatsNew" };
 
 /**
  * 앱을 띄울 때의 상태. 열 Vault 가 정해져 있지 않거나(첫 실행) 지난번 Vault 를 찾지 못하면 첫 화면에서 고른다.
@@ -230,6 +237,10 @@ export const APP_EVENT = {
   beforeClose: "app:before-close",
   /** 노트를 열어 달라는 요청이 왔다. takeOpenNoteRequest 로 꺼낸다 */
   openNoteRequested: "app:open-note-requested",
+  /** 앱 설정이나 Vault 보기 설정이 바뀌었다. 모든 창이 다시 읽는다 */
+  settingsChanged: "app:settings-changed",
+  /** 설정 창이 맡긴 일(NoteWindowRequest) */
+  noteWindowRequest: "app:note-window-request",
 } as const;
 
 export type ChangeAuthor = "user" | "ai";
@@ -394,6 +405,14 @@ export interface DevNoteApi {
     readonly locale: Locale;
     takeWhatsNew(): Promise<VersionNotes | null>;
     currentReleaseNotes(): Promise<VersionNotes | null>;
+    /** 설정 창을 연다. 이미 열려 있으면 앞으로 가져온다 */
+    openSettings(): Promise<void>;
+    /** 설정 창에서 노트 창에 일을 맡긴다 */
+    askNoteWindow(request: NoteWindowRequest): Promise<void>;
+    /** 다른 창에서 설정을 바꾸면 불린다. 등록 해제 함수를 돌려준다 */
+    onSettingsChanged(listener: () => void): () => void;
+    /** 노트 창이 설정 창의 맡김을 받는다. 등록 해제 함수를 돌려준다 */
+    onNoteWindowRequest(listener: (request: NoteWindowRequest) => void): () => void;
   };
   readonly update: {
     state(): Promise<UpdateState>;

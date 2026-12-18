@@ -2,7 +2,6 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { EditorPanes } from "../editor/EditorPanes.js";
 import { useWorkspaceStore } from "./workspace-store.js";
 import { prepareAllToClose } from "../editor/pending-saves.js";
-import { SettingsDialog } from "./SettingsDialog.js";
 import { registerCommand, useCommandShortcuts } from "./commands.js";
 import { useZoomCommands } from "./zoom.js";
 import { CommandPalette } from "./CommandPalette.js";
@@ -17,7 +16,8 @@ import { LeftPanel } from "./LeftPanel.js";
 import { LEFT_PANEL, MIN_CENTER_WIDTH, RIGHT_PANEL, loadPanelWidth, loadRightPanelOpen, saveRightPanelOpen } from "./panel-layout.js";
 import { PanelResizer } from "./PanelResizer.js";
 import { useNoteNavigation } from "./navigation.js";
-import { useSettingsStore } from "./settings-store.js";
+import { followSettingsChanges, useSettingsStore } from "./settings-store.js";
+import { followNoteWindowRequests } from "./note-window-requests.js";
 import { SidePanel } from "./SidePanel.js";
 import { followWhatsNew, showLatestWhatsNew, useWhatsNewStore } from "./whats-new-store.js";
 import { warmUpRenderers } from "./warm-up.js";
@@ -46,7 +46,6 @@ function lastSegmentOf(path: string): string {
 export function App() {
   const [vaultName, setVaultName] = useState("");
   const [sidePanelOpen, setSidePanelOpen] = useState(loadRightPanelOpen);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [leftWidth, setLeftWidth] = useState(() => loadPanelWidth(LEFT_PANEL));
   const [rightWidth, setRightWidth] = useState(() => loadPanelWidth(RIGHT_PANEL));
@@ -67,7 +66,7 @@ export function App() {
     const unregister = [
       registerCommand({ id: "palette.notes", title: text.quickOpen, shortcut: "Ctrl+P", run: () => usePaletteStore.getState().show("notes") }),
       registerCommand({ id: "palette.commands", title: text.commandPalette, shortcut: "Ctrl+Shift+P", run: () => usePaletteStore.getState().show("commands") }),
-      registerCommand({ id: "app.settings", title: text.settings, shortcut: "Ctrl+,", run: () => setSettingsOpen(true) }),
+      registerCommand({ id: "app.settings", title: text.settings, shortcut: "Ctrl+,", run: () => void window.devnote.app.openSettings() }),
       registerCommand({ id: "app.shortcuts", title: text.keyboardShortcutsCommand, shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
       registerCommand({ id: "app.toggleOutline", title: text.toggleOutline, run: () => setSidePanelOpen((open) => !open) }),
       registerCommand({ id: "app.whatsNew", title: text.showWhatsNewCommand, run: () => void showLatestWhatsNew() }),
@@ -118,6 +117,8 @@ export function App() {
       stopOpenRequests = followOpenNoteRequests();
     });
     void useSettingsStore.getState().load();
+    const stopSettings = followSettingsChanges();
+    const stopNoteWindowRequests = followNoteWindowRequests();
     const stopBeforeClose = window.devnote.app.onBeforeClose(prepareAllToClose);
     const stopUpdates = watchUpdates();
     const stopUnreadable = watchUnreadable();
@@ -132,12 +133,14 @@ export function App() {
       stopExpanded?.();
       stopWhatsNew?.();
       stopBeforeClose();
+      stopSettings();
+      stopNoteWindowRequests();
     };
   }, []);
 
   return (
     <div className="shell">
-      <TopBar vaultName={vaultName} onOpenSettings={() => setSettingsOpen(true)} />
+      <TopBar vaultName={vaultName} onOpenSettings={() => void window.devnote.app.openSettings()} />
       <div className="shell-body" style={{ "--left-width": `${leftWidth}px`, "--right-width": `${rightColumn}px` } as CSSProperties}>
         <LeftPanel />
         <PanelResizer
@@ -164,7 +167,6 @@ export function App() {
         )}
         <SidePanel open={sidePanelOpen} onToggle={() => setSidePanelOpen((open) => !open)} />
       </div>
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette />}
       {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
       <ExportDialog />

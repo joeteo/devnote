@@ -65,7 +65,7 @@ export function WelcomeScreen({ state }: { readonly state: Choosing }) {
           <aside className="side-panel" />
         </div>
       </div>
-      <div className="settings-backdrop">
+      <div className="welcome-backdrop">
         <div className="welcome-dialog" role="dialog" aria-label={text.chooseVault}>
           <div className="welcome-head">
             <img src={appIcon} alt="" width={40} height={40} />
