@@ -10,6 +10,9 @@ import type { LicenseBundle } from "../third-party-notices.js";
 import type { VersionNotes } from "../release-notes.js";
 import type { AiToolId, OtherAiToolId } from "../ai-tools.js";
 
+/** 클립보드에 넣을 그림: 표시를 올린 결과 또는 편집 전 원본 */
+export type ImageCopySource = "composite" | "original";
+
 /**
  * main 과 renderer 가 함께 쓰는 IPC 계약.
  * 채널 이름과 타입을 한 곳에 두어 양쪽이 어긋나지 않게 한다.
@@ -482,8 +485,8 @@ export interface DevNoteApi {
     readScene(imageId: string): Promise<Scene>;
     /** 지워진 composite.png 를 원본과 장면으로 다시 그려 넣는다. */
     restoreComposite(imageId: string, compositePng: Uint8Array): Promise<void>;
-    /** 표시를 올린 그림(composite.png)을 원래 크기로 OS 클립보드에 넣는다 */
-    copyImage(imageId: string): Promise<void>;
+    /** 그림을 원래 크기로 OS 클립보드에 넣는다. composite 는 표시를 올린 결과, original 은 편집 전 원본 */
+    copyImage(imageId: string, source: ImageCopySource): Promise<void>;
     appearance(): Promise<VaultAppearance>;
     updateAppearance(patch: Partial<VaultAppearance>): Promise<VaultAppearance>;
     /** 즐겨찾기 노트 ID, 목록 순서대로 */

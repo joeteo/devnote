@@ -248,6 +248,7 @@ export const ko: Translation<typeof en> = {
   riskyFileBody: "DevNote가 바로 여는 문서·그림·압축 파일 종류가 아닙니다. 믿을 수 있는 파일만 여세요.",
   openFile: "열기",
   copyImage: "이미지 복사",
+  copyOriginalImage: "원본 이미지 복사",
   copyAsImage: "이미지로 복사",
   imageCopied: "이미지를 복사했습니다.",
   couldNotCopyImage: "이미지를 복사하지 못했습니다",

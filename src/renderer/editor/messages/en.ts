@@ -252,6 +252,7 @@ export const en = {
   riskyFileBody: "It isn't a document, picture, or archive type that DevNote opens directly. Open it only if you trust it.",
   openFile: "Open",
   copyImage: "Copy image",
+  copyOriginalImage: "Copy original image",
   copyAsImage: "Copy as image",
   imageCopied: "Image copied.",
   couldNotCopyImage: "Couldn't copy the image",

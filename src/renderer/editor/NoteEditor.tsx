@@ -1,3 +1,4 @@
+import { isEditedPhoto } from "@shared/scene/index.js";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type RefObject } from "react";
@@ -177,7 +178,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const foundChangedOnDisk = useRef<(html: string) => void>(() => undefined);
   const [tableMenu, setTableMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** 그림(이미지·다이어그램) 우클릭 메뉴 */
-  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId } | null>(null);
+  const [figureMenu, setFigureMenu] = useState<{ readonly x: number; readonly y: number; readonly figure: FigureId; readonly edited: boolean } | null>(null);
   const [listMenu, setListMenu] = useState<{ readonly x: number; readonly y: number; readonly continued: number | null } | null>(null);
   const [ruleMenu, setRuleMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [headingMenu, setHeadingMenu] = useState<{ readonly x: number; readonly y: number; readonly pos: number } | null>(null);
@@ -696,7 +697,10 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
               const figure = figureIdAt(editor, event.target);
               if (figure !== null) {
                 event.preventDefault();
-                setFigureMenu({ x: event.clientX, y: event.clientY, figure });
+                const { clientX: x, clientY: y } = event;
+                // 원본 이미지 복사는 편집한 사진에만 둔다. 장면을 읽은 뒤 메뉴를 띄운다
+                const edited = figure.kind === "image" ? window.devnote.vault.readScene(figure.id).then(isEditedPhoto, () => false) : Promise.resolve(false);
+                void edited.then((isEdited) => setFigureMenu({ x, y, figure, edited: isEdited }));
                 return;
               }
               const headingPos = headingPosAt(editor, event.target);
@@ -755,6 +759,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             },
             MENU_SEPARATOR,
             { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
+            ...(figureMenu.edited ? [{ label: text.copyOriginalImage, run: () => copyFigureImage(figureMenu.figure, "original") }] : []),
           ]}
           onClose={() => setFigureMenu(null)}
         />

@@ -16,6 +16,7 @@ import {
   type CreateCategoryReply,
   type CreateNoteReply,
   type EditedNoteSaveReply,
+  type ImageCopySource,
   type ImportImageReply,
   type MoveCategoryReply,
   type MoveNoteReply,
@@ -26,7 +27,7 @@ import {
   type TreeNode,
   type VaultInfo,
 } from "@shared/ipc/contract.js";
-import { assetFile, categoryDirectory, COMPOSITE_FILE, noteFile, toLongPath } from "@main/vault/index.js";
+import { assetFile, categoryDirectory, COMPOSITE_FILE, noteFile, ORIGINAL_FILE, toLongPath } from "@main/vault/index.js";
 import type {
   NoteLocation,
   NoteRecord,
@@ -310,8 +311,9 @@ export function registerVaultBridge(
     vault.restoreComposite(imageIdOf(imageId), compositePng),
   );
 
-  handle(VAULT_CHANNEL.copyImage, async (imageId: string) => {
-    const png = await readFile(toLongPath(assetFile(vault.layout, imageIdOf(imageId), COMPOSITE_FILE))).catch(() => null);
+  handle(VAULT_CHANNEL.copyImage, async (imageId: string, source: ImageCopySource) => {
+    const file = source === "original" ? ORIGINAL_FILE : COMPOSITE_FILE;
+    const png = await readFile(toLongPath(assetFile(vault.layout, imageIdOf(imageId), file))).catch(() => null);
     if (png === null) throw new Error(ipcText().unreadableImage);
     await writePngToClipboard(png);
   });

@@ -132,7 +132,7 @@ const api: DevNoteApi = {
     updateFavorites: (noteIds) => invokeAfterVaultOpens(VAULT_CHANNEL.updateFavorites, noteIds),
     readScene: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.readScene, imageId),
     restoreComposite: (imageId, compositePng) => invokeAfterVaultOpens(VAULT_CHANNEL.restoreComposite, imageId, compositePng),
-    copyImage: (imageId) => invokeAfterVaultOpens(VAULT_CHANNEL.copyImage, imageId),
+    copyImage: (imageId, source) => invokeAfterVaultOpens(VAULT_CHANNEL.copyImage, imageId, source),
     saveImageEdit: (imageId, scene, compositePng, pictures, note) =>
       invokeAfterVaultOpens(VAULT_CHANNEL.saveImageEdit, imageId, scene, compositePng, pictures, note),
 

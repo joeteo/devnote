@@ -114,6 +114,12 @@ export interface SceneV2 {
 
 export type Scene = SceneV1 | SceneV2;
 
+/** 원본과 결과가 다른 사진인가(표시나 자르기가 있다). 캔버스는 원본이 빈 바탕이라 아니다 */
+export function isEditedPhoto(scene: Scene): boolean {
+  if (scene.version === SCENE_VERSION) return scene.canvas !== true && (scene.crop !== null || scene.elements.length > 0);
+  return scene.crop !== null || scene.shapes.length > 0;
+}
+
 /** 표시 요소에 쓸 수 있는 종류. 원본 이미지·프레임·임베드는 장면에 두지 않는다 */
 export const SCENE_ELEMENT_TYPES = ["rectangle", "ellipse", "diamond", "arrow", "line", "freedraw", "text", "image"] as const;
 

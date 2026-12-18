@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setActiveLocale } from "@shared/i18n/index.js";
-import { PALETTE, emptyScene, parseScene, sceneText, serializeScene, type SceneV1, type SceneV2 } from "@shared/scene/index.js";
+import { PALETTE, emptyScene, isEditedPhoto, parseScene, sceneText, serializeScene, type SceneV1, type SceneV2 } from "@shared/scene/index.js";
 
 const FULL: SceneV1 = {
   version: 1,
@@ -67,6 +67,16 @@ describe("장면 읽기(버전 2)", () => {
     expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "i", type: "image", x: 0, y: 0 }] })).ok).toBe(false);
     expect(parseScene(JSON.stringify({ ...V2, elements: [{ id: "x", type: "rectangle" }] })).ok).toBe(false);
     expect(parseScene(JSON.stringify({ ...V2, elements: "x" })).ok).toBe(false);
+  });
+});
+
+describe("편집한 사진", () => {
+  it("표시나 자르기가 있는 사진만 원본과 다르다. 캔버스는 아니다", () => {
+    const blank = emptyScene(100, 80);
+    expect(isEditedPhoto(blank)).toBe(false);
+    expect(isEditedPhoto({ ...blank, crop: { x: 0, y: 0, w: 50, h: 50 } })).toBe(true);
+    expect(isEditedPhoto({ ...blank, elements: [{ id: "a", type: "rectangle" }] })).toBe(true);
+    expect(isEditedPhoto({ ...emptyScene(100, 80, true), elements: [{ id: "a", type: "rectangle" }], crop: { x: 0, y: 0, w: 50, h: 50 } })).toBe(false);
   });
 });
 

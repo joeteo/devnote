@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { clipboardImage, editorBody, expect, noteFile, openNote, pasteImage, readText, seed, statusBar, test, typeAtEnd } from "./app.js";
 
@@ -287,6 +287,23 @@ test.describe("이미지", () => {
     await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
     // 붙여 넣은 그림은 본문 폭으로 줄여 보이지만 복사는 원래 크기다
     expect(await clipboardImage(page)).toMatchObject({ width: 1600, height: 900, corner: "#1c7ed6" });
+  });
+
+  test("편집한 이미지는 우클릭에 원본 이미지 복사가 더 있고, 자르기 전 원래 그림을 넣는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '자른 그림');");
+    await openNote(page, "자른 그림");
+    await editorBody(page).click();
+    await pasteImage(page, 1600, 900);
+    await expect.poll(() => readText(noteFile(vault, "자른-그림.html"))).toContain("data-img=");
+    // 이미지 편집기에서 자른 것과 같은 장면을 둔다(왼쪽 위 절반)
+    const [folder] = (await readdir(join(vault, "assets"))).filter((name) => name.startsWith("img_"));
+    const scene = join(vault, "assets", folder!, "scene.json");
+    await writeFile(scene, JSON.stringify({ ...JSON.parse(await readFile(scene, "utf8")), crop: { x: 0, y: 0, w: 800, h: 450 } }));
+    await editorBody(page).locator("figure img").click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(["ID 복사", "이미지 복사", "원본 이미지 복사"]);
+    await page.getByRole("menuitem", { name: "원본 이미지 복사" }).click();
+    await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
+    expect(await clipboardImage(page)).toMatchObject({ width: 1600, height: 900 });
   });
 
   test("/ 메뉴의 이미지로 파일을 고르면 그 자리에 들어간다", async ({ page }) => {
