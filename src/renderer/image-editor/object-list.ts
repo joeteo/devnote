@@ -4,7 +4,7 @@ import { roleOf } from "./effects.js";
 import { userGroupOf } from "./grouping.js";
 
 /** 개체 목록에 보이는 종류(도구 이름을 그대로 쓴다. picture 는 넣은 그림, group 은 사용자가 묶은 것) */
-export type ObjectKind = "rect" | "ellipse" | "diamond" | "arrow" | "line" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "picture" | "group";
+export type ObjectKind = "rect" | "ellipse" | "diamond" | "arrow" | "line" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "spotlight" | "picture" | "group";
 
 /** 개체 목록 한 줄 */
 export interface ObjectItem {
@@ -74,7 +74,7 @@ function groupRows(items: readonly ObjectItem[], byId: ReadonlyMap<string, Excal
 
 function kindOf(element: ExcalidrawElement): ObjectKind | null {
   const role = roleOf(element);
-  if (role === "counter" || role === "mosaic" || role === "blur" || role === "highlight") return role;
+  if (role === "counter" || role === "mosaic" || role === "blur" || role === "spotlight" || role === "highlight") return role;
   if (role === "line") return "line";
   if (role === "textbox") return "text";
   switch (element.type) {

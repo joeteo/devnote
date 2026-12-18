@@ -69,6 +69,8 @@ test.describe("캔버스", () => {
     const panel = editor.getByRole("complementary");
     await expect(panel.getByRole("heading", { name: "캔버스" })).toBeVisible();
     await expect(editor.locator(".image-zoom-size")).toHaveText("1600 × 900");
+    // 스포트라이트는 사진에만 있다(막대에도 단축키에도 없다)
+    await expect(editor.getByRole("button", { name: "스포트라이트 (S)" })).toHaveCount(0);
     const box = await imageBox(page, [1600, 900]);
 
     await panel.getByLabel("가로").fill("1200");

@@ -17,6 +17,7 @@ const TOOL_NAMES: Readonly<Record<ToolId, string>> = {
   counter: "번호",
   mosaic: "모자이크",
   blur: "블러",
+  spotlight: "스포트라이트",
   crop: "자르기",
 };
 
@@ -33,6 +34,7 @@ const TOOL_HINTS: Readonly<Record<ToolId, string>> = {
   counter: "누를 때마다 다음 번호를 찍습니다. 번호를 고르고 숫자 키를 누르면 그 번호로 바뀝니다.",
   mosaic: "끌어서 가릴 영역을 정합니다. 저장하면 원본 픽셀이 실제로 뭉개집니다.",
   blur: "끌어서 흐릴 영역을 정합니다. 저장하면 원본 픽셀이 실제로 흐려집니다.",
+  spotlight: "끌어서 밝게 남길 영역을 정합니다. 그 밖의 사진이 희뿌옇게 됩니다.",
   crop: "모서리·변 손잡이를 끌어 범위를 정하고, 틀 안을 끌면 옮깁니다. 바깥을 누르거나 Enter 로 적용하고 Esc 로 취소합니다.",
 };
 
@@ -46,6 +48,7 @@ const PANEL_KIND_NAMES: Readonly<Record<PanelKind, string>> = {
   counter: "번호",
   mosaic: "모자이크",
   blur: "블러",
+  spotlight: "스포트라이트",
   picture: "그림",
 };
 
@@ -118,6 +121,7 @@ export const ko: Translation<typeof en> = {
   fillSolid: "채움",
   fillColor: "채우기 색",
   thickness: "굵기",
+  transparency: "투명도",
   lineStyle: "선 종류",
   lineSolid: "실선",
   lineDashed: "긴 점선",

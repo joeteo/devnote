@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDSCAPE_NOTE_WIDTH, NOTE_WIDTH } from "../../src/shared/render/note-width.js";
-import { HIGHLIGHT_OPACITY, highlightBand, markSkeletons } from "../../src/renderer/image-editor/mark-skeletons.js";
+import { highlightBand, markSkeletons } from "../../src/renderer/image-editor/mark-skeletons.js";
+import { DEFAULT_HIGHLIGHT_OPACITY } from "../../src/shared/scene/marks.js";
 
 // 노트 폭(720px) 이하와 그 두 배
 const SMALL = { w: 700, h: 600 };
@@ -38,7 +39,7 @@ describe("AI 표시 → 편집기 요소 뼈대", () => {
     expect(highlightBand(100, 200, 300, 24)).toEqual({ band: 24, points: [[112, 212], [388, 212]] });
     expect(highlightBand(10, 0, 20, 100)).toEqual({ band: 20, points: [[20, 10], [20, 90]] });
     const [band] = markSkeletons({ type: "highlight", x: 100, y: 200, w: 300, h: 24 }, SMALL, 1, "g", NOTE_WIDTH);
-    expect(band).toMatchObject({ type: "line", strokeWidth: 24, opacity: HIGHLIGHT_OPACITY, strokeColor: "#ffe600", customData: { devnote: "highlight" } });
+    expect(band).toMatchObject({ type: "line", strokeWidth: 24, opacity: DEFAULT_HIGHLIGHT_OPACITY, strokeColor: "#ffe600", customData: { devnote: "highlight" } });
   });
 
   it("번호는 빠진 번호를 받은 값으로 매기고, 가리기는 세기를 그림 크기에 맞춘다", () => {

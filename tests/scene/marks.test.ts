@@ -63,6 +63,26 @@ describe("AI 표시 형식 읽기", () => {
     expect(problems.items).toEqual(["crop: must be [x, y, w, h] with w and h greater than 0", "update[1]: has nothing to change", expect.stringMatching(/^update\[2\]\.target: must be a mark ID/)]);
   });
 
+  it("형광펜 opacity·스포트라이트 fade 는 10~90 만 받는다", () => {
+    const problems = new MarkProblems();
+    expect(readMark({ type: "highlight", x: 0, y: 0, w: 10, h: 10, opacity: 50 }, "m", problems)).toEqual({ type: "highlight", x: 0, y: 0, w: 10, h: 10, opacity: 50 });
+    expect(readMark({ type: "spotlight", x: 0, y: 0, w: 10, h: 10, fade: 40 }, "m", problems)).toEqual({ type: "spotlight", x: 0, y: 0, w: 10, h: 10, fade: 40 });
+    expect(problems.items).toEqual([]);
+    readMark({ type: "spotlight", x: 0, y: 0, w: 10, h: 10, fade: 95 }, "s", problems);
+    readMark({ type: "highlight", x: 0, y: 0, w: 10, h: 10, opacity: 5 }, "h", problems);
+    expect(problems.items).toEqual(["s.fade: must be from 10 to 90", "h.opacity: must be from 10 to 90"]);
+  });
+
+  it("되읽을 때 기본 불투명도가 아닌 형광펜만 opacity 를, 스포트라이트는 fade 를 보인다", () => {
+    const views = markViews([
+      { id: "h1", type: "line", x: 12, y: 12, points: [[0, 0], [76, 0]], strokeWidth: 24, strokeColor: "#ffe600", opacity: 35, customData: { devnote: "highlight" } },
+      { id: "h2", type: "line", x: 12, y: 12, points: [[0, 0], [76, 0]], strokeWidth: 24, strokeColor: "#ffe600", opacity: 65, customData: { devnote: "highlight" } },
+      { id: "sp", type: "rectangle", x: 1, y: 2, width: 30, height: 40, customData: { devnote: "spotlight", strength: 70 } },
+    ]);
+    expect(views.map((view) => ("opacity" in view ? view.opacity : null))).toEqual([null, 65, null]);
+    expect(views[2]).toEqual({ id: "sp", type: "spotlight", x: 1, y: 2, w: 30, h: 40, fade: 70 });
+  });
+
   it("표시 하나를 읽을 때 칸이 틀리면 undefined", () => {
     const problems = new MarkProblems();
     expect(readMark({ type: "blur", x: 0, y: 0, w: 10, h: 10, strength: 4 }, "m", problems)).toEqual({ type: "blur", x: 0, y: 0, w: 10, h: 10, strength: 4 });

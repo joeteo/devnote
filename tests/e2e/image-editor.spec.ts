@@ -805,6 +805,48 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     await expect.poll(distinctInFirstBlock).toBe(1);
   });
 
+  test("형광펜 투명도를 패널에서 고르면 그은 띠의 불투명도가 그 값이다", async ({ page, vault }) => {
+    await pastedNote(page, "형광 투명도");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await clickTool(page, "h");
+    const transparency = page.locator(".image-tool-panel").getByRole("slider", { name: "투명도" });
+    await expect(transparency).toHaveValue("4");
+    await transparency.fill("1");
+    await drag(page, box, [0.2, 0.5], [0.8, 0.5]);
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => [element.customData?.devnote, (element as SavedElement & { opacity?: number }).opacity])).toEqual([["highlight", 80]]);
+  });
+
+  test("스포트라이트는 그린 상자 밖의 사진만 희뿌옇게 하고, 상자 안은 원래 색이다", async ({ page, vault }) => {
+    await pastedNote(page, "스포트라이트");
+    await openImageEditor(page);
+    const box = await imageBox(page, [400, 200]);
+    await clickTool(page, "s");
+    await drag(page, box, [0.4, 0.4], [0.6, 0.6]);
+    await expect(page.locator(".image-tool-panel").getByRole("slider", { name: "세기" })).toHaveValue("3");
+    await leave(page);
+    const [folder = ""] = await imageFolders(vault);
+    await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.customData?.devnote)).toEqual(["spotlight"]);
+    const pixel = (x: number, y: number) =>
+      page.evaluate(
+        async ([imageId, px, py]) => {
+          const blob = await (await fetch(`devnote-asset://${imageId}/composite.png?check=${Date.now()}`)).blob();
+          const bitmap = await createImageBitmap(blob);
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          return Array.from(context.getImageData(px as number, py as number, 1, 1).data.slice(0, 3));
+        },
+        [folder, x, y] as const,
+      );
+    const original = await pixel(200, 100);
+    // 바깥은 흰색이 섞여 밝아진다
+    await expect.poll(async () => (await pixel(5, 5)).reduce((sum, value) => sum + value, 0)).toBeGreaterThan(original.reduce((sum, value) => sum + value, 0) + 150);
+    expect(await pixel(200, 100)).toEqual(original);
+  });
+
   test("이미지에 마우스를 올려 편집 버튼으로도 연다", async ({ page }) => {
     await pastedNote(page, "버튼");
     await editorBody(page).locator("figure img").hover();

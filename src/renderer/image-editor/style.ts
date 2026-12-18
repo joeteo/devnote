@@ -52,10 +52,14 @@ export interface EditorStyle {
   readonly counterBorder: string | null;
   readonly highlightColor: string;
   readonly highlightWidth: number;
+  /** 형광펜 투명도 단계 0~4(오른쪽일수록 투명하다) */
+  readonly highlightOpacity: number;
   /** 펜 손떨림 보정. 기본은 끔 */
   readonly smoothPen: boolean;
   /** 모자이크·블러 세기 단계 0~4 */
   readonly effect: number;
+  /** 스포트라이트 바깥을 옅게 하는 단계 0~4 */
+  readonly spotlight: number;
   /** 최근 쓴 색(앞이 최근) */
   readonly recentColors: readonly string[];
 }
@@ -103,8 +107,10 @@ export const DEFAULT_STYLE: EditorStyle = {
   counterBorder: null,
   highlightColor: "#ffe600",
   highlightWidth: 1,
+  highlightOpacity: 3,
   smoothPen: false,
   effect: 2,
+  spotlight: 2,
   recentColors: [],
 };
 
@@ -115,8 +121,12 @@ const LEVEL_VALUES = {
   width: [0.75, 1, 1.5, 2, 3, 5, 8, 12],
   counterRadius: [10, 13, 16, 20, 26],
   highlightWidth: [10, 16, 24, 32, 44],
+  // 형광펜 불투명도(%). 패널은 투명도로 보이므로 단계가 오를수록 옅다. 배율과 상관없다
+  highlightOpacity: [80, 65, 50, 35, 20],
   mosaic: [6, 10, 14, 20, 28],
   blur: [4, 8, 12, 18, 26],
+  // 스포트라이트 바깥에 섞는 흰색(%). 배율과 상관없다
+  spotlight: [30, 45, 60, 70, 80],
 } as const;
 
 export type LevelKind = keyof typeof LEVEL_VALUES;

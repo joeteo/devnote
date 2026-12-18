@@ -1,5 +1,5 @@
 import type { SceneSize } from "@shared/scene/index.js";
-import { withScaledHead, type Mark, type MarkPoint, type PathMark } from "@shared/scene/marks.js";
+import { DEFAULT_HIGHLIGHT_OPACITY, withScaledHead, type Mark, type MarkPoint, type PathMark } from "@shared/scene/marks.js";
 import { counterSkeletons } from "./counter-shape.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { DEFAULT_STYLE, levelValue, textPx, translucent } from "./style.js";
@@ -16,7 +16,6 @@ export type Skeleton = Readonly<Record<string, unknown>> & { readonly type: stri
 const SANS = 2;
 const COMMON = { roughness: 0, fillStyle: "solid", opacity: 100 } as const;
 /** 형광펜 불투명도(0~100). 편집기 도구와 저장된 형광 표시가 함께 쓴다 */
-export const HIGHLIGHT_OPACITY = 35;
 /** 편집기 화살표·선은 곧게 그려지고 가운데 점을 끌면 휜다(엔진의 round 화살표) */
 const ROUND = { type: 2 } as const;
 /** 상자 안 글의 여백(엔진과 같다) */
@@ -163,7 +162,7 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         strokeColor: mark.color ?? DEFAULT_STYLE.highlightColor,
         strokeWidth: band,
         strokeStyle: "solid",
-        opacity: HIGHLIGHT_OPACITY,
+        opacity: mark.opacity ?? DEFAULT_HIGHLIGHT_OPACITY,
         roundness: null,
         backgroundColor: "transparent",
         startArrowhead: null,
@@ -196,6 +195,7 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
     }
     case "mosaic":
     case "blur":
+    case "spotlight":
       return [{
         ...COMMON,
         type: "rectangle",
@@ -208,7 +208,7 @@ export function markSkeletons(mark: Mark, base: SceneSize, counterValue: number,
         strokeStyle: "solid",
         backgroundColor: EFFECT_BACKGROUND,
         roundness: null,
-        customData: { devnote: mark.type, strength: mark.strength ?? levelValue(mark.type, DEFAULT_STYLE.effect, scale) },
+        customData: { devnote: mark.type, strength: mark.type === "spotlight" ? (mark.fade ?? levelValue("spotlight", DEFAULT_STYLE.spotlight, 1)) : (mark.strength ?? levelValue(mark.type, DEFAULT_STYLE.effect, scale)) },
       }];
     case "picture": {
       // 그림 파일은 표시를 입히기 전에 그림 ID 로 바뀌어 있어야 한다(marks-job)

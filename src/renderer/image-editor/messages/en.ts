@@ -15,6 +15,7 @@ const TOOL_NAMES: Readonly<Record<ToolId, string>> = {
   counter: "Number",
   mosaic: "Pixelate",
   blur: "Blur",
+  spotlight: "Spotlight",
   crop: "Crop",
 };
 
@@ -32,6 +33,7 @@ const TOOL_HINTS: Readonly<Record<ToolId, string>> = {
   counter: "Each click places the next number. Select a number and press a digit key to change it.",
   mosaic: "Drag to choose the area to hide. Saving pixelates the original pixels.",
   blur: "Drag to choose the area to blur. Saving blurs the original pixels.",
+  spotlight: "Drag to choose the area to keep clear. The rest of the photo fades.",
   crop: "Drag the corner and edge handles to set the area, or drag inside the frame to move it. Click outside or press Enter to apply, Esc to cancel.",
 };
 
@@ -45,6 +47,7 @@ const PANEL_KIND_NAMES: Readonly<Record<PanelKind, string>> = {
   counter: "Number",
   mosaic: "Pixelate",
   blur: "Blur",
+  spotlight: "Spotlight",
   picture: "Picture",
 };
 
@@ -121,6 +124,7 @@ export const en = {
   fillSolid: "Solid",
   fillColor: "Fill color",
   thickness: "Thickness",
+  transparency: "Transparency",
   lineStyle: "Line style",
   lineSolid: "Solid",
   lineDashed: "Dashed",

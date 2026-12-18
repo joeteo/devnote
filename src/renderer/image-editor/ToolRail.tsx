@@ -1,6 +1,6 @@
-import { Circle, Crop, Diamond, Droplets, Grid3x3, Highlighter, ImagePlus, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { Circle, Crop, Diamond, Droplets, Focus, Grid3x3, Highlighter, ImagePlus, Minus, MousePointer2, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { imageEditorText } from "./messages/index.js";
-import { PICTURE_KEY, TOOL_RAIL, type ToolId } from "./tools.js";
+import { PHOTO_ONLY_TOOLS, PICTURE_KEY, TOOL_RAIL, type ToolId } from "./tools.js";
 
 const ICONS: Readonly<Record<Exclude<ToolId, "counter">, LucideIcon>> = {
   select: MousePointer2,
@@ -15,6 +15,7 @@ const ICONS: Readonly<Record<Exclude<ToolId, "counter">, LucideIcon>> = {
   crop: Crop,
   mosaic: Grid3x3,
   blur: Droplets,
+  spotlight: Focus,
 };
 
 function CounterGlyph() {
@@ -28,8 +29,8 @@ function CounterGlyph() {
   );
 }
 
-/** 왼쪽 도구 막대. 단축키를 늘 보인다 */
-export function ToolRail({ tool, onChange, onInsertPicture }: { readonly tool: ToolId; readonly onChange: (tool: ToolId) => void; readonly onInsertPicture: () => void }) {
+/** 왼쪽 도구 막대. 단축키를 늘 보인다. 캔버스에는 사진에만 쓰는 도구를 두지 않는다 */
+export function ToolRail({ tool, canvas, onChange, onInsertPicture }: { readonly tool: ToolId; readonly canvas: boolean; readonly onChange: (tool: ToolId) => void; readonly onInsertPicture: () => void }) {
   const text = imageEditorText();
   return (
     <div className="image-tool-rail" role="toolbar" aria-label={text.toolRail} aria-orientation="vertical">
@@ -44,6 +45,7 @@ export function ToolRail({ tool, onChange, onInsertPicture }: { readonly tool: T
             </button>
           );
         }
+        if (canvas && PHOTO_ONLY_TOOLS.has(info.id)) return null;
         const Icon = info.id === "counter" ? null : ICONS[info.id];
         const label = `${text.toolName(info.id)} (${info.key})`;
         return (

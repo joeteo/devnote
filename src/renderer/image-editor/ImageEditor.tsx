@@ -73,7 +73,7 @@ const CANVAS_MARGIN = 40;
 import { loadStyle, saveStyle, withRecentColor, type EditorStyle } from "./style.js";
 import { imageScale } from "@shared/scene/mark-units.js";
 import { ToolRail } from "./ToolRail.js";
-import { PICTURE_KEY, SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
+import { PHOTO_ONLY_TOOLS, PICTURE_KEY, SELECTS_DRAWN, toolByKey, type ToolId } from "./tools.js";
 import "./image-editor.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
@@ -109,6 +109,7 @@ const TOOL_KIND: Partial<Record<ToolId, PanelKind>> = {
   counter: "counter",
   mosaic: "mosaic",
   blur: "blur",
+  spotlight: "spotlight",
 };
 
 const STAGE_BACKGROUND = "#1b1c20";
@@ -395,7 +396,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
 
   const chooseTool = useCallback(
     (next: ToolId): void => {
-      if (api === null) return;
+      if (api === null || (isCanvas && PHOTO_ONLY_TOOLS.has(next))) return;
       // 자르는 중에 다른 도구를 고르면 자르기를 적용한다
       if (cropModeRef.current !== null && next !== "crop") finishCrop(true);
       if (next === "crop") {
@@ -1408,7 +1409,7 @@ export function ImageEditor({ imageId, caption, scene: initial, noteWidth, onSav
         </button>
       </div>
       <div className="image-editor-body">
-        <ToolRail tool={tool} onChange={chooseTool} onInsertPicture={() => pictureInput.current?.click()} />
+        <ToolRail tool={tool} canvas={isCanvas} onChange={chooseTool} onInsertPicture={() => pictureInput.current?.click()} />
         <input
           ref={pictureInput}
           type="file"

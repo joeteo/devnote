@@ -1,4 +1,4 @@
-import { ChevronDown, Circle, Diamond, Droplets, Grid3x3, Group, Hash, Highlighter, Image, Layers, Minus, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
+import { ChevronDown, Circle, Diamond, Droplets, Focus, Grid3x3, Group, Hash, Highlighter, Image, Layers, Minus, MoveUpRight, PenLine, Square, Type, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { imageEditorText } from "./messages/index.js";
 import type { ObjectItem, ObjectKind } from "./object-list.js";
@@ -15,6 +15,7 @@ const ICONS: Readonly<Record<ObjectKind, LucideIcon>> = {
   counter: Hash,
   mosaic: Grid3x3,
   blur: Droplets,
+  spotlight: Focus,
   picture: Image,
   group: Group,
 };

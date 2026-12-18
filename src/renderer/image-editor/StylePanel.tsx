@@ -346,6 +346,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
             <ColorPicker label={text.highlightColor} value={style.highlightColor} recent={recent} colors={highlightColors} onPick={(highlightColor) => highlightColor !== null && onChange({ highlightColor })} />
           </Section>
           <Level kind="highlightWidth" label={text.thickness} value={style.highlightWidth} onPick={(highlightWidth) => onChange({ highlightWidth })} />
+          <Level kind="highlightOpacity" label={text.transparency} value={style.highlightOpacity} onPick={(highlightOpacity) => onChange({ highlightOpacity })} />
         </>
       )}
 
@@ -412,6 +413,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
       )}
 
       {(shown === "mosaic" || shown === "blur") && <Level kind={shown} label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
+      {shown === "spotlight" && <Level kind="spotlight" label={text.intensity} value={style.spotlight} onPick={(spotlight) => onChange({ spotlight })} />}
       {shown === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}

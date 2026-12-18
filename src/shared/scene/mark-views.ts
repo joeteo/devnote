@@ -1,4 +1,5 @@
 import type { SceneElement, SceneV1 } from "./index.js";
+import { DEFAULT_HIGHLIGHT_OPACITY } from "./marks.js";
 import type { ArrowHead, ConnectorKind, FillMode, LineStyle, Mark, MarkAnchor, MarkPoint, MarkTarget, Side, TextAlign, TextVerticalAlign } from "./marks.js";
 
 /**
@@ -211,7 +212,21 @@ function viewOf(elements: readonly Element[], element: Element): MarkView {
     const ys = points.map(([, y]) => y);
     const x = Math.min(...xs) - band / 2;
     const y = Math.min(...ys) - band / 2;
-    return { id, type: "highlight", x: round(x), y: round(y), w: round(Math.max(...xs) + band / 2 - x), h: round(Math.max(...ys) + band / 2 - y), ...(color === undefined ? {} : { color }) };
+    const opacity = num(element, "opacity");
+    return {
+      id,
+      type: "highlight",
+      x: round(x),
+      y: round(y),
+      w: round(Math.max(...xs) + band / 2 - x),
+      h: round(Math.max(...ys) + band / 2 - y),
+      ...(color === undefined ? {} : { color }),
+      ...(opacity === DEFAULT_HIGHLIGHT_OPACITY || opacity === 0 ? {} : { opacity }),
+    };
+  }
+  if (role === "spotlight") {
+    const fade = (element["customData"] as { readonly strength?: unknown } | undefined)?.strength;
+    return { id, type: "spotlight", ...box, ...(typeof fade === "number" ? { fade: round(fade) } : {}) };
   }
   if (role === "mosaic" || role === "blur") {
     const strength = (element["customData"] as { readonly strength?: unknown } | undefined)?.strength;

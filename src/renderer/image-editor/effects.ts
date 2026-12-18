@@ -3,11 +3,13 @@ import { imageEditorText } from "./messages/index.js";
 
 /**
  * 가리기(설계서 5.4). 모자이크·블러는 캡처 픽셀을 실제로 바꾼다. 그 위의 표시는 뭉개지 않는다.
- * 영역은 customData.devnote 가 "mosaic"·"blur" 인 사각형 요소이고, 세기는 customData.strength(원본 px)다.
+ * 스포트라이트는 영역 밖의 캡처를 희뿌옇게 한다(넣은 그림·표시는 그대로).
+ * 영역은 customData.devnote 가 "mosaic"·"blur"·"spotlight" 인 사각형 요소이고, 세기는 customData.strength 다
+ * (모자이크·블러는 원본 px, 스포트라이트는 옅게 하는 정도 %).
  */
 
 export interface EffectRegion {
-  readonly kind: "mosaic" | "blur";
+  readonly kind: "mosaic" | "blur" | "spotlight";
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -22,14 +24,14 @@ export function roleOf(element: SceneElement | { readonly customData?: unknown }
 
 export function isEffect(element: SceneElement): boolean {
   const role = roleOf(element);
-  return role === "mosaic" || role === "blur";
+  return role === "mosaic" || role === "blur" || role === "spotlight";
 }
 
 export function effectRegions(elements: readonly SceneElement[]): EffectRegion[] {
   return elements.flatMap((element) => {
     if (element["isDeleted"] === true) return [];
     const role = roleOf(element);
-    if (role !== "mosaic" && role !== "blur") return [];
+    if (role !== "mosaic" && role !== "blur" && role !== "spotlight") return [];
     const x = element["x"] as number;
     const y = element["y"] as number;
     const width = (element["width"] as number | undefined) ?? 0;
@@ -107,6 +109,22 @@ function blur(context: Context, canvas: OffscreenCanvas, region: EffectRegion): 
   context.restore();
 }
 
+/** 스포트라이트: 영역 밖을 채도를 낮추고 흰색을 섞어 옅게 한다. 여럿이면 모두 밝게 남기고 정도는 가장 센 것을 쓴다 */
+function spotlight(context: Context, canvas: OffscreenCanvas, lights: readonly EffectRegion[]): void {
+  if (lights.length === 0) return;
+  const fade = Math.min(0.9, Math.max(...lights.map((light) => light.strength)) / 100);
+  const veil = new OffscreenCanvas(canvas.width, canvas.height);
+  const veilContext = veil.getContext("2d");
+  if (veilContext === null) return;
+  veilContext.filter = `saturate(${1 - fade})`;
+  veilContext.drawImage(canvas, 0, 0);
+  veilContext.filter = "none";
+  veilContext.fillStyle = `rgba(255, 255, 255, ${fade})`;
+  veilContext.fillRect(0, 0, canvas.width, canvas.height);
+  for (const light of lights) veilContext.clearRect(light.x, light.y, light.w, light.h);
+  context.drawImage(veil, 0, 0);
+}
+
 /** 원본에 가리기를 적용한 캔버스. 원본 크기 그대로다 */
 export function bakeEffects(original: CanvasImageSource & { readonly width: number; readonly height: number }, regions: readonly EffectRegion[]): OffscreenCanvas {
   const canvas = new OffscreenCanvas(original.width, original.height);
@@ -115,8 +133,9 @@ export function bakeEffects(original: CanvasImageSource & { readonly width: numb
   context.drawImage(original, 0, 0);
   for (const region of regions) {
     if (region.kind === "mosaic") pixelate(context, region, canvas.width, canvas.height);
-    else blur(context, canvas, region);
+    else if (region.kind === "blur") blur(context, canvas, region);
   }
+  spotlight(context, canvas, regions.filter((region) => region.kind === "spotlight"));
   return canvas;
 }
 

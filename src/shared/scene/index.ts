@@ -149,7 +149,7 @@ export function pictureSourceOf(element: SceneElement): string | null {
 }
 
 /** 앱이 요소에 붙이는 의미(customData.devnote) */
-export type DevnoteRole = "counter" | "mosaic" | "blur" | "textbox" | "highlight" | "line";
+export type DevnoteRole = "counter" | "mosaic" | "blur" | "spotlight" | "textbox" | "highlight" | "line";
 
 export function emptyScene(width: number, height: number, canvas = false): SceneV2 {
   return { version: SCENE_VERSION, base: { w: width, h: height }, crop: null, elements: [], ...(canvas ? { canvas: true as const } : {}) };

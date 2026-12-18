@@ -16,7 +16,9 @@ export interface EffectTarget {
 }
 
 /** 가리기 영역에 걸린 넣은 그림들 */
-export function effectTargets(elements: readonly ExcalidrawElement[], regions: readonly EffectRegion[]): EffectTarget[] {
+export function effectTargets(elements: readonly ExcalidrawElement[], allRegions: readonly EffectRegion[]): EffectTarget[] {
+  // 스포트라이트는 캡처에만 건다
+  const regions = allRegions.filter((region) => region.kind !== "spotlight");
   if (regions.length === 0) return [];
   return elements.flatMap((element) => {
     if (element.isDeleted || element.type !== "image" || isFrameElement(element) || element.fileId === null) return [];

@@ -3,7 +3,6 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excal
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { centerCounterLabels, centered, counterCircleStyle, counterGroupOf, counterLabelOf, counterSkeletons, nextCounterNumber } from "./counter-labels.js";
 import { roleOf } from "./effects.js";
-import { HIGHLIGHT_OPACITY } from "./mark-skeletons.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
 import { bendOf, connectorOf, curveRatio, hasDrawnRoute, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
@@ -59,7 +58,7 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
     case "diamond":
       return { ...common, currentItemBackgroundColor: fillOf(style), currentItemRoundness: style.rounded ? "round" : "sharp", currentItemTextAlign: "center" };
     case "highlight":
-      return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: HIGHLIGHT_OPACITY, currentItemStrokeStyle: "solid" };
+      return { ...common, currentItemStrokeColor: style.highlightColor, currentItemStrokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / HIGHLIGHT_WIDTH_FACTOR, currentItemOpacity: levelValue("highlightOpacity", style.highlightOpacity, 1), currentItemStrokeStyle: "solid" };
     case "arrow":
       return { ...common, currentItemArrowType: engineArrowType(style.arrowKind), currentItemTextAlign: "center", currentItemStrokeWidth: levelValue("width", style.arrowWidth, scale) };
     case "line":
@@ -77,6 +76,7 @@ export function toolAppState(tool: ToolId, style: EditorStyle, scale: number): P
       };
     case "mosaic":
     case "blur":
+    case "spotlight":
       return { ...common, currentItemStrokeColor: GUIDE, currentItemStrokeStyle: "dashed", currentItemStrokeWidth: Math.max(1, scale * 1.5) };
     default:
       return common;
@@ -100,6 +100,7 @@ export function activateTool(api: Api, tool: ToolId, style: EditorStyle, scale: 
     case "text":
     case "mosaic":
     case "blur":
+    case "spotlight":
       api.setActiveTool({ type: "rectangle", locked: true });
       return;
     case "ellipse":
@@ -306,13 +307,18 @@ function asTextBox(element: Element, style: EditorStyle, scale: number): Element
   } as never);
 }
 
-function asEffect(element: Element, kind: "mosaic" | "blur", style: EditorStyle, scale: number): Element {
+function asEffect(element: Element, kind: "mosaic" | "blur" | "spotlight", style: EditorStyle, scale: number): Element {
   return newElementWith(element, {
     strokeColor: "transparent",
     strokeStyle: "solid",
     backgroundColor: EFFECT_BACKGROUND,
-    customData: { devnote: kind, strength: levelValue(kind, style.effect, scale) },
+    customData: { devnote: kind, strength: effectStrength(kind, style, scale) },
   } as never);
+}
+
+/** 가리기 세기. 모자이크·블러는 원본 px(그림 배율만큼), 스포트라이트는 옅게 하는 정도(%) */
+function effectStrength(kind: "mosaic" | "blur" | "spotlight", style: EditorStyle, scale: number): number {
+  return kind === "spotlight" ? levelValue("spotlight", style.spotlight, 1) : levelValue(kind, style.effect, scale);
 }
 
 /** 그리기를 마친 새 요소에 도구의 뜻을 입힌다. 글상자를 새로 만들었으면 그 상자를 돌려준다 */
@@ -322,7 +328,7 @@ export function finishNewElements(api: Api, tool: ToolId, created: readonly Elem
   for (const element of created) {
     if (tool === "highlight" && element.type === "freedraw") changed.push(asHighlight(element, style, scale, straight));
     else if (tool === "pen" && element.type === "freedraw") changed.push(asPenStroke(element, style));
-    else if ((tool === "mosaic" || tool === "blur") && element.type === "rectangle") changed.push(asEffect(element, tool, style, scale));
+    else if ((tool === "mosaic" || tool === "blur" || tool === "spotlight") && element.type === "rectangle") changed.push(asEffect(element, tool, style, scale));
     else if (tool === "text" && element.type === "rectangle") {
       textBox = asTextBox(element, style, scale);
       changed.push(textBox);
@@ -515,7 +521,7 @@ function asHighlight(element: Element, style: EditorStyle, scale: number, straig
         points: path.length >= 2 ? path : [[0, 0], [1, 0]],
         strokeColor: style.highlightColor,
         strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale),
-        opacity: HIGHLIGHT_OPACITY,
+        opacity: levelValue("highlightOpacity", style.highlightOpacity, 1),
         roundness: null,
         strokeStyle: "solid",
         backgroundColor: "transparent",
@@ -559,13 +565,13 @@ export function removeEmptyTextBoxes(api: Api): void {
 }
 
 /** 설정 패널이 다룰 종류 */
-export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "picture";
+export type PanelKind = "shape" | "line" | "arrow" | "pen" | "highlight" | "text" | "counter" | "mosaic" | "blur" | "spotlight" | "picture";
 
 export function kindOf(element: Element, elements: readonly Element[]): PanelKind | null {
   const role = roleOf(element);
   if (role === "counter") return "counter";
   if (role === "line") return "line";
-  if (role === "mosaic" || role === "blur") return role;
+  if (role === "mosaic" || role === "blur" || role === "spotlight") return role;
   if (role === "textbox") return "text";
   if (role === "highlight") return "highlight";
   switch (element.type) {
@@ -710,7 +716,11 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
     }
     case "highlight":
       // 띠(선 개체)는 굵기 그대로, 예전 형광펜(펜 개체)은 엔진 배율을 되돌린다
-      return { highlightColor: element.strokeColor, highlightWidth: levelOf("highlightWidth", element.strokeWidth * (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1), scale) };
+      return {
+        highlightColor: element.strokeColor,
+        highlightWidth: levelOf("highlightWidth", element.strokeWidth * (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1), scale),
+        highlightOpacity: levelOf("highlightOpacity", element.opacity, 1),
+      };
     case "text":
       return {
         ...(text === undefined ? {} : { color: text.strokeColor, textSize: Math.round(text.fontSize / scale), textAlign: text.textAlign as TextAlign, textVerticalAlign: text.verticalAlign as TextVerticalAlign }),
@@ -732,6 +742,10 @@ export function styleOf(element: Element, elements: readonly Element[], scale: n
     case "blur": {
       const strength = (element.customData as { strength?: number } | undefined)?.strength ?? 12;
       return { effect: levelOf(kind, strength, scale) };
+    }
+    case "spotlight": {
+      const strength = (element.customData as { strength?: number } | undefined)?.strength ?? 60;
+      return { spotlight: levelOf("spotlight", strength, 1) };
     }
     default:
       return {};
@@ -809,7 +823,13 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
         break;
       }
       case "highlight":
-        changed.push(newElementWith(element, { strokeColor: style.highlightColor, strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1) } as never));
+        changed.push(
+          newElementWith(element, {
+            strokeColor: style.highlightColor,
+            strokeWidth: levelValue("highlightWidth", style.highlightWidth, scale) / (element.type === "freedraw" ? HIGHLIGHT_WIDTH_FACTOR : 1),
+            opacity: levelValue("highlightOpacity", style.highlightOpacity, 1),
+          } as never),
+        );
         break;
       case "text": {
         const container =
@@ -845,6 +865,12 @@ export function applyStyle(api: Api, targets: readonly Element[], patch: Partial
       case "mosaic":
       case "blur":
         changed.push(newElementWith(element, { customData: { devnote: kind, strength: levelValue(kind, style.effect, scale) } } as never));
+        break;
+      case "spotlight":
+        // 스포트라이트 바깥은 하나의 영역이라 정도를 모든 스포트라이트에 같이 입힌다
+        for (const light of elements.filter((candidate) => roleOf(candidate) === "spotlight" && !changed.some((done) => done.id === candidate.id))) {
+          changed.push(newElementWith(light, { customData: { devnote: "spotlight", strength: effectStrength("spotlight", style, scale) } } as never));
+        }
         break;
       default:
         break;

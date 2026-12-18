@@ -109,15 +109,27 @@ export interface CounterMark extends Named {
   readonly text_color?: string;
 }
 
+/** 형광펜 기본 불투명도(%) */
+export const DEFAULT_HIGHLIGHT_OPACITY = 35;
+
 export interface HighlightMark extends Box, Named {
   readonly type: "highlight";
   readonly color?: string;
+  /** 불투명도(%, 10~90). 없으면 DEFAULT_HIGHLIGHT_OPACITY */
+  readonly opacity?: number;
 }
 
 export interface EffectMark extends Box, Named {
   readonly type: "mosaic" | "blur";
   /** 모자이크 칸 크기·흐림 반지름(px) */
   readonly strength?: number;
+}
+
+/** 스포트라이트: 상자 밖의 사진을 옅게 한다 */
+export interface SpotlightMark extends Box, Named {
+  readonly type: "spotlight";
+  /** 바깥을 옅게 하는 정도(%, 10~90). 그림 배율과 상관없다 */
+  readonly fade?: number;
 }
 
 /** 넣은 그림. 앱은 file(이 PC 의 그림 파일 절대 경로)을 이미지 폴더에 복사해 picture 로 바꾼다 */
@@ -137,9 +149,9 @@ export interface PictureMark extends Named {
   readonly crop?: readonly [number, number, number, number] | null;
 }
 
-export type Mark = ShapeMark | PathMark | TextMark | CounterMark | HighlightMark | EffectMark | PictureMark;
+export type Mark = ShapeMark | PathMark | TextMark | CounterMark | HighlightMark | EffectMark | SpotlightMark | PictureMark;
 export type MarkType = Mark["type"];
-export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "diamond", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur", "picture"];
+export const MARK_TYPES: readonly MarkType[] = ["rect", "ellipse", "diamond", "arrow", "line", "text", "counter", "highlight", "mosaic", "blur", "spotlight", "picture"];
 
 /** 그림 파일로 받는 형식 */
 export const PICTURE_FILE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "bmp"] as const;
@@ -235,9 +247,10 @@ const KEYS: Readonly<Record<MarkType, readonly string[]>> = {
   line: PATH_KEYS,
   text: [...COMMON_KEYS, "x", "y", "w", "h", "text", "size", "background", "border", "align", "valign", "rounded"],
   counter: [...COMMON_KEYS, "x", "y", "number", "size", "text_color"],
-  highlight: [...COMMON_KEYS, "x", "y", "w", "h"],
+  highlight: [...COMMON_KEYS, "x", "y", "w", "h", "opacity"],
   mosaic: ["type", "id", "x", "y", "w", "h", "strength"],
   blur: ["type", "id", "x", "y", "w", "h", "strength"],
+  spotlight: ["type", "id", "x", "y", "w", "h", "fade"],
   picture: ["type", "id", "x", "y", "w", "h", "file", "crop"],
 };
 
@@ -491,7 +504,10 @@ export function readMark(value: unknown, path: string, problems: MarkProblems, o
     case "highlight": {
       const area = box();
       const color = reader.color("color", { highlight: true }) ?? undefined;
-      if (area !== undefined) mark = compact<HighlightMark>({ type: "highlight", id, ...area, color });
+      const opacity = reader.number("opacity");
+      const fits = opacity === undefined || (opacity >= 10 && opacity <= 90);
+      if (!fits) problems.add(`${path}.opacity`, "must be from 10 to 90");
+      if (area !== undefined) mark = compact<HighlightMark>({ type: "highlight", id, ...area, color, opacity: fits ? opacity : undefined });
       break;
     }
     case "mosaic":
@@ -499,6 +515,14 @@ export function readMark(value: unknown, path: string, problems: MarkProblems, o
       const area = box();
       const strength = reader.number("strength", { positive: true });
       if (area !== undefined) mark = compact<EffectMark>({ type: markType, id, ...area, strength });
+      break;
+    }
+    case "spotlight": {
+      const area = box();
+      const fade = reader.number("fade");
+      const fits = fade === undefined || (fade >= 10 && fade <= 90);
+      if (!fits) problems.add(`${path}.fade`, "must be from 10 to 90");
+      if (area !== undefined) mark = compact<SpotlightMark>({ type: "spotlight", id, ...area, fade: fits ? fade : undefined });
       break;
     }
     case "picture": {
