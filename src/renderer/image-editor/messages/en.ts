@@ -183,6 +183,7 @@ export const en = {
   numberBackground: "Number background",
   numberBorder: "Number border",
   intensity: "Intensity",
+  fade: "Fade",
   decrease: (label: string) => `Decrease ${label.toLowerCase()}`,
   increase: (label: string) => `Increase ${label.toLowerCase()}`,
 

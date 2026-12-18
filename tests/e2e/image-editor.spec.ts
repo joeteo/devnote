@@ -825,7 +825,7 @@ test("화살표를 그리고 가운데를 끈 뒤 빈 곳을 두 번 눌러도 �
     const box = await imageBox(page, [400, 200]);
     await clickTool(page, "s");
     await drag(page, box, [0.4, 0.4], [0.6, 0.6]);
-    await expect(page.locator(".image-tool-panel").getByRole("slider", { name: "세기" })).toHaveValue("3");
+    await expect(page.locator(".image-tool-panel").getByRole("slider", { name: "희미하게" })).toHaveValue("3");
     await leave(page);
     const [folder = ""] = await imageFolders(vault);
     await expect.poll(async () => (await savedScene(vault, folder)).elements.map((element) => element.customData?.devnote)).toEqual(["spotlight"]);

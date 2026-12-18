@@ -180,6 +180,7 @@ export const ko: Translation<typeof en> = {
   numberBackground: "번호 배경",
   numberBorder: "번호 테두리",
   intensity: "세기",
+  fade: "희미하게",
   decrease: (label) => `${label} 줄이기`,
   increase: (label) => `${label} 늘리기`,
 

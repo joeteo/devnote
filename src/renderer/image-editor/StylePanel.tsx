@@ -413,7 +413,7 @@ export function StylePanel({ kind, selectedKinds, tool, selectedCount, style, on
       )}
 
       {(shown === "mosaic" || shown === "blur") && <Level kind={shown} label={text.intensity} value={style.effect} onPick={(effect) => onChange({ effect })} />}
-      {shown === "spotlight" && <Level kind="spotlight" label={text.intensity} value={style.spotlight} onPick={(spotlight) => onChange({ spotlight })} />}
+      {shown === "spotlight" && <Level kind="spotlight" label={text.fade} value={style.spotlight} onPick={(spotlight) => onChange({ spotlight })} />}
       {shown === "picture" && selectedCount === 1 && picture !== null && <PictureSection picture={picture} />}
 
       {showCanvas && canvas !== null && <CanvasSection canvas={canvas} recent={recent} />}
