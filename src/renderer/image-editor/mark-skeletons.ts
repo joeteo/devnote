@@ -62,7 +62,15 @@ function connectorSkeleton(mark: PathMark, scale: number): Skeleton {
     elbowed: false,
     startArrowhead: isArrow && mark.both_ends === true ? head : null,
     endArrowhead: isArrow ? head : null,
-    customData: { ...(isArrow ? withScaledHead(undefined, strokeWidth, scale) : { devnote: "line" }), connector: kind, sides: [mark.start?.side ?? null, mark.end?.side ?? null], spots: [mark.start?.at ?? null, mark.end?.at ?? null], curve },
+    customData: {
+      ...(isArrow ? withScaledHead(undefined, strokeWidth, scale) : { devnote: "line" }),
+      connector: kind,
+      sides: [mark.start?.side ?? null, mark.end?.side ?? null],
+      spots: [mark.start?.at ?? null, mark.end?.at ?? null],
+      curve,
+      // 점을 준 직선은 그 길 그대로 둔다(편집기가 두 끝으로 펴지 않는다)
+      ...(kind === "straight" && mark.points.length > 2 ? { drawnRoute: true } : {}),
+    },
     ...(label === undefined ? {} : { label }),
   };
 }

@@ -43,6 +43,11 @@ export function connectorOf(element: Element): ConnectorData | null {
   return { kind, sides, spots, curve, bends };
 }
 
+/** MCP 가 점(points)을 줘 꺾어 그린 직선인가. 편집기가 두 끝으로 펴지 않는다 */
+export function hasDrawnRoute(element: Element): boolean {
+  return (element.customData as { drawnRoute?: unknown } | undefined)?.drawnRoute === true;
+}
+
 /** customData 에 연결선 정보를 더한다(다른 칸은 그대로) */
 export function withConnector(customData: Record<string, unknown> | undefined, data: ConnectorData): Record<string, unknown> {
   return { ...(customData ?? {}), connector: data.kind, sides: [...data.sides], spots: [...data.spots], curve: data.curve.map(([t, n]) => [t, n]), bends: data.bends.map((bend) => (bend === null ? null : [bend[0], bend[1]])) };
@@ -541,7 +546,9 @@ export function layoutConnectors(elements: readonly Element[], gap: number, ids?
     // 곡선은 엔진이 하나의 곡선으로 잇는다(점선 무늬가 끊기지 않는다). 직선·꺾인 선은 곧게
     const roundness = data.kind === "curved" ? { type: 2 } : null;
     const roundnessChanged = (element.roundness === null) !== (roundness === null);
-    const arrow = same && !engineElbow && !roundnessChanged ? element : bump(element, { ...geometry, roundness, elbowed: false, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
+    // 도형에 붙은 선은 앱이 길을 그리므로 점으로 그린 길이었다는 표시를 뗀다
+    const routedNow = hasDrawnRoute(element) ? { customData: { ...element.customData, drawnRoute: undefined } } : {};
+    const arrow = same && !engineElbow && !roundnessChanged && !hasDrawnRoute(element) ? element : bump(element, { ...geometry, roundness, elbowed: false, fixedSegments: null, startIsSpecial: null, endIsSpecial: null, ...routedNow });
     const label = arrow.boundElements?.find((bound) => bound.type === "text");
     const text = label === undefined ? undefined : (byId.get(label.id) as ExcalidrawTextElement | undefined);
     if (text !== undefined) {

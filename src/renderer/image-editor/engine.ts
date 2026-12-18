@@ -6,7 +6,7 @@ import { roleOf } from "./effects.js";
 import { HIGHLIGHT_OPACITY } from "./mark-skeletons.js";
 import { BASE_ID, isFrameElement } from "./excalidraw-scene.js";
 import { EFFECT_BACKGROUND } from "./migrate-v1.js";
-import { bendOf, connectorOf, curveRatio, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
+import { bendOf, connectorOf, curveRatio, hasDrawnRoute, isBindable, layoutConnectors, linearGeometry, pickSite, segmentAxis, withConnector, type ShapeSite } from "./connectors.js";
 import { withScaledHead, type ConnectorKind, type Side } from "@shared/scene/marks.js";
 import { simplifyPoints, smoothPoints, straightStroke, type Point } from "./stroke-smoothing.js";
 import { isTranslucent, levelOf, levelValue, textPx, translucent, type EditorStyle, type TextAlign, type TextVerticalAlign } from "./style.js";
@@ -367,7 +367,7 @@ function withKind(element: Element, kind: ConnectorKind): Element {
   const points = (element as Element & { points: readonly Point[] }).points;
   const ends = points.length > 2 ? [points[0] as Point, points.at(-1) as Point] : points;
   return newElementWith(element, {
-    customData: withConnector(element.customData, { ...data, kind, curve: [], bends: [] }),
+    customData: { ...withConnector(element.customData, { ...data, kind, curve: [], bends: [] }), drawnRoute: undefined },
     roundness: kind === "curved" ? { type: 2 } : null,
     elbowed: false,
     points: ends,
@@ -383,7 +383,7 @@ export function relayoutConnectors(api: Api, ids?: ReadonlySet<string>, capture 
   const straightened = live.flatMap((element) => {
     const data = connectorOf(element);
     const points = (element as Element & { points?: readonly Point[] }).points ?? [];
-    if (data?.kind !== "straight" || points.length <= 2 || (ids !== undefined && !ids.has(element.id))) return [];
+    if (data?.kind !== "straight" || points.length <= 2 || hasDrawnRoute(element) || (ids !== undefined && !ids.has(element.id))) return [];
     return [refreshLinear(newElementWith(element, { points: [points[0] as Point, points.at(-1) as Point] } as never))];
   });
   const merged = live.map((element) => straightened.find((next) => next.id === element.id) ?? element);

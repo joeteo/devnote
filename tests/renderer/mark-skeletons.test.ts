@@ -48,6 +48,21 @@ describe("AI 표시 → 편집기 요소 뼈대", () => {
     expect(mosaic).toMatchObject({ customData: { devnote: "mosaic", strength: 28 } });
   });
 
+  it("점을 준 꺾인 직선은 그 길 그대로 두라고 표시하고, 두 점 직선·묶인 선은 표시하지 않는다", () => {
+    const drawn = (points: [number, number][]): unknown => (markSkeletons({ type: "arrow", points, label: "경로" }, SMALL, 1, "g", NOTE_WIDTH)[0]?.["customData"] as { drawnRoute?: unknown }).drawnRoute;
+    expect(drawn([[0, 0], [50, 0], [50, 40]])).toBe(true);
+    expect(drawn([[0, 0], [50, 40]])).toBeUndefined();
+  });
+
+  it("형광펜은 준 불투명도를, 스포트라이트는 그림 크기와 상관없이 옅게 하는 정도(%)를 쓴다", () => {
+    const [band] = markSkeletons({ type: "highlight", x: 0, y: 0, w: 100, h: 20, opacity: 60 }, SMALL, 1, "g", NOTE_WIDTH);
+    expect(band).toMatchObject({ opacity: 60 });
+    const [light] = markSkeletons({ type: "spotlight", x: 0, y: 0, w: 10, h: 10 }, LARGE, 1, "g", NOTE_WIDTH);
+    expect(light).toMatchObject({ customData: { devnote: "spotlight", strength: 60 } });
+    const [faded] = markSkeletons({ type: "spotlight", x: 0, y: 0, w: 10, h: 10, fade: 75 }, LARGE, 1, "g", NOTE_WIDTH);
+    expect(faded).toMatchObject({ customData: { devnote: "spotlight", strength: 75 } });
+  });
+
   it("글 상자는 상자에 글을 달고, 빠진 테두리·배경은 없음이다", () => {
     const [box] = markSkeletons({ type: "text", x: 5, y: 6, text: "설명", border: "#f03e3e" }, SMALL, 1, "g", NOTE_WIDTH);
     expect(box).toMatchObject({ type: "rectangle", strokeColor: "#f03e3e", backgroundColor: "transparent", customData: { devnote: "textbox" }, label: { text: "설명", fontSize: 18, textAlign: "center", verticalAlign: "middle" } });

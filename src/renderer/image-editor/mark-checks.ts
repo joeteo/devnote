@@ -3,7 +3,8 @@ import type { SceneRect } from "@shared/scene/index.js";
 import { roleOf } from "./effects.js";
 
 /**
- * AI 가 그린 표시를 살펴 고칠 만한 곳을 알린다(설계서 11.4절): 글자 넘침, 글자와 다른 것의 겹침, 도형끼리 걸침, 캔버스 밖.
+ * AI 가 그린 표시를 살펴 고칠 만한 곳을 알린다(설계서 11.4절): 글자 넘침, 글자와 다른 것의 겹침, 도형끼리 걸침, 캔버스 밖,
+ * 도형 테두리에 닿았지만 붙지 않은 선 끝.
  * 일부러 겹친 배치도 있으니 저장은 막지 않고, 판단은 AI 가 합성 그림을 보고 한다.
  */
 
@@ -16,6 +17,8 @@ interface Box {
 }
 
 const BOUND_TEXT_PADDING = 5;
+/** 선 끝이 도형 테두리에 닿았다고 보는 거리(원본 px) */
+const EDGE_REACH = 6;
 const LIMIT = 20;
 
 const boxOf = (element: Element): Box => {
@@ -32,6 +35,13 @@ const overlaps = (a: Box, b: Box, margin = 0): boolean => a.x + margin < b.x + b
 const contains = (outer: Box, inner: Box): boolean => inner.x >= outer.x - 0.5 && inner.y >= outer.y - 0.5 && inner.x + inner.w <= outer.x + outer.w + 0.5 && inner.y + inner.h <= outer.y + outer.h + 0.5;
 
 const isShape = (element: Element): boolean => (element.type === "rectangle" || element.type === "ellipse" || element.type === "diamond") && (roleOf(element) === null || roleOf(element) === "textbox");
+
+/** 점이 상자 테두리 가까이에 있는가 */
+function nearEdge([x, y]: readonly [number, number], box: Box): boolean {
+  const inside = x >= box.x - EDGE_REACH && x <= box.x + box.w + EDGE_REACH && y >= box.y - EDGE_REACH && y <= box.y + box.h + EDGE_REACH;
+  const deep = x > box.x + EDGE_REACH && x < box.x + box.w - EDGE_REACH && y > box.y + EDGE_REACH && y < box.y + box.h - EDGE_REACH;
+  return inside && !deep;
+}
 
 function segmentHitsBox(ax: number, ay: number, bx: number, by: number, box: Box): boolean {
   // 선분을 잘게 나눠 상자 안에 드는 점이 있는지 본다(글자 상자는 작아 충분하다)
@@ -112,6 +122,21 @@ export function checkMarks(all: readonly Element[], area: SceneRect | null): str
       if (overlaps(a, b, 1) && !contains(a, b) && !contains(b, a)) warn(`${nameOf(shape)} and ${nameOf(other)} partly overlap`);
     }
   });
+
+  // 끝이 도형 테두리에 닿았지만 붙지 않은 선(도형을 옮겨도 따라가지 않는다)
+  for (const line of elements.filter((element) => element.type === "arrow" || element.type === "line")) {
+    if (roleOf(line) === "highlight") continue;
+    const points = (line as Element & { points: readonly (readonly [number, number])[] }).points;
+    const ends = [
+      { at: points[0], bound: (line as Element & { startBinding?: unknown }).startBinding },
+      { at: points.at(-1), bound: (line as Element & { endBinding?: unknown }).endBinding },
+    ];
+    for (const { at, bound } of ends) {
+      if (at === undefined || (bound !== null && bound !== undefined)) continue;
+      const touched = shapes.find((shape) => nearEdge([line.x + at[0], line.y + at[1]], boxOf(shape)));
+      if (touched !== undefined) warn(`an end of ${nameOf(line)} touches ${nameOf(touched)} but isn't attached to it, so it stays put when ${touched.id} moves`);
+    }
+  }
 
   if (area !== null) {
     for (const element of elements) {

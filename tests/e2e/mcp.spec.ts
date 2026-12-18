@@ -322,6 +322,35 @@ test.describe("MCP", () => {
       await mcp.close();
     }
   });
+  test("AI 가 점을 줘 꺾어 그린 글자 달린 화살표는 편집기에서 열어 고쳐도 꺾인 채 남고, 상자 테두리에 닿은 붙지 않은 끝을 알린다", async ({ page, vault }) => {
+    test.setTimeout(90_000);
+    await seed(page, "await v.createNote('', '준비');");
+    const mcp = await McpClient.start(vault);
+    try {
+      const marks = [
+        { type: "rect", id: "a", x: 40, y: 40, w: 160, h: 80, label: "A" },
+        { type: "rect", id: "b", x: 400, y: 240, w: 160, h: 80, label: "B" },
+        { type: "arrow", id: "path", points: [[200, 80], [300, 80], [300, 280], [400, 280]], label: "평소 경로" },
+      ];
+      const created = await mcp.tool("create_note", { folder: "", title: "꺾인 경로", body: `<figure data-canvas="600x360" data-marks='${JSON.stringify(marks)}'><figcaption>경로</figcaption></figure>` });
+      expect(created).toMatch(/an end of path .*touches a .*isn't attached/);
+      const imageId = /(img_[0-9a-f]{12}) \(600×360\)/.exec(created)?.[1] ?? "";
+      const pointsOf = async (): Promise<number> => ((await sceneOf(vault, imageId)) as unknown as { elements: { id: string; points?: unknown[] }[] }).elements.find((element) => element.id === "path")?.points?.length ?? 0;
+      expect(await pointsOf()).toBe(4);
+
+      await openNote(page, "꺾인 경로");
+      await openImageEditor(page);
+      // 다른 것을 고쳐 저장하게 한다
+      await chooseTool(page, "r");
+      await drag(page, await imageBox(page, [600, 360]), [0.05, 0.8], [0.15, 0.95]);
+      await leave(page);
+      await expect.poll(async () => ((await sceneOf(vault, imageId)) as unknown as { elements: unknown[] }).elements.length).toBeGreaterThan(4);
+      expect(await pointsOf()).toBe(4);
+    } finally {
+      await mcp.close();
+    }
+  });
+
   test("AI 가 그린 화살표 머리는 모양과 상관없이 선 굵기를 따른다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '준비');");
     const mcp = await McpClient.start(vault);
