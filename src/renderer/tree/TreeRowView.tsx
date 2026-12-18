@@ -141,7 +141,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
         </span>
       )}
       {node.kind === "category" && node.introNoteId !== null && (
-        <span className="tree-folder-note" title={text.hasFolderNote} aria-label={text.folderNote}>
+        <span className="tree-folder-note" title={text.openFolderNote} aria-label={text.openFolderNote}>
           <FileText size={12} aria-hidden />
         </span>
       )}

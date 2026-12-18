@@ -283,14 +283,18 @@ export function CategoryTree() {
       actions.openNote(row.node);
       return;
     }
-    // 폴더 노트가 있는 폴더: 이름을 누르면 폴더 노트를 열고 펼친다. 꺾쇠는 펼치고 접기만 한다
+    // 폴더 줄은 펼치고 접기만 한다. 폴더 노트는 줄 끝 아이콘으로 연다
     const intro = introNoteOf(row.node);
-    const onChevron = (event.target as HTMLElement).closest(".tree-chevron") !== null;
-    if (intro === null || onChevron) {
+    const onFolderNote = (event.target as HTMLElement).closest(".tree-folder-note") !== null;
+    if (intro === null || !onFolderNote) {
       store().toggleExpanded(row.node.path);
       return;
     }
-    store().setExpanded(row.node.path, true);
+    openFolderNote(row.node, intro);
+  };
+
+  const openFolderNote = (folder: TreeCategoryNode, intro: TreeNoteNode): void => {
+    store().setExpanded(folder.path, true);
     actions.openNote(intro);
   };
 
@@ -344,7 +348,9 @@ export function CategoryTree() {
     ];
 
     if (target.kind === "category") {
+      const intro = single ? introNoteOf(target) : null;
       const items: ContextMenuEntry[] = [
+        ...(intro === null ? [] : ([{ label: text.openFolderNote, run: () => openFolderNote(target, intro) }, MENU_SEPARATOR] as const)),
         ...createMenuItems(target.path),
         target.introNoteId === null
           ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }

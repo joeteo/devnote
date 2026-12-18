@@ -87,10 +87,18 @@
 
 /* 폴더 노트가 있는 폴더 */
 .tree-folder-note {
-  flex: 0 0 auto;
+  flex: 0 0 20px;
+  height: 20px;
   display: grid;
   place-items: center;
+  border-radius: 4px;
   color: var(--faint);
+  cursor: pointer;
+}
+
+.tree-folder-note:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-soft);
 }
 
 .tree-chevron {

@@ -48,8 +48,7 @@ export const en = {
   // 줄
   newFolderName: "New folder name",
   newName: "New name",
-  hasFolderNote: "Has a folder note. Click the name to open it.",
-  folderNote: "Folder note",
+  openFolderNote: "Open folder note",
   unreadableNoteHint: "DevNote can't read part of this note. It opens as read-only.",
   unreadableNote: "Unreadable note",
   unreadableInsideHint: "Contains notes DevNote can't read",

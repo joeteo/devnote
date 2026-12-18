@@ -48,8 +48,7 @@ export const ko: Translation<typeof en> = {
 
   newFolderName: "새 폴더 이름",
   newName: "새 이름",
-  hasFolderNote: "폴더 노트가 있습니다. 이름을 누르면 엽니다",
-  folderNote: "폴더 노트",
+  openFolderNote: "폴더 노트 열기",
   unreadableNoteHint: "DevNote가 읽지 못하는 부분이 있습니다. 열면 읽기 전용입니다.",
   unreadableNote: "읽지 못하는 노트",
   unreadableInsideHint: "안에 DevNote가 읽지 못하는 노트가 있습니다",
