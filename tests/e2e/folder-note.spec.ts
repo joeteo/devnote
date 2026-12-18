@@ -41,14 +41,10 @@ test.describe("폴더 노트", () => {
     await expect(title).toHaveValue("I2C");
   });
 
-  test("폴더 노트가 있는 폴더는 우클릭으로 노트 ID 를 복사한다. 펼칠 것이 없는 폴더는 꺾쇠를 그리지 않는다", async ({ page, app }) => {
+  test("폴더 노트가 있는 폴더는 우클릭으로 노트 ID 를 복사한다. 빈 폴더도 꺾쇠를 그린다", async ({ page, app }) => {
     await seed(page, "await v.createCategory('', '빈 폴더'); await v.createCategory('', '소개'); await v.createFolderNote('소개'); const full = await v.createCategory('', '채운 폴더'); await v.createNote(full.path, '안의 노트');");
-    // 빈 폴더와 폴더 노트만 있는 폴더는 꺾쇠 자리만 남는다(글자 줄은 그대로)
-    await expect(treeRow(page, "빈 폴더").locator(".tree-chevron svg")).toHaveCount(0);
-    await expect(treeRow(page, "소개").locator(".tree-chevron svg")).toHaveCount(0);
-    await expect(treeRow(page, "채운 폴더").locator(".tree-chevron svg")).toHaveCount(1);
-    const labelLeft = async (title: string): Promise<number> => (await treeRow(page, title).locator(".tree-label").boundingBox())!.x;
-    expect(await labelLeft("빈 폴더")).toBe(await labelLeft("채운 폴더"));
+    // 빈 폴더와 폴더 노트만 있는 폴더도 폴더로 보이게 꺾쇠를 그린다
+    for (const title of ["빈 폴더", "소개", "채운 폴더"]) await expect(treeRow(page, title).locator(".tree-chevron svg")).toHaveCount(1);
 
     await treeRow(page, "빈 폴더").click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "노트 ID 복사" })).toHaveCount(0);

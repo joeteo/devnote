@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react
 import type { CSSProperties, MouseEvent } from "react";
 import { AiHiddenIcon } from "./AiHiddenIcon.js";
 import { TreeNameInput } from "./TreeNameInput.js";
-import { hasVisibleChildren, noteCountTitle, type TreeRow } from "./tree-model.js";
+import { noteCountTitle, type TreeRow } from "./tree-model.js";
 import { useUnreadableStore } from "../shell/unreadable-store.js";
 import { treeText } from "./messages/index.js";
 
@@ -68,7 +68,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   const text = treeText();
   const node = nodeRow.node;
   const isCategory = node.kind === "category";
-  const expandable = node.kind === "category" && hasVisibleChildren(node);
+  const expandable = node.kind === "category";
   const targetPath = node.kind === "category" ? node.path : node.categoryPath;
 
   const draggable = useDraggable({ id: nodeRow.key, disabled: props.renaming });
@@ -115,11 +115,6 @@ function TreeNodeRow(props: TreeNodeRowProps) {
           {expandable && (props.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
         </span>
       )}
-      {node.kind === "category" && node.introNoteId !== null && (
-        <span className="tree-folder-note" title={text.hasFolderNote} aria-label={text.folderNote}>
-          <FileText size={12} aria-hidden />
-        </span>
-      )}
       {props.renaming ? (
         <TreeNameInput
           initialValue={node.title}
@@ -143,6 +138,11 @@ function TreeNodeRow(props: TreeNodeRowProps) {
       {node.aiHidden === true && !props.renaming && (
         <span className="tree-ai-hidden" role="img" title={text.aiHidden} aria-label={text.aiHidden}>
           <AiHiddenIcon />
+        </span>
+      )}
+      {node.kind === "category" && node.introNoteId !== null && (
+        <span className="tree-folder-note" title={text.hasFolderNote} aria-label={text.folderNote}>
+          <FileText size={12} aria-hidden />
         </span>
       )}
       {node.kind === "category" && !props.renaming && (
