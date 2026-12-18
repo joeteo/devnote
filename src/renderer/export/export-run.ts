@@ -33,7 +33,7 @@ export async function runExport(run: ExportRun): Promise<ExportOutcome> {
   const warnings: string[] = [];
   if (run.format === "markdown") {
     const file = await notesToMarkdown(run.scope.notes, baseNameOf(run.path), run.includeToc);
-    const report = await window.devnote.export.markdown(run.path, { markdown: file.markdown, imageIds: file.imageIds });
+    const report = await window.devnote.export.markdown(run.path, { markdown: file.markdown, imageIds: file.imageIds, diagramSvgs: file.diagramSvgs });
     if (report.missingImages > 0) warnings.push(text.missingImages(report.missingImages));
     return { report, warnings };
   }

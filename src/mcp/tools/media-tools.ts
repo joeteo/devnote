@@ -63,7 +63,7 @@ export function mediaTools(context: ToolContext): readonly ToolSpec[] {
       name: "export_note_for_ai",
       title: "Get material for other documents",
       description:
-        "Returns JSON material for turning a note into another document such as PowerPoint or Word: the heading structure (outline), semantic blocks (paragraphs, lists, code, tables, Mermaid diagrams, equations, etc.), and the absolute file path of each image (path).",
+        "Returns JSON material for turning a note into another document such as PowerPoint or Word: the heading structure (outline), semantic blocks (paragraphs, lists, code, tables, diagrams with their Mermaid or WaveDrom code, equations, etc.), and the absolute file path of each image (path).",
       inputSchema: { type: "object", properties: { id: NOTE_ID_SCHEMA }, required: ["id"] },
       readOnly: true,
       run: async (args) => {

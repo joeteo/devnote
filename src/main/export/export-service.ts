@@ -112,7 +112,9 @@ export class ExportService {
     await writeFile(path, request.markdown, "utf8");
     let missing = 0;
     const imageIds = [...new Set(request.imageIds)];
-    if (imageIds.length > 0) {
+    // 다이어그램 그림 이름은 렌더러가 다이어그램 ID 로 짓는다. 폴더 밖으로 나가는 이름은 쓰지 않는다
+    const diagramSvgs = Object.entries(request.diagramSvgs).filter(([name]) => /^[\w-]+\.svg$/.test(name));
+    if (imageIds.length > 0 || diagramSvgs.length > 0) {
       const folder = join(dirname(path), markdownAssetsFolder(basename(path, extname(path))));
       await mkdir(folder, { recursive: true });
       for (const imageId of imageIds) {
@@ -120,6 +122,7 @@ export class ExportService {
         if (source === null) missing += 1;
         else await copyFile(source, join(folder, `${imageId}.png`));
       }
+      for (const [name, svg] of diagramSvgs) await writeFile(join(folder, name), svg, "utf8");
     }
     return { path, bytes: (await stat(path)).size, brokenLinks: 0, missingImages: missing };
   }

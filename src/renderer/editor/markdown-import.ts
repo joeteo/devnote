@@ -1,4 +1,5 @@
 import MarkdownIt from "markdown-it";
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import { resolveCodeLanguage } from "@shared/render/code-languages.js";
 import { detectCodeLanguage } from "@shared/render/code-language-detect.js";
 
@@ -212,16 +213,19 @@ function markCodeLanguages(root: DocumentFragment): void {
   }
 }
 
-/** ```mermaid 코드블록은 다이어그램이다. 바로 다음 문단은 그대로 둔다(캡션인지 알 수 없다) */
-function liftMermaidDiagrams(root: DocumentFragment): void {
-  for (const code of Array.from(root.querySelectorAll("pre > code.language-mermaid"))) {
+/** ```mermaid·```wavedrom 코드블록은 다이어그램이다. 바로 다음 문단은 그대로 둔다(캡션인지 알 수 없다) */
+function liftDiagrams(root: DocumentFragment): void {
+  for (const code of Array.from(root.querySelectorAll("pre > code.language-mermaid, pre > code.language-wavedrom"))) {
     const pre = code.parentElement;
     if (pre === null) continue;
+    const text = (code.textContent ?? "").replace(/\n$/, "");
+    // 그리는 엔진은 코드가 정한다(```wavedrom 안의 Mermaid 코드는 Mermaid 로 그린다)
+    const engine = diagramEngineOf(text);
     const figure = document.createElement("figure");
-    figure.setAttribute("data-diagram", "mermaid");
+    figure.setAttribute("data-diagram", engine);
     const source = document.createElement("code");
-    source.setAttribute("data-lang", "mermaid");
-    source.textContent = (code.textContent ?? "").replace(/\n$/, "");
+    source.setAttribute("data-lang", engine);
+    source.textContent = text;
     const holder = document.createElement("pre");
     holder.appendChild(source);
     figure.appendChild(holder);
@@ -290,7 +294,7 @@ export function markdownToEditorHtml(source: string): string {
   restoreInline(root, kept);
   liftMathBlocks(root);
   shiftHeadings(root);
-  liftMermaidDiagrams(root);
+  liftDiagrams(root);
   markCodeLanguages(root);
   markTaskLists(root);
   markCallouts(root);

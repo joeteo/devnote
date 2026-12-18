@@ -4,6 +4,8 @@
  */
 
 const FONT = '"Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif';
+/** 다이어그램 글꼴. WaveDrom 그림도 같은 글꼴로 그린다 */
+export const DIAGRAM_FONT = FONT;
 const FILL = "#ECFEFF";
 const BORDER = "#06B6D4";
 const TEXT = "#0F172A";

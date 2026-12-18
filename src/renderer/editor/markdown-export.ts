@@ -1,4 +1,5 @@
 import type { Fragment, Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import { fileUrlOf, isAbsoluteFilePath, parseNoteLink, parseNoteLinkTarget } from "@shared/vault-model/index.js";
 import { editorText } from "./messages/index.js";
 
@@ -14,6 +15,13 @@ export interface MarkdownResult {
   readonly losses: readonly string[];
   /** 본문에 든 이미지 ID. 파일 내보내기가 이미지를 함께 복사한다 */
   readonly imageIds: readonly string[];
+  /** 그림 파일로 함께 낼 WaveDrom 다이어그램(파일 이름과 코드). diagramPath 를 줄 때만 */
+  readonly diagramFiles: readonly DiagramFile[];
+}
+
+export interface DiagramFile {
+  readonly fileName: string;
+  readonly source: string;
 }
 
 /** HTML 태그 안에 넣는 글자. 마크다운 이스케이프는 태그 안에서 풀리지 않는다 */
@@ -34,6 +42,8 @@ const GITHUB_ALERT: Readonly<Record<string, string>> = {
 export interface MarkdownOptions {
   /** 이미지 파일 경로. 주면 이미지가 파일로 함께 가므로 손실이 아니다(파일 내보내기). 없으면 Vault 안 경로를 적고 손실로 알린다(클립보드) */
   readonly imagePath?: (imageId: string) => string;
+  /** 다이어그램 그림 파일 경로(파일 이름을 받는다). 주면 WaveDrom 다이어그램을 SVG 그림 + 코드블록으로 쓴다(파일 내보내기). 없으면 코드블록만 */
+  readonly diagramPath?: (fileName: string) => string;
   /** 제목 단계를 이만큼 내린다. 파일 내보내기는 노트 제목이 # 이라 1 */
   readonly headingOffset?: number;
   /** 각주 이름 앞머리. 여러 노트를 한 파일에 이을 때 번호가 겹치지 않게 */
@@ -124,6 +134,7 @@ class Writer {
   readonly losses = new Set<string>();
   readonly footnotes: string[] = [];
   readonly imageIds: string[] = [];
+  readonly diagramFiles: DiagramFile[] = [];
 
   constructor(private readonly options: MarkdownOptions) {}
 
@@ -251,9 +262,20 @@ class Writer {
         return this.blocks(node);
       case "diagram": {
         const source = node.attrs["source"] as string;
+        const engine = diagramEngineOf(source);
         const fence = source.includes("```") ? "~~~" : "```";
         const caption = this.inline(node);
-        return `${fence}mermaid\n${source}\n${fence}${caption === "" ? "" : `\n\n${caption}`}`;
+        const code = `${fence}${engine}\n${source}\n${fence}`;
+        // Mermaid 는 GitHub 등이 그린다. WaveDrom 은 그리는 곳이 드물어 그림 파일을 앞에 둔다
+        const diagramPath = this.options.diagramPath;
+        let picture = "";
+        if (engine === "wavedrom" && diagramPath !== undefined) {
+          const fileName = `${(node.attrs["id"] as string | null) ?? `diagram-${this.diagramFiles.length + 1}`}.svg`;
+          this.diagramFiles.push({ fileName, source });
+          const path = diagramPath(fileName);
+          picture = `![${escapeInline(node.textContent)}](${/[\s()]/.test(path) ? `<${path}>` : path})\n\n`;
+        }
+        return `${picture}${code}${caption === "" ? "" : `\n\n${caption}`}`;
       }
       case "figure": {
         const imageId = node.attrs["imageId"] as string;
@@ -369,5 +391,5 @@ export function toMarkdown(content: Fragment, options: MarkdownOptions = {}): Ma
   if (writer.footnotes.length > 0) {
     markdown += `\n\n${writer.footnotes.map((text, index) => `[^${options.footnotePrefix ?? ""}${index + 1}]: ${text}`).join("\n")}`;
   }
-  return { markdown: markdown.trim(), losses: [...writer.losses], imageIds: [...new Set(writer.imageIds)] };
+  return { markdown: markdown.trim(), losses: [...writer.losses], imageIds: [...new Set(writer.imageIds)], diagramFiles: [...writer.diagramFiles] };
 }

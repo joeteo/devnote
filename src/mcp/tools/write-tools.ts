@@ -157,12 +157,12 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
       name: "edit_diagram",
       title: "Edit a diagram",
       description:
-        "Replaces the Mermaid code of a diagram (dg_…). Any diagram type works (flowchart, sequence, state, class, and more); it only checks that Mermaid can render it. If the same ID is in more than one note, also pass note_id.",
+        "Replaces the code of a diagram (dg_…): Mermaid of any type (flowchart, sequence, packet, state, class, and more) or WaveDrom (timing, register). It only checks that the code can be drawn. If the same ID is in more than one note, also pass note_id.",
       inputSchema: {
         type: "object",
         properties: {
           diagram_id: { type: "string", description: "Diagram ID (starts with dg_)" },
-          code: { type: "string", description: "New Mermaid code" },
+          code: { type: "string", description: "New Mermaid or WaveDrom code" },
           note_id: { ...NOTE_ID_SCHEMA, description: "The note that contains the diagram (only when the same ID is in more than one note)" },
         },
         required: ["diagram_id", "code"],

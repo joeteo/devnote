@@ -12,8 +12,14 @@ describe("다이어그램 종류", () => {
     expect(diagramKindOf("mindmap\n  root")).toBeNull();
   });
 
-  it("흐름도·시퀀스 두 가지를 내놓는다", () => {
-    expect(diagramKinds().map((kind) => kind.id)).toEqual(["flowchart", "sequence"]);
+  it("그림에서 편집하는 흐름도·시퀀스·패킷과 코드로 쓰는 타이밍·레지스터를 내놓는다", () => {
+    expect(diagramKinds().map((kind) => [kind.id, kind.engine, kind.editing])).toEqual([
+      ["flowchart", "mermaid", "canvas"],
+      ["sequence", "mermaid", "canvas"],
+      ["packet", "mermaid", "canvas"],
+      ["timing", "wavedrom", "code"],
+      ["register", "wavedrom", "code"],
+    ]);
   });
 
   afterEach(() => setActiveLocale("ko"));
@@ -33,6 +39,13 @@ describe("다이어그램 종류", () => {
 });
 
 describe("다이어그램 검색 글자", () => {
+  it("WaveDrom 은 신호·필드 이름과 데이터 글자를 남기고 파형 기호·설정은 뺀다", () => {
+    const text = diagramSearchText("{reg: [{name: 'TX_EN', bits: 1, attr: 'RW'}], config: {hspace: 640}}");
+    expect(text.split("\n")).toEqual(["TX_EN", "RW"]);
+    const timing = diagramSearchText("{signal: [{name: 'SCLK', wave: 'p..'}, {name: 'SDA', wave: 'x3x', data: ['주소']}]}");
+    expect(timing.split("\n")).toEqual(["SCLK", "SDA", "주소"]);
+  });
+
   it("도형·화살표·메시지 글자는 남기고 문법 낱말·화살표·색은 뺀다", () => {
     const text = diagramSearchText([
       "flowchart TD",

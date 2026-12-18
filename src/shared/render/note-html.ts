@@ -1,3 +1,4 @@
+import { diagramEngineOf } from "../diagram/diagram-engine.js";
 import {
   attributeValueOf,
   childNodesOf,
@@ -295,7 +296,7 @@ class NoteRenderer {
     const svg = this.services.diagramSvg(pre === undefined ? "" : textOf(pre));
     if (svg === null) return pre === undefined ? "" : this.codeBlock(pre);
     const captionHtml = caption === undefined ? "" : this.inline(caption);
-    return `<figure data-diagram="mermaid"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
+    return `<figure data-diagram="${diagramEngineOf(pre === undefined ? "" : textOf(pre))}"${figureSize(figure)}${captionHtml === "" ? "" : ' class="has-caption"'}><div class="diagram-frame">${svg}</div>${captionHtml === "" ? "" : `<figcaption>${captionHtml}</figcaption>`}</figure>`;
   }
 
   private figure(figure: ParsedElement, grouped = false): string {

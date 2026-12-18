@@ -80,6 +80,7 @@
     "electron-builder": "26.18.0",
     "electron-vite": "2.3.0",
     "jsdom": "31.0.1",
+    "json5": "2.2.3",
     "jsonc-parser": "3.3.1",
     "lucide": "1.83.0",
     "lucide-react": "1.83.0",
@@ -95,6 +96,7 @@
     "typescript": "5.7.2",
     "vite": "5.4.11",
     "vitest": "2.1.8",
+    "wavedrom": "3.11.1",
     "zustand": "5.1.0"
   }
 }

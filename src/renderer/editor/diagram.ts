@@ -2,15 +2,16 @@ import { Node } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { createDiagramId } from "@shared/vault-model/index.js";
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import type { EditorView, NodeView, ViewMutationRecord } from "@tiptap/pm/view";
-import { renderDiagram } from "../diagram/mermaid-render.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 import { leaveCaptionBelow } from "./figure-caption.js";
 import { addResizeHandles, displayWidthOf, isResizeHandleEvent, setDisplayWidth } from "./figure-resize.js";
 import { editorText } from "./messages/index.js";
 
 /**
- * 다이어그램(설계서 4.4절). 저장 형식은 figure[data-diagram]>pre>code[data-lang=mermaid]+figcaption 이고
- * Mermaid 코드가 정본이다. 블록 내용이 곧 캡션이다. 그림은 보일 때 Mermaid 로 그린다.
+ * 다이어그램(설계서 4.4절). 저장 형식은 figure[data-diagram=엔진]>pre>code[data-lang=엔진]+figcaption 이고
+ * 코드가 정본이다. 엔진(mermaid·wavedrom)은 코드가 정한다. 블록 내용이 곧 캡션이다. 그림은 보일 때 그린다.
  */
 
 export interface DiagramOptions {
@@ -34,8 +35,6 @@ declare module "@tiptap/core" {
     };
   }
 }
-
-const ENGINE = "mermaid";
 
 /**
  * 다이어그램마다 ID 하나(설계서 4.4절). 없거나(예전 노트·새로 넣은 것) 앞의 것과 겹치면(복사해 붙인 것) 새로 준다.
@@ -75,7 +74,6 @@ class DiagramView implements NodeView {
     private readonly commitWidth: (pos: number, width: number | null) => void,
   ) {
     this.dom = document.createElement("figure");
-    this.dom.setAttribute("data-diagram", ENGINE);
     // 카드와 크기 손잡이를 담는 틀. 표시 폭은 이 틀에 준다(이미지와 같다)
     const sizer = document.createElement("div");
     sizer.className = "figure-frame";
@@ -109,7 +107,7 @@ class DiagramView implements NodeView {
     });
   }
 
-  /** 크기를 정하지 않았을 때 카드 폭: Mermaid 가 그린 크기 + 카드 여백 */
+  /** 크기를 정하지 않았을 때 카드 폭: 그린 크기 + 카드 여백 */
   private originalWidth(): number {
     const drawn = this.frame.querySelector("svg")?.viewBox.baseVal?.width ?? 0;
     if (drawn <= 0) return this.frame.getBoundingClientRect().width;
@@ -121,6 +119,7 @@ class DiagramView implements NodeView {
     this.dom.classList.toggle("has-caption", this.node.content.size > 0);
     setDisplayWidth(this.dom, displayWidthOf(this.node.attrs["displayWidth"]));
     const source = this.node.attrs["source"] as string;
+    this.dom.setAttribute("data-diagram", diagramEngineOf(source));
     if (source === this.shownSource) return;
     this.shownSource = source;
     this.frame.classList.add("is-loading");
@@ -216,10 +215,12 @@ export const Diagram = Node.create<DiagramOptions>({
   },
 
   renderHTML({ node, HTMLAttributes }) {
+    const source = node.attrs["source"] as string;
+    const engine = diagramEngineOf(source);
     return [
       "figure",
-      { "data-diagram": ENGINE, ...HTMLAttributes },
-      ["pre", ["code", { "data-lang": ENGINE }, node.attrs["source"] as string]],
+      { "data-diagram": engine, ...HTMLAttributes },
+      ["pre", ["code", { "data-lang": engine }, source]],
       ["figcaption", 0],
     ];
   },

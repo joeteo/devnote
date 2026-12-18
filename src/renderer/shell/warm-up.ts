@@ -1,6 +1,6 @@
 import { DEFAULT_CODE_LANGUAGE } from "@shared/render/code-languages.js";
 import { codeHighlighter, loadCodeLanguage } from "@shared/render/code-tokens.js";
-import { renderDiagram } from "../diagram/mermaid-render.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 
 /** 미리 그려 둘 다이어그램. Mermaid 는 종류마다 그리는 코드를 처음 그릴 때 따로 불러온다 */
 const WARM_UP_DIAGRAMS = ["flowchart TD\n  A --> B", "sequenceDiagram\n  A->>B: x"];

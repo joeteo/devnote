@@ -1,5 +1,5 @@
 import type { ImageCopySource } from "@shared/ipc/contract.js";
-import { renderDiagram } from "../diagram/mermaid-render.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 import { diagramPng } from "../diagram/diagram-image.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import type { FigureId } from "./figure-id.js";

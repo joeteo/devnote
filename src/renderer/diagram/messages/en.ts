@@ -22,12 +22,29 @@ export const en = {
   numberMessages: "Number messages",
   numberMessagesTitle: "Number messages",
   mermaidCode: "Mermaid code",
+  waveDromCode: "WaveDrom code",
+  cannotDraw: "Can't draw this code",
   unknownError: "Unknown error",
 
   // 종류 고르기
   diagramType: "Diagram type",
   insertDiagram: "Insert diagram",
   insertDiagramHint: "Choose a type to insert a diagram with a short example and open the editor.",
+  editOnPicture: "Edit on the picture",
+  writtenAsCode: "Written as code",
+
+  // 패킷·레지스터 필드
+  field: "Field",
+  newField: "New field",
+  fieldName: "Name",
+  /** 패킷 필드 크기. 단위는 사용자가 정한다(비트·바이트) */
+  fieldSize: "Size",
+  fieldBits: "Bits",
+  reservedBits: "Reserved",
+  moveFieldEarlier: "Move earlier (Alt+↑)",
+  moveFieldLater: "Move later (Alt+↓)",
+  insertFieldAfter: "Add field after",
+  deleteField: "Delete field (Del)",
 
   // 강조 색
   color: "Color",

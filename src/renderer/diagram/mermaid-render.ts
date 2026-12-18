@@ -7,7 +7,7 @@ import { diagramEditorText } from "./messages/index.js";
  * Mermaid 는 한 번에 하나만 그릴 수 있어 줄을 세운다. 같은 코드는 다시 그리지 않는다.
  */
 
-export type DiagramRender = { readonly ok: true; readonly svg: string } | { readonly ok: false; readonly error: string };
+import type { DiagramRender } from "./diagram-render.js";
 
 let loading: Promise<Mermaid> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -85,7 +85,7 @@ export function pauseRenders(): { readonly ready: Promise<void>; readonly resume
   return { ready, resume };
 }
 
-export function renderDiagram(source: string): Promise<DiagramRender> {
+export function renderMermaid(source: string): Promise<DiagramRender> {
   const cached = cache.get(source);
   if (cached !== undefined) return cached;
   const result = queue.then(() => draw(source));

@@ -1,3 +1,4 @@
+import { diagramEngineOf, type DiagramEngine } from "@shared/diagram/diagram-engine.js";
 import {
   attributeValueOf,
   childNodesOf,
@@ -22,7 +23,7 @@ export type MaterialBlock =
   | { readonly type: "code"; readonly language: string; readonly code: string }
   | { readonly type: "table"; readonly header: boolean; readonly rows: readonly (readonly string[])[] }
   | { readonly type: "image"; readonly id: string; readonly caption: string; readonly path: string | null; readonly width: number | null; readonly height: number | null }
-  | { readonly type: "diagram"; readonly id: string | null; readonly caption: string; readonly mermaid: string }
+  | { readonly type: "diagram"; readonly id: string | null; readonly caption: string; readonly engine: DiagramEngine; readonly code: string }
   | { readonly type: "callout"; readonly kind: string; readonly text: string }
   | { readonly type: "details"; readonly summary: string; readonly text: string }
   | { readonly type: "math"; readonly latex: string }
@@ -114,7 +115,8 @@ export function noteMaterial(html: string, imagePath: (imageId: string) => strin
     } else if (tag === "figure" && attributeValueOf(element, "data-diagram") !== undefined) {
       const pre = elementsOf(element).find((child) => child.tagName === "pre");
       const caption = elementsOf(element).find((child) => child.tagName === "figcaption");
-      blocks.push({ type: "diagram", id: attributeValueOf(element, "data-id") ?? null, caption: caption === undefined ? "" : collapse(plainText(caption)), mermaid: pre === undefined ? "" : plainText(pre) });
+      const code = pre === undefined ? "" : plainText(pre);
+      blocks.push({ type: "diagram", id: attributeValueOf(element, "data-id") ?? null, caption: caption === undefined ? "" : collapse(plainText(caption)), engine: diagramEngineOf(code), code });
     } else if (tag === "figure") {
       blocks.push(imageBlock(element, imagePath));
     } else if (tag === "div" && attributeValueOf(element, "data-figgroup") !== undefined) {

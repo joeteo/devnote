@@ -1,5 +1,5 @@
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
-import { renderDiagram } from "../diagram/mermaid-render.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 
 /**
  * 내보낼 노트의 다이어그램을 미리 그린다(코드 → SVG). 내보내기 문서는 main 이 조립하는데

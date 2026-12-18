@@ -66,6 +66,8 @@ export interface ExportReport {
 export interface MarkdownExportRequest {
   readonly markdown: string;
   readonly imageIds: readonly string[];
+  /** 그림 폴더에 함께 쓸 SVG(파일 이름 → 내용). 마크다운이 그리지 못하는 다이어그램(WaveDrom)의 그림이다 */
+  readonly diagramSvgs: Readonly<Record<string, string>>;
 }
 
 export function markdownAssetsFolder(fileBaseName: string): string {

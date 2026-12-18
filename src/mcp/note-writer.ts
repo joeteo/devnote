@@ -29,7 +29,7 @@ async function assertDiagramsDraw(before: string, after: string): Promise<void> 
     if (checked.ok === false) problems.push(`- Diagram #${diagram.order}${diagram.id === null ? "" : ` (${diagram.id})`}: ${checked.error}`);
   }
   if (problems.length > 0) {
-    throw new ToolError(["The note wasn't saved. Mermaid can't render some diagrams:", ...problems].join("\n"));
+    throw new ToolError(["The note wasn't saved. Some diagrams can't be drawn:", ...problems].join("\n"));
   }
 }
 

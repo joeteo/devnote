@@ -3,6 +3,12 @@ export const en = {
   flowchartDescription: "Steps, branches, and groups",
   sequenceName: "Sequence diagram",
   sequenceDescription: "Messages passed between devices, in order",
+  packetName: "Packet",
+  packetDescription: "Fields of a frame or header, in byte or bit ranges",
+  timingName: "Timing",
+  timingDescription: "Clock, chip select, and data waveforms (WaveDrom)",
+  registerName: "Register",
+  registerDescription: "Bit fields of a register, with reserved bits (WaveDrom)",
   // 새 다이어그램 예시에 든 글자. 노트에 들어가므로 화면 언어를 따른다
   sampleStart: "Start",
   sampleProcess: "Process",
@@ -13,4 +19,13 @@ export const en = {
   sampleProcessB: "Process B",
   sampleRequest: "Request",
   sampleResponse: "Response",
+  sampleLength: "Length",
+  sampleCommand: "Command",
+  sampleData: "Data",
+
+  // WaveDrom 코드 읽기 오류
+  waveJsonNotObject: "WaveDrom code must be one object in braces: {signal: [...]} or {reg: [...]}.",
+  waveJsonListExpected: (key: string) => `"${key}" must be a list in square brackets.`,
+  waveJsonKindMissing: "WaveDrom code needs signal (timing) or reg (register).",
+  registerFieldBits: (index: number) => `Field ${index} of reg needs bits as a whole number of 1 or more.`,
 };

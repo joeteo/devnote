@@ -3,12 +3,13 @@ import { DOMParser as ProseMirrorParser, type Schema } from "@tiptap/pm/model";
 import type { TreeNoteNode } from "@shared/ipc/contract.js";
 import { markdownAssetsFolder } from "@shared/export.js";
 import { editorExtensions } from "../editor/extensions.js";
-import { headingLines, headingSlug, resolveHeadingLinks, toMarkdown, type HeadingLinkTable } from "../editor/markdown-export.js";
+import { headingLines, headingSlug, resolveHeadingLinks, toMarkdown, type DiagramFile, type HeadingLinkTable } from "../editor/markdown-export.js";
 import { fileUrlOfLink } from "../editor/file-link-status.js";
 import { parseNoteDocument } from "../editor/note-document.js";
 import { storedToEditorHtml } from "../editor/schema-bridge.js";
 import { editorText } from "../editor/messages/index.js";
 import { exportText } from "./messages/index.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 
 /**
  * 마크다운 파일 내보내기(설계서 10.3절). Ctrl+Shift+C 와 같은 변환기를 쓴다.
@@ -19,6 +20,13 @@ export interface MarkdownFile {
   readonly markdown: string;
   readonly losses: readonly string[];
   readonly imageIds: readonly string[];
+  /** 그림 폴더에 쓸 다이어그램 SVG(파일 이름 → 내용) */
+  readonly diagramSvgs: Readonly<Record<string, string>>;
+}
+
+/** 저장 파일 하나를 바꾼 결과. 다이어그램 그림은 아직 그리지 않은 코드다 */
+interface NoteMarkdown extends Omit<MarkdownFile, "diagramSvgs"> {
+  readonly diagramFiles: readonly DiagramFile[];
 }
 
 let schema: Schema | null = null;
@@ -29,21 +37,22 @@ function noteSchema(): Schema {
 }
 
 /** 저장 파일 → 마크다운 한 덩어리 */
-export function noteToMarkdown(fileHtml: string, assetsFolder: string, footnotePrefix: string, headingLinks?: HeadingLinkTable): MarkdownFile {
+export function noteToMarkdown(fileHtml: string, assetsFolder: string, footnotePrefix: string, headingLinks?: HeadingLinkTable): NoteMarkdown {
   const document = parseNoteDocument(fileHtml);
-  if (document === null) return { markdown: "", losses: [], imageIds: [] };
+  if (document === null) return { markdown: "", losses: [], imageIds: [], diagramFiles: [] };
   const holder = window.document.createElement("div");
   holder.innerHTML = storedToEditorHtml(document.bodyHtml);
   const doc = ProseMirrorParser.fromSchema(noteSchema()).parse(holder);
   const result = toMarkdown(doc.content, {
     imagePath: (imageId) => `${assetsFolder}/${imageId}.png`,
+    diagramPath: (fileName) => `${assetsFolder}/${fileName}`,
     fileUrl: fileUrlOfLink,
     headingOffset: 1,
     footnotePrefix,
     ...(headingLinks === undefined ? {} : { headingLinks }),
   });
   const title = document.title === "" ? exportText().untitled : document.title;
-  return { markdown: `# ${title}${result.markdown === "" ? "" : `\n\n${result.markdown}`}`, losses: result.losses, imageIds: result.imageIds };
+  return { markdown: `# ${title}${result.markdown === "" ? "" : `\n\n${result.markdown}`}`, losses: result.losses, imageIds: result.imageIds, diagramFiles: result.diagramFiles };
 }
 
 /**
@@ -80,5 +89,16 @@ export async function notesToMarkdown(notes: readonly TreeNoteNode[], fileBaseNa
     markdown: `${includeToc ? withMarkdownToc(joined, notes.length > 1) : joined}\n`,
     losses: [...new Set([...parts.flatMap((part) => part.losses), ...(resolved.lost ? [editorText().lostNoteLinks] : [])])],
     imageIds: [...new Set(parts.flatMap((part) => part.imageIds))],
+    diagramSvgs: await diagramSvgsOf(parts.flatMap((part) => part.diagramFiles)),
   };
+}
+
+/** WaveDrom 다이어그램을 그림 파일 내용(SVG)으로. 그리지 못한 것은 빼고 코드블록만 남는다 */
+async function diagramSvgsOf(files: readonly DiagramFile[]): Promise<Record<string, string>> {
+  const svgs: Record<string, string> = {};
+  for (const file of files) {
+    const drawn = await renderDiagram(file.source);
+    if (drawn.ok) svgs[file.fileName] = drawn.svg.startsWith("<svg") ? `<?xml version="1.0" encoding="UTF-8"?>\n${drawn.svg}` : drawn.svg;
+  }
+  return svgs;
 }

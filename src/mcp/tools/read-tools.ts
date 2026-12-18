@@ -1,3 +1,4 @@
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import { COMPOSITE_FILE, CURRENT_SCHEMA_VERSION, ORIGINAL_FILE, aiHiddenNotes, assetFile, isAiHiddenNote, type TreeCategory, type TreeNote } from "@main/vault/index.js";
 import { IMAGE_ID_PATTERN, DIAGRAM_ID_PATTERN, NOTE_ID_PATTERN, validateDocument } from "@shared/schema/index.js";
 import type { ImageId } from "@shared/vault-model/index.js";
@@ -87,7 +88,7 @@ async function findId(context: ToolContext, rawId: string): Promise<string> {
       for (const diagram of diagramsOf(place.html).filter((item) => item.id === id)) {
         lines.push(
           `Diagram ${id} — diagram #${diagram.order} in note ${describeNote(tree, note)}${diagram.caption === "" ? "" : `, caption "${diagram.caption}"`}`,
-          "```mermaid",
+          `\`\`\`${diagramEngineOf(diagram.code)}`,
           diagram.code,
           "```",
         );
@@ -206,7 +207,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       inputSchema: {
         type: "object",
         properties: {
-          part: { type: "string", enum: STYLE_GUIDE_PARTS, description: "text (default): body format, writing rules, Mermaid diagrams. images: marks on images and canvases (structure pictures). all: both, when the note will have marks or a canvas" },
+          part: { type: "string", enum: STYLE_GUIDE_PARTS, description: "text (default): body format, writing rules, diagrams (Mermaid, WaveDrom). images: marks on images and canvases (structure pictures). all: both, when the note will have marks or a canvas" },
         },
       },
       readOnly: true,
@@ -279,7 +280,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "find",
       title: "Find by ID",
       description:
-        "Tells you what an ID the user copied from the app refers to and where it is. n_… (note: its folder and the notes that link to it), dg_… (diagram: the note that contains it and its Mermaid code), img_… (image: the notes that use it and its file path).",
+        "Tells you what an ID the user copied from the app refers to and where it is. n_… (note: its folder and the notes that link to it), dg_… (diagram: the note that contains it and its Mermaid or WaveDrom code), img_… (image: the notes that use it and its file path).",
       inputSchema: { type: "object", properties: { id: { type: "string", description: "An ID starting with n_, dg_, or img_" } }, required: ["id"] },
       readOnly: true,
       run: async (args) => findId(context, requiredString(args, "id")),
@@ -288,7 +289,7 @@ export function readTools(context: ToolContext): readonly ToolSpec[] {
       name: "read_note",
       title: "Read a note",
       description:
-        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. To change the body, use edit_note (part of it) or write_note (all of it); to change the title, use rename_note. Diagrams appear as Mermaid code inside figure[data-diagram]. For a long note you only need part of, read the outline first, then just that section with heading.",
+        "Returns the note's title, folder, and body HTML. Text from the body can be used verbatim as old_text in edit_note. To change the body, use edit_note (part of it) or write_note (all of it); to change the title, use rename_note. Diagrams appear as Mermaid or WaveDrom code inside figure[data-diagram]. For a long note you only need part of, read the outline first, then just that section with heading.",
       inputSchema: {
         type: "object",
         properties: {

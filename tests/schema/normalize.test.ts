@@ -167,6 +167,18 @@ describe("다이어그램 ID", () => {
   });
 });
 
+describe("다이어그램 엔진", () => {
+  it("data-diagram·data-lang 은 코드가 정한다(AI 가 WaveDrom 코드에 mermaid 라고 적어도 맞춘다)", () => {
+    const wrong = '<figure data-diagram="mermaid"><pre><code data-lang="mermaid">{signal: [{name: \'CLK\', wave: \'p.\'}]}</code></pre></figure>';
+    const output = normalizeOrThrow(documentWith(wrong));
+    expect(output).toContain('<figure data-diagram="wavedrom">');
+    expect(output).toContain('<pre><code data-lang="wavedrom">{signal:');
+    const mermaid = normalizeOrThrow(documentWith('<figure data-diagram="wavedrom"><pre><code data-lang="wavedrom">flowchart TD</code></pre></figure>'));
+    expect(mermaid).toContain('<figure data-diagram="mermaid">');
+    expect(mermaid).toContain('<pre><code data-lang="mermaid">flowchart TD');
+  });
+});
+
 describe("제목 ID", () => {
   it("겹치는 제목 ID 는 뒤의 것을 지운다(같은 노트에 복사해 붙인 제목)", () => {
     const output = normalizeOrThrow(documentWith('<h2 data-id="h_0123456789ab">가</h2><details><summary>접기</summary><h3 data-id="h_0123456789ab">나</h3></details>'));

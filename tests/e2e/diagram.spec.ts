@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect, clipboardImage, editorBody, exportFolder, noteFile, openNote, readText, seed, statusBar, treeRow } from "./app.js";
 
 /** 여러 시험이 노트에 넣어 두는 시퀀스 */
@@ -47,6 +47,21 @@ async function finishEditing(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
   await dialog.getByRole("button", { name: /완료/ }).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** 종류 고르기에서 그 종류를 넣고 편집 화면을 연다 */
+async function insertKind(page: Page, kind: RegExp): Promise<void> {
+  await editorBody(page).click();
+  await page.keyboard.type("/다이어그램");
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "다이어그램 종류" }).getByRole("button", { name: kind }).click();
+}
+
+/** 그림 요소의 가운데를 누른다. Visimer 그림은 겹친 요소가 많아 요소를 누르는 대신 그 자리를 누른다 */
+async function clickCenter(page: Page, locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error("not visible");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function insertFlowchart(page: Page): Promise<void> {
@@ -197,16 +212,21 @@ test.describe("다이어그램", () => {
     expect(await readText(noteFile(vault, "창닫기.html"))).toContain("A[고친 처리]");
   });
 
-  test("다이어그램 종류 고르기에는 흐름도·시퀀스만 있다", async ({ page }) => {
+  test("다이어그램 종류 고르기에는 그림에서 편집하는 흐름도·시퀀스·패킷과 코드로 쓰는 타이밍·레지스터가 있다", async ({ page }) => {
     await seed(page, "await v.createNote('', '종류');");
     await openNote(page, "종류");
     await editorBody(page).click();
     await page.keyboard.type("/다이어그램");
     await page.keyboard.press("Enter");
     const picker = page.getByRole("dialog", { name: "다이어그램 종류" });
-    await expect(picker.getByRole("button")).toHaveCount(2);
-    await expect(picker.getByRole("button", { name: /흐름도/ })).toBeVisible();
-    await expect(picker.getByRole("button", { name: /시퀀스/ })).toBeVisible();
+    const onPicture = picker.getByRole("region", { name: "그림에서 편집" });
+    const asCode = picker.getByRole("region", { name: "코드로 쓰는 그림" });
+    await expect(onPicture.getByRole("button")).toHaveCount(3);
+    for (const name of [/흐름도/, /시퀀스/, /패킷/]) await expect(onPicture.getByRole("button", { name })).toBeVisible();
+    await expect(asCode.getByRole("button")).toHaveCount(2);
+    for (const name of [/타이밍/, /레지스터/]) await expect(asCode.getByRole("button", { name })).toBeVisible();
+    // 예시 그림이 카드마다 그려진다
+    await expect(picker.locator(".diagram-kind-preview svg")).toHaveCount(5);
   });
 
   test("시퀀스 메시지에 번호를 붙였다 뗀다(autonumber)", async ({ page }) => {
@@ -539,4 +559,91 @@ test.describe("다이어그램", () => {
     await expect(page.locator(".search-panel")).toContainText("상태", { timeout: 6000 });
   });
 
+
+  test("패킷: 필드를 누르면 필드 창에서 크기를 바꾸고, 넣고, 옮기고, 지우며 범위는 앱이 다시 매긴다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '프레임');");
+    await openNote(page, "프레임");
+    await insertKind(page, /패킷/);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    await dialog.getByRole("button", { name: "코드" }).click();
+    const code = dialog.getByRole("textbox", { name: "Mermaid 코드" });
+    const block = dialog.locator('.diagram-canvas rect.packetBlock[data-mw-entity]').nth(1);
+    await expect(block).toBeVisible();
+    await clickCenter(page, block);
+    const panel = dialog.getByRole("group", { name: "필드" });
+    await expect(panel.getByRole("textbox", { name: "이름" })).toHaveValue("길이");
+    const size = panel.getByRole("spinbutton", { name: "크기" });
+    await size.fill("2");
+    await size.press("Enter");
+    await expect(code).toHaveValue(/ {2}1-2: "길이"\n {2}3: "명령"\n {2}4-13: "데이터"\n {2}14-15: "CRC"\n {2}16: "ETX"/);
+    await panel.getByRole("button", { name: "뒤에 필드 넣기" }).click();
+    await expect(code).toHaveValue(/ {2}1-2: "길이"\n {2}3-4: "새 필드"\n {2}5: "명령"/);
+    await expect(panel.getByRole("textbox", { name: "이름" })).toHaveValue("새 필드");
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(code).toHaveValue(/ {2}3: "명령"\n {2}4-5: "새 필드"\n {2}6-15: "데이터"/);
+    await page.keyboard.press("Delete");
+    await expect(code).toHaveValue(/ {2}3: "명령"\n {2}4-13: "데이터"/);
+    await expect(code).not.toHaveValue(/새 필드/);
+    // 왼쪽 막대의 필드 넣기는 마지막 필드 뒤에 이어지는 범위로 넣는다
+    await dialog.getByRole("button", { name: "필드 넣기", exact: true }).click();
+    await expect(code).toHaveValue(/ {2}16: "ETX"\n {2}17: "새 필드"$/);
+    await finishEditing(page);
+    await expect.poll(() => readText(noteFile(vault, "프레임.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid"[\s\S]*1-2: "길이"[\s\S]*17: "새 필드"/);
+  });
+
+  test("레지스터: 그림에서 필드를 누르면 이름·비트 수·예약 비트를 고치고, 되돌리기로 돌아오며, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '레지스터');");
+    await openNote(page, "레지스터");
+    await insertKind(page, /레지스터/);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    const code = dialog.getByRole("textbox", { name: "WaveDrom 코드" });
+    await expect(dialog.getByRole("button", { name: "코드" })).toHaveCount(0);
+    await clickCenter(page, dialog.locator('rect[data-field-index="1"]'));
+    const panel = dialog.getByRole("group", { name: "필드" });
+    const name = panel.getByRole("textbox", { name: "이름" });
+    await expect(name).toHaveValue("MODE");
+    await name.fill("SPEED");
+    await name.press("Enter");
+    await expect(code).toHaveValue(/\{name: 'SPEED', bits: 2, attr: 'RW'\}/);
+    const bits = panel.getByRole("spinbutton", { name: "비트 수" });
+    await bits.fill("3");
+    await bits.press("Enter");
+    await expect(code).toHaveValue(/\{name: 'SPEED', bits: 3, attr: 'RW'\}/);
+    await panel.getByRole("checkbox", { name: "예약 비트" }).check();
+    await expect(code).toHaveValue(/ {2}\{bits: 3, attr: 'RW'\},\n {2}\{bits: 3\}/);
+    await expect(panel.getByRole("textbox", { name: "이름" })).toBeDisabled();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(code).toHaveValue(/\{name: 'SPEED', bits: 3, attr: 'RW'\}/);
+    // Esc 는 고른 필드를 풀고, 물러날 것이 없으면 닫는다
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(editorBody(page).locator('figure[data-diagram="wavedrom"] .diagram-frame svg')).toBeVisible();
+    await expect.poll(() => readText(noteFile(vault, "레지스터.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="wavedrom"[\s\S]*<code data-lang="wavedrom">\{reg: \[[\s\S]*name: 'SPEED', bits: 3/);
+  });
+
+  test("타이밍: 코드로 쓰면 그림이 따라오고, 읽지 못하는 코드는 까닭을 보이며, 마크다운에는 SVG 그림과 ```wavedrom 으로 나간다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '파형');");
+    await openNote(page, "파형");
+    await insertKind(page, /타이밍/);
+    const dialog = page.getByRole("dialog", { name: "다이어그램 편집" });
+    const code = dialog.getByRole("textbox", { name: "WaveDrom 코드" });
+    await code.fill("{signal: [{name: 'SCK', wave: 'p...'}");
+    await expect(dialog.getByRole("alert")).toContainText("이 코드는 그리지 못합니다");
+    await code.fill("{signal: [{name: 'SCK', wave: 'p...'}, {name: 'SDA', wave: 'x3.x', data: ['ADDR']}]}");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(dialog.locator(".wavedrom-picture svg")).toContainText("SDA");
+    await finishEditing(page);
+    await expect(editorBody(page).locator('figure[data-diagram="wavedrom"] .diagram-frame svg')).toContainText("ADDR");
+
+    await exportAs(page, "파형", /마크다운/);
+    await expect(statusBar(page)).toContainText("파형.md 파일로 내보냈습니다.", { timeout: 20000 });
+    const markdown = await readFile(join(exportFolder(vault), "파형.md"), "utf8");
+    const picture = /!\[\]\(<?(파형\.assets\/dg_[0-9a-f]{12}\.svg)>?\)\n\n```wavedrom\n\{signal:/.exec(markdown);
+    expect(picture).not.toBeNull();
+    const svg = await readFile(join(exportFolder(vault), picture?.[1] ?? ""), "utf8");
+    expect(svg).toMatch(/^<\?xml[^>]*>\n<svg[^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+    expect(svg).toContain("SDA");
+  });
 });

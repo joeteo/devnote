@@ -357,9 +357,20 @@
   font-size: 13px;
 }
 
+.diagram-kind-group + .diagram-kind-group {
+  margin-top: 14px;
+}
+
+.diagram-kind-group h3 {
+  margin: 0 0 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .diagram-kind-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -409,4 +420,150 @@
   color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
+}
+
+/* 패킷: Visimer 의 선택 메뉴 대신 필드 창을 쓴다 */
+.diagram-canvas.is-packet .mw-popover {
+  display: none;
+}
+
+/* WaveDrom 그림(코드로 쓰는 그림) */
+.wavedrom-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+}
+
+.wavedrom-picture svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.wavedrom-picture rect[data-field-index] {
+  cursor: pointer;
+}
+
+.wavedrom-picture rect[data-field-index]:hover {
+  fill: rgba(37, 99, 235, 0.06);
+}
+
+.wavedrom-picture rect[data-field-index].is-selected {
+  fill: rgba(37, 99, 235, 0.1);
+  stroke: #2563eb;
+  stroke-width: 2;
+}
+
+.wavedrom-error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 560px;
+  padding: 8px 12px;
+  border-left: 3px solid #dc2626;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-size: 12.5px;
+}
+
+/* 패킷·레지스터 필드 창. 그림 오른쪽 위에 붙는다 */
+.diagram-field-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #18181b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-size: 12.5px;
+}
+
+.diagram-field-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.diagram-field-row span {
+  color: #52525b;
+}
+
+.diagram-field-row input {
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+}
+
+.diagram-field-row input:focus {
+  border-color: #2563eb;
+  outline: none;
+}
+
+.diagram-field-row input:disabled {
+  background: #f4f4f5;
+  color: #a1a1aa;
+}
+
+.diagram-field-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 64px;
+  color: #3f3f46;
+}
+
+.diagram-field-actions {
+  display: flex;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.diagram-field-actions button {
+  width: 28px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #3f3f46;
+  cursor: pointer;
+}
+
+.diagram-field-actions button:hover:not(:disabled) {
+  background: #f0f0f2;
+}
+
+.diagram-field-actions button:disabled {
+  color: #c4c4c8;
+  cursor: default;
+}
+
+.diagram-field-actions button.danger {
+  margin-left: auto;
+}
+
+.diagram-field-actions button.danger:hover {
+  background: #fef2f2;
+  color: #dc2626;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { renderDiagram } from "../diagram/mermaid-render.js";
+import { renderDiagram } from "../diagram/diagram-render.js";
 import type { DiagramTarget } from "./DiagramHoverActions.js";
 import { ViewerOverlay } from "./ViewerOverlay.js";
 import { editorText } from "./messages/index.js";

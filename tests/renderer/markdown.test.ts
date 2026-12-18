@@ -91,6 +91,10 @@ describe("마크다운 붙여넣기", () => {
     expect(html).not.toContain("<details>");
   });
 
+  it("```wavedrom 코드블록도 다이어그램이 된다", () => {
+    expect(imported("```wavedrom\n{signal: [{name: 'CLK', wave: 'p..'}]}\n```")).toBe('<figure data-diagram="wavedrom"><pre><code data-lang="wavedrom">{signal: [{name: \'CLK\', wave: \'p..\'}]}</code></pre></figure>');
+  });
+
   it("```mermaid 코드블록은 다이어그램이 된다", () => {
     expect(imported("```mermaid\nflowchart TD\n  A --> B\n```")).toBe('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">flowchart TD\n  A --&gt; B</code></pre></figure>');
   });
@@ -136,6 +140,15 @@ describe("마크다운으로 복사", () => {
     const result = exported('<figure data-diagram="mermaid"><pre><code data-lang="mermaid">sequenceDiagram\n  M-&gt;&gt;S: 요청</code></pre><figcaption>통신 순서</figcaption></figure>');
     expect(result.markdown).toBe("```mermaid\nsequenceDiagram\n  M->>S: 요청\n```\n\n통신 순서");
     expect(result.losses).toEqual([]);
+  });
+
+  it("WaveDrom 다이어그램은 파일 내보내기에서 SVG 그림 + ```wavedrom 코드블록, 클립보드에서는 코드블록만", () => {
+    const body = '<figure data-diagram="wavedrom" data-id="dg_0123456789ab"><pre><code data-lang="wavedrom">{reg: [{name: \'EN\', bits: 1}]}</code></pre><figcaption>제어</figcaption></figure>';
+    editor = new Editor({ extensions: editorExtensions(), content: storedToEditorHtml(body) });
+    const file = toMarkdown(editor.state.doc.content, { diagramPath: (name) => `note.assets/${name}` });
+    expect(file.markdown).toBe("![제어](note.assets/dg_0123456789ab.svg)\n\n```wavedrom\n{reg: [{name: 'EN', bits: 1}]}\n```\n\n제어");
+    expect(file.diagramFiles).toEqual([{ fileName: "dg_0123456789ab.svg", source: "{reg: [{name: 'EN', bits: 1}]}" }]);
+    expect(toMarkdown(editor.state.doc.content).markdown).toBe("```wavedrom\n{reg: [{name: 'EN', bits: 1}]}\n```\n\n제어");
   });
 
   it("접기 글은 <details> 로, 안쪽은 마크다운으로", () => {

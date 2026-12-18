@@ -2,9 +2,10 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
 import { accentOf, accentTargetOfEntity, withAccent, type Accent, type AccentTarget } from "./diagram-accent.js";
 import { DIAGRAM_ACCENTS, DIAGRAM_EDITOR_CONFIG } from "./diagram-theme.js";
@@ -16,6 +17,13 @@ import { closePlusMenuOnOutsideClick } from "./plus-menu.js";
 import { keepSelectionOnReverse } from "./reverse-selection.js";
 import { shapeIcon } from "./shape-icons.js";
 import { localizeVisimer } from "./visimer-adapter.js";
+import { useCodeHistory } from "./code-history.js";
+import { WaveDromPreview } from "./WaveDromPreview.js";
+import { FieldPanel } from "./fields/FieldPanel.js";
+import type { FieldEdit } from "./fields/field-document.js";
+import { PacketFields } from "./fields/packet-fields.js";
+import { RegisterFields } from "./fields/register-fields.js";
+import { selectPacketFieldsByBlock } from "./fields/packet-hits.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
 import { shortcutLabel } from "../ui/shortcut-label.js";
@@ -24,7 +32,8 @@ import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
 /**
- * 다이어그램 편집 화면(설계서 9.5절). Visimer 캔버스 위에서 고치면 Mermaid 코드가 바뀐다.
+ * 다이어그램 편집 화면(설계서 9.5절). Mermaid 는 Visimer 캔버스 위에서 고치면 코드가 바뀐다. WaveDrom 은 코드로 쓰고 그림으로 본다.
+ * 패킷·레지스터는 고른 필드를 필드 창으로 고친다.
  * 닫을 때([완료]·Ctrl+Enter·물러날 것이 없을 때의 Esc·창 닫기에서 [종료]) 코드를 넘긴다. 편집 화면 안의 되돌리기는 화면 안에서만 돈다.
  */
 
@@ -57,7 +66,21 @@ const addShape = (shape: ShapeId, label: DiagramEditorLabel, icon: ButtonIcon): 
   run: ({ view }) => view.addNode(shape, diagramEditorText()[label]),
 });
 
-const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
+/** 패킷 코드를 고치고 고친 필드를 고른다 */
+function applyPacketEdit(editor: MermaidWysiwygEditor, edit: FieldEdit): void {
+  editor.setCode(edit.source);
+  const line = edit.selected === null ? null : PacketFields.read(edit.source).lineOf(edit.selected);
+  if (line === null) editor.clearSelection();
+  else editor.setSelection([`item:${line}`]);
+}
+
+/** 마지막 필드 뒤에 이어지는 범위로 새 필드를 넣는다 */
+function addPacketField({ editor }: Engine, code: string): void {
+  const fields = PacketFields.read(code);
+  applyPacketEdit(editor, fields.insertAfter(fields.fields.length - 1, diagramEditorText().newField, 8));
+}
+
+const ADD_BUTTONS: Readonly<Partial<Record<DiagramKindId, readonly AddButton[]>>> = {
   flowchart: [
     addShape("rect", "shapeProcess", shapeIcon("rect")),
     addShape("diamond", "shapeDiamond", shapeIcon("diamond")),
@@ -66,6 +89,7 @@ const ADD_BUTTONS: Readonly<Record<DiagramKindId, readonly AddButton[]>> = {
     addShape("circle", "shapeCircle", shapeIcon("circle")),
   ],
   sequence: [{ label: "participant", icon: UserPlus, run: ({ editor }) => editor.dispatch({ type: "seq.addParticipant", name: diagramEditorText().newParticipant }) }],
+  packet: [{ label: "field", icon: ListPlus, run: addPacketField }],
 };
 
 /** 흐름도의 배치 방향 */
@@ -83,8 +107,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [mermaid, setMermaid] = useState<Mermaid | null>(null);
   const [code, setCode] = useState(source);
   const [tool, setTool] = useState<Tool>("select");
-  // 그림 위 편집이 없는 종류(상태도·클래스도 등 AI 가 만든 것)는 코드 칸을 펼친 채 연다
+  // 그림 위 편집이 없는 종류(상태도·클래스도 등 AI 가 만든 것)는 코드 칸을 펼친 채 연다. 코드로 쓰는 그림(WaveDrom)은 코드 칸이 늘 있다
   const [codeOpen, setCodeOpen] = useState(() => diagramKindOf(source) === null);
+  const history = useCodeHistory(code, setCode);
+  /** 레지스터에서 고른 필드. 패킷은 Visimer 의 선택에서 읽는다 */
+  const [registerField, setRegisterField] = useState<number | null>(null);
   const [selection, setSelection] = useState<readonly string[]>([]);
   /** 블록 다이어그램에서 누른 칸 id. Visimer 는 줄 단위로 고르므로 그림에서 직접 찾는다 */
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -130,7 +157,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Visimer 는 캔버스 밖을 누르면(문서 캡처 단계) 고른 것을 푼다. 강조 막대는 고른 도형에 칠하므로 그보다 먼저(창 캡처 단계) 막는다
   useEffect(() => {
     const keepSelection = (event: PointerEvent): void => {
-      if (event.target instanceof Element && event.target.closest(".diagram-popover-picker") !== null) event.stopPropagation();
+      if (event.target instanceof Element && event.target.closest(".diagram-popover-picker, .diagram-field-panel") !== null) event.stopPropagation();
     };
     window.addEventListener("pointerdown", keepSelection, true);
     return () => window.removeEventListener("pointerdown", keepSelection, true);
@@ -152,8 +179,31 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     return canvas === null || engine === null ? undefined : closePlusMenuOnOutsideClick(canvas, engine.view);
   }, [engine]);
 
-  const popoverSlot = usePopoverSlot(canvasRef, engine !== null);
+  const waveDrom = diagramEngineOf(code) === "wavedrom";
+  // WaveDrom 으로 바뀌면 Visimer 캔버스가 내려가 그 편집기는 더 쓰지 않는다
+  const visimer = waveDrom ? null : engine;
+  const popoverSlot = usePopoverSlot(canvasRef, visimer !== null);
   const kind = diagramKindOf(code);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return canvas === null || visimer === null || kind?.id !== "packet" ? undefined : selectPacketFieldsByBlock(canvas);
+  }, [visimer, kind?.id]);
+
+  // 고른 필드: 패킷은 Visimer 가 고른 줄(item:줄 번호), 레지스터는 그림에서 누른 칸
+  const fieldDoc = kind?.id === "packet" ? PacketFields.read(code) : kind?.id === "register" ? RegisterFields.read(code) : null;
+  const packetLine = kind?.id === "packet" && selection.length === 1 && selection[0]?.startsWith("item:") === true ? Number(selection[0].slice(5)) : null;
+  const selectedField = fieldDoc instanceof PacketFields ? (packetLine === null ? null : fieldDoc.indexOfLine(packetLine)) : fieldDoc === null ? null : registerField;
+  const field = selectedField === null ? undefined : fieldDoc?.fields[selectedField];
+  const applyFieldEdit = (edit: FieldEdit | null): void => {
+    if (edit === null) return;
+    if (fieldDoc instanceof PacketFields) {
+      if (visimer !== null) applyPacketEdit(visimer.editor, edit);
+      return;
+    }
+    history.record(edit.source, false);
+    setRegisterField(edit.selected);
+  };
   const direction = kind === null ? null : directionOf(code, kind.id);
   const target: AccentTarget | null = selection.length === 1 ? accentTargetOfEntity(selection[0] ?? "") : null;
   const currentAccent = target === null ? null : accentOf(code, target);
@@ -187,6 +237,29 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   closeKeys.current = (event: KeyboardEvent): void => {
     // 종료를 묻는 동안의 키는 묻는 창이 받는다
     if (askingClose.current) return;
+    // WaveDrom 의 되돌리기는 코드 칸 안에서도 앱 기록으로 한다
+    if (waveDrom && (event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key.toLowerCase() === "y" || event.shiftKey) history.redo();
+      else history.undo();
+      return;
+    }
+    // 고른 필드: Alt+↑/↓ 로 옮기고 Del 로 지운다(범위는 다시 매긴다)
+    if (fieldDoc !== null && selectedField !== null && field !== undefined && !(event.target instanceof HTMLTextAreaElement)) {
+      if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        event.stopPropagation();
+        applyFieldEdit(fieldDoc.move(selectedField, event.key === "ArrowUp" ? -1 : 1));
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && !isTyping(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        applyFieldEdit(fieldDoc.remove(selectedField));
+        return;
+      }
+    }
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
@@ -207,7 +280,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
       return;
     }
     if (event.key !== "Escape" || isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (tool === "connect") chooseTool("select");
+    if (waveDrom) {
+      event.preventDefault();
+      if (registerField !== null) setRegisterField(null);
+      else finish();
+    } else if (tool === "connect") chooseTool("select");
     // 고른 것은 Visimer 에서 바로 읽는다. 이름을 바꿔 id 가 바뀌면 Visimer 는 알리지 않고 고르기를 풀어 앱의 기억이 남는다
     else if ((engine?.editor.selection.length ?? 0) > 0) {
       engine?.editor.clearSelection("canvas");
@@ -225,15 +302,33 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
 
   const text = diagramEditorText();
   const title = kind?.name ?? text.diagram;
+  const fieldPanel =
+    fieldDoc === null || selectedField === null || field === undefined ? null : (
+      <FieldPanel
+        key={`${selectedField}:${field.name}:${field.size}:${field.reserved}`}
+        field={field}
+        register={fieldDoc.reservable}
+        canMoveEarlier={selectedField > 0}
+        canMoveLater={selectedField < fieldDoc.fields.length - 1}
+        onRename={(name) => applyFieldEdit(fieldDoc.rename(selectedField, name))}
+        onResize={(size) => applyFieldEdit(fieldDoc.resize(selectedField, size))}
+        onReserved={(reserved) => applyFieldEdit(fieldDoc.setReserved(selectedField, reserved, text.newField))}
+        onMove={(delta) => applyFieldEdit(fieldDoc.move(selectedField, delta))}
+        onInsertAfter={() => applyFieldEdit(fieldDoc.insertAfter(selectedField, text.newField, 8))}
+        onRemove={() => applyFieldEdit(fieldDoc.remove(selectedField))}
+      />
+    );
+  const canUndo = waveDrom ? history.canUndo : visimer?.editor.canUndo === true;
+  const canRedo = waveDrom ? history.canRedo : visimer?.editor.canRedo === true;
   return (
     <div ref={rootRef} className="diagram-editor" role="dialog" aria-label={text.editDiagram} tabIndex={-1} onKeyDown={onKeyDown}>
       {askClose !== null && <QuitEditorDialog message={askClose.changed ? text.quitSavesEdits : text.quitEditorOpen} onChoose={askClose.answer} />}
       <div className="diagram-editor-bar">
         <div className="diagram-editor-history">
-          <button type="button" className="diagram-editor-icon" aria-label={text.undo} title={text.undoWithShortcut(shortcutLabel("Ctrl+Z"))} disabled={engine?.editor.canUndo !== true} onClick={() => engine?.editor.undo()}>
+          <button type="button" className="diagram-editor-icon" aria-label={text.undo} title={text.undoWithShortcut(shortcutLabel("Ctrl+Z"))} disabled={!canUndo} onClick={() => (waveDrom ? history.undo() : visimer?.editor.undo())}>
             <Undo2 size={15} aria-hidden />
           </button>
-          <button type="button" className="diagram-editor-icon" aria-label={text.redo} title={text.redoWithShortcut(shortcutLabel("Ctrl+Shift+Z"))} disabled={engine?.editor.canRedo !== true} onClick={() => engine?.editor.redo()}>
+          <button type="button" className="diagram-editor-icon" aria-label={text.redo} title={text.redoWithShortcut(shortcutLabel("Ctrl+Shift+Z"))} disabled={!canRedo} onClick={() => (waveDrom ? history.redo() : visimer?.editor.redo())}>
             <Redo2 size={15} aria-hidden />
           </button>
         </div>
@@ -241,10 +336,12 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           <span>{title}</span>
           {caption !== "" && <span className="diagram-editor-caption">{caption}</span>}
         </div>
-        <button type="button" className={codeOpen ? "diagram-editor-toggle active" : "diagram-editor-toggle"} aria-pressed={codeOpen} onClick={() => setCodeOpen((open) => !open)}>
-          <Code2 size={14} aria-hidden />
-          {text.code}
-        </button>
+        {!waveDrom && (
+          <button type="button" className={codeOpen ? "diagram-editor-toggle active" : "diagram-editor-toggle"} aria-pressed={codeOpen} onClick={() => setCodeOpen((open) => !open)}>
+            <Code2 size={14} aria-hidden />
+            {text.code}
+          </button>
+        )}
         <button type="button" className="diagram-editor-done" title={text.doneWithShortcut(shortcutLabel("Ctrl+Enter"))} onClick={finish}>
           <Check size={14} aria-hidden />
           {text.done}
@@ -252,6 +349,29 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
         </button>
       </div>
       <div className="diagram-editor-body">
+        {waveDrom && (
+          <>
+            {fieldDoc !== null && (
+              <div className="diagram-tool-rail" role="toolbar" aria-label={text.tools} aria-orientation="vertical">
+                <button
+                  type="button"
+                  aria-label={text.insertItem(text.field)}
+                  title={text.insertItem(text.field)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => applyFieldEdit(fieldDoc.insertAfter(fieldDoc.fields.length - 1, text.newField, 1))}
+                >
+                  <ListPlus size={17} aria-hidden />
+                </button>
+              </div>
+            )}
+            <div className="diagram-stage">
+              <WaveDromPreview code={code} register={kind?.id === "register"} selected={registerField} onSelect={setRegisterField} />
+              {fieldPanel}
+            </div>
+          </>
+        )}
+        {!waveDrom && (
+        <>
         <div className="diagram-tool-rail" role="toolbar" aria-label={text.tools} aria-orientation="vertical">
           <button type="button" aria-label={text.select} title={text.selectWithShortcut} aria-pressed={tool === "select"} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseTool("select")}>
             <MousePointer2 size={17} aria-hidden />
@@ -263,14 +383,14 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           )}
           {kind !== null && <span className="diagram-tool-divider" aria-hidden />}
           {kind !== null &&
-            ADD_BUTTONS[kind.id].map((button) => (
+            (ADD_BUTTONS[kind.id] ?? []).map((button) => (
               <button
                 key={button.label}
                 type="button"
                 aria-label={text.insertItem(text[button.label])}
                 title={text.insertItem(text[button.label])}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => engine !== null && button.run(engine, code)}
+                onClick={() => visimer !== null && button.run(visimer, code)}
               >
                 <button.icon size={17} aria-hidden />
               </button>
@@ -303,7 +423,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
           )}
         </div>
         <div className="diagram-stage">
-          <div ref={canvasRef} className="diagram-canvas">
+          <div ref={canvasRef} className={kind?.id === "packet" ? "diagram-canvas is-packet" : "diagram-canvas"}>
             {mermaid !== null && (
               <MermaidWysiwyg
                 code={code}
@@ -319,6 +439,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               />
             )}
           </div>
+          {fieldPanel}
         </div>
         {popoverSlot !== null &&
           createPortal(
@@ -327,13 +448,15 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
             </>,
             popoverSlot,
           )}
-        {codeOpen && (
+        </>
+        )}
+        {(codeOpen || waveDrom) && (
           <textarea
             className="diagram-code"
-            aria-label={text.mermaidCode}
+            aria-label={waveDrom ? text.waveDromCode : text.mermaidCode}
             spellCheck={false}
             value={code}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => (waveDrom ? history.record(event.target.value, true) : setCode(event.target.value))}
           />
         )}
       </div>

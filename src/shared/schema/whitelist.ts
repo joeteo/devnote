@@ -21,7 +21,7 @@ export const FIGURE_GROUP_SIZES = ["2", "3"] as const;
 export const FIGURE_WIDTH_MIN = 20;
 export const FIGURE_WIDTH_MAX = 100;
 /** 다이어그램을 그리는 엔진. 코드는 figure 안 pre>code 에 그 언어로 둔다. */
-export const DIAGRAM_ENGINES = ["mermaid"] as const;
+export const DIAGRAM_ENGINES = ["mermaid", "wavedrom"] as const;
 
 /** 문단·제목 정렬. 왼쪽이 기본이라 저장하지 않는다. */
 export const BLOCK_ALIGNMENTS = ["center", "right"] as const;

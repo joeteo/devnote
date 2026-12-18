@@ -13,7 +13,7 @@ export const INSTRUCTIONS = `DevNote is a development notes app on the user's PC
 - Positions such as "create it below this note" or "move it to the top" are set with before/after (an anchor note ID or folder path) and at (first/last) on create_note, move_note, create_folder, and move_folder.
 - If the user refers to a note by name or content instead of an ID, look it up with search_notes or get_tree. If there are several candidates, ask the user which one.
 - Read get_style_guide once before creating a note or making major edits; when the note will have marks on images or a canvas, ask for part "all" in that one call. Saving goes through the app's format check; if something is wrong, you get back what to fix, so fix it and send again.
-- Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, state, class, and more).
+- Use edit_note for partial edits and edit_diagram for diagram code. Diagrams are Mermaid code of any type (flowchart, sequence, packet, state, class, and more) or WaveDrom code (timing diagrams, register bit fields).
 - To bring another document (docx, pptx, pdf, md, etc.) into a note, read it, convert it to a body in DevNote format, and create the note with create_note. Put images in the body as <figure data-src="absolute file path"> and they are imported when saving.
 - To point things out on an image (boxes, arrows, numbers, text, highlights, mosaic), give data-marks on its figure instead of drawing them into the image file: the original stays and the user can edit the marks in the app (get_style_guide part "images"). The save result lists each image file; open it to check the marks, and fix them with edit_image_marks.
 - Draw structure pictures (software architecture, module blocks, data and audio paths, signal chains, hardware blocks) on a blank canvas: <figure data-canvas="WIDTHxHEIGHT" data-marks='…'> with shapes and attached connectors (get_style_guide part "images"). Steps, decisions, and message order are Mermaid diagrams.
@@ -66,11 +66,20 @@ text color and size <span style="color: #c00000"> (color and font-size only), in
 - Cite sources in footnotes.
 - Write in the language the user is writing to you in.
 
-## 3. Diagram rules (Mermaid)
-- Flowcharts (flowchart) and sequence diagrams (sequenceDiagram) can be edited visually in the app. Other types also render, and the user edits them in the app's code view.
+## 3. Diagram rules (Mermaid, WaveDrom)
+- Flowcharts (flowchart), sequence diagrams (sequenceDiagram), and packets (packet) can be edited visually in the app. Other Mermaid types also render, and the user edits them in the app's code view.
 - Flowchart direction: TD for top to bottom, LR for left to right. Shape IDs are ASCII (A, init, rx_done), and visible text goes inside [ ] in the same language as the note.
 - For emphasis, add a single style line using one of 6 colors: style A fill:#FEF9C3,stroke:#EAB308 (yellow) / #DCFCE7,#22C55E (green) / #FEE2E2,#EF4444 (red) / #FFEDD5,#F97316 (orange) / #F3E8FF,#A855F7 (purple) / #F1F5F9,#94A3B8 (gray).
-- Hardware and software block diagrams are canvases (section 6), not flowcharts. Use tables instead of diagrams for memory maps and register bit layouts.
+- Hardware and software block diagrams are canvases (section 6), not flowcharts. Use tables for memory maps.
+- Packet and frame layouts: Mermaid packet, one field per line as range and name. The numbers may be bytes or bits; write them as the datasheet counts:
+  packet
+    0: "STX"
+    1-2: "Length"
+    3-10: "Data"
+- Timing diagrams and register bit fields are WaveDrom code (WaveJSON, written as JSON5) in the same figure: <figure data-diagram="wavedrom"><pre><code data-lang="wavedrom">{signal: [...]}</code></pre><figcaption>caption</figcaption></figure>. Write only what WaveDrom supports.
+  Timing: {signal: [{name: 'CLK', wave: 'p.....'}, {name: 'CS', wave: '10...1'}, {name: 'MOSI', wave: 'x345.x', data: ['CMD', 'ADDR', 'DATA']}]}
+  Register: {reg: [{name: 'EN', bits: 1, attr: 'RW'}, {name: 'MODE', bits: 2, attr: 'RW'}, {bits: 5}]} lists fields from bit 0 up; a field without name is reserved.
+- From a datasheet register description, draw the register's bit fields and follow it with a table of each field (bits, name, access, reset value, meaning).
 - State diagrams use stateDiagram-v2. State IDs are ASCII and visible names are written like state "Waiting" as Idle. Default to direction TB (top to bottom); LR gets wide and makes the text small. TD draws the states as boxes.
 - Write sequence loops and conditions (loop, alt/else, opt, par), activation bars, and participant groups (box) in code.
 

@@ -1,7 +1,9 @@
+import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
+import { renderWaveDrom } from "@shared/diagram/wavedrom-render.js";
 import { errorText } from "./protocol.js";
 
 /**
- * 다이어그램 코드가 Mermaid 로 그려지는지 본다(설계서 11.3절). 종류는 막지 않는다.
+ * 다이어그램 코드가 그려지는지 본다(설계서 11.3절). WaveDrom 은 앱과 같이 그려 보고, Mermaid 는 해석만 본다. 종류는 막지 않는다.
  * Mermaid 의 parse 는 글자를 다듬는 데 DOMPurify 를 쓰는데, 창이 없는 Node 에서는 DOMPurify 가 빈 껍데기다.
  * 해석만 볼 것이라 이 프로세스에서는 다듬기를 건너뛴다(그리는 것은 앱 화면이 한다).
  */
@@ -23,6 +25,10 @@ async function loadParser(): Promise<Parse> {
 export type DiagramCheck = { readonly ok: true } | { readonly ok: false; readonly error: string } | { readonly ok: "unchecked"; readonly reason: string };
 
 export async function checkDiagram(code: string): Promise<DiagramCheck> {
+  if (diagramEngineOf(code) === "wavedrom") {
+    const drawn = renderWaveDrom(code, { idPrefix: "check-", fontFamily: "sans-serif" });
+    return drawn.ok ? { ok: true } : { ok: false, error: `WaveDrom: ${drawn.error}` };
+  }
   let parse: Parse;
   try {
     parser ??= loadParser();

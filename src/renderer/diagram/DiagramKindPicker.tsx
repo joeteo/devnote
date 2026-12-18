@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { diagramKinds, type DiagramKind } from "@shared/diagram/diagram-kinds.js";
-import { renderDiagram } from "./mermaid-render.js";
+import { diagramKinds, type DiagramEditing, type DiagramKind } from "@shared/diagram/diagram-kinds.js";
+import { renderDiagram } from "./diagram-render.js";
 import { diagramEditorText } from "./messages/index.js";
 import "./diagram-editor.css";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
 
-/** 넣을 다이어그램 종류를 고른다. 카드마다 그 종류의 예시 그림을 작게 보인다. */
+const GROUPS: readonly { readonly editing: DiagramEditing; readonly title: "editOnPicture" | "writtenAsCode" }[] = [
+  { editing: "canvas", title: "editOnPicture" },
+  { editing: "code", title: "writtenAsCode" },
+];
+
+/** 넣을 다이어그램 종류를 고른다. 그림에서 편집하는 종류와 코드로 쓰는 종류를 나눠 보이고, 카드마다 예시 그림을 작게 보인다. */
 export function DiagramKindPicker({ onPick, onClose }: { readonly onPick: (kind: DiagramKind) => void; readonly onClose: () => void }) {
   useRestoreFocus();
   const [previews, setPreviews] = useState<Readonly<Record<string, string>>>({});
@@ -40,15 +45,22 @@ export function DiagramKindPicker({ onPick, onClose }: { readonly onPick: (kind:
       >
         <h2>{text.insertDiagram}</h2>
         <p>{text.insertDiagramHint}</p>
-        <div className="diagram-kind-grid">
-          {kinds.map((kind, index) => (
-            <button key={kind.id} ref={index === 0 ? firstRef : undefined} type="button" className="diagram-kind-card" onClick={() => onPick(kind)}>
-              <span className="diagram-kind-preview" dangerouslySetInnerHTML={{ __html: previews[kind.id] ?? "" }} />
-              <span className="diagram-kind-name">{kind.name}</span>
-              <span className="diagram-kind-description">{kind.description}</span>
-            </button>
-          ))}
-        </div>
+        {GROUPS.map((group) => (
+          <section key={group.editing} className="diagram-kind-group" aria-label={text[group.title]}>
+            <h3>{text[group.title]}</h3>
+            <div className="diagram-kind-grid">
+              {kinds
+                .filter((kind) => kind.editing === group.editing)
+                .map((kind) => (
+                  <button key={kind.id} ref={kind === kinds[0] ? firstRef : undefined} type="button" className="diagram-kind-card" onClick={() => onPick(kind)}>
+                    <span className="diagram-kind-preview" dangerouslySetInnerHTML={{ __html: previews[kind.id] ?? "" }} />
+                    <span className="diagram-kind-name">{kind.name}</span>
+                    <span className="diagram-kind-description">{kind.description}</span>
+                  </button>
+                ))}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

@@ -1,9 +1,12 @@
+import { diagramEngineOf } from "../diagram/diagram-engine.js";
 import { isValidFileLink } from "../vault-model/file-link.js";
 import { renumberFootnotes } from "./footnotes.js";
 import {
   attributeValueOf,
   childElementsOf,
+  childNodesOf,
   findArticle,
+  isTextNode,
   parseDocumentFragment,
   removeAttribute,
   setAttributeValue,
@@ -68,6 +71,27 @@ function assignDiagramIds(node: ParsedNode, ids: NonNullable<NormalizeOptions["d
   }
 }
 
+/** 다이어그램의 엔진 표시(data-diagram·code 의 data-lang)는 코드가 정한다(설계서 4.4절). 엔진 밖 값은 검증이 잡도록 둔다 */
+function markDiagramEngines(node: ParsedNode): void {
+  for (const element of childElementsOf(node)) {
+    const engine = attributeValueOf(element, "data-diagram");
+    if (element.tagName !== "figure" || engine === undefined) {
+      markDiagramEngines(element);
+      continue;
+    }
+    if (engine !== "mermaid" && engine !== "wavedrom") continue;
+    const pre = childElementsOf(element).find((child) => child.tagName === "pre");
+    const code = pre === undefined ? undefined : childElementsOf(pre).find((child) => child.tagName === "code");
+    if (code === undefined) continue;
+    const source = childNodesOf(code)
+      .map((child) => (isTextNode(child) ? child.value : ""))
+      .join("");
+    const actual = diagramEngineOf(source);
+    setAttributeValue(element, "data-diagram", actual);
+    setAttributeValue(code, "data-lang", actual);
+  }
+}
+
 const HEADING_TAGS = new Set(["h2", "h3", "h4"]);
 
 /** 제목 ID 는 노트 안에서 하나씩. 겹치면 뒤의 것을 지운다(복사해 붙인 제목, 설계서 4.6절). */
@@ -110,6 +134,7 @@ export function normalizeFragment(
   if (options.imageSource !== undefined) retargetImageSources(article, options.imageSource);
   if (options.fileHref !== undefined) retargetFileLinks(article, options.fileHref);
   if (options.diagramIds !== undefined) assignDiagramIds(article, options.diagramIds, new Set());
+  markDiagramEngines(article);
   dropDuplicateHeadingIds(article, new Set());
 
   const violations = validateFragment(fragment);
