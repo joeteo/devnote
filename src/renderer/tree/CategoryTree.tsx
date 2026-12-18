@@ -353,6 +353,10 @@ export function CategoryTree() {
         paste,
       ];
       if (single) items.push({ label: text.copyPath, run: () => copyReference(folderReference(target.path, activeLocale())) });
+      if (single && target.introNoteId !== null) {
+        const introNoteId = target.introNoteId;
+        items.push({ label: text.copyNoteId, run: () => copyReference(labeledId(target.title, introNoteId)) });
+      }
       items.push(MENU_SEPARATOR, sortMenuItem(target), aiHiddenMenuItem(index, picked), MENU_SEPARATOR, exportItem);
       if (single) items.push({ label: revealLabel(), run: () => actions.revealInFileManager(target.path, null) });
       return [...items, ...nameItems];

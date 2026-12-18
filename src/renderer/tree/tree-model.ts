@@ -62,6 +62,11 @@ export function buildRows(
   return rows;
 }
 
+/** 펼칠 것이 있는 폴더인가(폴더 노트는 폴더 줄이 대신하므로 세지 않는다) */
+export function hasVisibleChildren(category: TreeCategoryNode): boolean {
+  return category.children.some((child) => child.kind === "category" || child.id !== category.introNoteId);
+}
+
 export function indexByKey(root: TreeCategoryNode): ReadonlyMap<TreeKey, TreeNode> {
   const index = new Map<TreeKey, TreeNode>();
 

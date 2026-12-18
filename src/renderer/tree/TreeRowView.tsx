@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react
 import type { CSSProperties, MouseEvent } from "react";
 import { AiHiddenIcon } from "./AiHiddenIcon.js";
 import { TreeNameInput } from "./TreeNameInput.js";
-import { noteCountTitle, type TreeRow } from "./tree-model.js";
+import { hasVisibleChildren, noteCountTitle, type TreeRow } from "./tree-model.js";
 import { useUnreadableStore } from "../shell/unreadable-store.js";
 import { treeText } from "./messages/index.js";
 
@@ -68,6 +68,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   const text = treeText();
   const node = nodeRow.node;
   const isCategory = node.kind === "category";
+  const expandable = node.kind === "category" && hasVisibleChildren(node);
   const targetPath = node.kind === "category" ? node.path : node.categoryPath;
 
   const draggable = useDraggable({ id: nodeRow.key, disabled: props.renaming });
@@ -103,7 +104,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
       tabIndex={-1}
       aria-level={nodeRow.level + 1}
       aria-selected={props.selected}
-      aria-expanded={isCategory ? props.expanded : undefined}
+      aria-expanded={expandable ? props.expanded : undefined}
       className={classes.join(" ")}
       style={{ ...style, paddingLeft: indentOf(nodeRow.level, isCategory) }}
       onClick={props.onClick}
@@ -111,7 +112,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
     >
       {isCategory && (
         <span className="tree-chevron" aria-hidden>
-          {props.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {expandable && (props.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
         </span>
       )}
       {node.kind === "category" && node.introNoteId !== null && (

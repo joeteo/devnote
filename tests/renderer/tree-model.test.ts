@@ -10,6 +10,7 @@ import {
   findNoteById,
   folderPathsUnder,
   hasOpenFolder,
+  hasVisibleChildren,
   indexByKey,
   isHiddenByFolder,
   noteKey,
@@ -39,6 +40,15 @@ describe("isHiddenByFolder", () => {
     const index = indexByKey(hidden);
     const hiddenAt = (key: string): boolean => isHiddenByFolder(index, index.get(key)!);
     expect([categoryKey("a"), categoryKey("a/b"), noteKey("a/b", "x.html"), noteKey("", "y.html")].map(hiddenAt)).toEqual([false, true, true, false]);
+  });
+});
+
+describe("hasVisibleChildren", () => {
+  it("노트나 하위 폴더가 있으면 펼칠 것이 있고, 폴더 노트만 있으면 없다", () => {
+    expect(hasVisibleChildren(category("a", 1, []))).toBe(false);
+    expect(hasVisibleChildren({ ...category("a", 1, [note("a", "intro.html", "n9")]), introNoteId: "n9" })).toBe(false);
+    expect(hasVisibleChildren(category("a", 1, [note("a", "x.html", "n8")]))).toBe(true);
+    expect(hasVisibleChildren(category("a", 1, [category("a/b", 2, [])]))).toBe(true);
   });
 });
 

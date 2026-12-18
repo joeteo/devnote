@@ -67,6 +67,7 @@ export const en = {
   pasteNotesMenu: (count: number) => (count > 1 ? `Paste ${count} notes` : "Paste"),
   copyId: "Copy ID",
   copyPath: "Copy path",
+  copyNoteId: "Copy note ID",
   exportMenu: "Export…",
   versionHistory: "Version history",
   toLandscapePage: "Landscape pages",

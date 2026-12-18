@@ -66,6 +66,7 @@ export const ko: Translation<typeof en> = {
   pasteNotesMenu: (count) => (count > 1 ? `노트 ${count}개 붙여넣기` : "붙여넣기"),
   copyId: "ID 복사",
   copyPath: "경로 복사",
+  copyNoteId: "노트 ID 복사",
   exportMenu: "내보내기…",
   versionHistory: "버전 기록",
   toLandscapePage: "가로 페이지로",
