@@ -59,6 +59,8 @@ async function insertKind(page: Page, kind: RegExp): Promise<void> {
 
 /** 그림 요소의 가운데를 누른다. Visimer 그림은 겹친 요소가 많아 요소를 누르는 대신 그 자리를 누른다 */
 async function clickCenter(page: Page, locator: Locator): Promise<void> {
+  // 그림은 열린 뒤 그려진다. 그려질 때까지 기다린다
+  await locator.waitFor();
   const box = await locator.boundingBox();
   if (box === null) throw new Error("not visible");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -591,7 +593,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "프레임.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid"[\s\S]*1-2: "길이"[\s\S]*17: "새 필드"/);
   });
 
-  test("레지스터: 그림에서 필드를 누르면 이름·비트 수·예약 비트를 고치고, 되돌리기로 돌아오며, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
+  test("레지스터: 그림에서 필드를 누르면 이름·비트 수·접근·예약 비트를 고치고, 줄을 나누며, 되돌리기로 돌아오고, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '레지스터');");
     await openNote(page, "레지스터");
     await insertKind(page, /레지스터/);
@@ -614,6 +616,19 @@ test.describe("다이어그램", () => {
     await expect(panel.getByRole("textbox", { name: "이름" })).toBeDisabled();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(code).toHaveValue(/\{name: 'SPEED', bits: 3, attr: 'RW'\}/);
+    // 접근을 고른다. 목록이 열린 동안 Esc 는 목록만 닫는다
+    const access = dialog.getByRole("group", { name: "필드" }).getByRole("button", { name: "접근" });
+    await access.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(dialog.getByRole("group", { name: "필드" })).toBeVisible();
+    await access.click();
+    await page.getByRole("option", { name: "W1C" }).click();
+    await expect(code).toHaveValue(/\{name: 'SPEED', bits: 3, attr: 'W1C'\}/);
+    // 9비트가 되었으니 한 줄 비트 수를 고를 수 있다. 8비트로 나누면 맨 위를 예약 비트로 채운다
+    await dialog.getByRole("button", { name: "한 줄 비트 수" }).click();
+    await page.getByRole("option", { name: "한 줄 8비트" }).click();
+    await expect(code).toHaveValue(/ {2}\{bits: 7\},\n\], config: \{hspace: 480, lanes: 2\}\}$/);
     // Esc 는 고른 필드를 풀고, 물러날 것이 없으면 닫는다
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);

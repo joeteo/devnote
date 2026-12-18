@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { SelectMenu, type SelectOption } from "../../ui/SelectMenu.js";
 import { diagramEditorText } from "../messages/index.js";
+import { REGISTER_ACCESS } from "./register-fields.js";
 import type { DiagramField } from "./field-document.js";
 
 /**
@@ -20,6 +22,16 @@ export interface FieldPanelProps {
   readonly onMove: (delta: -1 | 1) => void;
   readonly onInsertAfter: () => void;
   readonly onRemove: () => void;
+  /** 레지스터 필드의 접근(RW·RO 등). 고칠 수 없는 값이면 칸을 두지 않는다 */
+  readonly access?: { readonly value: string | null; readonly editable: boolean } | undefined;
+  readonly onAccess?: ((access: string | null) => void) | undefined;
+}
+
+/** 접근 고르기: 없음, 흔한 접근, 코드에 적힌 다른 값 */
+function accessOptions(current: string | null, none: string): SelectOption<string>[] {
+  const values: string[] = [...REGISTER_ACCESS];
+  if (current !== null && !values.includes(current)) values.push(current);
+  return [{ value: "", label: none }, ...values.map((value) => ({ value, label: value }))];
 }
 
 export function FieldPanel(props: FieldPanelProps) {
@@ -74,6 +86,18 @@ export function FieldPanel(props: FieldPanelProps) {
           onKeyDown={(event) => onFieldKey(event, commitSize, () => setSize(String(field.size)))}
         />
       </label>
+      {register && props.access?.editable === true && props.onAccess !== undefined && (
+        <div className="diagram-field-row">
+          <span>{text.access}</span>
+          <SelectMenu
+            label={text.access}
+            value={props.access.value ?? ""}
+            options={accessOptions(props.access.value, text.accessNone)}
+            triggerClassName="diagram-field-select"
+            onChange={(next) => props.onAccess?.(next === "" ? null : next)}
+          />
+        </div>
+      )}
       {register && (
         <label className="diagram-field-check">
           <input type="checkbox" checked={field.reserved} onChange={(event) => props.onReserved(event.target.checked)} />

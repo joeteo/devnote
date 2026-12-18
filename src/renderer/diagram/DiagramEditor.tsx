@@ -2,7 +2,8 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Rows3, Spline, Undo2, UserPlus } from "lucide-react";
+import { SelectMenu } from "../ui/SelectMenu.js";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
@@ -235,8 +236,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   // Ctrl+Enter 는 닫는다. Esc 는 한 단계씩 물러난다: 글자 고치기 마치기(친 글자는 남긴다) → 연결 도구 → 선택 풀기 → 닫기([완료]와 같다)
   const closeKeys = useRef<(event: KeyboardEvent) => void>(() => {});
   closeKeys.current = (event: KeyboardEvent): void => {
-    // 종료를 묻는 동안의 키는 묻는 창이 받는다
-    if (askingClose.current) return;
+    // 종료를 묻는 동안의 키는 묻는 창이, 고르기 목록이 열려 있으면 그 목록이 받는다
+    if (askingClose.current || document.querySelector(".select-menu") !== null) return;
     // WaveDrom 의 되돌리기는 코드 칸 안에서도 앱 기록으로 한다
     if (waveDrom && (event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
       event.preventDefault();
@@ -316,6 +317,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
         onMove={(delta) => applyFieldEdit(fieldDoc.move(selectedField, delta))}
         onInsertAfter={() => applyFieldEdit(fieldDoc.insertAfter(selectedField, text.newField, 8))}
         onRemove={() => applyFieldEdit(fieldDoc.remove(selectedField))}
+        access={fieldDoc instanceof RegisterFields ? fieldDoc.access(selectedField) : undefined}
+        onAccess={fieldDoc instanceof RegisterFields ? (access) => applyFieldEdit(fieldDoc.setAccess(selectedField, access)) : undefined}
       />
     );
   const canUndo = waveDrom ? history.canUndo : visimer?.editor.canUndo === true;
@@ -362,6 +365,22 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
                 >
                   <ListPlus size={17} aria-hidden />
                 </button>
+                {fieldDoc instanceof RegisterFields && fieldDoc.fields.reduce((sum, item) => sum + item.size, 0) > 8 && (
+                  <SelectMenu
+                    label={text.rowBits}
+                    title={text.rowBits}
+                    value={fieldDoc.rowBits ?? 0}
+                    options={[
+                      { value: 0, label: text.singleRow },
+                      ...[8, 16, 32].filter((bits) => bits < fieldDoc.fields.reduce((sum, item) => sum + item.size, 0)).map((bits) => ({ value: bits, label: text.bitsPerRow(bits) })),
+                    ]}
+                    triggerClassName="diagram-rail-select"
+                    chevron={false}
+                    menuWidth={140}
+                    face={<Rows3 size={17} aria-hidden />}
+                    onChange={(bits) => applyFieldEdit(fieldDoc.setRowBits(bits === 0 ? null : bits))}
+                  />
+                )}
               </div>
             )}
             <div className="diagram-stage">
