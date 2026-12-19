@@ -86,6 +86,9 @@ describe("숫자 읽기와 서식", () => {
     expect(formatCellNumber(0.1 + 0.2, PLAIN_NUMBER_FORMAT)).toBe("0.3");
     expect(formatCellNumber(1234567.891, { comma: true, decimals: 2, hex: false })).toBe("1,234,567.89");
     expect(formatCellNumber(-255, hex)).toBe("-0xFF");
+    // 친 16진수는 친 자리 수를 지킨다
+    expect(formatCellNumber(0, hex, 2)).toBe("0x00");
+    expect(formatCellNumber(0x1f, hex, 4)).toBe("0x001F");
     expect(() => formatCellNumber(1.5, hex)).toThrow();
     expect(shownDecimals(1 / 3)).toBe(6);
   });

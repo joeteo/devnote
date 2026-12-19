@@ -33,11 +33,16 @@ export function parseCellNumber(text: string): number | null {
   return DECIMAL_PATTERN.test(trimmed) ? Number(trimmed.replace(/,/g, "")) : null;
 }
 
-/** 보이는 글. 16진수로 보일 수 없는 값이면 FormulaError(hexNotInteger) */
-export function formatCellNumber(value: number, format: NumberFormat): string {
+/** 16진수로 친 글(0x00)의 자리 수. 16진수가 아니면 0 */
+export function hexDigitsOf(text: string): number {
+  return HEX_PATTERN.exec(text.trim())?.[2]?.length ?? 0;
+}
+
+/** 보이는 글. 16진수는 hexDigits 자리까지 앞을 0 으로 채운다(친 0x00 이 0x0 이 되지 않게). 16진수로 보일 수 없는 값이면 FormulaError(hexNotInteger) */
+export function formatCellNumber(value: number, format: NumberFormat, hexDigits = 0): string {
   if (format.hex) {
     if (!Number.isSafeInteger(value)) throw new FormulaError({ kind: "hexNotInteger" });
-    return `${value < 0 ? "-" : ""}0x${Math.abs(value).toString(16).toUpperCase()}`;
+    return `${value < 0 ? "-" : ""}0x${Math.abs(value).toString(16).toUpperCase().padStart(hexDigits, "0")}`;
   }
   const text = format.decimals === null ? generalText(value) : value.toFixed(format.decimals);
   return format.comma ? withCommas(text) : text;

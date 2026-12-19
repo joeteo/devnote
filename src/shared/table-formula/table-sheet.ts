@@ -1,7 +1,7 @@
 import { plainAddress, type CellAddress } from "./cell-address.js";
 import { evaluateFormula } from "./formula-evaluate.js";
 import { FormulaError, type FormulaProblem } from "./formula-problem.js";
-import { formatCellNumber, parseCellNumber, type NumberFormat } from "./number-format.js";
+import { formatCellNumber, hexDigitsOf, parseCellNumber, type NumberFormat } from "./number-format.js";
 
 /** 표 칸 하나. 편집기 노드와 저장 HTML 이 같은 모양으로 넘긴다 */
 export interface SheetCellInput {
@@ -94,7 +94,7 @@ export class TableSheet {
     try {
       const number = cell.formula !== null ? this.evaluate(placed, cell.formula) : parseCellNumber(cell.value!);
       if (number === null) return { display: cell.value, number: null, problem: null };
-      return { display: formatCellNumber(number, cell.format), number, problem: null };
+      return { display: formatCellNumber(number, cell.format, cell.formula === null ? hexDigitsOf(cell.value!) : 0), number, problem: null };
     } catch (error) {
       if (!(error instanceof FormulaError)) throw error;
       return { display: this.errorLabel, number: null, problem: error.problem };
