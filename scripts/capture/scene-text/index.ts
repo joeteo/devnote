@@ -124,6 +124,8 @@ export interface SceneText {
     readonly caption: string;
     readonly steps: readonly string[];
     readonly reply: string;
+    /** 사람이 그림 위에 더하는 짧은 메모 글자 */
+    readonly memo: string;
   };
 }
 

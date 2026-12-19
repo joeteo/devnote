@@ -168,5 +168,6 @@ export const en: SceneText = {
       "APB1 and APB2 ÷1 → 80 MHz PCLK1 and PCLK2",
     ],
     reply: "Added the clock tree to the \"sensor-hub clock setup\" note and marked the path SystemClock_Config() uses, with numbers and settings.",
+    memo: "USB: /Q at 48 MHz",
   },
 };

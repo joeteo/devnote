@@ -15,7 +15,7 @@ import { renderText } from "../../src/shared/render/messages/index.js";
 import { sceneText } from "../../src/shared/scene/messages/index.js";
 import { toSafeSegment } from "../../src/shared/vault-model/index.js";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, treeRow } from "../../tests/e2e/app.js";
-import { chooseTool, click, drag, imageBox, imageEditorDialog, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
+import { chooseTool, click, clickTool, drag, imageBox, imageEditorDialog, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
 import { SAMPLE_CONTENT } from "../sample-vault/content/index.js";
 import type { Camera, Region } from "./camera.js";
 import { fakeClaudeEnvironment } from "./fake-claude.js";
@@ -1095,13 +1095,13 @@ export const aiDiagramScene: Scene = {
 
 /** AI 그림 표시 장면의 클럭 트리 그림 크기(px, 2배로 그린 그림) */
 const CLOCK_TREE_SIZE = [2000, 1120] as const;
-/** 쓰는 경로의 박스와 번호, 설정값 글자. ×N 박스(box3)는 AI 가 조금 오른쪽에 그려 사람이 끌어 맞춘다 */
+/** 쓰는 경로의 박스와 번호, 설정값 글자 */
 const CLOCK_TREE_MARKS = (() => {
   // 박스 [x, y, w, h], 번호 자리 [x, y], 설정값 글자 [x, y, 글]. 글자와 번호는 그림 글자·선을 가리지 않는 빈 곳에 둔다
   const steps: { box: [number, number, number, number]; number: [number, number]; value?: [number, number, string] }[] = [
     { box: [52, 592, 316, 88], number: [52, 592], value: [120, 690, "8 MHz"] },
     { box: [604, 484, 108, 76], number: [604, 484], value: [620, 576, "÷1"] },
-    { box: [788, 484, 132, 76], number: [740, 484], value: [744, 576, "×20\n= 160 MHz"] },
+    { box: [740, 484, 132, 76], number: [740, 484], value: [744, 576, "×20\n= 160 MHz"] },
     { box: [924, 596, 108, 68], number: [924, 596], value: [924, 668, "÷2\n= 80 MHz"] },
     { box: [1168, 248, 72, 424], number: [1168, 672] },
     { box: [1332, 412, 184, 96], number: [1516, 412], value: [1340, 524, "÷1 = 80 MHz"] },
@@ -1113,8 +1113,8 @@ const CLOCK_TREE_MARKS = (() => {
     ...steps.map(({ number: [x, y] }, index) => ({ id: `n${index + 1}`, type: "counter", x, y, number: index + 1, size: 9, color: "blue" })),
   ];
 })();
-/** 사람이 끌어 옮기는 box3 의 왼쪽 테두리(속이 빈 박스는 테두리를 잡아야 끌린다): AI 가 둔 자리와 맞는 자리(그림 px) */
-const CLOCK_TREE_MOVE = { from: [788, 522], to: [740, 522] } as const;
+/** 사람이 손대는 자리(그림 px): 반투명으로 채울 박스의 테두리, 메모 글자(선 위에서도 읽히게 배경을 넣는다), 화살표(글자 → /Q 블록) */
+const CLOCK_TREE_TOUCH = { fillEdge: [1032, 640], memo: [700, 360], memoSizeSteps: 5, arrow: [[1046, 404], [1032, 548]] } as const;
 /** AI 가 읽은 설정 코드. 노트 끝에 붙인다 */
 const CLOCK_CONFIG_CODE = [
   "RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;",
@@ -1126,7 +1126,7 @@ const CLOCK_CONFIG_CODE = [
 
 /**
  * 클럭 설정을 정리해 달라고만 하면 AI 가 코드를 읽고 클럭 트리 그림을 넣어, 쓰는 경로를 박스·번호·설정값으로 짚는다
- * (사람이 그림을 붙이거나 표시를 시키지 않는다). 사람이 조금 비껴 그려진 박스 하나를 끌어 맞춘다
+ * (사람이 그림을 붙이거나 표시를 시키지 않는다). 사람은 박스 하나를 반투명으로 채우고 짧은 메모와 화살표를 더한다
  */
 export function aiMarksScene(picture: Buffer): Scene {
   return {
@@ -1172,21 +1172,55 @@ export function aiMarksScene(picture: Buffer): Scene {
         await focusOnAll(camera, editorBody(page).locator("figure, ol"), 16, 0.9);
         await page.waitForTimeout(2600);
 
-        // 사람이 조금 비껴 그려진 박스를 끌어 맞춘다
+        // 사람이 AI 표시에 손을 더한다: 박스 하나를 반투명으로 채우고, 짧은 메모와 화살표를 넣는다
         camera.reset(0.6);
         await pointer.dblclick(figure);
         await page.locator(".image-stage .excalidraw canvas").first().waitFor();
         await expect(await imageEditorDialog(page)).toBeFocused();
+        const editorText = imageEditorText.in(language);
+        const color = sceneText.in(language).paletteColorName;
         const box = await imageBox(page, [CLOCK_TREE_SIZE[0], CLOCK_TREE_SIZE[1]]);
+        const panel = page.locator(".image-tool-panel");
+        const panelBox = await panel.boundingBox();
+        if (panelBox === null) throw new Error("설정 패널이 보이지 않는다");
+        camera.focus({ x: box.x - 24, y: box.y - 24, width: panelBox.x + panelBox.width - box.x + 24, height: box.height + 48 }, 0.8);
+        await page.waitForTimeout(800);
         const at = ([x, y]: readonly [number, number]): [number, number] => [x / CLOCK_TREE_SIZE[0], y / CLOCK_TREE_SIZE[1]];
-        camera.focus({ x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 }, 0.8);
-        await page.waitForTimeout(1000);
-        const from = at(CLOCK_TREE_MOVE.from);
-        const to = at(CLOCK_TREE_MOVE.to);
-        await pointer.moveTo(box.x + box.width * from[0], box.y + box.height * from[1]);
-        await drag(page, box, from, to);
-        pointer.movedTo(box.x + box.width * to[0], box.y + box.height * to[1]);
-        await page.waitForTimeout(1400);
+        const spot = ([x, y]: [number, number]) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
+        const pick = async (group: string, name: string) => {
+          await pointer.click(panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }));
+          await page.waitForTimeout(300);
+        };
+        const fillEdge = at(CLOCK_TREE_TOUCH.fillEdge);
+        await pointer.moveTo(spot(fillEdge).x, spot(fillEdge).y);
+        await click(page, box, fillEdge);
+        await pick(editorText.fill, editorText.fillTranslucent);
+        await page.waitForTimeout(500);
+        await clickTool(page, "t");
+        // 그림 위 표시 글자만큼 작게 쓴다: 쓰기 전에 크기를 줄여 둔다
+        const smaller = panel.getByRole("button", { name: editorText.decrease(editorText.fontSize), exact: true });
+        for (let step = 0; step < CLOCK_TREE_TOUCH.memoSizeSteps; step++) {
+          await pointer.click(smaller);
+          await page.waitForTimeout(150);
+        }
+        const memoAt = at(CLOCK_TREE_TOUCH.memo);
+        await pointer.moveTo(spot(memoAt).x, spot(memoAt).y);
+        await click(page, box, memoAt);
+        await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
+        await page.keyboard.type(text.memo, { delay: 70 });
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+        await pick(editorText.textColor, color("orange"));
+        await pick(editorText.background, color("lightYellow"));
+        await clickTool(page, "a");
+        await pick(editorText.strokeColor, color("orange"));
+        const [arrowFrom, arrowTo] = [at(CLOCK_TREE_TOUCH.arrow[0]), at(CLOCK_TREE_TOUCH.arrow[1])];
+        await pointer.moveTo(spot(arrowFrom).x, spot(arrowFrom).y);
+        await drag(page, box, arrowFrom, arrowTo);
+        pointer.movedTo(spot(arrowTo).x, spot(arrowTo).y);
+        // 그린 선을 고른 채 친 글자는 선에 들어가므로 도구 막대로 고른다
+        await clickTool(page, "v");
+        await page.waitForTimeout(1200);
         await leave(page);
         camera.reset(0.6);
         await page.waitForTimeout(600);

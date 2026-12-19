@@ -168,5 +168,6 @@ export const ko: SceneText = {
       "APB1·APB2 ÷1 → PCLK1·PCLK2 80 MHz",
     ],
     reply: "\"sensor-hub 클럭 설정\" 노트에 클럭 트리를 넣고 SystemClock_Config() 가 쓰는 경로를 번호와 설정값으로 짚었습니다.",
+    memo: "USB는 /Q 48 MHz",
   },
 };
