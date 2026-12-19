@@ -64,8 +64,20 @@ export interface SceneText {
   };
   /** lead 를 치고 [[linkQuery 로 링크를 건 뒤 tail */
   readonly links: { readonly title: string; readonly lead: string; readonly linkQuery: string; readonly tail: string };
-  /** 버전 본문(제목 아래 HTML). 처음 쓴 판, AI 가 정리한 판, 그 정리를 지운 지금 상태 */
-  readonly history: { readonly title: string; readonly userVersion: string; readonly aiVersion: string; readonly current: string };
+  /**
+   * 버전 기록 장면의 노트 조각. 처음 쓴 증상 → AI 가 원인·해결을 정리 → 사람이 증상을 고치고 확인을 더함 → AI 가 재발 방지를 더함 →
+   * 사람이 실수로 해결 절을 지운 지금 상태. headings 는 절 제목, 나머지는 그 절의 문단(HTML)
+   */
+  readonly history: {
+    readonly title: string;
+    readonly headings: { readonly symptom: string; readonly cause: string; readonly fix: string; readonly prevention: string };
+    readonly symptom: string;
+    readonly symptomEdited: string;
+    readonly cause: string;
+    readonly fix: string;
+    readonly fixChecked: string;
+    readonly prevention: readonly [string, string];
+  };
   readonly figures: { readonly title: string; readonly captions: readonly string[] };
   readonly annotate: { readonly title: string; readonly note: string };
   /** 샘플 흐름도를 그림 위에서 고친다. rename 은 도형 글자를 바꾸고, accent 는 강조 색을 칠할 도형의 글자다 */
@@ -81,6 +93,52 @@ export interface SceneText {
     readonly writing: string;
     readonly note: { readonly title: string; readonly body: string };
     readonly reply: string;
+  };
+  /**
+   * AI 가 저장소를 보고 아키텍처 블록도(캔버스)를 그리는 장면. blocks 는 그림 속 글자, edit 은 그린 뒤 고쳐 달라는 말과
+   * 바뀌는 블록 글자
+   */
+  readonly aiDiagram: {
+    readonly folder: string;
+    readonly request: string;
+    readonly reading: string;
+    readonly drawing: string;
+    readonly title: string;
+    readonly caption: string;
+    readonly legend: string;
+    readonly groups: { readonly board: string; readonly firmware: string; readonly server: string };
+    readonly blocks: {
+      readonly charger: string;
+      readonly battery: string;
+      readonly sensors: readonly [string, string, string, string];
+      readonly mcu: string;
+      readonly display: string;
+      readonly radioModule: string;
+      readonly driver: string;
+      readonly processing: string;
+      readonly radio: string;
+      readonly collector: string;
+      readonly database: string;
+      readonly web: string;
+      readonly mobile: string;
+    };
+    readonly reply: string;
+    readonly edit: { readonly request: string; readonly radioModule: string; readonly reply: string };
+  };
+  /**
+   * AI 가 데이터시트 그림을 가져와 짚을 곳에 박스와 번호를 그려 노트에 넣는 장면. steps 는 번호마다 그림 아래 목록에 적는 말,
+   * remove 는 3번을 지워 달라는 말과 그 뒤 AI 의 말
+   */
+  readonly aiMarks: {
+    readonly folder: string;
+    readonly request: string;
+    readonly finding: string;
+    readonly marking: string;
+    readonly title: string;
+    readonly caption: string;
+    readonly steps: readonly [string, string, string, string];
+    readonly reply: string;
+    readonly remove: { readonly request: string; readonly reply: string };
   };
 }
 

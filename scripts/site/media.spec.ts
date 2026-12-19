@@ -33,6 +33,7 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["export", scenes.exportScene],
   ["mcp-connect", scenes.mcpConnectScene],
   ["ai", scenes.aiScene({ showHistory: true })],
+  ["ai-diagram", scenes.aiDiagramScene],
 ];
 
 /** 링크 미리보기 카드 그림의 규격 */
@@ -68,6 +69,10 @@ for (const language of LOCALES) {
     test("기능 영상: figures", async () => {
       const images = [await siteCapture("datasheet-figure.png"), await siteCapture("datasheet-text.png")];
       await record(mp4("figures"), language, scenes.figuresScene(images));
+    });
+
+    test("기능 영상: ai-image-marks", async () => {
+      await record(mp4("ai-image-marks"), language, scenes.aiMarksScene(await siteCapture("datasheet-figure.png")));
     });
 
     test("기능 영상: image-editor", async () => {
