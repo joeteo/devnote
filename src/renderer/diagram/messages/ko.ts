@@ -45,7 +45,7 @@ export const ko: Translation<typeof en> = {
   rangeTaken: "다른 필드와 겹칩니다",
   registerWidth: "레지스터 폭",
   widthBits: (bits) => `${bits}비트`,
-  paintTiming: "신호 칸을 누르면 0과 1을 바꾸고, 끌면 끈 칸을 같은 값으로 칠합니다. 클록·데이터는 코드로 고칩니다",
+  editTimingText: "신호 이름과 데이터 글자는 더블클릭해 고칩니다. 파형은 코드로 고칩니다",
   dragToCreate: "비트를 끌어 자리를 잡고 이름을 칩니다. 이름이 없으면 Reserved 입니다",
   moveFieldEarlier: "앞으로 옮기기 (Alt+↑)",
   moveFieldLater: "뒤로 옮기기 (Alt+↓)",

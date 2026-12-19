@@ -4,7 +4,7 @@ import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
 import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { SelectMenu } from "../ui/SelectMenu.js";
-import { useMemo, useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { diagramEngineOf } from "@shared/diagram/diagram-engine.js";
 import { diagramKindOf, type DiagramKindId } from "@shared/diagram/diagram-kinds.js";
@@ -26,7 +26,7 @@ import { PacketFields } from "./fields/packet-fields.js";
 import { REGISTER_WIDTHS, RegisterFields, registerFieldSpans } from "./fields/register-fields.js";
 import { DiagramCode } from "./DiagramCode.js";
 import { FieldPanelAnchor } from "./fields/FieldPanelAnchor.js";
-import { editableWaves, paintedWave, withWave } from "./fields/timing-waves.js";
+import { withTimingText, type TimingText } from "./fields/timing-texts.js";
 import { selectPacketFieldsByBlock } from "./fields/packet-hits.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
@@ -310,7 +310,6 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
   const [focusPart, setFocusPart] = useState<{ readonly part: "name" | "access"; readonly n: number } | undefined>(undefined);
   const focusOn = (part: "name" | "access"): void => setFocusPart((current) => ({ part, n: (current?.n ?? 0) + 1 }));
   const registerDoc = fieldDoc instanceof RegisterFields ? fieldDoc : null;
-  const timingWaves = useMemo(() => (kind?.id === "timing" ? editableWaves(code) : new Map<number, string>()), [kind?.id, code]);
   const placedField = registerDoc === null || selectedField === null ? undefined : registerDoc.placed[selectedField];
   /** 레지스터 필드를 만들거나 고른 뒤 이름 칸으로 들어간다 */
   const nameField = (edit: FieldEdit | null): void => {
@@ -407,18 +406,20 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
                   focusOn("name");
                 }
               }}
-              timingWaves={timingWaves}
-              onPaint={(lane, from, to, value) => {
-                const wave = timingWaves.get(lane);
-                const next = wave === undefined ? null : withWave(code, lane, paintedWave(wave, from, to, value));
-                if (next !== null && next !== code) history.record(next, false);
-              }}
+              {...(kind?.id === "timing"
+                ? {
+                    onTimingText: (target: TimingText, value: string) => {
+                      const next = withTimingText(code, target, value);
+                      if (next !== null && next !== code) history.record(next, false);
+                    },
+                  }
+                : {})}
               panel={fieldPanel}
               toolbar={
                 registerDoc === null ? (
-                  timingWaves.size === 0 ? undefined : (
+                  kind?.id !== "timing" ? undefined : (
                     <div className="wavedrom-toolbar" role="toolbar" aria-label={text.tools}>
-                      <span className="wavedrom-hint">{text.paintTiming}</span>
+                      <span className="wavedrom-hint">{text.editTimingText}</span>
                     </div>
                   )
                 ) : (

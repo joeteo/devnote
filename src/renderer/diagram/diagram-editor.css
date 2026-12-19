@@ -549,12 +549,17 @@
   z-index: 5;
 }
 
-.wavedrom-paint {
+.wavedrom-text-edit {
   position: absolute;
+  z-index: 6;
+  padding: 0 4px;
   border: 1px solid #2563eb;
-  border-radius: 2px;
-  background: color-mix(in srgb, #2563eb 12%, transparent);
-  pointer-events: none;
+  border-radius: 3px;
+  outline: none;
+  background: #ffffff;
+  color: #18181b;
+  font-family: inherit;
+  text-align: center;
 }
 
 .packet-field-anchor {

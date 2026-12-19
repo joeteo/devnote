@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { drawWaveDrom } from "./diagram-render.js";
-import { cycleValues } from "./fields/timing-waves.js";
+import type { TimingText } from "./fields/timing-texts.js";
 import { diagramEditorText } from "./messages/index.js";
 
 /**
@@ -8,7 +8,7 @@ import { diagramEditorText } from "./messages/index.js";
  * 코드를 고치는 동안 읽지 못하는 코드가 되면 마지막으로 그린 그림을 두고 아래에 까닭을 보인다.
  * 레지스터: 비트 칸을 누르면 그 필드를 고르고, 끌면 그 자리에 필드를 만들고, 더블클릭하면 이름을 고친다.
  * 고른 필드의 창(panel)은 그 필드 바로 아래(모자라면 위)에 띄운다.
- * 타이밍: 고칠 수 있는 신호(timingWaves)의 칸을 누르면 0·1 을 바꾸고, 끌면 끈 칸을 같은 값으로 칠한다.
+ * 타이밍: 신호 이름과 데이터 칸 글자를 더블클릭하면 그 자리에서 고친다(onTimingText 를 줄 때).
  */
 
 const MAX_SCALE = 2;
@@ -25,23 +25,40 @@ interface Props {
   readonly panel?: ReactNode;
   /** 그림 바로 위 도구 줄 */
   readonly toolbar?: ReactNode;
-  /** 타이밍: 그림에서 칠할 수 있는 신호. 줄 번호 → wave */
-  readonly timingWaves?: ReadonlyMap<number, string>;
-  readonly onPaint?: (lane: number, from: number, to: number, value: "0" | "1") => void;
+  /** 타이밍: 이름·데이터 글자를 고쳤다. 없으면 더블클릭해도 고치지 않는다 */
+  readonly onTimingText?: (target: TimingText, text: string) => void;
 }
 
-interface PaintBox {
+interface TextEdit {
+  readonly target: TimingText;
   readonly left: number;
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  readonly fontSize: number;
+}
+
+/** 더블클릭한 그림 글자가 가리키는 타이밍 글자. 신호 이름은 줄의 info 글자, 데이터는 그 줄 파형 안 글자의 차례 */
+function timingTextOf(element: Element | null): { readonly target: TimingText; readonly text: SVGTextElement } | null {
+  const text = element?.closest<SVGTextElement>("text") ?? null;
+  if (text === null) return null;
+  const draw = text.closest<SVGGElement>('g[id*="wavelane_draw_"]');
+  if (draw !== null) {
+    const lane = Number(/wavelane_draw_(\d+)_\d+$/.exec(draw.id)?.[1]);
+    const index = Array.from(draw.querySelectorAll(":scope > text")).indexOf(text);
+    return Number.isInteger(lane) && index >= 0 ? { target: { kind: "data", lane, index }, text } : null;
+  }
+  // 신호 이름은 줄 묶음(wavelane_N) 바로 아래 글자다(클래스 이름은 그림마다 앞머리가 붙어 쓰지 않는다)
+  const group = text.parentElement;
+  const lane = Number(/wavelane_(\d+)_\d+$/.exec(group?.id ?? "")?.[1]);
+  return Number.isInteger(lane) ? { target: { kind: "name", lane, index: 0 }, text } : null;
 }
 
 function bitOf(element: Element | null): SVGRectElement | null {
   return element?.closest<SVGRectElement>("rect.register-bit") ?? null;
 }
 
-export function WaveDromPreview({ code, register, selected, onSelect, onCreate, onDoubleClick, panel, toolbar, timingWaves, onPaint }: Props) {
+export function WaveDromPreview({ code, register, selected, onSelect, onCreate, onDoubleClick, panel, toolbar, onTimingText }: Props) {
   const drawn = useMemo(() => drawWaveDrom(code, register), [code, register]);
   const lastGood = useRef<string>("");
   if (drawn.ok) lastGood.current = drawn.svg;
@@ -50,7 +67,7 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
   const panelRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const [panelAt, setPanelAt] = useState<{ readonly left: number; readonly top: number } | null>(null);
-  const [paintBox, setPaintBox] = useState<PaintBox | null>(null);
+  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -109,60 +126,6 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
     for (const rect of rects) rect.classList.toggle("is-dragged", inRange.includes(rect));
   };
 
-  /** 칸 경계(화면 x). WaveDrom 이 칸마다 긋는 눈금선으로 읽어 hscale 과 상관없다 */
-  const cycleEdges = (): number[] =>
-    [...new Set(Array.from(pictureRef.current?.querySelectorAll<SVGLineElement>('line[id*="gmark_"]') ?? []).map((line) => line.getBoundingClientRect().left))].sort((a, b) => a - b);
-
-  /** 화면 자리의 타이밍 신호 줄과 칸. 칠할 수 없는 자리면 null. lane 을 주면 그 줄 안에서 가로만 본다 */
-  const timingHit = (x: number, y: number, lane?: number): { readonly lane: number; readonly cycle: number; readonly box: DOMRect } | null => {
-    if (timingWaves === undefined || timingWaves.size === 0) return null;
-    const edges = cycleEdges();
-    for (const group of Array.from(pictureRef.current?.querySelectorAll<SVGGElement>('g[id*="wavelane_draw_"]') ?? [])) {
-      const at = Number(/wavelane_draw_(\d+)_\d+$/.exec(group.id)?.[1]);
-      const wave = timingWaves.get(at);
-      if (wave === undefined || (lane !== undefined && at !== lane)) continue;
-      const box = group.getBoundingClientRect();
-      if (lane === undefined && (y < box.top - 4 || y > box.bottom + 4)) continue;
-      const cycle = edges.findIndex((edge, index) => index + 1 < edges.length && x >= edge && x < edges[index + 1]!);
-      const clamped = lane === undefined ? cycle : x < edges[0]! ? 0 : cycle < 0 ? cycleValues(wave).length - 1 : cycle;
-      if (clamped < 0 || clamped >= cycleValues(wave).length) return null;
-      return { lane: at, cycle: clamped, box };
-    }
-    return null;
-  };
-
-  const startPaint = (first: { readonly lane: number; readonly cycle: number }): void => {
-    const wave = timingWaves?.get(first.lane) ?? "";
-    const value = cycleValues(wave)[first.cycle] === "1" ? "0" : "1";
-    let to = first.cycle;
-    const show = (): void => {
-      const preview = previewRef.current?.getBoundingClientRect();
-      const edges = cycleEdges();
-      const hit = timingHit(edges[Math.min(first.cycle, to)]! + 1, 0, first.lane);
-      if (preview === undefined || hit === null) return;
-      const left = edges[Math.min(first.cycle, to)]!;
-      const right = edges[Math.max(first.cycle, to) + 1] ?? left;
-      setPaintBox({ left: left - preview.left, top: hit.box.top - preview.top - 3, width: right - left, height: hit.box.height + 6 });
-    };
-    show();
-    const onMove = (move: MouseEvent): void => {
-      const hit = timingHit(move.clientX, move.clientY, first.lane);
-      if (hit === null || hit.cycle === to) return;
-      to = hit.cycle;
-      show();
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener(
-      "mouseup",
-      () => {
-        window.removeEventListener("mousemove", onMove);
-        setPaintBox(null);
-        onPaint?.(first.lane, first.cycle, to, value);
-      },
-      { once: true },
-    );
-  };
-
   /** 누른 자리가 그 필드 칸 아래(접근 글자 줄)인가 */
   const onAccessRow = (index: number, x: number, y: number): boolean =>
     Array.from(pictureRef.current?.querySelectorAll<SVGRectElement>(`rect.register-field[data-field-index="${index}"]`) ?? [])
@@ -207,12 +170,6 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
         // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다. 도구 줄·필드 창은 제 일을 한다
         if (event.button !== 0 || !(event.target instanceof Element)) return;
         if (event.target.closest(".wavedrom-toolbar, .wavedrom-field-anchor") !== null) return;
-        const timing = timingHit(event.clientX, event.clientY);
-        if (timing !== null) {
-          event.preventDefault();
-          startPaint(timing);
-          return;
-        }
         const hit = bitOf(event.target);
         if (hit !== null) {
           startDrag(hit, event.clientX, event.clientY);
@@ -223,9 +180,15 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
         if (typing instanceof HTMLElement && panelRef.current?.contains(typing) === true) typing.blur();
         onSelect(null);
       }}
-      onMouseMove={(event) => {
-        if (timingWaves === undefined || timingWaves.size === 0 || event.buttons !== 0) return;
-        event.currentTarget.style.cursor = timingHit(event.clientX, event.clientY) === null ? "" : "pointer";
+      onDoubleClick={(event) => {
+        if (onTimingText === undefined || !(event.target instanceof Element)) return;
+        const hit = timingTextOf(event.target);
+        const area = previewRef.current?.getBoundingClientRect();
+        if (hit === null || area === undefined) return;
+        const box = hit.text.getBoundingClientRect();
+        const fontSize = parseFloat(getComputedStyle(hit.text).fontSize) * (box.height / Math.max(1, hit.text.getBBox().height));
+        const width = Math.max(box.width + 24, 64);
+        setTextEdit({ target: hit.target, left: box.left + box.width / 2 - width / 2 - area.left, top: box.top - area.top - 2, width, height: box.height + 4, fontSize });
       }}
     >
       <div className="wavedrom-figure">
@@ -246,12 +209,67 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
           <span>{drawn.error}</span>
         </div>
       )}
-      {paintBox !== null && <div className="wavedrom-paint" style={paintBox} />}
+      {textEdit !== null && (
+        <TimingTextInput
+          key={`${textEdit.target.kind}:${textEdit.target.lane}:${textEdit.target.index}`}
+          edit={textEdit}
+          initial={timingTextValue(pictureRef.current, textEdit.target)}
+          onDone={(value) => {
+            setTextEdit(null);
+            if (value !== null) onTimingText?.(textEdit.target, value);
+          }}
+        />
+      )}
       {panel !== undefined && panel !== null && (
         <div ref={panelRef} className="wavedrom-field-anchor" style={panelAt === null ? { left: -10000, top: 0 } : { left: panelAt.left, top: panelAt.top }}>
           {panel}
         </div>
       )}
     </div>
+  );
+}
+
+/** 그림에서 읽은 지금 글자 */
+function timingTextValue(picture: HTMLElement | null, target: TimingText): string {
+  const lane = Array.from(picture?.querySelectorAll<SVGGElement>(target.kind === "data" ? 'g[id*="wavelane_draw_"]' : 'g[id*="wavelane_"]:not([id*="draw"])') ?? []).find((group) =>
+    new RegExp(`wavelane_${target.kind === "data" ? "draw_" : ""}${target.lane}_\\d+$`).test(group.id),
+  );
+  const texts = Array.from(lane?.querySelectorAll(":scope > text") ?? []);
+  return (target.kind === "data" ? texts[target.index] : texts[0])?.textContent ?? "";
+}
+
+/** 그림 글자 자리에 뜨는 입력 칸. Enter·칸 떠나기로 넣고 Esc 로 버린다(편집 화면을 닫지 않게 막는다) */
+function TimingTextInput({ edit, initial, onDone }: { readonly edit: TextEdit; readonly initial: string; readonly onDone: (value: string | null) => void }) {
+  const [value, setValue] = useState(initial);
+  const done = useRef(false);
+  const finish = (result: string | null): void => {
+    if (done.current) return;
+    done.current = true;
+    onDone(result === null || result === initial ? null : result);
+  };
+  return (
+    <input
+      className="wavedrom-text-edit"
+      aria-label={diagramEditorText().editText}
+      style={{ left: edit.left, top: edit.top, width: edit.width, height: edit.height, fontSize: edit.fontSize }}
+      value={value}
+      spellCheck={false}
+      autoFocus
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onMouseDown={(event) => event.stopPropagation()}
+      onBlur={() => finish(value)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(value);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(null);
+        }
+      }}
+    />
   );
 }

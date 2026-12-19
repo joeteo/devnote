@@ -47,7 +47,7 @@ export const en = {
   rangeTaken: "Overlaps another field",
   registerWidth: "Register width",
   widthBits: (bits: number) => `${bits} bits`,
-  paintTiming: "Click a signal cycle to flip 0 and 1, or drag to paint cycles. Edit clocks and data in the code",
+  editTimingText: "Double-click a signal name or data label to edit it. Edit waves in the code",
   dragToCreate: "Drag across bits, then type a name. Bits without a name are Reserved",
   moveFieldEarlier: "Move earlier (Alt+↑)",
   moveFieldLater: "Move later (Alt+↓)",
