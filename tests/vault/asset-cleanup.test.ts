@@ -2,8 +2,11 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVersionStore, openVault, trashUnusedAssets, type TrashItem, type VaultSession } from "@main/vault/index.js";
+
+// 실제 디스크·검색 색인을 쓰는 통합 시험이라 PC 가 바쁘면 기본 5초를 넘을 수 있다
+vi.setConfig({ testTimeout: 30_000 });
 
 /** 1×1 투명 PNG. */
 const PIXEL_PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (char) =>

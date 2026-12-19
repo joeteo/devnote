@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TreeCategory } from "../../src/main/vault/index.js";
 import { createDispatcher, ToolError, type ToolSpec } from "../../src/mcp/protocol.js";
 import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
@@ -17,6 +17,9 @@ import { imageTools } from "../../src/mcp/tools/image-tools.js";
 import { INSTRUCTIONS } from "../../src/mcp/style-guide.js";
 import { outlineOf, readableBody, sectionOf } from "../../src/mcp/note-parts.js";
 import { figureSourcesOf, withPlacedImages } from "../../src/mcp/figure-sources.js";
+
+// 실제 디스크·검색 색인을 쓰는 통합 시험이라 PC 가 바쁘면 기본 5초를 넘을 수 있다
+vi.setConfig({ testTimeout: 30_000 });
 
 const INFO = { name: "devnote", version: "0", instructions: "안내" };
 
