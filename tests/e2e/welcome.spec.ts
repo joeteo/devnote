@@ -81,8 +81,10 @@ test.describe("첫 화면", () => {
     await expect(body).toHaveAttribute("contenteditable", "true");
     await expect(body.locator("figure img").first()).toHaveJSProperty("complete", true);
     expect(await body.locator("figure img").first().evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await expect(body.locator("figure[data-diagram] svg")).toHaveCount(2);
-    await expect(body.locator('a[href^="note://"]')).toHaveText("노트 링크와 백링크");
+    // 흐름도·시퀀스·패킷·레지스터·타이밍
+    await expect(body.locator("figure[data-diagram] svg")).toHaveCount(5);
+    // 버튼 링크와 본문 링크가 같은 노트를 가리킨다
+    await expect(body.locator('a[href^="note://"]')).toHaveText(["노트 링크와 백링크", "노트 링크와 백링크"]);
   });
 
   test("경로가 길면 짧은 위치를 권한다", async ({ home, launch }) => {
