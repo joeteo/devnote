@@ -205,6 +205,7 @@ export function TableSelectionBar({
       {numberChoice("comma", text.thousandsSeparator, <span className="table-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
       {numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
       {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
+      <span className="table-bar-divider" aria-hidden />
       {numberChoice("hex", text.hexadecimal, <span className="table-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
       <span className="table-bar-divider" aria-hidden />
       {showSplit ? (
