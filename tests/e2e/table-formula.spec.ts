@@ -161,7 +161,7 @@ test.describe("표 수식", () => {
     await cell(page, 2, 2).click();
     await page.keyboard.type("=A2*B2");
     await cell(page, 3, 2).click();
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     await cell(page, 4, 1).click();
     await expect(cell(page, 3, 2)).toHaveText("60");
 
@@ -170,7 +170,7 @@ test.describe("표 수식", () => {
     await page.keyboard.down("Shift");
     await cell(page, 4, 2).click();
     await page.keyboard.up("Shift");
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     await cell(page, 4, 1).click();
     await expect(cell(page, 4, 2)).toHaveText("120");
 
@@ -213,7 +213,7 @@ test.describe("표 수식", () => {
     await page.keyboard.down("Shift");
     await cell(page, 4, 0).click();
     await page.keyboard.up("Shift");
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     await expect(cell(page, 4, 0)).toHaveText("3");
   });
 
@@ -284,7 +284,7 @@ test.describe("표 수식", () => {
     await page.keyboard.down("Shift");
     await cell(page, 5, 0).click();
     await page.keyboard.up("Shift");
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     await expect(cell(page, 5, 0)).toHaveAttribute("data-when", "out:900~1100");
     await expect(cell(page, 5, 0)).toHaveAttribute("data-when-hit", "on");
 
@@ -333,14 +333,14 @@ test.describe("표 수식", () => {
     await page.keyboard.down("Shift");
     await cell(page, 4, 3).click();
     await page.keyboard.up("Shift");
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     const row = async (r: number) => Promise.all([0, 1, 2, 3].map((c) => cell(page, r, c).textContent()));
     await expect.poll(() => row(3)).toEqual(["2", "0x0F", "CH09", "센서"]);
     await expect.poll(() => row(4)).toEqual(["3", "0x10", "CH10", "센서"]);
     // 한 칸에서 Ctrl+D 는 바로 위 칸에서 1 늘린다
     await page.keyboard.press("ControlOrMeta+z");
     await cell(page, 3, 0).click();
-    await page.keyboard.press("Control+D");
+    await page.keyboard.press("ControlOrMeta+D");
     await expect(cell(page, 3, 0)).toHaveText("2");
   });
 
