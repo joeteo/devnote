@@ -574,6 +574,14 @@ test.describe("다이어그램", () => {
     await clickCenter(page, block);
     const panel = dialog.getByRole("group", { name: "필드" });
     await expect(panel.getByRole("textbox", { name: "이름" })).toHaveValue("길이");
+    // 필드 창은 고른 칸 바로 아래에 뜬다
+    await expect
+      .poll(async () => {
+        const blockBox = (await block.boundingBox())!;
+        const panelBox = (await panel.boundingBox())!;
+        return Math.abs(panelBox.y - (blockBox.y + blockBox.height)) < 30 || Math.abs(blockBox.y - (panelBox.y + panelBox.height)) < 30;
+      })
+      .toBe(true);
     const size = panel.getByRole("spinbutton", { name: "크기" });
     await size.fill("2");
     await size.press("Enter");
@@ -721,13 +729,13 @@ test.describe("다이어그램", () => {
     // 0·1 신호의 칸을 누르면 바꾸고, 끌면 처음 칸의 반대 값으로 끈 칸을 칠한다. 클록 칸은 바뀌지 않는다
     const cellAt = (lane: number, cycle: number) =>
       dialog.locator(".wavedrom-picture svg").evaluate(
-        (svg, [laneIndex, cycleIndex]) => {
+        (svg, [laneIndex, cycleIndex]: [number, number]) => {
           const edges = [...new Set(Array.from(svg.querySelectorAll('line[id*="gmark_"]')).map((line) => line.getBoundingClientRect().left))].sort((a, b) => a - b);
           const group = Array.from(svg.querySelectorAll('g[id*="wavelane_draw_"]')).find((g) => new RegExp(`wavelane_draw_${laneIndex}_\\d+$`).test(g.id))!;
           const box = group.getBoundingClientRect();
           return { x: (edges[cycleIndex]! + edges[cycleIndex + 1]!) / 2, y: box.top + box.height / 2 };
         },
-        [lane, cycle],
+        [lane, cycle] as [number, number],
       );
     await expect(dialog.locator(".wavedrom-hint")).toBeVisible();
     // 새 코드로 다시 그려 칸 눈금이 잡힐 때까지 기다린다

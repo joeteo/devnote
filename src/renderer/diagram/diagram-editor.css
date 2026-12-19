@@ -557,6 +557,15 @@
   pointer-events: none;
 }
 
+.packet-field-anchor {
+  position: absolute;
+  z-index: 5;
+}
+
+.packet-field-anchor .diagram-field-panel {
+  position: static;
+}
+
 .wavedrom-preview.is-dragging .wavedrom-field-anchor {
   visibility: hidden;
 }
@@ -577,7 +586,7 @@
   font-size: 12.5px;
 }
 
-/* 패킷·레지스터 필드 창. 그림 오른쪽 위에 붙는다 */
+/* 패킷·레지스터 필드 창. 고른 필드 바로 옆에 놓는 틀(anchor) 안에 든다 */
 .diagram-field-panel {
   position: absolute;
   top: 12px;

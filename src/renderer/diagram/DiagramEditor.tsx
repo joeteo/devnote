@@ -25,6 +25,7 @@ import type { FieldEdit } from "./fields/field-document.js";
 import { PacketFields } from "./fields/packet-fields.js";
 import { REGISTER_WIDTHS, RegisterFields, registerFieldSpans } from "./fields/register-fields.js";
 import { DiagramCode } from "./DiagramCode.js";
+import { FieldPanelAnchor } from "./fields/FieldPanelAnchor.js";
 import { editableWaves, paintedWave, withWave } from "./fields/timing-waves.js";
 import { selectPacketFieldsByBlock } from "./fields/packet-hits.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
@@ -509,7 +510,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               />
             )}
           </div>
-          {fieldPanel}
+          {fieldPanel !== null && packetLine !== null && (
+            <FieldPanelAnchor canvasRef={canvasRef} entity={`item:${packetLine}`}>
+              {fieldPanel}
+            </FieldPanelAnchor>
+          )}
         </div>
         {popoverSlot !== null &&
           createPortal(
