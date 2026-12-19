@@ -10,6 +10,7 @@ import { AboutSection } from "./AboutSection.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
 import { shellText } from "./messages/index.js";
+import { followUpdateState } from "./update-store.js";
 
 /** 설정 분류 */
 type Section = "general" | "appearance" | "mcp" | "about";
@@ -176,6 +177,7 @@ export function SettingsWindow() {
   useEffect(() => {
     void useSettingsStore.getState().load();
     const stopFollowing = followSettingsChanges();
+    const stopUpdates = followUpdateState();
     const onKey = (event: KeyboardEvent): void => {
       // 열린 고르기 목록이 먼저 Esc 를 받는다
       if (event.key === "Escape" && !event.defaultPrevented) window.close();
@@ -183,6 +185,7 @@ export function SettingsWindow() {
     window.addEventListener("keydown", onKey);
     return () => {
       stopFollowing();
+      stopUpdates();
       window.removeEventListener("keydown", onKey);
     };
   }, []);

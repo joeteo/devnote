@@ -27,6 +27,13 @@ export const useUpdateStore = create<UpdateStore>()(() => ({
   },
 }));
 
+/** 업데이트 상태만 따라간다(알림 없음). 설정 창처럼 노트 창 밖의 창이 쓴다. 알림은 노트 창의 watchUpdates 가 맡는다 */
+export function followUpdateState(): () => void {
+  const apply = (state: UpdateState): void => useUpdateStore.setState({ state });
+  void window.devnote.update.state().then(apply);
+  return window.devnote.update.onChanged(apply);
+}
+
 /**
  * 앱을 띄울 때 한 번. 새 판을 다 받으면 상태바에 한 번 알린다 — 그냥 두어도 다음에 끌 때 설치된다.
  * 지난번에 끌 때 AI 도구 때문에 설치를 미뤘으면 그 까닭을 알린다
