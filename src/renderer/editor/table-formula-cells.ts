@@ -84,6 +84,20 @@ export function hasSourceCell(table: ProseMirrorNode): boolean {
   return found;
 }
 
+/** 조건부 색을 단 칸이 있는 표인지 */
+export function hasConditionCell(table: ProseMirrorNode): boolean {
+  let found = false;
+  table.descendants((node) => {
+    if (found) return false;
+    if (isCell(node)) {
+      if (typeof node.attrs["when"] === "string") found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
 /** 문서의 표와 그 앞 위치 */
 export function documentTables(doc: ProseMirrorNode): { readonly node: ProseMirrorNode; readonly pos: number }[] {
   const tables: { node: ProseMirrorNode; pos: number }[] = [];

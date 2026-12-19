@@ -44,18 +44,24 @@ export function cellFormatOf(editor: Editor): CellFormat {
 export function CellBackgroundSwatches({
   current,
   onPick,
+  noneLabel,
+  nameOf,
 }: {
   readonly current: CellBackground | null;
   readonly onPick: (color: CellBackground | null) => void;
+  /** 조건부 색처럼 다른 뜻으로 쓸 때의 "없음"·색 이름 */
+  readonly noneLabel?: string;
+  readonly nameOf?: (color: string) => string;
 }) {
   const text = editorText();
+  const named = nameOf ?? text.cellBackgroundNamed;
   return (
     <div className="table-menu-swatches">
       <button
         type="button"
         role="menuitemradio"
         aria-checked={current === null}
-        aria-label={text.noCellBackground}
+        aria-label={noneLabel ?? text.noCellBackground}
         title={text.none}
         className={current === null ? "table-menu-swatch none active" : "table-menu-swatch none"}
         onClick={() => onPick(null)}
@@ -66,7 +72,7 @@ export function CellBackgroundSwatches({
           type="button"
           role="menuitemradio"
           aria-checked={color === current}
-          aria-label={text.cellBackgroundNamed(text.colorName(color))}
+          aria-label={named(text.colorName(color))}
           title={text.colorName(color)}
           style={{ background: `var(--cell-${color})` }}
           className={color === current ? "table-menu-swatch active" : "table-menu-swatch"}

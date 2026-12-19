@@ -3,6 +3,7 @@ import { CellSelection } from "@tiptap/pm/tables";
 import { ChevronDown, DecimalsArrowLeft, DecimalsArrowRight, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
+import { CellConditionEditor } from "./CellConditionEditor.js";
 import type { NumberFormatChange } from "./table-data-commands.js";
 import { HexDigitsIcon } from "../ui/HexDigitsIcon.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
@@ -162,7 +163,10 @@ export function TableSelectionBar({
       role="toolbar"
       aria-label={text.cellFormatBar}
       style={{ top }}
-      onMouseDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => {
+        // 조건 값 칸은 눌러 글을 쳐야 한다
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
     >
       <button
         type="button"
@@ -244,6 +248,13 @@ export function TableSelectionBar({
             onPick={(color) => {
               setColorsOpen(false);
               apply((e) => e.chain().setCellBackground(color).run());
+            }}
+          />
+          <CellConditionEditor
+            editor={editor}
+            onDone={() => {
+              setColorsOpen(false);
+              focusEditorNow(editor);
             }}
           />
         </div>

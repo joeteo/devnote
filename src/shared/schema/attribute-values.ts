@@ -1,4 +1,5 @@
 import { BUTTON_VALUES } from "../render/link-button.js";
+import { parseCellCondition } from "../table-formula/cell-condition.js";
 import { MAX_DECIMALS, MAX_HEX_DIGITS, parseCellNumber } from "../table-formula/number-format.js";
 import { isFileLinkHref, isValidFileLink } from "../vault-model/file-link.js";
 import { schemaText } from "./messages/index.js";
@@ -140,6 +141,9 @@ function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
     [`${tag}.data-sort`]: (value) => oneOf(value, CELL_SORT_DIRECTIONS),
     [`${tag}.data-decimals`]: (value) => matching(value, CELL_DECIMALS_PATTERN, schemaText().cellDecimalsFormat(MAX_DECIMALS)),
     [`${tag}.data-digits`]: (value) => matching(value, CELL_DIGITS_PATTERN, schemaText().cellDigitsFormat(MAX_HEX_DIGITS)),
+    [`${tag}.data-when`]: (value) => (parseCellCondition(value) === null ? invalid(schemaText().cellConditionFormat(value)) : null),
+    [`${tag}.data-when-bg`]: (value) => oneOf(value, HIGHLIGHT_COLORS),
+    [`${tag}.data-when-hit`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
   };
 }
 

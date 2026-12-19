@@ -2,13 +2,14 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { columnLetters, formulaText, hasNumberFormat, parseCellNumber, plainAddress } from "@shared/table-formula/index.js";
+import { cellConditionMet, columnLetters, formulaText, hasNumberFormat, parseCellCondition, parseCellNumber, plainAddress } from "@shared/table-formula/index.js";
 import {
   cellGridPosition,
   cellNumberFormat,
   cellSource,
   cellText,
   documentTables,
+  hasConditionCell,
   hasSourceCell,
   isCell,
   replaceCellText,
@@ -86,12 +87,21 @@ function isFormulaText(text: string | null): boolean {
  */
 function writeDisplays(tr: Transaction, editing: { readonly pos: number | null; readonly showSource: boolean }): boolean {
   const replacements: { pos: number; text: string }[] = [];
+  let hitsChanged = false;
   for (const table of documentTables(tr.doc)) {
     const holdsEditing = editing.pos !== null && editing.pos > table.pos && editing.pos < table.pos + table.node.nodeSize;
-    if (!holdsEditing && !hasSourceCell(table.node)) continue;
+    if (!holdsEditing && !hasSourceCell(table.node) && !hasConditionCell(table.node)) continue;
     const rows = tableCells(table.node, table.pos);
     const sheet = sheetOf(rows);
     for (const cell of rows.flat()) {
+      // 조건부 색: 칸 숫자가 조건에 맞으면 data-when-hit. 크기가 그대로라 글 바꾸기 전에 자리를 그대로 쓴다
+      const when = cell.node.attrs["when"];
+      const condition = typeof when === "string" ? parseCellCondition(when) : null;
+      const hit = condition !== null && cellConditionMet(condition, sheet.result(cell.row, cell.index).number) ? "on" : null;
+      if ((cell.node.attrs["when-hit"] ?? null) !== hit) {
+        tr.setNodeMarkup(cell.pos, undefined, { ...cell.node.attrs, "when-hit": hit });
+        hitsChanged = true;
+      }
       const text = cellText(cell.node);
       if (cell.pos === editing.pos) {
         const shown = shownSource(cell.node);
@@ -103,7 +113,7 @@ function writeDisplays(tr: Transaction, editing: { readonly pos: number | null; 
       if (display !== null && display !== text) replacements.push({ pos: cell.pos, text: display });
     }
   }
-  if (replacements.length === 0) return false;
+  if (replacements.length === 0) return hitsChanged;
   replacements.sort((a, b) => b.pos - a.pos);
   let editingStep: number | null = null;
   for (const { pos, text } of replacements) {

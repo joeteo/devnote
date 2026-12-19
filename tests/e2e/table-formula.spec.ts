@@ -246,6 +246,53 @@ test.describe("표 수식", () => {
     await page.keyboard.press("ControlOrMeta+z");
   });
 
+  test("배경색 패널의 조건으로 범위 밖 값을 칠하고, 값이 바뀌면 다시 따지며, 아래로 채우면 조건도 따라간다", async ({ page, vault }) => {
+    await seedTable(page, "조건색", ["클럭"], [["1000"], ["1200"], ["800"], [""]]);
+    await cell(page, 2, 0).click();
+    await page.keyboard.down("Shift");
+    await cell(page, 4, 0).click();
+    await page.keyboard.up("Shift");
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await bar.getByRole("button", { name: "배경색" }).click();
+    const condition = bar.getByRole("group", { name: "조건" });
+    await condition.getByRole("radio", { name: "범위 밖" }).click();
+    await condition.getByRole("textbox", { name: "최소" }).fill("900");
+    await condition.getByRole("textbox", { name: "최대" }).fill("1100");
+    await condition.getByRole("menuitemradio", { name: "조건 맞으면 빨강" }).click();
+
+    await expect(cell(page, 2, 0)).not.toHaveAttribute("data-when-hit", /./);
+    await expect(cell(page, 3, 0)).toHaveAttribute("data-when-hit", "on");
+    await expect(cell(page, 4, 0)).toHaveAttribute("data-when-hit", "on");
+    await expect.poll(() => readText(noteFile(vault, "조건색.html")), { timeout: 6000 }).toContain('<td data-when="out:900~1100" data-when-bg="red" data-when-hit="on">1200</td>');
+
+    // 값을 고치면 다시 따진다
+    await cell(page, 3, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("050");
+    await cell(page, 5, 0).click();
+    await expect(cell(page, 3, 0)).not.toHaveAttribute("data-when-hit", /./);
+
+    // 아래로 채우기는 조건도 넣는다(800 → 801 도 범위 밖)
+    await cell(page, 4, 0).click();
+    await page.keyboard.down("Shift");
+    await cell(page, 5, 0).click();
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Control+D");
+    await expect(cell(page, 5, 0)).toHaveAttribute("data-when", "out:900~1100");
+    await expect(cell(page, 5, 0)).toHaveAttribute("data-when-hit", "on");
+
+    // 조건 없음으로 지운다
+    await cell(page, 4, 0).click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "배경색" }).click();
+    await condition.getByRole("menuitemradio", { name: "조건 없음" }).click();
+    await expect(cell(page, 4, 0)).not.toHaveAttribute("data-when", /./);
+    await expect(cell(page, 4, 0)).not.toHaveAttribute("data-when-hit", /./);
+  });
+
   test("숫자·16진수·끝이 숫자인 글은 1씩(맨 위 두 칸의 간격으로) 늘려 채우고, 숫자 없는 글은 그대로 채운다", async ({ page }) => {
     await seedTable(page, "늘려채우기", ["번호", "주소", "채널", "이름"], [["1", "0x0E", "CH08", "센서"], ["", "", "", ""], ["", "", "", ""]]);
     await cell(page, 2, 0).click();

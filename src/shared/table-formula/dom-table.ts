@@ -1,4 +1,5 @@
 import { formulaText } from "./messages/index.js";
+import { cellConditionMet, parseCellCondition } from "./cell-condition.js";
 import { MAX_DECIMALS, MAX_HEX_DIGITS, type NumberFormat } from "./number-format.js";
 import { TableSheet, type SheetCellInput } from "./table-sheet.js";
 
@@ -35,12 +36,15 @@ function inputOf(cell: Element): SheetCellInput {
 /** 저장 HTML 표의 수식·서식 칸 글을 계산한 결과로 바꾼다. 저장한 칸 글은 늘 보이는 결과다 */
 export function writeTableResults(table: Element): void {
   const rows = Array.from(table.querySelectorAll("tr")).map((row) => Array.from(row.children).filter((cell) => cell.tagName === "TD" || cell.tagName === "TH"));
-  if (!rows.some((cells) => cells.some((cell) => cell.hasAttribute("data-formula") || cell.hasAttribute("data-value")))) return;
+  if (!rows.some((cells) => cells.some((cell) => cell.hasAttribute("data-formula") || cell.hasAttribute("data-value") || cell.hasAttribute("data-when")))) return;
   const sheet = new TableSheet(rows.map((cells) => cells.map(inputOf)), formulaText().errorLabel);
   rows.forEach((cells, row) =>
     cells.forEach((cell, index) => {
-      const { display } = sheet.result(row, index);
+      const { display, number } = sheet.result(row, index);
       if (display !== null && cell.textContent !== display) cell.textContent = display;
+      const condition = parseCellCondition(cell.getAttribute("data-when") ?? "");
+      if (condition !== null && cellConditionMet(condition, number)) cell.setAttribute("data-when-hit", "on");
+      else cell.removeAttribute("data-when-hit");
     }),
   );
 }

@@ -215,7 +215,7 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
         const target = table.nodeAt(offset)!;
         const pos = tr.mapping.map(tablePos + 1 + offset);
         replaceCellText(tr, pos, text);
-        tr.setNodeMarkup(pos, undefined, { ...target.attrs, formula: null, value: null });
+        tr.setNodeMarkup(pos, undefined, { ...target.attrs, formula: null, value: null, when: source.attrs["when"], "when-bg": source.attrs["when-bg"] });
         changed = true;
       }
       continue;
@@ -234,6 +234,8 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
         comma: source.attrs["comma"],
         decimals: source.attrs["decimals"],
         digits: source.attrs["digits"],
+        when: source.attrs["when"],
+        "when-bg": source.attrs["when-bg"],
         hex: source.attrs["hex"],
       };
       tr.replaceWith(pos + 1, pos + target.nodeSize - 1, source.content);

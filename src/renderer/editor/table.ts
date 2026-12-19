@@ -36,6 +36,8 @@ declare module "@tiptap/core" {
       fillDown: () => ReturnType;
       /** 칸째로 고른 칸의 글과 식을 지운다 */
       clearCells: () => ReturnType;
+      /** 고른 칸의 조건부 색. condition 이 null 이면 지운다 */
+      setCellCondition: (condition: string | null, color: CellBackground | null) => ReturnType;
       /** 커서가 든 열로 행을 정렬한다 */
       sortRows: (direction: "ascending" | "descending") => ReturnType;
       /** 고른 칸의 숫자 서식 */
@@ -142,7 +144,7 @@ function attributeKey(name: string): string {
   return name.replace(/^data-/, "");
 }
 
-/** 수식과 숫자 서식, 머리글의 정렬 표시(설계서 4절 표). 칸 글은 보이는 결과이고 고치는 동안만 식을 보인다(table-formula) */
+/** 수식과 숫자 서식, 조건부 색, 머리글의 정렬 표시(설계서 4절 표). 칸 글은 보이는 결과이고 고치는 동안만 식을 보인다(table-formula) */
 function formulaCellAttributes() {
   return {
     formula: storedText("data-formula"),
@@ -151,6 +153,9 @@ function formulaCellAttributes() {
     decimals: storedText("data-decimals"),
     digits: storedText("data-digits"),
     hex: storedText("data-hex"),
+    when: storedText("data-when"),
+    "when-bg": storedText("data-when-bg"),
+    "when-hit": storedText("data-when-hit"),
     sort: storedText("data-sort"),
   };
 }
@@ -236,6 +241,12 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
         () =>
         ({ state, tr, dispatch }) =>
           clearCells(state, dispatch ? tr : state.tr),
+      setCellCondition:
+        (condition, color) =>
+        ({ commands }) =>
+          commands.setCellAttribute("when", condition) &&
+          commands.setCellAttribute("when-bg", condition === null ? null : color) &&
+          (condition !== null || commands.setCellAttribute("when-hit", null)),
       sortRows:
         (direction) =>
         ({ state, tr, dispatch }) =>
