@@ -389,7 +389,7 @@ test.describe("MCP", () => {
       await expect(editorBody(page)).toContainText("부팅은 네 단계다.");
 
       // 그리지 못하는 다이어그램은 거부하고, 다른 종류(상태도)는 받는다
-      await expect(mcp.tool("edit_diagram", { diagram_id: diagramId, code: "flowchart TD\n  A[리셋 --> B" })).rejects.toThrow(/Mermaid/);
+      await expect(mcp.tool("edit_diagram", { diagram_id: diagramId, code: "flowchart TD\n  A[리셋 --> B" })).rejects.toThrow(/can't be drawn/);
       await mcp.tool("edit_diagram", { diagram_id: diagramId, code: "stateDiagram-v2\n  [*] --> Idle" });
 
       const versions = (await page.evaluate(`window.devnote.vault.versions("${noteId}")`)) as { author: string }[];
