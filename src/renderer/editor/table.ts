@@ -9,6 +9,7 @@ import { tablePointer } from "./table-pointer.js";
 import { tableWidthSync } from "./table-widths.js";
 import { tableFormulas } from "./table-formula.js";
 import { afterLinesInserted, changeNumberFormat, deleteLines, fillDown, sortRows, type NumberFormatChange } from "./table-data-commands.js";
+import { tableSortMarks } from "./table-sort-mark.js";
 
 /**
  * 표. 저장 형식은 table>thead/tbody>tr>th/td, 칸 안은 인라인이다.
@@ -139,7 +140,7 @@ function attributeKey(name: string): string {
   return name.replace(/^data-/, "");
 }
 
-/** 수식과 숫자 서식(설계서 4절 표). 칸 글은 보이는 결과이고 고치는 동안만 식을 보인다(table-formula) */
+/** 수식과 숫자 서식, 머리글의 정렬 표시(설계서 4절 표). 칸 글은 보이는 결과이고 고치는 동안만 식을 보인다(table-formula) */
 function formulaCellAttributes() {
   return {
     formula: storedText("data-formula"),
@@ -147,6 +148,7 @@ function formulaCellAttributes() {
     comma: storedText("data-comma"),
     decimals: storedText("data-decimals"),
     hex: storedText("data-hex"),
+    sort: storedText("data-sort"),
   };
 }
 
@@ -177,7 +179,7 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
   },
 
   addProseMirrorPlugins() {
-    const plugins = [...(this.parent?.() ?? []), tableWidthSync()];
+    const plugins = [...(this.parent?.() ?? []), tableWidthSync(), tableSortMarks()];
     // 수식 칸 누르기(주소 넣기)가 표 플러그인의 끌어 고르기보다 먼저 받는다
     return this.options.interactive ? [tableFormulas(), ...plugins, tablePointer()] : plugins;
   },

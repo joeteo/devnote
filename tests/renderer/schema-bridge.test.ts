@@ -55,6 +55,7 @@ const CASES: Record<string, string> = {
   "콜아웃 6종": '<div data-callout="info"><p>정보</p></div><div data-callout="warn"><p>주의</p><ul><li>목록</li></ul></div><div data-callout="danger"><h3>경고</h3><pre><code data-lang="c">x</code></pre></div><div data-callout="tip"><p>팁</p></div>' +
     '<div data-callout="summary"><p>요약</p></div><div data-callout="important"><p>중요</p></div>',
   "표 머리글 행": "<table><thead><tr><th>이름</th><th>값</th></tr></thead><tbody><tr><td>a</td><td><strong>b</strong></td></tr><tr><td></td><td>c<br>d</td></tr></tbody></table>",
+  "표 정렬 표시": '<table><thead><tr><th data-sort="asc">핀</th><th>번호</th></tr></thead><tbody><tr><td>R1</td><td>1</td></tr></tbody></table>',
   "표 수식·숫자 서식": '<table><tbody><tr><td>0x1F</td><td>0x34</td><td data-formula="=(A1&lt;&lt;8)|B1" data-hex="on">0x1F34</td></tr><tr><td data-value="1500000" data-comma="on" data-decimals="2">1,500,000.00</td><td data-formula="=SUM(A1:B1)">83</td><td data-formula="=1/0">#오류</td></tr></tbody></table>',
   "표 병합·정렬·배경·너비": '<table><tbody><tr><td colspan="2" data-align="center" data-valign="middle" data-bg="yellow" data-width="60,40">합침</td></tr><tr><td rowspan="2" data-bg="blue">세로</td><td data-align="right">a</td></tr><tr><td>b</td></tr></tbody></table>',
   "머리글 열": "<table><tbody><tr><th>행 머리</th><td>값</td></tr></tbody></table>",

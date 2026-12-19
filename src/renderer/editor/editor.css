@@ -1476,6 +1476,37 @@
 
 /* 표 수식: 값을 못 낸 칸, 식을 고치는 동안 표 위 열 글자·왼쪽 행 번호 */
 .note-body td.formula-error,
+/* 정렬 표시: 정렬한 열 머리글 오른쪽 끝. 누르면 반대로 정렬한다(table-sort-mark 의 MARK_WIDTH 와 같은 폭) */
+.note-body th[data-sort] {
+  position: relative;
+  padding-right: 22px;
+}
+
+.note-body th[data-sort]::after {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 16px;
+  transform: translateY(-50%);
+  color: var(--text-soft);
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.note-body th[data-sort="asc"]::after {
+  content: "▲";
+}
+
+.note-body th[data-sort="desc"]::after {
+  content: "▼";
+}
+
+.note-body th[data-sort]:hover::after {
+  color: var(--text);
+}
+
 .note-body th.formula-error {
   color: var(--error);
 }

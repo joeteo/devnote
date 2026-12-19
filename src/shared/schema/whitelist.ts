@@ -38,9 +38,12 @@ export const CELL_VERTICAL_ALIGNMENTS = ["middle", "bottom"] as const;
 /** 표 칸 숫자 서식 켜기(천 단위 쉼표·16진수). 꺼짐은 적지 않는다 */
 export const CELL_NUMBER_FLAGS = ["on"] as const;
 
+/** 머리글 칸의 정렬 표시(오름·내림) */
+export const CELL_SORT_DIRECTIONS = ["asc", "desc"] as const;
+
 /**
  * 표 칸: 병합(colspan·rowspan), 정렬, 세로 맞춤, 배경색(형광과 같은 11색), 열 너비(표 폭 대비 %, 병합 칸은 쉼표로 나열),
- * 수식(data-formula)·서식을 입힌 친 숫자(data-value)와 숫자 서식(data-comma·data-decimals·data-hex). 칸 글은 보이는 결과다
+ * 수식(data-formula)·서식을 입힌 친 숫자(data-value)와 숫자 서식(data-comma·data-decimals·data-hex), 머리글의 정렬 표시(data-sort). 칸 글은 보이는 결과다
  */
 const TABLE_CELL_ATTRIBUTES = [
   "colspan",
@@ -54,6 +57,7 @@ const TABLE_CELL_ATTRIBUTES = [
   "data-comma",
   "data-decimals",
   "data-hex",
+  "data-sort",
 ];
 
 /** 인라인 요소 키 */

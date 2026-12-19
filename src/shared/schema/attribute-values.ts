@@ -8,6 +8,7 @@ import {
   BLOCK_ALIGNMENTS,
   CALLOUT_KINDS,
   CELL_NUMBER_FLAGS,
+  CELL_SORT_DIRECTIONS,
   CELL_VERTICAL_ALIGNMENTS,
   DIAGRAM_ENGINES,
   DIAGRAM_ID_PATTERN,
@@ -135,6 +136,7 @@ function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
     [`${tag}.data-value`]: (value) => (parseCellNumber(value) === null ? invalid(schemaText().cellNumberFormat(value)) : null),
     [`${tag}.data-comma`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
     [`${tag}.data-hex`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
+    [`${tag}.data-sort`]: (value) => oneOf(value, CELL_SORT_DIRECTIONS),
     [`${tag}.data-decimals`]: (value) => matching(value, CELL_DECIMALS_PATTERN, schemaText().cellDecimalsFormat(MAX_DECIMALS)),
   };
 }

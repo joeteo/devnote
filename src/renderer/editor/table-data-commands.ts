@@ -1,6 +1,6 @@
 import { Fragment, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
-import { CellSelection, isInTable, selectedRect, type TableMap, type TableRect } from "@tiptap/pm/tables";
+import { CellSelection, TableMap, isInTable, selectedRect, type TableRect } from "@tiptap/pm/tables";
 import { compareText } from "@shared/i18n/index.js";
 import {
   MAX_DECIMALS,
@@ -105,34 +105,71 @@ export function changeNumberFormat(state: EditorState, tr: Transaction, change: 
   return true;
 }
 
-/**
- * 고른 열 맨 위부터 이어진 숫자 칸(식이 아닌)이 둘 이상이고 간격이 같으면 그 첫 값과 간격. 아니면 null.
- * 아래로 채우기가 1, 2 → 3, 4, … 로 잇는다(Excel 에서 두 칸을 골라 채우기 손잡이를 끄는 것과 같다)
- */
-function seriesOf(table: ProseMirrorNode, map: TableMap, column: number, top: number, bottom: number): { readonly seeds: number; readonly first: number; readonly step: number } | null {
-  const values: number[] = [];
-  for (let row = top; row < bottom; row += 1) {
-    const cell = table.nodeAt(map.map[row * map.width + column]!)!;
-    if (typeof cell.attrs["formula"] === "string") break;
-    const value = parseCellNumber(typeof cell.attrs["value"] === "string" ? cell.attrs["value"] : cellText(cell).trim());
-    if (value === null) break;
-    values.push(value);
+/** 이어 채울 수 있는 칸 글: 숫자, 16진수(0x0F), 끝이 숫자인 글(CH0·R12) */
+type SeriesPattern =
+  | { readonly kind: "number"; readonly value: number; readonly places: number }
+  | { readonly kind: "hex"; readonly value: number; readonly prefix: string; readonly width: number; readonly upper: boolean }
+  | { readonly kind: "suffix"; readonly value: number; readonly head: string; readonly width: number };
+
+function patternOf(cell: ProseMirrorNode): SeriesPattern | null {
+  if (typeof cell.attrs["formula"] === "string") return null;
+  const text = (typeof cell.attrs["value"] === "string" ? cell.attrs["value"] : cellText(cell)).trim();
+  const hex = /^(0[xX])([0-9A-Fa-f]+)$/.exec(text);
+  if (hex !== null) return { kind: "hex", value: parseInt(hex[2]!, 16), prefix: hex[1]!, width: hex[2]!.length, upper: hex[2] === hex[2]!.toUpperCase() };
+  const number = parseCellNumber(text);
+  if (number !== null) return { kind: "number", value: number, places: (text.split(".")[1] ?? "").replace(/\D/g, "").length };
+  const suffix = /^(.*\D)(\d+)$/.exec(text);
+  return suffix === null ? null : { kind: "suffix", value: Number(suffix[2]), head: suffix[1]!, width: suffix[2]!.length };
+}
+
+function samePattern(a: SeriesPattern, b: SeriesPattern): boolean {
+  if (a.kind === "hex" && b.kind === "hex") return a.prefix.toLowerCase() === b.prefix.toLowerCase();
+  if (a.kind === "suffix" && b.kind === "suffix") return a.head === b.head;
+  return a.kind === b.kind;
+}
+
+/** pattern 모양으로 value 를 쓴 글. 쓸 수 없는 값(음수 16진수 등)이면 null */
+function patternText(pattern: SeriesPattern, value: number, step: number): string | null {
+  if (pattern.kind === "number") {
+    const places = Math.max(pattern.places, (String(step).split(".")[1] ?? "").length);
+    return places === 0 ? String(Math.round(value)) : value.toFixed(places);
   }
-  if (values.length < 2 || values.length === bottom - top) return null;
-  const step = values[1]! - values[0]!;
-  const even = values.every((value, index) => Math.abs(value - (values[0]! + step * index)) < 1e-9);
-  return even ? { seeds: values.length, first: values[0]!, step } : null;
-}
-
-/** 이어 채울 숫자 글. 소수는 간격의 소수 자리만큼 */
-function seriesText(value: number, step: number, first: number): string {
-  const places = Math.max(...[step, first].map((number) => (String(number).split(".")[1] ?? "").length));
-  return places === 0 ? String(Math.round(value)) : value.toFixed(places);
+  if (!Number.isInteger(value) || value < 0) return null;
+  if (pattern.kind === "hex") {
+    const digits = value.toString(16).padStart(pattern.width, "0");
+    return pattern.prefix + (pattern.upper ? digits.toUpperCase() : digits);
+  }
+  return pattern.head + String(value).padStart(pattern.width, "0");
 }
 
 /**
- * 아래로 채우기(Ctrl+D). 여러 칸을 골랐으면 열마다 맨 위 칸을 아래 칸에, 한 칸이면 바로 위 칸을 그 칸에 넣는다.
- * 수식은 내려간 행 수만큼 $ 없는 주소를 밀고, 서식도 함께 넣는다. 맨 위에 같은 간격의 숫자가 둘 이상이면 그 간격으로 잇는다
+ * 이어 채우기. seeds 는 맨 위부터 차례로 놓인 씨앗 칸. 같은 모양이 둘 이상 같은 간격이면 그 간격, 아니면 맨 위 칸에서 1씩 늘린다.
+ * 돌려주는 것은 씨앗 수와 행마다 쓸 글. 씨앗이 이어 채울 모양이 아니면 null(복사한다)
+ */
+function seriesOf(seeds: readonly ProseMirrorNode[]): { readonly seeds: number; readonly textAt: (offset: number) => string | null } | null {
+  const patterns: SeriesPattern[] = [];
+  for (const cell of seeds) {
+    const pattern = patternOf(cell);
+    if (pattern === null || (patterns.length > 0 && !samePattern(patterns[0]!, pattern))) break;
+    patterns.push(pattern);
+  }
+  const first = patterns[0];
+  if (first === undefined) return null;
+  let count = 1;
+  let step = 1;
+  if (patterns.length >= 2) {
+    const candidate = patterns[1]!.value - first.value;
+    while (count < patterns.length && Math.abs(patterns[count]!.value - (first.value + candidate * count)) < 1e-9) count += 1;
+    if (count >= 2) step = candidate;
+    else count = 1;
+  }
+  return { seeds: count, textAt: (offset) => patternText(first, first.value + step * offset, step) };
+}
+
+/**
+ * 아래로 채우기(Ctrl+D). 여러 칸을 골랐으면 열마다 맨 위 칸부터, 한 칸이면 바로 위 칸에서 이어 채운다.
+ * 숫자·16진수·끝이 숫자인 글은 1씩(맨 위 두 칸 이상이 같은 간격이면 그 간격으로) 늘리고, 수식은 내려간 행 수만큼 $ 없는 주소를 민다.
+ * 그 밖의 글은 그대로 넣는다. 수식·글은 서식도 함께 넣는다
  */
 export function fillDown(state: EditorState, tr: Transaction): boolean {
   const around = tableAround(state);
@@ -146,15 +183,18 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
   for (let column = rect.left; column < rect.right; column += 1) {
     const sourceOffset = map.map[top * map.width + column]!;
     const source = table.nodeAt(sourceOffset)!;
-    const series = multiple ? seriesOf(table, map, column, top, rect.bottom) : null;
+    // 씨앗: 여럿을 골랐으면 고른 칸 맨 위부터, 한 칸이면 바로 위 칸 하나(1씩 늘린다)
+    const seeds = multiple ? Array.from({ length: rect.bottom - top }, (_, index) => table.nodeAt(map.map[(top + index) * map.width + column]!)!) : [source];
+    const series = seriesOf(seeds);
     if (series !== null) {
       for (let row = top + series.seeds; row < rect.bottom; row += 1) {
         const offset = map.map[row * map.width + column]!;
-        if (column > 0 && map.map[row * map.width + column - 1] === offset) continue;
+        if (offset === sourceOffset || (column > 0 && map.map[row * map.width + column - 1] === offset)) continue;
+        const text = series.textAt(row - top);
+        if (text === null) continue;
         const target = table.nodeAt(offset)!;
         const pos = tr.mapping.map(tablePos + 1 + offset);
-        const value = series.first + series.step * (row - top);
-        replaceCellText(tr, pos, seriesText(value, series.step, series.first));
+        replaceCellText(tr, pos, text);
         tr.setNodeMarkup(pos, undefined, { ...target.attrs, formula: null, value: null });
         changed = true;
       }
@@ -259,7 +299,8 @@ export function sortRows(state: EditorState, tr: Transaction, direction: "ascend
       else compared = compareText(a.key.text, b.key.text);
       return compared === 0 ? a.row - b.row : sign * compared;
     });
-  if (order.every((entry, index) => entry.row === range.top + index)) return false;
+  const unchanged = order.every((entry, index) => entry.row === range.top + index);
+  if (unchanged) return markSortedColumn(tr, tablePos, rect.left, direction);
   const rows: ProseMirrorNode[] = [];
   table.forEach((row) => rows.push(row));
   order.forEach(({ row }, index) => {
@@ -267,7 +308,30 @@ export function sortRows(state: EditorState, tr: Transaction, direction: "ascend
     rows[target] = shiftRowFormulas(table.child(row), target - row);
   });
   tr.replaceWith(tablePos, tablePos + table.nodeSize, table.copy(Fragment.fromArray(rows)));
+  markSortedColumn(tr, tablePos, rect.left, direction);
   return true;
+}
+
+/** 정렬 표시를 지우지 않을 바꿈(정렬 자체)에 다는 meta */
+export const TABLE_SORT_META = "devnoteTableSort";
+
+/** 머리글 행의 column 열 칸에 정렬 방향(data-sort)을 달고 다른 칸의 표시는 지운다. 머리글 행이 없으면 달지 않는다. 바꾼 것이 있으면 true */
+function markSortedColumn(tr: Transaction, tablePos: number, column: number, direction: "ascending" | "descending"): boolean {
+  const table = tr.doc.nodeAt(tablePos);
+  if (table?.type.name !== "table" || table.childCount === 0) return false;
+  const header = isHeaderRow(table.child(0));
+  const map = TableMap.get(table);
+  const sortedOffset = header ? map.map[column] : undefined;
+  let changed = false;
+  table.child(0).forEach((cell, offset) => {
+    const cellOffset = 1 + offset;
+    const sort = cellOffset === sortedOffset ? (direction === "ascending" ? "asc" : "desc") : null;
+    if (cell.attrs["sort"] === sort) return;
+    tr.setNodeMarkup(tablePos + 1 + cellOffset, undefined, { ...cell.attrs, sort });
+    changed = true;
+  });
+  tr.setMeta(TABLE_SORT_META, true);
+  return changed;
 }
 
 function shiftRowFormulas(row: ProseMirrorNode, rows: number): ProseMirrorNode {

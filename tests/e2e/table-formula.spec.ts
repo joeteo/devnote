@@ -203,6 +203,23 @@ test.describe("표 수식", () => {
     await expect(cell(page, 4, 0)).toHaveText("3");
   });
 
+  test("숫자·16진수·끝이 숫자인 글은 1씩(맨 위 두 칸의 간격으로) 늘려 채우고, 숫자 없는 글은 그대로 채운다", async ({ page }) => {
+    await seedTable(page, "늘려채우기", ["번호", "주소", "채널", "이름"], [["1", "0x0E", "CH08", "센서"], ["", "", "", ""], ["", "", "", ""]]);
+    await cell(page, 2, 0).click();
+    await page.keyboard.down("Shift");
+    await cell(page, 4, 3).click();
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Control+D");
+    const row = async (r: number) => Promise.all([0, 1, 2, 3].map((c) => cell(page, r, c).textContent()));
+    await expect.poll(() => row(3)).toEqual(["2", "0x0F", "CH09", "센서"]);
+    await expect.poll(() => row(4)).toEqual(["3", "0x10", "CH10", "센서"]);
+    // 한 칸에서 Ctrl+D 는 바로 위 칸에서 1 늘린다
+    await page.keyboard.press("ControlOrMeta+z");
+    await cell(page, 3, 0).click();
+    await page.keyboard.press("Control+D");
+    await expect(cell(page, 3, 0)).toHaveText("2");
+  });
+
   test("열로 정렬하면 메뉴에 기준 열 머리글을 보이고, 머리글은 두고 숫자는 크기대로, 빈 칸은 맨 아래로 간다", async ({ page }) => {
     await seedTable(page, "정렬", ["핀", "번호"], [["R10", "3"], ["", "1"], ["R2", "10"], ["LED", "2"]]);
     const menu = page.getByRole("menu", { name: "표" });
@@ -214,5 +231,18 @@ test.describe("표 수식", () => {
     await menu.getByRole("menuitem", { name: "오름차순 정렬 (핀)", exact: true }).click();
     await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["LED", "R2", "R10", ""]);
     await expect(cell(page, 1, 0)).toHaveText("핀");
+
+    // 정렬한 열 머리글에 방향 표시가 붙고, 누르면 반대로 정렬하며, 표를 고치면 표시가 사라진다
+    const pinHeader = cell(page, 1, 0);
+    await expect(pinHeader).toHaveAttribute("data-sort", "asc");
+    await expect(cell(page, 1, 1)).not.toHaveAttribute("data-sort", /./);
+    const headerBox = (await pinHeader.boundingBox())!;
+    await page.mouse.click(headerBox.x + headerBox.width - 10, headerBox.y + headerBox.height / 2);
+    await expect(pinHeader).toHaveAttribute("data-sort", "desc");
+    await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["R10", "R2", "LED", ""]);
+    await cell(page, 2, 1).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("0");
+    await expect(pinHeader).not.toHaveAttribute("data-sort", /./);
   });
 });
