@@ -1,5 +1,5 @@
 <!-- devnote v1 -->
-<article data-id="n_861969c058a7" data-created="2026-12-19T11:55:51.593Z" data-updated="2026-12-19T11:55:59.251Z">
+<article data-id="n_78c38c1c6e7d" data-created="2026-12-19T12:33:37.263Z" data-updated="2026-12-19T12:33:51.064Z">
   <h1>DevNote 둘러보기</h1>
   <div data-callout="summary">
     <p>DevNote는 개발자를 위한 로컬 노트 앱입니다. 노트는 이 PC의 폴더에 HTML 파일로 저장되고, AI 연결·업데이트·동기화 말고는 인터넷 없이 모든 기능이 동작합니다. 이 노트는 기능을 실제로 써 둔 예시입니다. 마음껏 고쳐 보고, 다 보면 지워도 됩니다.</p>
@@ -32,7 +32,7 @@
     </ul>
   </details>
   <h3>버튼 링크와 내 기호</h3>
-  <p><a data-button="" href="note://n_08c8e842de09">노트 링크와 백링크</a><a data-button="soft-green" href="https://devnote-app.pages.dev/ko/">DevNote 사이트</a></p>
+  <p><a data-button="" href="note://n_a1dbdb299027">노트 링크와 백링크</a><a data-button="soft-green" href="https://devnote-app.pages.dev/ko/">DevNote 사이트</a></p>
   <p>링크를 우클릭해 버튼으로 바꾸고 모양과 색을 고릅니다. 툴바의 <strong>Ω</strong>를 누르면 <strong>내 기호</strong> 창이 열려 → ± ° Ω µ ✓ 같은 기호를 바로 넣습니다.</p>
   <h3>페이지 나누기</h3>
   <p>PDF로 낼 노트는 트리에서 우클릭해 <strong>페이지 구분 표시</strong>를 켜고 <code>Ctrl+Enter</code>로 쪽을 나눕니다. 아래 이중선 뒤는 PDF에서 새 쪽으로 넘어갑니다.</p>
@@ -129,13 +129,13 @@ bool ring_put(ring_t *r, uint8_t byte)
   </table>
   <h3>수식과 각주</h3>
   <p>문장 안 수식 <span data-math="V = IR"></span>은 <code>$…$</code>, 블록 수식은 <code>$$</code>로 씁니다.</p>
-  <div data-math="\\text{baud} = \\frac{f_{PCLK}}{16 \\times \\text{USARTDIV}}"></div>
+  <div data-math="\text{baud} = \frac{f_{PCLK}}{16 \times \text{USARTDIV}}"></div>
   <p>출처나 덧붙일 말은 각주로 답니다<sup data-fn="1">1</sup>. 각주 번호에 마우스를 올리면 내용이 보입니다.</p>
   <h2>그림</h2>
   <h3>이미지</h3>
   <p>캡처를 <code>Ctrl+V</code>로 붙여 넣고, 두 번 눌러 상자·화살표·번호·글·모자이크를 그립니다. 원본은 그대로 남아 언제든 다시 고치고, 그린 표시는 AI도 읽고 고칩니다. 모서리를 끌면 크기가 바뀌고, 다른 이미지 옆에 끌어 놓으면 나란히 놓입니다.</p>
-  <figure data-img="img_0599456a92e5">
-    <img src="../../assets/img_0599456a92e5/composite.png" width="1024" height="720">
+  <figure data-img="img_6e76062c9471">
+    <img src="../../assets/img_6e76062c9471/composite.png" width="1024" height="720">
     <figcaption>DevNote 화면 — 이미지 편집기로 상자와 번호를 그려 넣었다</figcaption>
   </figure>
   <ol>
@@ -145,13 +145,13 @@ bool ring_put(ring_t *r, uint8_t byte)
   </ol>
   <h3>캔버스</h3>
   <p>빈 판에 도형·화살표·글로 구성도를 그립니다. 도형을 옮기면 이어진 화살표가 따라오고, 사진을 넣어 배경을 지울 수도 있습니다. 두 번 눌러 고칩니다.</p>
-  <figure data-img="img_a36bef8276e2">
-    <img src="../../assets/img_a36bef8276e2/composite.png" width="840" height="360">
+  <figure data-img="img_3a4ce6e1607d">
+    <img src="../../assets/img_3a4ce6e1607d/composite.png" width="840" height="360">
     <figcaption>센서 노드 구성</figcaption>
   </figure>
   <h3>다이어그램</h3>
   <p>다이어그램은 Mermaid·WaveDrom 코드로 저장되어 AI도 읽고 고칠 수 있습니다. 두 번 눌러 그림 위에서 도형을 고치고 잇습니다.</p>
-  <figure data-diagram="mermaid" data-id="dg_6ceb96bd68e5">
+  <figure data-diagram="mermaid" data-id="dg_f609a5457eda">
     <pre><code data-lang="mermaid">flowchart TD
   power[전원 켜짐] --&gt; clock[클럭 설정]
   clock --&gt; check{설정 파일 있음?}
@@ -162,7 +162,7 @@ bool ring_put(ring_t *r, uint8_t byte)
   style loop fill:#DCFCE7,stroke:#22C55E</code></pre>
     <figcaption>흐름도 — 부팅 순서</figcaption>
   </figure>
-  <figure data-diagram="mermaid" data-id="dg_beb8c160948a">
+  <figure data-diagram="mermaid" data-id="dg_5f9071827012">
     <pre><code data-lang="mermaid">sequenceDiagram
   participant host as PC
   participant mcu as MCU
@@ -173,7 +173,7 @@ bool ring_put(ring_t *r, uint8_t byte)
   end</code></pre>
     <figcaption>시퀀스 — PC와 MCU의 주고받기</figcaption>
   </figure>
-  <figure data-diagram="mermaid" data-id="dg_276dc8934510">
+  <figure data-diagram="mermaid" data-id="dg_b4ee24ac1622">
     <pre><code data-lang="mermaid">packet
   0-7: "STX"
   8-15: "길이"
@@ -181,17 +181,17 @@ bool ring_put(ring_t *r, uint8_t byte)
   48-63: "CRC16"</code></pre>
     <figcaption>패킷 — UART 프레임</figcaption>
   </figure>
-  <figure data-diagram="wavedrom" data-id="dg_85628c9df724">
+  <figure data-diagram="wavedrom" data-id="dg_ea2829a407cb">
     <pre><code data-lang="wavedrom">{reg: [{name: 'EN', bits: 1, attr: 'RW'}, {name: 'MODE', bits: 2, attr: 'RW'}, {bits: 5}, {name: 'PRESC', bits: 8, attr: 'RW'}]}</code></pre>
     <figcaption>레지스터 — CTRL 비트</figcaption>
   </figure>
-  <figure data-diagram="wavedrom" data-id="dg_6235e9ae7214">
+  <figure data-diagram="wavedrom" data-id="dg_dea58c1eb1dd">
     <pre><code data-lang="wavedrom">{signal: [{name: 'CLK', wave: 'p.......'}, {name: 'nCS', wave: '10.....1'}, {name: 'MOSI', wave: 'x34..x..', data: ['CMD', 'ADDR']}, {name: 'MISO', wave: 'x....5x.', data: ['DATA']}]}</code></pre>
     <figcaption>타이밍 — SPI 읽기</figcaption>
   </figure>
   <h2>찾기와 연결</h2>
   <ul>
-    <li>다른 노트를 가리키려면 <code>[[</code>를 치고 이름을 찾습니다. 예: <a href="note://n_08c8e842de09">노트 링크와 백링크</a>. <code>Ctrl+클릭</code>으로 엽니다.</li>
+    <li>다른 노트를 가리키려면 <code>[[</code>를 치고 이름을 찾습니다. 예: <a href="note://n_a1dbdb299027">노트 링크와 백링크</a>. <code>Ctrl+클릭</code>으로 엽니다.</li>
     <li><code>Ctrl+Shift+F</code>는 모든 노트의 제목·본문·코드·캡션을 찾습니다.</li>
     <li>오른쪽 목차는 지금 읽는 곳을 따라갑니다. 누르면 그 제목으로 갑니다.</li>
   </ul>

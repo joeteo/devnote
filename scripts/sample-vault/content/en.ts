@@ -40,7 +40,7 @@ bool ring_put(ring_t *r, uint8_t byte)
 <table><thead><tr><th>Register</th><th>Offset</th><th>Address</th><th>Size</th></tr></thead><tbody><tr><td>SR</td><td>0x00</td><td data-formula="=0x40011000+B2" data-hex="on">0x40011000</td><td>4</td></tr><tr><td>DR</td><td>0x04</td><td data-formula="=0x40011000+B3" data-hex="on">0x40011004</td><td>4</td></tr><tr><td>BRR</td><td>0x08</td><td data-formula="=0x40011000+B4" data-hex="on">0x40011008</td><td>4</td></tr><tr><td>Total</td><td></td><td></td><td data-formula="=SUM(D2:D4)">12</td></tr></tbody></table>
 <h3>Equations and footnotes</h3>
 <p>Write an inline equation <span data-math="V = IR"></span> with <code>$…$</code> and a block equation with <code>$$</code>.</p>
-<div data-math="\\text{baud} = \\frac{f_{PCLK}}{16 \\times \\text{USARTDIV}}"></div>
+<div data-math="\text{baud} = \frac{f_{PCLK}}{16 \times \text{USARTDIV}}"></div>
 <p>Add sources and side notes as footnotes<sup data-fn="1">1</sup>. Hover over a footnote number to read it.</p>
 <h2>Pictures</h2>
 <h3>Images</h3>

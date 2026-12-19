@@ -1,5 +1,5 @@
 <!-- devnote v1 -->
-<article data-id="n_06de8cbf46fe" data-created="2026-12-19T11:55:38.666Z" data-updated="2026-12-19T11:55:48.306Z">
+<article data-id="n_449642a24d22" data-created="2026-12-19T12:33:19.601Z" data-updated="2026-12-19T12:33:30.101Z">
   <h1>Welcome to DevNote</h1>
   <div data-callout="summary">
     <p>DevNote is a local note app for developers. Your notes are saved as HTML files in a folder on this computer, and everything works offline except AI, updates and sync. This note shows the features in action. Edit it freely, and delete it when you're done.</p>
@@ -32,7 +32,7 @@
     </ul>
   </details>
   <h3>Button links and symbols</h3>
-  <p><a data-button="" href="note://n_2eaafeda42d6">Note links and backlinks</a><a data-button="soft-green" href="https://devnote-app.pages.dev/">DevNote site</a></p>
+  <p><a data-button="" href="note://n_4466d83a08d2">Note links and backlinks</a><a data-button="soft-green" href="https://devnote-app.pages.dev/">DevNote site</a></p>
   <p>Right-click a link to turn it into a button and pick its style and color. Click <strong>Ω</strong> in the toolbar to open <strong>My symbols</strong> and insert symbols like → ± ° Ω µ ✓.</p>
   <h3>Page breaks</h3>
   <p>For a note you'll export as PDF, right-click it in the sidebar, turn on <strong>Show page breaks</strong>, and press <code>Ctrl+Enter</code> to start a new page. What follows the double line below starts on a new page in the PDF.</p>
@@ -129,13 +129,13 @@ bool ring_put(ring_t *r, uint8_t byte)
   </table>
   <h3>Equations and footnotes</h3>
   <p>Write an inline equation <span data-math="V = IR"></span> with <code>$…$</code> and a block equation with <code>$$</code>.</p>
-  <div data-math="\\text{baud} = \\frac{f_{PCLK}}{16 \\times \\text{USARTDIV}}"></div>
+  <div data-math="\text{baud} = \frac{f_{PCLK}}{16 \times \text{USARTDIV}}"></div>
   <p>Add sources and side notes as footnotes<sup data-fn="1">1</sup>. Hover over a footnote number to read it.</p>
   <h2>Pictures</h2>
   <h3>Images</h3>
   <p>Paste a screenshot with <code>Ctrl+V</code>, then double-click it to draw rectangles, arrows, numbers, text and pixelation. The original stays intact, so you can edit it again anytime, and AI can read and edit the marks too. Drag a corner to resize, or drop an image next to another to place them side by side.</p>
-  <figure data-img="img_69f60b8c5c4b">
-    <img src="../../assets/img_69f60b8c5c4b/composite.png" width="1024" height="720">
+  <figure data-img="img_016ebb27286a">
+    <img src="../../assets/img_016ebb27286a/composite.png" width="1024" height="720">
     <figcaption>DevNote window — rectangles and numbers drawn with the image editor</figcaption>
   </figure>
   <ol>
@@ -145,13 +145,13 @@ bool ring_put(ring_t *r, uint8_t byte)
   </ol>
   <h3>Canvas</h3>
   <p>Draw block diagrams on a blank board with shapes, arrows and text. Connected arrows follow shapes as you move them, and you can drop in a photo and remove its background. Double-click to edit.</p>
-  <figure data-img="img_30eb2180804b">
-    <img src="../../assets/img_30eb2180804b/composite.png" width="840" height="360">
+  <figure data-img="img_48baf76e1629">
+    <img src="../../assets/img_48baf76e1629/composite.png" width="840" height="360">
     <figcaption>Sensor node layout</figcaption>
   </figure>
   <h3>Diagrams</h3>
   <p>Diagrams are saved as Mermaid or WaveDrom code, so AI can read and edit them too. Double-click to edit shapes and connections right on the diagram.</p>
-  <figure data-diagram="mermaid" data-id="dg_d060176a8945">
+  <figure data-diagram="mermaid" data-id="dg_72bdd72db0eb">
     <pre><code data-lang="mermaid">flowchart TD
   power[Power on] --&gt; clock[Configure clock]
   clock --&gt; check{Config file?}
@@ -162,7 +162,7 @@ bool ring_put(ring_t *r, uint8_t byte)
   style loop fill:#DCFCE7,stroke:#22C55E</code></pre>
     <figcaption>Flowchart — boot sequence</figcaption>
   </figure>
-  <figure data-diagram="mermaid" data-id="dg_92e93b70e9aa">
+  <figure data-diagram="mermaid" data-id="dg_f8ab63d41c02">
     <pre><code data-lang="mermaid">sequenceDiagram
   participant host as PC
   participant mcu as MCU
@@ -173,7 +173,7 @@ bool ring_put(ring_t *r, uint8_t byte)
   end</code></pre>
     <figcaption>Sequence — PC and MCU messages</figcaption>
   </figure>
-  <figure data-diagram="mermaid" data-id="dg_4c1dbe7e050e">
+  <figure data-diagram="mermaid" data-id="dg_0b96d274b6d9">
     <pre><code data-lang="mermaid">packet
   0-7: "STX"
   8-15: "Length"
@@ -181,17 +181,17 @@ bool ring_put(ring_t *r, uint8_t byte)
   48-63: "CRC16"</code></pre>
     <figcaption>Packet — UART frame</figcaption>
   </figure>
-  <figure data-diagram="wavedrom" data-id="dg_259ded9c6854">
+  <figure data-diagram="wavedrom" data-id="dg_cd7f351afe8a">
     <pre><code data-lang="wavedrom">{reg: [{name: 'EN', bits: 1, attr: 'RW'}, {name: 'MODE', bits: 2, attr: 'RW'}, {bits: 5}, {name: 'PRESC', bits: 8, attr: 'RW'}]}</code></pre>
     <figcaption>Register — CTRL bits</figcaption>
   </figure>
-  <figure data-diagram="wavedrom" data-id="dg_ba1e7de30823">
+  <figure data-diagram="wavedrom" data-id="dg_101a0a530626">
     <pre><code data-lang="wavedrom">{signal: [{name: 'CLK', wave: 'p.......'}, {name: 'nCS', wave: '10.....1'}, {name: 'MOSI', wave: 'x34..x..', data: ['CMD', 'ADDR']}, {name: 'MISO', wave: 'x....5x.', data: ['DATA']}]}</code></pre>
     <figcaption>Timing — SPI read</figcaption>
   </figure>
   <h2>Finding and linking</h2>
   <ul>
-    <li>To point to another note, type <code>[[</code> and search for its name. For example: <a href="note://n_2eaafeda42d6">Note links and backlinks</a>. <code>Ctrl+click</code> to open it.</li>
+    <li>To point to another note, type <code>[[</code> and search for its name. For example: <a href="note://n_4466d83a08d2">Note links and backlinks</a>. <code>Ctrl+click</code> to open it.</li>
     <li><code>Ctrl+Shift+F</code> searches the titles, text, code and captions of all notes.</li>
     <li>The outline on the right follows where you're reading. Click a heading to jump to it.</li>
   </ul>

@@ -40,7 +40,7 @@ bool ring_put(ring_t *r, uint8_t byte)
 <table><thead><tr><th>레지스터</th><th>오프셋</th><th>주소</th><th>크기</th></tr></thead><tbody><tr><td>SR</td><td>0x00</td><td data-formula="=0x40011000+B2" data-hex="on">0x40011000</td><td>4</td></tr><tr><td>DR</td><td>0x04</td><td data-formula="=0x40011000+B3" data-hex="on">0x40011004</td><td>4</td></tr><tr><td>BRR</td><td>0x08</td><td data-formula="=0x40011000+B4" data-hex="on">0x40011008</td><td>4</td></tr><tr><td>합계</td><td></td><td></td><td data-formula="=SUM(D2:D4)">12</td></tr></tbody></table>
 <h3>수식과 각주</h3>
 <p>문장 안 수식 <span data-math="V = IR"></span>은 <code>$…$</code>, 블록 수식은 <code>$$</code>로 씁니다.</p>
-<div data-math="\\text{baud} = \\frac{f_{PCLK}}{16 \\times \\text{USARTDIV}}"></div>
+<div data-math="\text{baud} = \frac{f_{PCLK}}{16 \times \text{USARTDIV}}"></div>
 <p>출처나 덧붙일 말은 각주로 답니다<sup data-fn="1">1</sup>. 각주 번호에 마우스를 올리면 내용이 보입니다.</p>
 <h2>그림</h2>
 <h3>이미지</h3>
