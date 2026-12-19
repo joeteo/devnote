@@ -1093,24 +1093,40 @@ export const aiDiagramScene: Scene = {
   },
 };
 
-/** AI 그림 표시 장면의 데이터시트 그림(733×476) 위 표시. box2 는 AI 가 조금 오른쪽에 그려 사람이 끌어 맞춘다 */
-const DATASHEET_MARKS = [
-  { id: "box1", type: "rect", x: 213, y: 88, w: 44, h: 40, fill: "translucent" },
-  { id: "box2", type: "rect", x: 252, y: 318, w: 36, h: 132, fill: "translucent" },
-  { id: "box3", type: "rect", x: 362, y: 290, w: 82, h: 165, fill: "translucent" },
-  { id: "box4", type: "rect", x: 490, y: 88, w: 44, h: 40, fill: "translucent" },
-  { id: "n1", type: "counter", x: 203, y: 86, number: 1, color: "blue" },
-  { id: "n2", type: "counter", x: 212, y: 312, number: 2, color: "blue" },
-  { id: "n3", type: "counter", x: 350, y: 282, number: 3, color: "blue" },
-  { id: "n4", type: "counter", x: 544, y: 86, number: 4, color: "blue" },
-] as const;
-const DATASHEET_SIZE = [733, 476] as const;
-/** 사람이 끌어 옮기는 box2 의 가운데: AI 가 둔 자리와 맞는 자리(그림 px) */
-const DATASHEET_MOVE = { from: [270, 384], to: [240, 384] } as const;
+/** AI 그림 표시 장면의 클럭 트리 그림 크기(px, 2배로 그린 그림) */
+const CLOCK_TREE_SIZE = [2000, 1120] as const;
+/** 쓰는 경로의 박스와 번호, 설정값 글자. ×N 박스(box3)는 AI 가 조금 오른쪽에 그려 사람이 끌어 맞춘다 */
+const CLOCK_TREE_MARKS = (() => {
+  // 박스 [x, y, w, h], 번호 자리 [x, y], 설정값 글자 [x, y, 글]. 글자와 번호는 그림 글자·선을 가리지 않는 빈 곳에 둔다
+  const steps: { box: [number, number, number, number]; number: [number, number]; value?: [number, number, string] }[] = [
+    { box: [52, 592, 316, 88], number: [52, 592], value: [120, 690, "8 MHz"] },
+    { box: [604, 484, 108, 76], number: [604, 484], value: [620, 576, "÷1"] },
+    { box: [788, 484, 132, 76], number: [740, 484], value: [744, 576, "×20\n= 160 MHz"] },
+    { box: [924, 596, 108, 68], number: [924, 596], value: [924, 668, "÷2\n= 80 MHz"] },
+    { box: [1168, 248, 72, 424], number: [1168, 672] },
+    { box: [1332, 412, 184, 96], number: [1516, 412], value: [1340, 524, "÷1 = 80 MHz"] },
+    { box: [1616, 616, 168, 188], number: [1616, 616], value: [1444, 700, "÷1\n= 80 MHz"] },
+  ];
+  return [
+    ...steps.map(({ box: [x, y, w, h] }, index) => ({ id: `box${index + 1}`, type: "rect", x, y, w, h, color: "red", width: 2.5 })),
+    ...steps.flatMap(({ value }, index) => (value === undefined ? [] : [{ id: `value${index + 1}`, type: "text", x: value[0], y: value[1], text: value[2], size: 10, color: "red", background: "white", border: null, align: "left" }])),
+    ...steps.map(({ number: [x, y] }, index) => ({ id: `n${index + 1}`, type: "counter", x, y, number: index + 1, size: 9, color: "blue" })),
+  ];
+})();
+/** 사람이 끌어 옮기는 box3 의 왼쪽 테두리(속이 빈 박스는 테두리를 잡아야 끌린다): AI 가 둔 자리와 맞는 자리(그림 px) */
+const CLOCK_TREE_MOVE = { from: [788, 522], to: [740, 522] } as const;
+/** AI 가 읽은 설정 코드. 노트 끝에 붙인다 */
+const CLOCK_CONFIG_CODE = [
+  "RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;",
+  "RCC_OscInitStruct.PLL.PLLM = 1;",
+  "RCC_OscInitStruct.PLL.PLLN = 20;",
+  "RCC_OscInitStruct.PLL.PLLR = RCC_PLLR_DIV2;",
+  "HAL_RCC_ClockConfig(&amp;RCC_ClkInitStruct, FLASH_LATENCY_4);",
+].join("\n");
 
 /**
- * 데이터시트 그림을 가져와 짚을 곳에 박스와 번호를 그려 달라고 하면 AI 가 표시한 그림을 노트에 넣는다(사람이 그림을 붙이지 않는다).
- * 사람이 박스 하나를 끌어 맞추고, "3번 지워 줘" 를 부탁하면 그 표시와 설명만 빠진다
+ * 클럭 설정을 정리해 달라고만 하면 AI 가 코드를 읽고 클럭 트리 그림을 넣어, 쓰는 경로를 박스·번호·설정값으로 짚는다
+ * (사람이 그림을 붙이거나 표시를 시키지 않는다). 사람이 조금 비껴 그려진 박스 하나를 끌어 맞춘다
  */
 export function aiMarksScene(picture: Buffer): Scene {
   return {
@@ -1120,10 +1136,11 @@ export function aiMarksScene(picture: Buffer): Scene {
       const terminalRegion = { x: TERMINAL_PLACEMENT.left, y: TERMINAL_PLACEMENT.top, width: TERMINAL_PLACEMENT.width, height: TERMINAL_PLACEMENT.height };
       // AI 가 받아 둔 그림 파일. 노트에 넣을 때 앱이 Vault 로 복사한다
       const downloads = await mkdtemp(join(tmpdir(), "devnote-datasheet-"));
-      const file = join(downloads, "stm32f4-figure7.png");
+      const file = join(downloads, "stm32l4-clock-tree.png");
       await writeFile(file, picture);
       const list = `<ol>${text.steps.map((step) => `<li>${step}</li>`).join("")}</ol>`;
-      const body = `<figure data-src="${file}" data-marks='${JSON.stringify(DATASHEET_MARKS)}'><figcaption>${text.caption}</figcaption></figure>${list}`;
+      const code = `<pre><code data-lang="c">${CLOCK_CONFIG_CODE}</code></pre>`;
+      const body = `<figure data-src="${file}" data-marks='${JSON.stringify(CLOCK_TREE_MARKS)}'><figcaption>${text.caption}</figcaption></figure>${list}${code}`;
       const figure = editorBody(page).locator("figure img").first();
 
       const mcp = await McpDriver.start(vault, trash);
@@ -1160,12 +1177,12 @@ export function aiMarksScene(picture: Buffer): Scene {
         await pointer.dblclick(figure);
         await page.locator(".image-stage .excalidraw canvas").first().waitFor();
         await expect(await imageEditorDialog(page)).toBeFocused();
-        const box = await imageBox(page, [DATASHEET_SIZE[0], DATASHEET_SIZE[1]]);
-        const at = ([x, y]: readonly [number, number]): [number, number] => [x / DATASHEET_SIZE[0], y / DATASHEET_SIZE[1]];
+        const box = await imageBox(page, [CLOCK_TREE_SIZE[0], CLOCK_TREE_SIZE[1]]);
+        const at = ([x, y]: readonly [number, number]): [number, number] => [x / CLOCK_TREE_SIZE[0], y / CLOCK_TREE_SIZE[1]];
         camera.focus({ x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 }, 0.8);
         await page.waitForTimeout(1000);
-        const from = at(DATASHEET_MOVE.from);
-        const to = at(DATASHEET_MOVE.to);
+        const from = at(CLOCK_TREE_MOVE.from);
+        const to = at(CLOCK_TREE_MOVE.to);
         await pointer.moveTo(box.x + box.width * from[0], box.y + box.height * from[1]);
         await drag(page, box, from, to);
         pointer.movedTo(box.x + box.width * to[0], box.y + box.height * to[1]);

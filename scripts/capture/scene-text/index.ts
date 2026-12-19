@@ -112,8 +112,8 @@ export interface SceneText {
     readonly edit: { readonly request: string; readonly radioModule: string; readonly link: string; readonly reply: string };
   };
   /**
-   * 데이터시트를 보고 정리해 달라고 하면 AI 가 그림을 가져와 짚을 곳에 박스와 번호를 그려 노트에 넣는 장면.
-   * steps 는 번호마다 그림 아래 목록에 적는 말
+   * 클럭 설정을 정리해 달라고만 하면 AI 가 코드를 읽고 클럭 트리 그림을 넣어, 쓰는 경로를 박스·번호·설정값으로 짚는 장면.
+   * steps 는 번호마다 그림 아래 목록에 적는 말(그림의 번호와 같은 차례)
    */
   readonly aiMarks: {
     readonly folder: string;
@@ -122,7 +122,7 @@ export interface SceneText {
     readonly marking: string;
     readonly title: string;
     readonly caption: string;
-    readonly steps: readonly [string, string, string, string];
+    readonly steps: readonly string[];
     readonly reply: string;
   };
 }

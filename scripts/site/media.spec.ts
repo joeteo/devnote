@@ -72,7 +72,7 @@ for (const language of LOCALES) {
     });
 
     test("기능 영상: ai-image-marks", async () => {
-      await record(mp4("ai-image-marks"), language, scenes.aiMarksScene(await siteCapture("datasheet-figure.png")));
+      await record(mp4("ai-image-marks"), language, scenes.aiMarksScene(await siteCapture("clock-tree.png")));
     });
 
     test("기능 영상: image-editor", async () => {
