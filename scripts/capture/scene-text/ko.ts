@@ -13,6 +13,8 @@ export const ko: SceneText = {
     memos: ["회의 메모", "데이터시트 링크"],
   },
   sequence: { title: "센서 값 읽기 순서", participants: ["앱", "센서 노드", "서버"], messages: ["측정 요청", "온습도 값", "업로드"] },
+  packet: { title: "UART 프레임", size: "2", newField: "주소" },
+  register: { title: "CTRL 레지스터", bits: [11, 8], newField: "PRESC", access: "RO" },
   canvas: { title: "센서 노드 구성", temperature: "온도 센서", humidity: "습도 센서", radio: "BLE 모듈", battery: "배터리", bus: "I²C", serial: "UART", power: "3.7 V" },
   markdownInput: {
     title: "UART 설정",

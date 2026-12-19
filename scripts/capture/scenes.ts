@@ -450,6 +450,119 @@ export const sequenceScene: Scene = closeUp({
   },
 });
 
+/** 패킷: 필드를 눌러 필드 창에서 크기를 바꾸고, 뒤에 필드를 넣어 이름을 치고, Alt+↓ 로 옮긴다. 자리 번호는 앱이 다시 매긴다 */
+export const packetScene: Scene = closeUp({
+  prepare: blankNote((text) => text.packet.title),
+  async act({ page, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].packet;
+    const editor = diagramEditorText.in(language);
+    const dialog = await insertDiagramKind(page, language, pointer, diagramText.in(language).packetName);
+    const blocks = dialog.locator(".diagram-canvas rect.packetBlock[data-mw-entity]");
+    await expect(blocks.nth(1)).toBeVisible();
+    const picture = dialog.locator(".diagram-canvas svg").first();
+    await page.waitForTimeout(600);
+    await focusOn(camera, picture, 120, 0.8);
+    await page.waitForTimeout(900);
+
+    // 칸 위에 이름 글자가 덮여 있어 칸 가운데 자리를 누른다
+    const block = await blocks.nth(1).boundingBox();
+    if (block === null) throw new Error("필드 칸이 보이지 않는다");
+    await pointer.moveTo(block.x + block.width / 2, block.y + block.height / 2);
+    await page.mouse.click(block.x + block.width / 2, block.y + block.height / 2);
+    const panel = dialog.getByRole("group", { name: editor.field });
+    const name = panel.getByRole("textbox", { name: editor.fieldName });
+    await expect(name).toBeVisible();
+    await page.waitForTimeout(700);
+    const size = panel.getByRole("spinbutton", { name: editor.fieldSize });
+    await pointer.click(size);
+    await page.keyboard.press("ControlOrMeta+A");
+    await typeSlowly(page, text.size);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+
+    await pointer.click(panel.getByRole("button", { name: editor.insertFieldAfter }));
+    await expect(name).toHaveValue(editor.newField);
+    await page.waitForTimeout(500);
+    await pointer.click(name);
+    await page.keyboard.press("ControlOrMeta+A");
+    for (const character of Array.from(text.newField)) {
+      await page.keyboard.insertText(character);
+      await page.waitForTimeout(90);
+    }
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.waitForTimeout(1400);
+
+    await pointer.click(dialog.getByRole("button", { name: new RegExp(editor.done) }));
+    await expect(dialog).toHaveCount(0);
+    camera.reset(0.6);
+    await page.waitForTimeout(600);
+    await focusOn(camera, editorBody(page).locator("figure[data-diagram]").first(), 24, 0.9);
+    await page.waitForTimeout(2000);
+  },
+});
+
+/** 레지스터: 폭을 16비트로 늘리고, 새 자리의 비트를 끌어 필드를 만들어 이름을 치고, 접근을 고른다 */
+export const registerScene: Scene = closeUp({
+  prepare: blankNote((text) => text.register.title),
+  async act({ page, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].register;
+    const editor = diagramEditorText.in(language);
+    const dialog = await insertDiagramKind(page, language, pointer, diagramText.in(language).registerName);
+    const bit = (n: number) => dialog.locator(`rect.register-bit[data-bit="${n}"]`);
+    await expect.poll(async () => (await bit(1).boundingBox()) !== null).toBe(true);
+    await page.waitForTimeout(800);
+    camera.focus(await dialogRegion(dialog), 0.8);
+    await page.waitForTimeout(900);
+
+    await pointer.click(dialog.getByRole("button", { name: editor.registerWidth }));
+    await page.waitForTimeout(500);
+    await pointer.click(page.getByRole("option", { name: editor.widthBits(16) }));
+    await expect(bit(15)).toHaveCount(1);
+    await page.waitForTimeout(1200);
+
+    // 새로 생긴 예약 비트를 끌어 필드를 만든다. 이름 칸에 바로 친다
+    const [high, low] = text.bits;
+    const from = await bit(high).boundingBox();
+    const to = await bit(low).boundingBox();
+    if (from === null || to === null) throw new Error("비트 칸이 보이지 않는다");
+    const start = { x: from.x + from.width / 2, y: from.y + 10 };
+    const end = { x: to.x + to.width / 2, y: to.y + 10 };
+    await pointer.moveTo(start.x, start.y);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 16 });
+    await page.mouse.up();
+    pointer.movedTo(end.x, end.y);
+    const panel = dialog.getByRole("group", { name: editor.field });
+    const name = panel.getByRole("textbox", { name: editor.fieldName });
+    await expect(name).toBeFocused();
+    await page.waitForTimeout(400);
+    await typeSlowly(page, text.newField);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    await pointer.click(panel.getByRole("button", { name: editor.access }));
+    await page.waitForTimeout(500);
+    await pointer.click(panel.getByRole("option", { name: text.access, exact: true }));
+    await page.waitForTimeout(1600);
+
+    await pointer.click(dialog.getByRole("button", { name: new RegExp(editor.done) }));
+    await expect(dialog).toHaveCount(0);
+    camera.reset(0.6);
+    await page.waitForTimeout(600);
+    await focusOn(camera, editorBody(page).locator("figure[data-diagram]").first(), 24, 0.9);
+    await page.waitForTimeout(2000);
+  },
+});
+
+/** 다이어그램 편집 화면 전체(그림과 코드 칸) */
+async function dialogRegion(dialog: Locator): Promise<Region> {
+  const box = await dialog.boundingBox();
+  if (box === null) throw new Error("편집 화면이 보이지 않는다");
+  return box;
+}
+
 /** 트리에서 끌어 순서를 바꾸고, 폴더를 정렬하고, 여럿을 골라 옮긴 뒤 Ctrl+Z 로 되돌린다 */
 export const organizeNotesScene: Scene = {
   async prepare({ page, language, pointer }) {

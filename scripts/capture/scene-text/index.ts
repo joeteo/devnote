@@ -29,6 +29,10 @@ export interface SceneText {
     readonly participants: readonly [string, string, string];
     readonly messages: readonly [string, string, string];
   };
+  /** 패킷. 예시 프레임의 두 번째 필드 크기를 바꾸고 그 뒤에 넣는 필드 이름 */
+  readonly packet: { readonly title: string; readonly size: string; readonly newField: string };
+  /** 레지스터. 폭을 늘린 뒤 끌어 만드는 필드의 비트 범위·이름·접근 */
+  readonly register: { readonly title: string; readonly bits: readonly [number, number]; readonly newField: string; readonly access: string };
   /** 캔버스 블록도의 도형과 연결선 글 */
   readonly canvas: {
     readonly title: string;

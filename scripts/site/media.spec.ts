@@ -18,6 +18,8 @@ const OUTPUT = join(SITE, "public", "media");
 const SCENES: readonly (readonly [string, Scene])[] = [
   ["diagram", scenes.diagramScene],
   ["sequence", scenes.sequenceScene],
+  ["packet", scenes.packetScene],
+  ["register", scenes.registerScene],
   ["search", scenes.searchScene],
   ["slash-menu", scenes.slashMenuScene],
   ["markdown-input", scenes.markdownInputScene],
