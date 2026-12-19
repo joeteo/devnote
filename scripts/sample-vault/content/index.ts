@@ -13,7 +13,7 @@ export const SAMPLE_CONTENT: Readonly<Record<Locale, SampleContent>> = { en, ko 
 
 /** 둘러보기 노트 본문. figure 는 앱 화면 캡처, linkedId 는 링크할 노트 */
 export function mainBody(content: SampleContent, figure: string, linkedId: string): string {
-  return content.main.replace("__FIGURE__", () => figure).replace("__LINKED_ID__", linkedId);
+  return content.main.replace("__FIGURE__", () => figure).replaceAll("__LINKED_ID__", linkedId);
 }
 
 export function linkedBody(content: SampleContent, mainId: string): string {

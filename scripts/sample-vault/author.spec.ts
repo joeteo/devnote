@@ -4,8 +4,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { joinNote, splitNote } from "../../src/mcp/note-parts.js";
 import { editorBody, expect, openNote, test as appTest } from "../../tests/e2e/app.js";
-import { chooseTool, click, drag, imageBox, leave, openImageEditor, type Box } from "../../tests/e2e/image-editor-kit.js";
+import { chooseTool, click, clickTool, drag, imageBox, leave, openImageEditor, type Box } from "../../tests/e2e/image-editor-kit.js";
 import { LOCALES } from "../../src/shared/i18n/index.js";
+import { McpDriver } from "../capture/mcp-driver.js";
 import { SAMPLE_CONTENT, linkedBody, mainBody } from "./content/index.js";
 
 /** 새 Vault 를 만들 때 복사하는 샘플(main/sample-vault.ts). 언어마다 한 벌(<언어>/), 이 스크립트가 통째로 다시 만든다 */
@@ -88,7 +89,7 @@ for (const language of LOCALES) {
       const inset = 0.006;
       await chooseTool(page, "r");
       await drag(page, box, [marks.tree.x + inset, marks.tree.y + inset], [marks.tree.x + marks.tree.width - inset, marks.tree.y + marks.tree.height - inset]);
-      await chooseTool(page, "n");
+      await clickTool(page, "n");
       // 번호는 글자를 가리지 않게 각 영역의 빈 자리에 둔다
       await click(page, box, [marks.tree.x + marks.tree.width * 0.85, marks.tree.y + marks.tree.height * 0.5]);
       await click(page, box, [marks.toolbar.x + marks.toolbar.width * 0.92, marks.toolbar.y + marks.toolbar.height * 0.72]);
@@ -98,11 +99,24 @@ for (const language of LOCALES) {
       await expect.poll(async () => (JSON.parse(await readFile(scene, "utf8")) as { elements: unknown[] }).elements.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(4);
       await expect(editorBody(page).locator("figure img").first()).toHaveAttribute("src", /\?v=1$/);
 
+      // 캔버스는 AI 와 같은 형식(data-canvas·data-marks)으로 MCP 서버가 그려 넣는다
+      const trash = await mkdtemp(join(tmpdir(), "devnote-sample-trash-"));
+      const mcp = await McpDriver.start(vault, trash);
+      let canvasId: string;
+      try {
+        const placed = await mcp.tool("edit_note", { id: made.main.id, edits: [{ old_text: "<p>__CANVAS__</p>", new_text: content.canvas }] });
+        canvasId = /(img_[0-9a-f]{12})/.exec(placed)?.[1] ?? "";
+        if (canvasId === "") throw new Error(`캔버스를 넣지 못했다: ${placed}`);
+      } finally {
+        await mcp.close();
+        await rm(trash, { recursive: true, force: true });
+      }
+
       // 앱이 쓴 노트·그림만 담는다(설정·버전·색인은 새 Vault 가 스스로 만든다)
       await rm(OUTPUT, { recursive: true, force: true });
       await mkdir(join(OUTPUT, "assets"), { recursive: true });
       await cp(join(vault, "notes"), join(OUTPUT, "notes"), { recursive: true });
-      await cp(join(vault, "assets", image.imageId), join(OUTPUT, "assets", image.imageId), { recursive: true });
+      for (const id of [image.imageId, canvasId]) await cp(join(vault, "assets", id), join(OUTPUT, "assets", id), { recursive: true });
     });
   });
 }
