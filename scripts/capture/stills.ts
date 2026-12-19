@@ -76,7 +76,12 @@ async function settings({ app, page, language }: Session, section: string): Prom
   await settingsRoot(window).waitFor();
   await settingsRoot(window).getByRole("button", { name: section, exact: true }).click();
   await window.waitForTimeout(800);
-  return { page: window };
+  // 설정 창은 내용 아래가 비어 있어 내용이 끝나는 곳까지만 찍는다
+  const bottom = await settingsRoot(window).evaluate((root) =>
+    Math.max(...Array.from(root.querySelectorAll("p, span, button, label, select, h2, h3")).map((element) => element.getBoundingClientRect().bottom)),
+  );
+  const width = await window.evaluate(() => innerWidth);
+  return { page: window, clip: { x: 0, y: 0, width, height: Math.ceil(bottom) + 40 } };
 }
 
 const body = (page: Page) => editorBody(page);
@@ -107,7 +112,11 @@ export const callout: Still = {
 
 export const toggle: Still = {
   async shoot({ page }) {
-    return { page, clip: await sectionFrom(page, headingBefore(body(page).locator(":scope > .details").first())) };
+    const block = body(page).locator(":scope > .details").first();
+    const region = await sectionFrom(page, headingBefore(block));
+    await block.locator("button").first().click();
+    await page.waitForTimeout(600);
+    return { page, clip: region };
   },
 };
 

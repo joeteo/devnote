@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { LOCALES } from "../../src/shared/i18n/index.js";
 import { closeApp, test } from "../../tests/e2e/app.js";
@@ -68,16 +67,16 @@ const STILLS: readonly (readonly [string, stills.Still])[] = [
 const OG_IMAGE = { width: 1200, height: 630 } as const;
 
 /**
- * 첫 화면 영상: 쓰기 → 캡처 편집 → 다이어그램 → AI. 기능 영상에서 잘라 이어 붙인다(AI 는 버전 기록 없이 따로 찍는다).
- * 앞뒤로 잘라 내는 초는 녹화를 보고 정했다. 각 장면이 한 가지를 보이는 데까지만 쓴다
+ * 첫 화면 영상: 쓰기 → 아키텍처 → 그림 표시 → 다이어그램 → 바뀐 곳. 기능 영상에서 잘라 빠르게 돌려 잇는다.
+ * 사이트 src/i18n/home.ts 의 heroChapters 와 차례가 같다. 앞뒤로 잘라 내는 초와 배속은 녹화를 보고 정했다
  */
 const HERO: readonly { readonly name: string; readonly from?: number; readonly dropEnd?: number; readonly speed?: number }[] = [
-  { name: "markdown-input", from: 0.6, dropEnd: 0.8, speed: 1.6 },
-  { name: "image-editor", from: 0.6, dropEnd: 1.0, speed: 1.6 },
-  { name: "diagram", from: 0.6, dropEnd: 0.8, speed: 1.6 },
+  { name: "text-format", from: 0.6, dropEnd: 0.8, speed: 3.5 },
+  { name: "ai-diagram", from: 0.6, dropEnd: 0.6, speed: 2.2 },
+  { name: "ai-image-marks", from: 0.6, dropEnd: 0.6, speed: 2.4 },
+  { name: "diagram", from: 0.6, dropEnd: 0.8, speed: 2 },
+  { name: "history", from: 0.6, dropEnd: 0.6, speed: 1.6 },
 ];
-/** 첫 화면의 AI 장면. 기능 영상과 달리 버전 기록 없이 따로 찍는다 */
-const HERO_AI = { from: 0.6, dropEnd: 0.6, speed: 1.4 } as const;
 
 for (const language of LOCALES) {
   const folder = join(OUTPUT, language);
@@ -143,18 +142,11 @@ for (const language of LOCALES) {
 
     // 위 기능 영상이 있어야 한다. 한 언어만 다시 만들 때도 마지막에 둔다
     test("첫 화면 영상", async () => {
-      const work = await mkdtemp(join(tmpdir(), "devnote-hero-"));
-      try {
-        const ai = join(work, "ai.mp4");
-        await record({ mp4: ai }, language, scenes.aiScene({ showHistory: false }));
-        const clips: Clip[] = [...HERO.map(({ name, ...trim }) => ({ file: join(folder, `${name}.mp4`), ...trim })), { file: ai, ...HERO_AI }];
-        const chapters = joinClips(clips, join(folder, "hero.mp4"));
-        // 사이트가 영상 아래 장면 칩을 지금 장면에 맞춰 칠한다
-        await writeFile(join(folder, "hero.json"), `${JSON.stringify({ chapters })}
+      const clips: Clip[] = HERO.map(({ name, ...trim }) => ({ file: join(folder, `${name}.mp4`), ...trim }));
+      const chapters = joinClips(clips, join(folder, "hero.mp4"));
+      // 사이트가 영상 아래 장면 칩을 지금 장면에 맞춰 칠한다
+      await writeFile(join(folder, "hero.json"), `${JSON.stringify({ chapters })}
 `);
-      } finally {
-        await rm(work, { recursive: true, force: true });
-      }
     });
   });
 }
