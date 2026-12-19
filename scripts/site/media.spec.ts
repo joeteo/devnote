@@ -27,6 +27,7 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["callout", scenes.calloutScene],
   ["text-format", scenes.textFormatScene],
   ["quick-open", scenes.quickOpenScene],
+  ["organize-notes", scenes.organizeNotesScene],
   ["links", scenes.linksScene],
   ["history", scenes.historyScene],
   ["trash", scenes.trashScene],

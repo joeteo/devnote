@@ -349,6 +349,82 @@ export const tableScene: Scene = closeUp({
   },
 });
 
+/** 트리에서 끌어 순서를 바꾸고, 폴더를 정렬하고, 여럿을 골라 옮긴 뒤 Ctrl+Z 로 되돌린다 */
+export const organizeNotesScene: Scene = {
+  async prepare({ page, language, pointer }) {
+    const text = SCENE_TEXT[language].organize;
+    const folder = JSON.stringify(text.folder);
+    const inside = JSON.stringify(`${folderPath(text.folder)}`);
+    const notes = text.notes.map((title) => `await v.createNote(${inside}, ${JSON.stringify(title)});`).join(" ");
+    await seed(page, `await v.createCategory('', ${folder}); await v.createCategory(${inside}, ${JSON.stringify(text.reference)}); ${notes}`);
+    await treeRow(page, text.folder).waitFor();
+    await page.waitForTimeout(500);
+    if (!(await treeRow(page, text.first).isVisible())) await pointer.click(treeRow(page, text.folder));
+    await treeRow(page, text.first).waitFor();
+    await pointer.moveTo(0, 0);
+    await page.waitForTimeout(600);
+  },
+  async act({ page, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].organize;
+    const tree = treeText.in(language);
+    const row = (title: string) => treeRow(page, title);
+    const folderRow = await row(text.folder).boundingBox();
+    const panel = await page.locator(".tree-panel").boundingBox();
+    if (folderRow === null || panel === null) throw new Error("트리가 보이지 않는다");
+    const rows = text.notes.length + 2;
+    camera.focus({ x: panel.x, y: folderRow.y - 60, width: panel.width + 260, height: folderRow.height * (rows + 3) + 60 }, 0.9);
+    await page.waitForTimeout(1000);
+
+    // 줄을 끌어 다른 줄의 위(0.1)·가운데(0.5) 높이에 놓는다. 놓기 전에 놓일 자리 표시를 잠깐 보인다
+    const dragRowTo = async (from: string, to: string, ratio: number) => {
+      const source = await row(from).boundingBox();
+      const target = await row(to).boundingBox();
+      if (source === null || target === null) throw new Error(`행을 찾지 못했다: ${from} → ${to}`);
+      const start = { x: source.x + 60, y: source.y + source.height / 2 };
+      const end = { x: target.x + 60, y: target.y + target.height * ratio };
+      await pointer.moveTo(start.x, start.y);
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(start.x + 10, start.y + 10, { steps: 4 });
+      await page.mouse.move(end.x, end.y, { steps: 24 });
+      await page.waitForTimeout(500);
+      await page.mouse.up();
+      pointer.movedTo(end.x, end.y);
+      await page.waitForTimeout(900);
+    };
+
+    // 1. 끌어서 맨 위로
+    await dragRowTo(text.first, text.notes[0] ?? "", 0.1);
+
+    // 2. 폴더 우클릭 → 정렬 → 제목순
+    await pointer.click(row(text.folder), { button: "right" });
+    await page.waitForTimeout(500);
+    await pointer.hover(page.getByRole("menuitem", { name: tree.sortMenu, exact: true }));
+    await page.waitForTimeout(500);
+    await pointer.click(page.getByRole("menuitem", { name: tree.sortTitleAscending, exact: true }));
+    await expect(page.locator(".context-menu")).toHaveCount(0);
+    await page.waitForTimeout(1200);
+
+    // 3. 메모 둘을 골라 참고 폴더로 함께 옮긴다
+    const [memoA, memoB] = text.memos;
+    await pointer.click(row(memoA));
+    await page.keyboard.down("ControlOrMeta");
+    await pointer.click(row(memoB));
+    await page.keyboard.up("ControlOrMeta");
+    await page.waitForTimeout(600);
+    await dragRowTo(memoB, text.reference, 0.5);
+    await expect(row(memoA)).toHaveAttribute("aria-level", "3");
+    await page.waitForTimeout(800);
+
+    // 4. Ctrl+Z 로 되돌린다
+    await page.locator("[role=tree]").focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(row(memoA)).toHaveAttribute("aria-level", "2");
+    camera.reset(0.8);
+    await page.waitForTimeout(2200);
+  },
+};
+
 /** 캔버스 장면의 자리(캔버스 px, 1600×900). 붙이는 보드 그림(520×380)은 가운데(540~1060, 260~640)에 들어온다 */
 const CANVAS_PLAN = {
   /** 그림을 왼쪽으로 옮긴다(160~680, 210~590) */

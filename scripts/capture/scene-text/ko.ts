@@ -5,6 +5,13 @@ export const ko: SceneText = {
   diagram: { codeParts: ["\n  loop --> sleep", "[저전력 대기]", "\n  sleep --> ", "loop"] },
   search: { query: "링크", hits: ["가리키는 노트를 지우면", "[[ 를 치고 이름을 찾습니다"] },
   slashMenu: { cells: ["포트", "속도", "용도", "COM3", "115200", "디버그 콘솔"] },
+  organize: {
+    folder: "보드 bring-up",
+    reference: "참고 자료",
+    notes: ["3. I²C 센서 확인", "회의 메모", "1. 전원 점검", "4. BLE 연결", "2. 클럭 설정", "데이터시트 링크"],
+    first: "1. 전원 점검",
+    memos: ["회의 메모", "데이터시트 링크"],
+  },
   canvas: { title: "센서 노드 구성", temperature: "온도 센서", humidity: "습도 센서", radio: "BLE 모듈", battery: "배터리", bus: "I²C", serial: "UART", power: "3.7 V" },
   markdownInput: {
     title: "UART 설정",

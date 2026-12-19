@@ -5,6 +5,13 @@ export const en: SceneText = {
   diagram: { codeParts: ["\n  loop --> sleep", "[Low-power idle]", "\n  sleep --> ", "loop"] },
   search: { query: "link", hits: ["note is deleted", "For example: Note"] },
   slashMenu: { cells: ["Port", "Speed", "Purpose", "COM3", "115200", "Debug console"] },
+  organize: {
+    folder: "Board bring-up",
+    reference: "References",
+    notes: ["3. Check I²C sensors", "Meeting notes", "1. Power check", "4. BLE link", "2. Clock setup", "Datasheet links"],
+    first: "1. Power check",
+    memos: ["Meeting notes", "Datasheet links"],
+  },
   canvas: { title: "Sensor node layout", temperature: "Temp sensor", humidity: "Humidity sensor", radio: "BLE module", battery: "Battery", bus: "I²C", serial: "UART", power: "3.7 V" },
   markdownInput: {
     title: "UART settings",

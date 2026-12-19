@@ -15,6 +15,14 @@ export interface SceneText {
   readonly search: { readonly query: string; readonly hits: readonly [string, string] };
   /** / 메뉴로 넣은 표에 채우는 칸(머리글 행부터) */
   readonly slashMenu: { readonly cells: readonly string[] };
+  /** 노트 정리. 폴더 안에 이 차례로 만든다(참고 폴더가 먼저). first 를 맨 위로 끌고, memos 를 참고 폴더로 옮긴다 */
+  readonly organize: {
+    readonly folder: string;
+    readonly reference: string;
+    readonly notes: readonly string[];
+    readonly first: string;
+    readonly memos: readonly [string, string];
+  };
   /** 캔버스 블록도의 도형과 연결선 글 */
   readonly canvas: {
     readonly title: string;
