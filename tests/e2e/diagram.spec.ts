@@ -671,16 +671,27 @@ test.describe("다이어그램", () => {
     await page.keyboard.press("ControlOrMeta+z");
     await expect(bit(15)).toHaveCount(0);
 
-    // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다
+    // 필드를 누르면 이름 칸에 커서가 가서 바로 칠 수 있다
     await bit(0).click();
     await expect(panel).toBeVisible();
+    await expect(name).toBeFocused();
+    // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다
     const stage = (await dialog.locator(".wavedrom-preview").boundingBox())!;
     await page.mouse.click(stage.x + 8, stage.y + 8);
     await expect(panel).toHaveCount(0);
 
-    // Esc 는 고른 필드를 풀고, 물러날 것이 없으면 닫는다
+    // Esc 는 이름 칸에서 나오고, 고른 필드를 풀고, 물러날 것이 없으면 닫는다. 칸에서 나오면 Delete 로 필드를 지운다
     await bit(0).click();
+    await expect(name).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(name).not.toBeFocused();
     await expect(panel).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(code).toHaveValue(/^\{reg: \[\n {2}\{bits: 1\},/);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(code).toHaveValue(/^\{reg: \[\n {2}\{name: 'EN'/);
+    await bit(0).click();
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await page.keyboard.press("Escape");

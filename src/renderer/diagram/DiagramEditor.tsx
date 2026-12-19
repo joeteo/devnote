@@ -391,7 +391,8 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               selected={registerField}
               onSelect={(index, part) => {
                 setRegisterField(index);
-                setFocusPart(part === undefined ? undefined : { part, n: (focusPart?.n ?? 0) + 1 });
+                // 엑셀처럼 고르면 바로 친다: 칸은 이름, 접근 글자는 접근
+                if (index !== null) focusOn(part ?? "name");
               }}
               onCreate={(lsb, msb) => nameField(registerDoc?.createField(lsb, msb) ?? null)}
               onDoubleClick={(index, bit) => {
