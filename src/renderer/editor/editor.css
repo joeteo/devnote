@@ -1675,10 +1675,17 @@ body.table-column-dragging {
 
 .table-condition-kinds {
   display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.table-condition-kind-row {
+  display: flex;
   gap: 2px;
 }
 
 .table-condition-kind {
+  flex: 1;
   height: 24px;
   min-width: 26px;
   padding: 0 6px;

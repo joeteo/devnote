@@ -1,11 +1,11 @@
 import type { Editor } from "@tiptap/core";
 import { useState, type KeyboardEvent } from "react";
-import { CELL_CONDITION_KINDS, cellConditionText, parseCellCondition, type CellConditionKind } from "@shared/table-formula/index.js";
+import { CELL_COMPARE_KINDS, CELL_RANGE_KINDS, cellConditionText, isRangeCondition, parseCellCondition, type CellConditionKind } from "@shared/table-formula/index.js";
 import { CellBackgroundSwatches } from "./table-cell-format.js";
 import type { CellBackground } from "./table.js";
 import { editorText } from "./messages/index.js";
 
-const SYMBOLS: Readonly<Record<CellConditionKind, string | null>> = { gt: ">", lt: "<", eq: "=", outside: null };
+const SYMBOLS: Readonly<Record<CellConditionKind, string | null>> = { gt: ">", ge: "≥", lt: "<", le: "≤", eq: "=", inside: null, outside: null };
 
 /** 칸 서식 막대 배경색 패널의 조건부 색 한 줄: [조건] [값] → [색]. 색을 고르거나 Enter 로 고른 칸 모두에 넣는다 */
 export function CellConditionEditor({ editor, onDone }: { readonly editor: Editor; readonly onDone: () => void }) {
@@ -21,10 +21,28 @@ export function CellConditionEditor({ editor, onDone }: { readonly editor: Edito
   const valid = parseCellCondition(stored) !== null;
   const kindName: Readonly<Record<CellConditionKind, string>> = {
     gt: text.conditionGreater,
+    ge: text.conditionGreaterOrEqual,
     lt: text.conditionLess,
+    le: text.conditionLessOrEqual,
     eq: text.conditionEqual,
+    inside: text.conditionInside,
     outside: text.conditionOutside,
   };
+  const kindButton = (choice: CellConditionKind) => (
+    <button
+      key={choice}
+      type="button"
+      role="radio"
+      aria-checked={choice === kind}
+      aria-label={kindName[choice]}
+      title={kindName[choice]}
+      className={choice === kind ? "table-condition-kind active" : "table-condition-kind"}
+      onClick={() => setKind(choice)}
+    >
+      {SYMBOLS[choice] ?? kindName[choice]}
+    </button>
+  );
+  const range = isRangeCondition(kind);
 
   const apply = (color: CellBackground | null): void => {
     if (color === null) {
@@ -50,33 +68,21 @@ export function CellConditionEditor({ editor, onDone }: { readonly editor: Edito
     <div className="table-condition" role="group" aria-label={text.cellCondition}>
       <div className="table-condition-label">{text.cellCondition}</div>
       <div className="table-condition-kinds" role="radiogroup" aria-label={text.cellConditionKind}>
-        {CELL_CONDITION_KINDS.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            role="radio"
-            aria-checked={choice === kind}
-            aria-label={kindName[choice]}
-            title={kindName[choice]}
-            className={choice === kind ? "table-condition-kind active" : "table-condition-kind"}
-            onClick={() => setKind(choice)}
-          >
-            {SYMBOLS[choice] ?? kindName[choice]}
-          </button>
-        ))}
+        <div className="table-condition-kind-row">{CELL_COMPARE_KINDS.map(kindButton)}</div>
+        <div className="table-condition-kind-row">{CELL_RANGE_KINDS.map(kindButton)}</div>
       </div>
       <div className="table-condition-values">
         <input
           className="table-condition-input"
-          aria-label={kind === "outside" ? text.conditionMin : text.conditionValue}
-          placeholder={kind === "outside" ? text.conditionMin : text.conditionValue}
+          aria-label={range ? text.conditionMin : text.conditionValue}
+          placeholder={range ? text.conditionMin : text.conditionValue}
           aria-invalid={invalid}
           value={first}
           spellCheck={false}
           onChange={(event) => setFirst(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        {kind === "outside" && (
+        {range && (
           <>
             <span className="table-condition-dash" aria-hidden>
               ~

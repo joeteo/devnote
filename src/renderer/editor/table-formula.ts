@@ -97,7 +97,8 @@ function writeDisplays(tr: Transaction, editing: { readonly pos: number | null; 
       // 조건부 색: 칸 숫자가 조건에 맞으면 data-when-hit. 크기가 그대로라 글 바꾸기 전에 자리를 그대로 쓴다
       const when = cell.node.attrs["when"];
       const condition = typeof when === "string" ? parseCellCondition(when) : null;
-      const hit = condition !== null && cellConditionMet(condition, sheet.result(cell.row, cell.index).number) ? "on" : null;
+      const result = sheet.result(cell.row, cell.index);
+      const hit = condition !== null && cellConditionMet(condition, result.number, result.display ?? cellText(cell.node)) ? "on" : null;
       if ((cell.node.attrs["when-hit"] ?? null) !== hit) {
         tr.setNodeMarkup(cell.pos, undefined, { ...cell.node.attrs, "when-hit": hit });
         hitsChanged = true;

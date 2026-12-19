@@ -293,6 +293,31 @@ test.describe("표 수식", () => {
     await expect(cell(page, 4, 0)).not.toHaveAttribute("data-when-hit", /./);
   });
 
+  test("조건 이상(≥)은 경계값도 칠하고, = 는 글도 대소문자 없이 비교한다", async ({ page }) => {
+    await seedTable(page, "조건글", ["클럭", "결과"], [["1000000", "PASS"], ["999999", "fail"]]);
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    const condition = bar.getByRole("group", { name: "조건" });
+    const setCondition = async (row: number, column: number, kind: string, value: string): Promise<void> => {
+      await cell(page, row, column).click();
+      await page.keyboard.down("Shift");
+      await cell(page, row + 1, column).click();
+      await page.keyboard.up("Shift");
+      await bar.getByRole("button", { name: "배경색" }).click();
+      await condition.getByRole("radio", { name: kind }).click();
+      await condition.getByRole("textbox", { name: "값" }).click();
+      await page.keyboard.type(value);
+      await page.keyboard.press("Enter");
+    };
+    await setCondition(2, 0, "이상", "1000000");
+    await expect(cell(page, 2, 0)).toHaveAttribute("data-when", ">=1000000");
+    await expect(cell(page, 2, 0)).toHaveAttribute("data-when-hit", "on");
+    await expect(cell(page, 3, 0)).not.toHaveAttribute("data-when-hit", /./);
+
+    await setCondition(2, 1, "같으면", "FAIL");
+    await expect(cell(page, 3, 1)).toHaveAttribute("data-when-hit", "on");
+    await expect(cell(page, 2, 1)).not.toHaveAttribute("data-when-hit", /./);
+  });
+
   test("숫자·16진수·끝이 숫자인 글은 1씩(맨 위 두 칸의 간격으로) 늘려 채우고, 숫자 없는 글은 그대로 채운다", async ({ page }) => {
     await seedTable(page, "늘려채우기", ["번호", "주소", "채널", "이름"], [["1", "0x0E", "CH08", "센서"], ["", "", "", ""], ["", "", "", ""]]);
     await cell(page, 2, 0).click();

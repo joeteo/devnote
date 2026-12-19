@@ -43,7 +43,7 @@ export function writeTableResults(table: Element): void {
       const { display, number } = sheet.result(row, index);
       if (display !== null && cell.textContent !== display) cell.textContent = display;
       const condition = parseCellCondition(cell.getAttribute("data-when") ?? "");
-      if (condition !== null && cellConditionMet(condition, number)) cell.setAttribute("data-when-hit", "on");
+      if (condition !== null && cellConditionMet(condition, number, cell.textContent ?? "")) cell.setAttribute("data-when-hit", "on");
       else cell.removeAttribute("data-when-hit");
     }),
   );
