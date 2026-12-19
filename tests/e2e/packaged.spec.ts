@@ -60,6 +60,10 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
 
     // 설치판의 app.asar 안 mcp.js. 다이어그램 검사(mermaid)까지 지난다
     const resources = process.platform === "darwin" ? join(app, "..", "..", "Resources") : join(app, "..", "resources");
+    // 샘플 노트 ID 는 샘플을 다시 만들 때마다 바뀐다. 만든 Vault 의 파일에서 읽는다
+    const sampleNote = await readFile(join(vault, "notes", "시작하기", "DevNote-둘러보기.html"), "utf8");
+    const sampleNoteId = /data-id="(n_[0-9a-f]+)"/.exec(sampleNote)?.[1];
+    expect(sampleNoteId).toBeDefined();
     const output = await callMcp(app, join(resources, "app.asar", "out", "main", "mcp.js"), vault, [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "0" } } },
       { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -77,7 +81,7 @@ test("설치판: 첫 화면에서 Vault 를 만들고, 라이선스 고지가 �
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "html", output_path: join(home, "내보내기.html") } } },
       { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "export_notes", arguments: { targets: ["시작하기"], format: "pdf", output_path: join(home, "내보내기.pdf") } } },
       // 노트 읽기(HTML 해석)와 표시 그리기(앱을 숨은 창으로 하나 더 띄운다)
-      { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "read_note", arguments: { id: "n_c16a4ebf3f61" } } },
+      { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "read_note", arguments: { id: sampleNoteId } } },
       {
         jsonrpc: "2.0",
         id: 7,
