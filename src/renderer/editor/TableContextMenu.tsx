@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { Check, DecimalsArrowLeft, DecimalsArrowRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { selectedCellSpan } from "./table.js";
-import { sortableRows, type NumberFormatChange } from "./table-data-commands.js";
+import { sortColumnOf, sortableRows, type NumberFormatChange } from "./table-data-commands.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
@@ -75,6 +75,9 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
 
   const cellAttributes = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
   const canSort = sortableRows(editor.state) !== null;
+  const sortColumn = sortColumnOf(editor.state);
+  // 긴 머리글은 줄여 메뉴 폭을 지킨다
+  const sortName = sortColumn === null ? "" : sortColumn.header === null ? text.sortColumn(sortColumn.letters) : sortColumn.header.length > 16 ? `${sortColumn.header.slice(0, 15)}…` : sortColumn.header;
 
   /** reason: 못 쓸 때 마우스를 올리면 보일 까닭(흐린 항목도 툴팁이 뜨게 disabled 대신 aria-disabled) */
   const item = (
@@ -132,9 +135,8 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       {item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
       {item(text.splitCell, (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
       <div className="table-menu-divider" />
-      {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
-      {item(text.sortAscending, (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
-      {item(text.sortDescending, (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
+      {item(text.sortAscending(sortName), (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
+      {item(text.sortDescending(sortName), (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       <div className="table-menu-divider" />
       <div className="table-menu-row" role="group" aria-label={text.alignment}>
         <span className="table-menu-label">{text.alignment}</span>
@@ -181,6 +183,7 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
         {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={14} aria-hidden />)}
         {numberChoice("hex", text.hexadecimal, <span className="table-menu-glyph">0x</span>, cellAttributes["hex"] === "on")}
       </div>
+      {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>
         {text.headerRow}

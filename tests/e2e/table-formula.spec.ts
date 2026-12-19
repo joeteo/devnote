@@ -203,15 +203,15 @@ test.describe("표 수식", () => {
     await expect(cell(page, 4, 0)).toHaveText("3");
   });
 
-  test("열로 정렬하면 머리글은 두고 숫자는 크기대로, 빈 칸은 맨 아래로 간다", async ({ page }) => {
+  test("열로 정렬하면 메뉴에 기준 열 머리글을 보이고, 머리글은 두고 숫자는 크기대로, 빈 칸은 맨 아래로 간다", async ({ page }) => {
     await seedTable(page, "정렬", ["핀", "번호"], [["R10", "3"], ["", "1"], ["R2", "10"], ["LED", "2"]]);
     const menu = page.getByRole("menu", { name: "표" });
     await cell(page, 2, 1).click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "내림차순 정렬" }).click();
+    await menu.getByRole("menuitem", { name: "번호 기준 내림차순 정렬", exact: true }).click();
     await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["R2", "R10", "LED", ""]);
 
     await cell(page, 2, 0).click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "오름차순 정렬" }).click();
+    await menu.getByRole("menuitem", { name: "핀 기준 오름차순 정렬", exact: true }).click();
     await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["LED", "R2", "R10", ""]);
     await expect(cell(page, 1, 0)).toHaveText("핀");
   });
