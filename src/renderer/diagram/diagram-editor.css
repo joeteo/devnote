@@ -549,6 +549,14 @@
   z-index: 5;
 }
 
+.wavedrom-paint {
+  position: absolute;
+  border: 1px solid #2563eb;
+  border-radius: 2px;
+  background: color-mix(in srgb, #2563eb 12%, transparent);
+  pointer-events: none;
+}
+
 .wavedrom-preview.is-dragging .wavedrom-field-anchor {
   visibility: hidden;
 }

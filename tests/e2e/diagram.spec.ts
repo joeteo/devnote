@@ -707,7 +707,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "레지스터.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="wavedrom"[\s\S]*<code data-lang="wavedrom">\{reg: \[[\s\S]*name: 'SPEED', bits: 3/);
   });
 
-  test("타이밍: 코드로 쓰면 그림이 따라오고, 읽지 못하는 코드는 까닭을 보이며, 마크다운에는 SVG 그림과 ```wavedrom 으로 나간다", async ({ page, vault }) => {
+  test("타이밍: 코드로 쓰면 그림이 따라오고, 0·1 신호 칸은 눌러 바꾸고 끌어 칠하며, 읽지 못하는 코드는 까닭을 보이고, 마크다운에는 SVG 그림과 ```wavedrom 으로 나간다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '파형');");
     await openNote(page, "파형");
     await insertKind(page, /타이밍/);
@@ -715,8 +715,36 @@ test.describe("다이어그램", () => {
     const code = dialog.getByRole("textbox", { name: "WaveDrom 코드" });
     await code.fill("{signal: [{name: 'SCK', wave: 'p...'}");
     await expect(dialog.getByRole("alert")).toContainText("이 코드는 그리지 못합니다");
-    await code.fill("{signal: [{name: 'SCK', wave: 'p...'}, {name: 'SDA', wave: 'x3.x', data: ['ADDR']}]}");
+    await code.fill("{signal: [{name: 'SCK', wave: 'p...'}, {name: 'CS', wave: '1.0.'}, {name: 'SDA', wave: 'x3.x', data: ['ADDR']}]}");
     await expect(dialog.getByRole("alert")).toHaveCount(0);
+
+    // 0·1 신호의 칸을 누르면 바꾸고, 끌면 처음 칸의 반대 값으로 끈 칸을 칠한다. 클록 칸은 바뀌지 않는다
+    const cellAt = (lane: number, cycle: number) =>
+      dialog.locator(".wavedrom-picture svg").evaluate(
+        (svg, [laneIndex, cycleIndex]) => {
+          const edges = [...new Set(Array.from(svg.querySelectorAll('line[id*="gmark_"]')).map((line) => line.getBoundingClientRect().left))].sort((a, b) => a - b);
+          const group = Array.from(svg.querySelectorAll('g[id*="wavelane_draw_"]')).find((g) => new RegExp(`wavelane_draw_${laneIndex}_\\d+$`).test(g.id))!;
+          const box = group.getBoundingClientRect();
+          return { x: (edges[cycleIndex]! + edges[cycleIndex + 1]!) / 2, y: box.top + box.height / 2 };
+        },
+        [lane, cycle],
+      );
+    await expect(dialog.locator(".wavedrom-hint")).toBeVisible();
+    // 새 코드로 다시 그려 칸 눈금이 잡힐 때까지 기다린다
+    await expect.poll(async () => Number.isFinite((await cellAt(1, 3)).x)).toBe(true);
+    let at = await cellAt(1, 3);
+    await page.mouse.click(at.x, at.y);
+    await expect(code).toHaveValue("{signal: [{name: 'SCK', wave: 'p...'}, {name: 'CS', wave: '1.01'}, {name: 'SDA', wave: 'x3.x', data: ['ADDR']}]}");
+    at = await cellAt(1, 0);
+    const end = await cellAt(1, 1);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(code).toHaveValue(/name: 'CS', wave: '0\.\.1'/);
+    at = await cellAt(0, 1);
+    await page.mouse.click(at.x, at.y);
+    await expect(code).toHaveValue(/name: 'SCK', wave: 'p\.\.\.'/);
     await expect(dialog.locator(".wavedrom-picture svg")).toContainText("SDA");
     await finishEditing(page);
     await expect(editorBody(page).locator('figure[data-diagram="wavedrom"] .diagram-frame svg')).toContainText("ADDR");

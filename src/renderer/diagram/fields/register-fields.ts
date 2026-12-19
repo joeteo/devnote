@@ -1,6 +1,7 @@
 import JSON5 from "json5";
 import { readWaveJson } from "@shared/diagram/wavedrom-render.js";
 import { FieldDocument, type DiagramField, type FieldEdit } from "./field-document.js";
+import { listObjectSpans, type TextSpan } from "./wavejson-spans.js";
 
 /**
  * WaveDrom reg 의 필드. 배열 앞이 비트 0(그림 오른쪽)이다. 이름이 없으면 예약 비트다.
@@ -213,32 +214,6 @@ export class RegisterFields extends FieldDocument<RegisterField> {
 }
 
 /** 코드에서 reg 목록 필드마다 글 자리(start 포함, end 제외). 목록을 못 찾으면 null */
-export function registerFieldSpans(source: string): { readonly start: number; readonly end: number }[] | null {
-  const open = /["']?\breg["']?\s*:\s*\[/.exec(source);
-  if (open === null) return null;
-  const spans: { start: number; end: number }[] = [];
-  let depth = 0;
-  let start = -1;
-  for (let at = open.index + open[0].length; at < source.length; at += 1) {
-    const char = source[at]!;
-    if (char === "'" || char === '"' || char === "`") {
-      for (at += 1; at < source.length && source[at] !== char; at += 1) if (source[at] === "\\") at += 1;
-    } else if (char === "/" && source[at + 1] === "/") {
-      while (at < source.length && source[at] !== "\n") at += 1;
-    } else if (char === "/" && source[at + 1] === "*") {
-      const close = source.indexOf("*/", at + 2);
-      at = close < 0 ? source.length : close + 1;
-    } else if (char === "{" || char === "[") {
-      if (depth === 0 && char === "{") start = at;
-      depth += 1;
-    } else if (char === "}" || char === "]") {
-      if (depth === 0) break;
-      depth -= 1;
-      if (depth === 0 && char === "}" && start >= 0) {
-        spans.push({ start, end: at + 1 });
-        start = -1;
-      }
-    }
-  }
-  return spans;
+export function registerFieldSpans(source: string): readonly TextSpan[] | null {
+  return listObjectSpans(source, "reg");
 }
