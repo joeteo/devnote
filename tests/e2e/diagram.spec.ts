@@ -675,10 +675,14 @@ test.describe("다이어그램", () => {
     await bit(0).click();
     await expect(panel).toBeVisible();
     await expect(name).toBeFocused();
-    // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다
+    // 빈 곳을 누르면 치던 칸을 넣고 고른 필드를 푼다
+    await name.fill("ENABLE");
     const stage = (await dialog.locator(".wavedrom-preview").boundingBox())!;
     await page.mouse.click(stage.x + 8, stage.y + 8);
     await expect(panel).toHaveCount(0);
+    await expect(code).toHaveValue(/^\{reg: \[\n {2}\{name: 'ENABLE'/);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(code).toHaveValue(/^\{reg: \[\n {2}\{name: 'EN'/);
 
     // Esc 는 이름 칸에서 나오고, 고른 필드를 풀고, 물러날 것이 없으면 닫는다. 칸에서 나오면 Delete 로 필드를 지운다
     await bit(0).click();

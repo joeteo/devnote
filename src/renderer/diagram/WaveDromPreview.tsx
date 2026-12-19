@@ -141,8 +141,14 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
         if (event.button !== 0 || !(event.target instanceof Element)) return;
         if (event.target.closest(".wavedrom-toolbar, .wavedrom-field-anchor") !== null) return;
         const hit = bitOf(event.target);
-        if (hit === null) onSelect(null);
-        else startDrag(hit, event.clientX, event.clientY);
+        if (hit !== null) {
+          startDrag(hit, event.clientX, event.clientY);
+          return;
+        }
+        // 창을 닫기 전에 치던 칸을 넣는다(칸을 떠날 때 넣기). 닫은 뒤에는 칸이 없어 친 글이 버려진다
+        const typing = document.activeElement;
+        if (typing instanceof HTMLElement && panelRef.current?.contains(typing) === true) typing.blur();
+        onSelect(null);
       }}
     >
       <div className="wavedrom-figure">
