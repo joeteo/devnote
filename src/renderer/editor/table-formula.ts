@@ -358,7 +358,9 @@ export function tableFormulas(): Plugin<FormulaState> {
       let leftPos = previous.cellPos;
       for (const tr of transactions) leftPos = mapped(tr, leftPos);
       const left = leftPos !== null && leftPos !== current.cellPos;
-      if (left) {
+      // 식을 보이기 전에 떠난 칸(누른 채 끌기 시작)은 고친 것이 없다. 보이던 결과를 친 글로 읽으면 식이 지워진다
+      const wasShown = previous.shownPos === previous.cellPos;
+      if (left && wasShown) {
         const commit = commitCell(newState, leftPos!, previous.before, current.cellPos);
         if (commit !== null) return commit;
       }

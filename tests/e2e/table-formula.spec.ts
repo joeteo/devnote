@@ -166,6 +166,43 @@ test.describe("표 수식", () => {
     await expect(cell(page, 4, 2)).toHaveText("=A4*B4");
   });
 
+  test("식을 넣고 그 칸부터 끌어 고른 뒤 메뉴로 채우면 행마다 식이 들어가고, 같은 간격의 숫자 두 칸은 이어 채운다", async ({ page, vault }) => {
+    await seedTable(page, "끌어채우기", ["수량", "단가", "금액"], [["3", "100", ""], ["4", "200", ""], ["5", "300", ""]]);
+    await cell(page, 2, 2).click();
+    await page.keyboard.type("=A2*B2");
+    await page.keyboard.press("Enter");
+    const from = (await cell(page, 2, 2).boundingBox())!;
+    const to = (await cell(page, 4, 2).boundingBox())!;
+    await page.mouse.move(from.x + 10, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await cell(page, 3, 2).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "아래로 채우기" }).click();
+    await expect(cell(page, 3, 2)).toHaveText("800");
+    await expect(cell(page, 4, 2)).toHaveText("1500");
+    await expect.poll(() => readText(noteFile(vault, "끌어채우기.html")), { timeout: 6000 }).toContain('<td data-formula="=A4*B4">1500</td>');
+
+    // 1, 2 다음 빈 칸은 3
+    await cell(page, 4, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await cell(page, 2, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("1");
+    await cell(page, 3, 0).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("2");
+    await cell(page, 2, 0).click();
+    await page.keyboard.down("Shift");
+    await cell(page, 4, 0).click();
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Control+D");
+    await expect(cell(page, 4, 0)).toHaveText("3");
+  });
+
   test("열로 정렬하면 머리글은 두고 숫자는 크기대로, 빈 칸은 맨 아래로 간다", async ({ page }) => {
     await seedTable(page, "정렬", ["핀", "번호"], [["R10", "3"], ["", "1"], ["R2", "10"], ["LED", "2"]]);
     const menu = page.getByRole("menu", { name: "표" });

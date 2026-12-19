@@ -1,6 +1,6 @@
 import { Fragment, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
-import { CellSelection, isInTable, selectedRect, type TableRect } from "@tiptap/pm/tables";
+import { CellSelection, isInTable, selectedRect, type TableMap, type TableRect } from "@tiptap/pm/tables";
 import { compareText } from "@shared/i18n/index.js";
 import {
   MAX_DECIMALS,
@@ -10,7 +10,7 @@ import {
   shiftFormula,
   shownDecimals,
 } from "@shared/table-formula/index.js";
-import { cellNumberFormat, cellText, isCell, sheetOf, tableCells } from "./table-formula-cells.js";
+import { cellNumberFormat, cellText, isCell, replaceCellText, sheetOf, tableCells } from "./table-formula-cells.js";
 
 /** 표 데이터 명령: 아래로 채우기, 정렬, 숫자 서식, 행·열을 넣고 지울 때 수식 주소 고치기 */
 
@@ -105,8 +105,33 @@ export function changeNumberFormat(state: EditorState, tr: Transaction, change: 
 }
 
 /**
+ * 고른 열 맨 위부터 이어진 숫자 칸(식이 아닌)이 둘 이상이고 간격이 같으면 그 첫 값과 간격. 아니면 null.
+ * 아래로 채우기가 1, 2 → 3, 4, … 로 잇는다(Excel 에서 두 칸을 골라 채우기 손잡이를 끄는 것과 같다)
+ */
+function seriesOf(table: ProseMirrorNode, map: TableMap, column: number, top: number, bottom: number): { readonly seeds: number; readonly first: number; readonly step: number } | null {
+  const values: number[] = [];
+  for (let row = top; row < bottom; row += 1) {
+    const cell = table.nodeAt(map.map[row * map.width + column]!)!;
+    if (typeof cell.attrs["formula"] === "string") break;
+    const value = parseCellNumber(typeof cell.attrs["value"] === "string" ? cell.attrs["value"] : cellText(cell).trim());
+    if (value === null) break;
+    values.push(value);
+  }
+  if (values.length < 2 || values.length === bottom - top) return null;
+  const step = values[1]! - values[0]!;
+  const even = values.every((value, index) => Math.abs(value - (values[0]! + step * index)) < 1e-9);
+  return even ? { seeds: values.length, first: values[0]!, step } : null;
+}
+
+/** 이어 채울 숫자 글. 소수는 간격의 소수 자리만큼 */
+function seriesText(value: number, step: number, first: number): string {
+  const places = Math.max(...[step, first].map((number) => (String(number).split(".")[1] ?? "").length));
+  return places === 0 ? String(Math.round(value)) : value.toFixed(places);
+}
+
+/**
  * 아래로 채우기(Ctrl+D). 여러 칸을 골랐으면 열마다 맨 위 칸을 아래 칸에, 한 칸이면 바로 위 칸을 그 칸에 넣는다.
- * 수식은 내려간 행 수만큼 $ 없는 주소를 밀고, 서식도 함께 넣는다
+ * 수식은 내려간 행 수만큼 $ 없는 주소를 밀고, 서식도 함께 넣는다. 맨 위에 같은 간격의 숫자가 둘 이상이면 그 간격으로 잇는다
  */
 export function fillDown(state: EditorState, tr: Transaction): boolean {
   const around = tableAround(state);
@@ -120,6 +145,20 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
   for (let column = rect.left; column < rect.right; column += 1) {
     const sourceOffset = map.map[top * map.width + column]!;
     const source = table.nodeAt(sourceOffset)!;
+    const series = multiple ? seriesOf(table, map, column, top, rect.bottom) : null;
+    if (series !== null) {
+      for (let row = top + series.seeds; row < rect.bottom; row += 1) {
+        const offset = map.map[row * map.width + column]!;
+        if (column > 0 && map.map[row * map.width + column - 1] === offset) continue;
+        const target = table.nodeAt(offset)!;
+        const pos = tr.mapping.map(tablePos + 1 + offset);
+        const value = series.first + series.step * (row - top);
+        replaceCellText(tr, pos, seriesText(value, series.step, series.first));
+        tr.setNodeMarkup(pos, undefined, { ...target.attrs, formula: null, value: null });
+        changed = true;
+      }
+      continue;
+    }
     for (let row = top + 1; row < rect.bottom; row += 1) {
       const offset = map.map[row * map.width + column]!;
       // 합친 칸이 차지한 자리·다른 칸의 오른쪽 자리는 건너뛴다
