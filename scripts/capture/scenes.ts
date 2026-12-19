@@ -930,6 +930,8 @@ export function aiScene(options: AiSceneOptions): Scene {
 
 /** AI 장면에서 치기·생각하기를 빨리 돌리는 배수 */
 const AI_FAST_FORWARD = 4;
+/** MCP 호출(노트 만들기·고치기)이 실제로 걸리는 시간을 넘기는 배속. 몇 초 걸려도 영상에서는 순간으로 지나간다 */
+const MCP_CALL_FAST_FORWARD = 16;
 
 /** AI 아키텍처 장면의 캔버스 크기(px). 노트 폭(720)과 같아 글자 크기가 그대로 보인다 */
 const ARCHITECTURE_CANVAS = [720, 640] as const;
@@ -1013,12 +1015,12 @@ export const aiDiagramScene: Scene = {
       await page.waitForTimeout(400);
       await terminal.submit();
       await terminal.thinking(text.reading);
-      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(3000));
-      const guide = await mcp.tool("get_style_guide", { part: "images" });
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(1600));
+      const guide = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("get_style_guide", { part: "images" }));
       await terminal.tool("get_style_guide", 'part: "images"', firstLine(guide));
       await terminal.thinking(text.drawing);
-      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
-      const created = await mcp.tool("create_note", { folder, title: text.title, body });
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(1600));
+      const created = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("create_note", { folder, title: text.title, body }));
       await terminal.tool("create_note", `title: "${text.title}", body: "<figure data-canvas=…"`, firstLine(created));
       const noteId = /n_[0-9a-f]+/.exec(created)?.[0];
       if (noteId === undefined) throw new Error(`만든 노트 ID 가 없다: ${created}`);
@@ -1055,7 +1057,7 @@ export const aiDiagramScene: Scene = {
       await page.waitForTimeout(1000);
 
       // 다시 부탁하면 그 블록과 연결선 이름만 바뀐다
-      const read = await mcp.tool("read_note", { id: noteId });
+      const read = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("read_note", { id: noteId }));
       const imageId = /img_[0-9A-Za-z_-]+/.exec(read)?.[0];
       if (imageId === undefined) throw new Error("노트에 캔버스 ID 가 없다");
       terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
@@ -1065,8 +1067,8 @@ export const aiDiagramScene: Scene = {
       await page.waitForTimeout(400);
       await terminal.submit();
       await terminal.thinking(text.reading);
-      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(2000));
-      const marks = await mcp.tool("read_image_marks", { image: imageId });
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(1600));
+      const marks = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("read_image_marks", { image: imageId }));
       await terminal.tool("read_image_marks", `image: "${imageId}"`, firstLine(marks));
       await page.waitForTimeout(800);
       const edited = await mcp.tool("edit_image_marks", {
@@ -1114,7 +1116,7 @@ const CLOCK_TREE_MARKS = (() => {
   ];
 })();
 /** 사람이 손대는 자리(그림 px): 반투명으로 채울 박스의 테두리, 메모 글자(선 위에서도 읽히게 배경을 넣는다), 화살표(글자 → /Q 블록) */
-const CLOCK_TREE_TOUCH = { fillEdge: [1032, 640], memo: [700, 360], memoSizeSteps: 5, arrow: [[1046, 404], [1032, 548]] } as const;
+const CLOCK_TREE_TOUCH = { fillEdge: [1032, 640], memo: [700, 360], memoSizeSteps: 3, arrow: [[1046, 404], [1032, 548]] } as const;
 /** AI 가 읽은 설정 코드. 노트 끝에 붙인다 */
 const CLOCK_CONFIG_CODE = [
   "RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;",
@@ -1152,12 +1154,12 @@ export function aiMarksScene(picture: Buffer): Scene {
         await page.waitForTimeout(400);
         await terminal.submit();
         await terminal.thinking(text.finding);
-        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
-        const guide = await mcp.tool("get_style_guide", { part: "all" });
+        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(1600));
+        const guide = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("get_style_guide", { part: "all" }));
         await terminal.tool("get_style_guide", 'part: "all"', firstLine(guide));
         await terminal.thinking(text.marking);
-        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
-        const created = await mcp.tool("create_note", { folder, title: text.title, body });
+        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(1600));
+        const created = await timeline.fastForward(MCP_CALL_FAST_FORWARD, () => mcp.tool("create_note", { folder, title: text.title, body }));
         await terminal.tool("create_note", `title: "${text.title}", body: "<figure data-src=… data-marks=…"`, firstLine(created));
         await expect(treeRow(page, text.title)).toBeVisible({ timeout: 10_000 });
         await page.waitForTimeout(500);
