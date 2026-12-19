@@ -179,10 +179,11 @@ export async function record(outputs: Outputs, language: Locale, scene: Scene): 
 /** 합칠 때 장면 사이를 겹쳐 넘기는 시간(초) */
 const CROSSFADE = 0.5;
 
-/** 합칠 영상 하나. 앞에서 from 초, 끝에서 dropEnd 초를 잘라 쓰고, speed 배로 빠르게 돌린다 */
+/** 합칠 영상 하나. 앞에서 from 초부터 to 초(없으면 끝에서 dropEnd 초 앞)까지 쓰고, speed 배로 빠르게 돌린다 */
 export interface Clip {
   readonly file: string;
   readonly from?: number;
+  readonly to?: number;
   readonly dropEnd?: number;
   readonly speed?: number;
 }
@@ -200,7 +201,7 @@ export function videoToGif(mp4: string, gif: string, fps: number): void {
 export function joinClips(clips: readonly Clip[], output: string): number[] {
   const parts = clips.map((clip) => {
     const from = clip.from ?? 0;
-    const to = durationOf(clip.file) - (clip.dropEnd ?? 0);
+    const to = clip.to ?? durationOf(clip.file) - (clip.dropEnd ?? 0);
     const speed = clip.speed ?? 1;
     return { ...clip, from, to, speed, length: (to - from) / speed };
   });

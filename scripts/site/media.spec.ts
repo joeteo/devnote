@@ -16,7 +16,6 @@ const OUTPUT = join(SITE, "public", "media");
 
 /** 기능 영상. 파일 이름과 장면. 그림 장면은 사이트의 캡처를 읽어 아래에서 따로 만든다 */
 const SCENES: readonly (readonly [string, Scene])[] = [
-  ["diagram", scenes.diagramScene],
   ["sequence", scenes.sequenceScene],
   ["packet", scenes.packetScene],
   ["register", scenes.registerScene],
@@ -43,7 +42,22 @@ const SCENES: readonly (readonly [string, Scene])[] = [
 ];
 
 /** 첫 화면 영상에만 쓰는 장면. 사이트에 올리지 않는 media-src/<언어>/<이름>.mp4 로 찍는다 */
-const HERO_SOURCES: readonly (readonly [string, Scene])[] = [["text-format", scenes.textFormatScene]];
+const HERO_SOURCES: readonly (readonly [string, Scene])[] = [
+  ["text-format", scenes.textFormatScene],
+  ["diagram-edit", scenes.diagramScene],
+];
+
+/**
+ * 다이어그램 기능 영상: 흐름도를 그림 위에서 고친 뒤 시퀀스·패킷·타이밍·레지스터를 빠르게 지나간다.
+ * 뒤 넷은 각 기능 영상에서 편집하는 대목만 잘라 쓴다. 초는 녹화를 보고 정했다
+ */
+const DIAGRAM_TOUR: readonly { readonly name: string; readonly from: number; readonly to?: number; readonly dropEnd?: number; readonly speed: number }[] = [
+  { name: "diagram-edit", from: 0.6, dropEnd: 1.5, speed: 1.6 },
+  { name: "sequence", from: 6, to: 22, speed: 4 },
+  { name: "packet", from: 6, to: 14, speed: 3 },
+  { name: "timing", from: 6, to: 16, speed: 3.5 },
+  { name: "register", from: 6, to: 16, speed: 3.5 },
+];
 
 /** 기능 캡처. public/images/<언어>/features/<이름>.png 로 찍고 사이트 npm run media 가 WebP 로 바꾼다 */
 const STILLS: readonly (readonly [string, stills.Still])[] = [
@@ -76,7 +90,7 @@ const HERO: readonly { readonly name: string; readonly from?: number; readonly d
   { name: "text-format", from: 0.6, dropEnd: 0.8, speed: 3.5 },
   { name: "ai-diagram", from: 0.6, dropEnd: 0.6, speed: 2.2 },
   { name: "ai-image-marks", from: 0.6, dropEnd: 0.6, speed: 2.4 },
-  { name: "diagram", from: 0.6, dropEnd: 0.8, speed: 2 },
+  { name: "diagram", speed: 1.8 },
   { name: "history", from: 0.6, dropEnd: 0.6, speed: 1.6 },
 ];
 
@@ -148,6 +162,13 @@ for (const language of LOCALES) {
         await closeApp(app);
         await rm(home, { recursive: true, force: true });
       }
+    });
+
+    // 첫 화면 장면 diagram-edit 와 sequence·packet·timing·register 기능 영상이 있어야 한다
+    test("기능 영상: diagram", async () => {
+      const sources = join(SITE, "media-src", language);
+      const clips: Clip[] = DIAGRAM_TOUR.map(({ name, ...trim }) => ({ file: name === "diagram-edit" ? join(sources, `${name}.mp4`) : join(folder, `${name}.mp4`), ...trim }));
+      joinClips(clips, join(folder, "diagram.mp4"));
     });
 
     // 위 기능 영상이 있어야 한다. 한 언어만 다시 만들 때도 마지막에 둔다

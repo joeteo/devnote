@@ -2,7 +2,6 @@ import type { SceneText } from "./index.js";
 
 export const en: SceneText = {
   blockQuery: { table: "table", codeBlock: "code", callout: "callout", canvas: "canvas", diagram: "diagram" },
-  diagram: { codeParts: ["\n  loop --> sleep", "[Low-power idle]", "\n  sleep --> ", "loop"] },
   search: { query: "link", hits: ["note is deleted", "For example: Note"] },
   slashMenu: { cells: ["Port", "Speed", "Purpose", "COM3", "115200", "Debug console"] },
   organize: {

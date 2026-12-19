@@ -10,7 +10,6 @@ export interface SceneText {
   /** / 메뉴에서 블록을 거를 때 치는 말 */
   readonly blockQuery: { readonly table: string; readonly codeBlock: string; readonly callout: string; readonly canvas: string; readonly diagram: string };
   /** 샘플 흐름도 코드 끝에 차례로 이어 치는 조각 */
-  readonly diagram: { readonly codeParts: readonly string[] };
   /** 모든 노트에서 찾기. hits 는 차례로 누를 결과에 든 글 */
   readonly search: { readonly query: string; readonly hits: readonly [string, string] };
   /** / 메뉴로 넣은 표에 채우는 칸(머리글 행부터) */

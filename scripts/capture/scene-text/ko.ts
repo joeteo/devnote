@@ -2,7 +2,6 @@ import type { SceneText } from "./index.js";
 
 export const ko: SceneText = {
   blockQuery: { table: "표", codeBlock: "코드", callout: "콜아웃", canvas: "캔버스", diagram: "다이어그램" },
-  diagram: { codeParts: ["\n  loop --> sleep", "[저전력 대기]", "\n  sleep --> ", "loop"] },
   search: { query: "링크", hits: ["가리키는 노트를 지우면", "[[ 를 치고 이름을 찾습니다"] },
   slashMenu: { cells: ["포트", "속도", "용도", "COM3", "115200", "디버그 콘솔"] },
   organize: {

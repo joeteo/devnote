@@ -191,17 +191,31 @@ export const diagramScene: Scene = {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
 
-    camera.reset();
-    await pointer.click(dialog.getByRole("button", { name: text.code }));
-    const code = dialog.getByRole("textbox", { name: text.mermaidCode });
-    await pointer.click(code);
-    await code.press("ControlOrMeta+End");
-    await page.waitForTimeout(700);
-    for (const part of SCENE_TEXT[language].diagram.codeParts) {
-      await code.pressSequentially(part, { delay: 70 });
-      await page.waitForTimeout(500);
-    }
-    await page.waitForTimeout(1200);
+    // 연결 도구로 '기본값 쓰기' 에서 '설정 파일 읽기' 로 화살표를 긋는다. 다시 그리기가 끝나 자리가 멈춘 뒤에 잰다
+    await pointer.click(dialog.getByRole("button", { name: text.connect, exact: true }));
+    await page.waitForTimeout(400);
+    const settled = async (label: string) => {
+      let last = "";
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const box = await shape(label).boundingBox({ timeout: 2000 });
+        const now = JSON.stringify(box);
+        if (box !== null && now === last) return box;
+        last = now;
+        await page.waitForTimeout(150);
+      }
+      throw new Error(`도형이 멈추지 않는다: ${label}`);
+    };
+    const from = await settled(edit.accent);
+    const to = await settled(edit.rename.to);
+    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+    await pointer.moveTo(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 24 });
+    pointer.movedTo(end.x, end.y);
+    await page.mouse.up();
+    await expect(dialog.getByRole("button", { name: text.undo })).toBeEnabled();
+    await page.waitForTimeout(1500);
     await pointer.click(dialog.getByRole("button", { name: new RegExp(text.done) }).first());
     await expect(dialog).toHaveCount(0);
     await page.waitForTimeout(1200);
