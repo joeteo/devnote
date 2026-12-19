@@ -97,7 +97,9 @@ export async function leave(page: Page): Promise<void> {
   // 글을 쓰던 중이면 Esc 로 마치고 Ctrl+Enter 로 닫는다(물러날 것이 없으면 Esc 로 이미 닫힌다)
   await page.keyboard.press("Escape");
   await settled(page);
-  if ((await editor.count()) > 0) await page.keyboard.press("ControlOrMeta+Enter");
+  // 저장 중(완료 버튼이 꺼짐)이면 곧 닫힌다. 그때 Ctrl+Enter 가 닫힌 뒤 노트에 닿으면 골라 둔 그림을 페이지 나누기로 바꾼다
+  const done = editor.locator(".image-editor-back");
+  if ((await editor.count()) > 0 && (await done.isEnabled())) await page.keyboard.press("ControlOrMeta+Enter");
   await expect(editor).toHaveCount(0);
 }
 
