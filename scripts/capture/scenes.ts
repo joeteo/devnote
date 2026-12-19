@@ -609,6 +609,68 @@ export const timingScene: Scene = closeUp({
   },
 });
 
+/** 트리에서 노트를 AI에게 숨기고, Claude Code 가 DevNote 도구로 찾아도 나오지 않는 것을 보인다. 앱에서는 그대로 연다 */
+export const hideFromAiScene: Scene = {
+  async prepare({ page, language, pointer }) {
+    const text = SCENE_TEXT[language].hideFromAi;
+    const inside = JSON.stringify(folderPath(text.folder));
+    const notes = text.notes.map((title) => `await v.createNote(${inside}, ${JSON.stringify(title)});`).join(" ");
+    await seed(page, `await v.createCategory('', ${JSON.stringify(text.folder)}); ${notes}`);
+    await treeRow(page, text.folder).waitFor();
+    await page.waitForTimeout(500);
+    if (!(await treeRow(page, text.secret).isVisible())) await pointer.click(treeRow(page, text.folder));
+    await treeRow(page, text.secret).waitFor();
+    await pointer.moveTo(0, 0);
+    await page.waitForTimeout(600);
+  },
+  async act({ page, vault, trash, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].hideFromAi;
+    const tree = treeText.in(language);
+    const secretRow = treeRow(page, text.secret);
+    const folderRow = await treeRow(page, text.folder).boundingBox();
+    const panel = await page.locator(".tree-panel").boundingBox();
+    if (folderRow === null || panel === null) throw new Error("트리가 보이지 않는다");
+    const treeRegion = { x: panel.x, y: folderRow.y - 60, width: panel.width + 260, height: folderRow.height * (text.notes.length + 4) + 60 };
+    camera.focus(treeRegion, 0.9);
+    await page.waitForTimeout(1000);
+
+    await pointer.click(secretRow, { button: "right" });
+    await page.waitForTimeout(700);
+    await pointer.click(page.getByRole("menuitem", { name: tree.hideFromAi, exact: true }));
+    await expect(secretRow.getByRole("img", { name: tree.aiHidden })).toBeVisible();
+    await pointer.moveTo(treeRegion.x + treeRegion.width - 40, treeRegion.y + treeRegion.height - 20);
+    await page.waitForTimeout(1800);
+
+    const mcp = await McpDriver.start(vault, trash);
+    try {
+      const terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.terminalFolder });
+      camera.focus({ x: TERMINAL_PLACEMENT.left, y: TERMINAL_PLACEMENT.top, width: TERMINAL_PLACEMENT.width, height: TERMINAL_PLACEMENT.height }, 0.9);
+      await page.waitForTimeout(1100);
+      await terminal.type(text.request, 65);
+      await page.waitForTimeout(600);
+      await terminal.submit();
+      await terminal.thinking(text.thinking);
+      await page.waitForTimeout(1200);
+      const found = await mcp.tool("search_notes", { query: text.query });
+      await terminal.tool("search_notes", `query: "${text.query}"`, firstLine(found));
+      await page.waitForTimeout(900);
+      await terminal.say(text.reply);
+      await page.waitForTimeout(2600);
+      await terminal.close();
+    } finally {
+      await mcp.close();
+    }
+
+    // 앱에서는 숨긴 노트를 평소처럼 연다
+    camera.focus(treeRegion, 0.8);
+    await page.waitForTimeout(900);
+    await pointer.click(secretRow);
+    await page.waitForTimeout(900);
+    camera.reset(0.8);
+    await page.waitForTimeout(2000);
+  },
+};
+
 /** 트리에서 끌어 순서를 바꾸고, 폴더를 정렬하고, 여럿을 골라 옮긴 뒤 Ctrl+Z 로 되돌린다 */
 export const organizeNotesScene: Scene = {
   async prepare({ page, language, pointer }) {

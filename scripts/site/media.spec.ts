@@ -39,6 +39,7 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["mcp-connect", scenes.mcpConnectScene],
   ["ai", scenes.aiScene({ showHistory: true })],
   ["ai-diagram", scenes.aiDiagramScene],
+  ["hide-from-ai", scenes.hideFromAiScene],
 ];
 
 /** 링크 미리보기 카드 그림의 규격 */

@@ -24,6 +24,17 @@ export interface SceneText {
     readonly memos: readonly [string, string];
   };
   /** 시퀀스. 예시의 참여자 A·B 와 새 참여자, 예시의 두 메시지와 + 로 끌어 넣는 메시지 */
+  /** AI에게 숨기기. folder 안의 notes 중 secret 을 숨기고 터미널에서 query 로 찾게 한다 */
+  readonly hideFromAi: {
+    readonly folder: string;
+    readonly notes: readonly string[];
+    readonly secret: string;
+    readonly terminalFolder: string;
+    readonly request: string;
+    readonly thinking: string;
+    readonly query: string;
+    readonly reply: string;
+  };
   readonly sequence: {
     readonly title: string;
     readonly participants: readonly [string, string, string];
