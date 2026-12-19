@@ -631,6 +631,65 @@
   cursor: pointer;
 }
 
+.diagram-access {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.diagram-access input {
+  flex: 1 1 auto;
+  width: 100%;
+  padding-right: 26px;
+}
+
+.diagram-access-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  color: #71717a;
+  cursor: pointer;
+}
+
+.diagram-access-toggle:hover {
+  color: #18181b;
+}
+
+.diagram-access-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.diagram-access-option {
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.diagram-access-option.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .diagram-field-range {
   display: flex;
   align-items: center;

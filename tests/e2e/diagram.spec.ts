@@ -593,7 +593,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "프레임.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid"[\s\S]*1-2: "길이"[\s\S]*17: "새 필드"/);
   });
 
-  test("레지스터: 비트를 끌어 필드를 만들고(있던 필드는 덮어쓴다) 이름·비트 자리·접근을 고치며, 지우면 예약 비트로 돌아가고 이름을 치면 필드로 돌아오며, 폭을 바꾸고, 고른 필드의 코드를 강조하며, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
+  test("레지스터: 비트를 끌어 필드를 만들고(있던 필드는 덮어쓴다) 이름·비트 자리·접근을 고치며, 지우면 예약 비트로 돌아가고 이름을 치면 필드로 돌아오며, 폭을 바꾸고, 고른 필드의 코드를 강조하며, 빈 곳을 누르면 고르기를 풀고, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '레지스터');");
     await openNote(page, "레지스터");
     await insertKind(page, /레지스터/);
@@ -604,10 +604,13 @@ test.describe("다이어그램", () => {
     const bit = (n: number) => dialog.locator(`rect.register-bit[data-bit="${n}"]`);
 
     // 접근 글자 줄을 눌러도 그 필드가 골라지고, 필드 창은 필드 바로 아래에 뜬다
-    await bit(1).waitFor();
-    const box = (await bit(1).boundingBox())!;
+    // 그림은 처음에 한 번 더 그려질 수 있어 자리가 잡힐 때까지 기다린다
+    let firstBox: { x: number; y: number; width: number; height: number } | null = null;
+    await expect.poll(async () => (firstBox = await bit(1).boundingBox()) !== null).toBe(true);
+    const box = firstBox!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
     await expect(panel.getByRole("textbox", { name: "이름" })).toHaveValue("MODE");
+    await expect(panel.getByRole("combobox", { name: "접근" })).toBeFocused();
     const panelBox = (await panel.boundingBox())!;
     expect(panelBox.y).toBeGreaterThan(box.y);
     expect(panelBox.y - (box.y + box.height)).toBeLessThan(40);
@@ -623,8 +626,16 @@ test.describe("다이어그램", () => {
     await expect(low).toHaveAttribute("aria-invalid", "true");
     await low.press("Escape");
 
-    // 접근은 직접 친다
+    // 접근은 화살표로 추천 목록을 열고 닫으며, 직접 칠 수도 있다
     const access = panel.getByRole("combobox", { name: "접근" });
+    const toggle = panel.getByRole("button", { name: "접근" });
+    await toggle.click();
+    await expect(panel.getByRole("listbox", { name: "접근" })).toBeVisible();
+    await toggle.click();
+    await expect(panel.getByRole("listbox", { name: "접근" })).toHaveCount(0);
+    await toggle.click();
+    await panel.getByRole("option", { name: "W1C" }).click();
+    await expect(code).toHaveValue(/\{name: 'MODE', bits: 3, attr: 'W1C'\}/);
     await access.fill("R/W1C");
     await access.press("Enter");
     await expect(code).toHaveValue(/\{name: 'MODE', bits: 3, attr: 'R\/W1C'\}/);
@@ -660,7 +671,16 @@ test.describe("다이어그램", () => {
     await page.keyboard.press("ControlOrMeta+z");
     await expect(bit(15)).toHaveCount(0);
 
+    // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다
+    await bit(0).click();
+    await expect(panel).toBeVisible();
+    const stage = (await dialog.locator(".wavedrom-preview").boundingBox())!;
+    await page.mouse.click(stage.x + 8, stage.y + 8);
+    await expect(panel).toHaveCount(0);
+
     // Esc 는 고른 필드를 풀고, 물러날 것이 없으면 닫는다
+    await bit(0).click();
+    await expect(panel).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await page.keyboard.press("Escape");

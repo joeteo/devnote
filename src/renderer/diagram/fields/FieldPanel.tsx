@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { diagramEditorText } from "../messages/index.js";
 import type { DiagramField } from "./field-document.js";
+import { AccessInput } from "./AccessInput.js";
 import { REGISTER_ACCESS } from "./register-fields.js";
 
 /**
@@ -31,6 +32,8 @@ export interface FieldPanelProps {
   } | undefined;
   /** 바뀔 때마다 이름 칸에 들어가 글을 고른다(그림을 더블클릭할 때) */
   readonly focusName?: number | undefined;
+  /** 바뀔 때마다 접근 칸으로 간다 */
+  readonly focusAccess?: number | undefined;
 }
 
 /** Enter 로 넣고 Esc 로 되돌린다. Esc 가 편집 화면을 닫지 않게 막는다 */
@@ -56,7 +59,6 @@ export function FieldPanel(props: FieldPanelProps) {
   const [rangeTaken, setRangeTaken] = useState(false);
   const [access, setAccess] = useState(register?.access.value ?? "");
   const nameRef = useRef<HTMLInputElement>(null);
-  const accessList = useId();
 
   useEffect(() => {
     if (props.focusName === undefined) return;
@@ -88,8 +90,8 @@ export function FieldPanel(props: FieldPanelProps) {
     if (high === register.msb && low === register.lsb) return;
     setRangeTaken(!register.onRange(high, low));
   };
-  const commitAccess = (): void => {
-    const next = access.trim();
+  const commitAccess = (value: string = access): void => {
+    const next = value.trim();
     if (register !== undefined && next !== (register.access.value ?? "")) register.onAccess(next === "" ? null : next);
   };
 
@@ -153,23 +155,18 @@ export function FieldPanel(props: FieldPanelProps) {
         </div>
       )}
       {register !== undefined && register.access.editable && !field.reserved && (
-        <label className="diagram-field-row">
+        <div className="diagram-field-row">
           <span>{text.access}</span>
-          <input
-            type="text"
-            list={accessList}
+          <AccessInput
+            label={text.access}
             value={access}
-            spellCheck={false}
-            onChange={(event) => setAccess(event.target.value)}
-            onBlur={commitAccess}
-            onKeyDown={(event) => onTextKey(event, commitAccess, () => setAccess(register.access.value ?? ""))}
+            suggestions={REGISTER_ACCESS}
+            onChange={setAccess}
+            onCommit={commitAccess}
+            onReset={() => setAccess(register.access.value ?? "")}
+            focusKey={props.focusAccess}
           />
-          <datalist id={accessList}>
-            {REGISTER_ACCESS.map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
-        </label>
+        </div>
       )}
       <div className="diagram-field-actions">
         {packet !== undefined && (

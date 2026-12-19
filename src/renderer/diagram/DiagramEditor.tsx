@@ -304,21 +304,24 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
 
   const text = diagramEditorText();
   const title = kind?.name ?? text.diagram;
-  const [focusName, setFocusName] = useState<number | undefined>(undefined);
+  /** 필드 창에서 커서를 둘 칸. n 이 바뀔 때마다 그 칸으로 간다 */
+  const [focusPart, setFocusPart] = useState<{ readonly part: "name" | "access"; readonly n: number } | undefined>(undefined);
+  const focusOn = (part: "name" | "access"): void => setFocusPart((current) => ({ part, n: (current?.n ?? 0) + 1 }));
   const registerDoc = fieldDoc instanceof RegisterFields ? fieldDoc : null;
   const placedField = registerDoc === null || selectedField === null ? undefined : registerDoc.placed[selectedField];
   /** 레지스터 필드를 만들거나 고른 뒤 이름 칸으로 들어간다 */
   const nameField = (edit: FieldEdit | null): void => {
     if (edit === null) return;
     applyFieldEdit(edit);
-    setFocusName((count) => (count ?? 0) + 1);
+    focusOn("name");
   };
   const fieldPanel =
     fieldDoc === null || selectedField === null || field === undefined ? null : (
       <FieldPanel
         key={`${selectedField}:${field.name}:${field.size}:${field.reserved}:${placedField?.lsb ?? ""}`}
         field={field}
-        focusName={focusName}
+        focusName={focusPart?.part === "name" ? focusPart.n : undefined}
+        focusAccess={focusPart?.part === "access" ? focusPart.n : undefined}
         onRename={(name) => applyFieldEdit(fieldDoc.rename(selectedField, name))}
         onRemove={() => applyFieldEdit(fieldDoc.remove(selectedField))}
         packet={
@@ -386,7 +389,10 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               code={code}
               register={kind?.id === "register"}
               selected={registerField}
-              onSelect={setRegisterField}
+              onSelect={(index, part) => {
+                setRegisterField(index);
+                setFocusPart(part === undefined ? undefined : { part, n: (focusPart?.n ?? 0) + 1 });
+              }}
               onCreate={(lsb, msb) => nameField(registerDoc?.createField(lsb, msb) ?? null)}
               onDoubleClick={(index, bit) => {
                 const placed = registerDoc?.placed[index];
@@ -394,7 +400,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
                 if (placed.field.reserved) nameField(registerDoc?.createField(bit, bit) ?? null);
                 else {
                   setRegisterField(index);
-                  setFocusName((count) => (count ?? 0) + 1);
+                  focusOn("name");
                 }
               }}
               panel={fieldPanel}

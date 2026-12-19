@@ -16,7 +16,8 @@ interface Props {
   readonly code: string;
   readonly register: boolean;
   readonly selected: number | null;
-  readonly onSelect: (index: number | null) => void;
+  /** part "access": 필드 아래 접근 글자를 눌렀다 */
+  readonly onSelect: (index: number | null, part?: "access") => void;
   readonly onCreate?: (lsb: number, msb: number) => void;
   readonly onDoubleClick?: (index: number, bit: number) => void;
   readonly panel?: ReactNode;
@@ -95,7 +96,13 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
     for (const rect of rects) rect.classList.toggle("is-dragged", inRange.includes(rect));
   };
 
-  const startDrag = (start: SVGRectElement): void => {
+  /** 누른 자리가 그 필드 칸 아래(접근 글자 줄)인가 */
+  const onAccessRow = (index: number, x: number, y: number): boolean =>
+    Array.from(pictureRef.current?.querySelectorAll<SVGRectElement>(`rect.register-field[data-field-index="${index}"]`) ?? [])
+      .map((outline) => outline.getBoundingClientRect())
+      .some((box) => x >= box.left && x <= box.right && y > box.bottom && y < box.bottom + box.height);
+
+  const startDrag = (start: SVGRectElement, x: number, y: number): void => {
     const from = Number(start.dataset["bit"]);
     let to = from;
     // 끄는 동안 필드 창이 아래 줄을 가리지 않게 숨긴다
@@ -113,7 +120,8 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
         window.removeEventListener("mousemove", onMove);
         previewRef.current?.classList.remove("is-dragging");
         if (to === from) {
-          onSelect(Number(start.dataset["fieldIndex"]));
+          const index = Number(start.dataset["fieldIndex"]);
+          onSelect(index, onAccessRow(index, x, y) ? "access" : undefined);
           return;
         }
         paintDrag(from, null);
@@ -125,19 +133,24 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
 
   const text = diagramEditorText();
   return (
-    <div ref={previewRef} className="wavedrom-preview">
+    <div
+      ref={previewRef}
+      className="wavedrom-preview"
+      onMouseDown={(event) => {
+        // 빈 곳을 누르면 Esc 처럼 고른 필드를 푼다. 도구 줄·필드 창은 제 일을 한다
+        if (event.button !== 0 || !(event.target instanceof Element)) return;
+        if (event.target.closest(".wavedrom-toolbar, .wavedrom-field-anchor") !== null) return;
+        const hit = bitOf(event.target);
+        if (hit === null) onSelect(null);
+        else startDrag(hit, event.clientX, event.clientY);
+      }}
+    >
       <div className="wavedrom-figure">
       {toolbar}
       <div
         ref={pictureRef}
         className="wavedrom-picture"
         dangerouslySetInnerHTML={{ __html: lastGood.current }}
-        onMouseDown={(event) => {
-          if (event.button !== 0) return;
-          const hit = bitOf(event.target instanceof Element ? event.target : null);
-          if (hit === null) onSelect(null);
-          else startDrag(hit);
-        }}
         onDoubleClick={(event) => {
           const hit = bitOf(event.target instanceof Element ? event.target : null);
           if (hit !== null) onDoubleClick?.(Number(hit.dataset["fieldIndex"]), Number(hit.dataset["bit"]));
