@@ -15,6 +15,7 @@ const BAR_HEIGHT = 32;
 
 /** 고른 칸 영역(시트 기준)과 그 위에 보이는 여유 */
 interface SelectionBox {
+  readonly left: number;
   readonly right: number;
   readonly top: number;
   readonly bottom: number;
@@ -32,6 +33,7 @@ function scrollParentOf(element: HTMLElement): HTMLElement | null {
 function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement | null): SelectionBox | null {
   const selection = editor.state.selection;
   if (!(selection instanceof CellSelection)) return null;
+  let left = Infinity;
   let right = -Infinity;
   let top = Infinity;
   let bottom = -Infinity;
@@ -39,6 +41,7 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
     const dom = editor.view.nodeDOM(pos);
     if (!(dom instanceof HTMLElement)) return;
     const rect = dom.getBoundingClientRect();
+    left = Math.min(left, rect.left);
     right = Math.max(right, rect.right);
     top = Math.min(top, rect.top);
     bottom = Math.max(bottom, rect.bottom);
@@ -46,11 +49,11 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
   if (right === -Infinity) return null;
   const sheetRect = sheet.getBoundingClientRect();
   const visibleTop = viewport === null ? 0 : viewport.getBoundingClientRect().top;
-  return { right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
+  return { left: left - sheetRect.left, right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
 }
 
 /**
- * 표 칸을 칸째로 고르면(끌기·Shift·우클릭, 한 칸도) 고른 영역 오른쪽 위에 칸 서식 막대를 띄운다:
+ * 표 칸을 칸째로 고르면(끌기·Shift·우클릭, 한 칸도) 고른 영역 가운데 위에 칸 서식 막대를 띄운다:
  * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 서식(쉼표·소수 자리·16진수) · 셀 합치기(나누기). 끌어 고르는 동안은 숨긴다
  */
 export function TableSelectionBar({
@@ -114,11 +117,13 @@ export function TableSelectionBar({
     };
   }, [colorsOpen]);
 
-  // 오른쪽 끝을 고른 영역 오른쪽 끝에 맞추고, 시트 왼쪽 밖으로 나가지 않게 한다
+  // 고른 영역 가운데 위에 두고, 시트 양옆 밖으로 나가지 않게 한다
   useLayoutEffect(() => {
     const bar = barRef.current;
-    if (bar === null || box === null) return;
-    bar.style.left = `${Math.max(0, box.right - bar.offsetWidth)}px`;
+    const sheet = sheetRef.current;
+    if (bar === null || sheet === null || box === null) return;
+    const centered = (box.left + box.right - bar.offsetWidth) / 2;
+    bar.style.left = `${Math.max(0, Math.min(centered, sheet.clientWidth - bar.offsetWidth))}px`;
   });
 
   if (box === null || dragging || readOnly) return null;

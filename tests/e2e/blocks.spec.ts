@@ -364,7 +364,7 @@ test.describe("표", () => {
     await expect(cell).toHaveClass(/selectedCell/);
   });
 
-  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 오른쪽 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
+  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 가운데 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '막대');");
     await openNote(page, "막대");
     await editorBody(page).click();
@@ -389,13 +389,11 @@ test.describe("표", () => {
     await expect(bar).toBeVisible();
     const barBox = await bar.boundingBox();
     if (barBox === null) throw new Error("막대가 보이지 않습니다");
-    // 오른쪽 끝을 고른 영역에 맞춘다. 막대가 더 넓으면 왼쪽 끝에 붙어 오른쪽으로 넘친다
-    const barRight = barBox.x + barBox.width;
-    const selectionRight = to.x + to.width;
-    if (Math.abs(barRight - selectionRight) >= 2) {
-      expect(barRight).toBeGreaterThan(selectionRight);
-      expect(barBox.x).toBeLessThanOrEqual(from.x);
-    }
+    // 고른 영역 가운데에 맞춘다. 본문 양옆 밖으로 나가면 그 끝에 붙는다
+    const body = (await editorBody(page).boundingBox())!;
+    const barCenter = barBox.x + barBox.width / 2;
+    const selectionCenter = (from.x + to.x + to.width) / 2;
+    if (Math.abs(barCenter - selectionCenter) >= 2) expect(barBox.x <= body.x + 1 || barBox.x + barBox.width >= body.x + body.width - 1).toBe(true);
     expect(barBox.y + barBox.height).toBeLessThanOrEqual(from.y);
 
     await bar.getByRole("button", { name: "가운데 정렬" }).click();
