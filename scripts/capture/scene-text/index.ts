@@ -8,7 +8,7 @@ import { ko } from "./ko.js";
  */
 export interface SceneText {
   /** / 메뉴에서 블록을 거를 때 치는 말 */
-  readonly blockQuery: { readonly table: string; readonly codeBlock: string; readonly callout: string; readonly canvas: string };
+  readonly blockQuery: { readonly table: string; readonly codeBlock: string; readonly callout: string; readonly canvas: string; readonly diagram: string };
   /** 샘플 흐름도 코드 끝에 차례로 이어 치는 조각 */
   readonly diagram: { readonly codeParts: readonly string[] };
   /** 모든 노트에서 찾기. hits 는 차례로 누를 결과에 든 글 */
@@ -22,6 +22,12 @@ export interface SceneText {
     readonly notes: readonly string[];
     readonly first: string;
     readonly memos: readonly [string, string];
+  };
+  /** 시퀀스. 예시의 참여자 A·B 와 새 참여자, 예시의 두 메시지와 + 로 끌어 넣는 메시지 */
+  readonly sequence: {
+    readonly title: string;
+    readonly participants: readonly [string, string, string];
+    readonly messages: readonly [string, string, string];
   };
   /** 캔버스 블록도의 도형과 연결선 글 */
   readonly canvas: {

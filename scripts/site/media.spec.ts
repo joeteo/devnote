@@ -17,6 +17,7 @@ const OUTPUT = join(SITE, "public", "media");
 /** 기능 영상. 파일 이름과 장면. 그림 장면은 사이트의 캡처를 읽어 아래에서 따로 만든다 */
 const SCENES: readonly (readonly [string, Scene])[] = [
   ["diagram", scenes.diagramScene],
+  ["sequence", scenes.sequenceScene],
   ["search", scenes.searchScene],
   ["slash-menu", scenes.slashMenuScene],
   ["markdown-input", scenes.markdownInputScene],

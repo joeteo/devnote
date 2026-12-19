@@ -5,6 +5,8 @@ import type { Locator, Page } from "@playwright/test";
 import { layoutOf, noteFileNameOf } from "../../src/main/vault/layout.js";
 import { createVersionStore, type VersionAuthor } from "../../src/main/vault/versions.js";
 import { diagramEditorText } from "../../src/renderer/diagram/messages/index.js";
+import { diagramText } from "../../src/shared/diagram/messages/index.js";
+import type { Locale } from "../../src/shared/i18n/index.js";
 import { editorText } from "../../src/renderer/editor/messages/index.js";
 import { exportText } from "../../src/renderer/export/messages/index.js";
 import { historyText } from "../../src/renderer/history/messages/index.js";
@@ -346,6 +348,105 @@ export const tableScene: Scene = closeUp({
     await pointer.moveTo(edgeX - 120, middleY);
     await page.mouse.up();
     await page.waitForTimeout(600);
+  },
+});
+
+/** / 메뉴의 다이어그램 종류 고르기에서 그 종류를 넣는다. 편집 화면이 열린다 */
+async function insertDiagramKind(page: Page, language: Locale, pointer: Session["pointer"], kind: string): Promise<Locator> {
+  const text = diagramEditorText.in(language);
+  await typeSlowly(page, `/${SCENE_TEXT[language].blockQuery.diagram}`);
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Enter");
+  const picker = page.getByRole("dialog", { name: text.diagramType });
+  await picker.waitFor();
+  await page.waitForTimeout(700);
+  await pointer.click(picker.getByRole("button", { name: new RegExp(kind) }).first());
+  const dialog = page.getByRole("dialog", { name: text.editDiagram });
+  await dialog.waitFor();
+  return dialog;
+}
+
+/** 다이어그램 그림 위에서 막 열린 글자 칸(또는 두 번 눌러 연 칸)의 글을 바꾼다 */
+async function retypeLabel(page: Page, words: string): Promise<void> {
+  await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.isContentEditable === true)).toBe(true);
+  await page.keyboard.press("ControlOrMeta+A");
+  for (const character of Array.from(words)) {
+    await page.keyboard.insertText(character);
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(250);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(500);
+}
+
+/** 시퀀스: 참여자 이름과 메시지를 고치고, 참여자를 넣고, 생명선 + 를 끌어 메시지를 잇고, 번호를 붙인다 */
+export const sequenceScene: Scene = closeUp({
+  prepare: blankNote((text) => text.sequence.title),
+  async act({ page, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].sequence;
+    const editor = diagramEditorText.in(language);
+    const sample = diagramText.in(language);
+    const dialog = await insertDiagramKind(page, language, pointer, diagramText.in(language).sequenceName);
+    const label = (words: string) => dialog.getByText(words, { exact: true }).first();
+    await expect(label(sample.sampleRequest)).toBeVisible();
+    await page.waitForTimeout(600);
+    const picture = dialog.locator("svg:has(line.actor-line)").first();
+    await focusOn(camera, picture, 80, 0.8);
+    await page.waitForTimeout(800);
+    const rename = async (from: string, to: string) => {
+      await pointer.dblclick(label(from));
+      await retypeLabel(page, to);
+      await expect(label(to)).toBeVisible();
+    };
+
+    await rename("A", text.participants[0]);
+    await rename("B", text.participants[1]);
+    await rename(sample.sampleRequest, text.messages[0]);
+    await rename(sample.sampleResponse, text.messages[1]);
+
+    // 참여자를 넣으면 이름 칸이 열린다
+    await pointer.click(dialog.getByRole("button", { name: editor.insertItem(editor.participant) }));
+    await page.waitForTimeout(600);
+    const opened = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.isContentEditable === true);
+    if (!opened) await pointer.dblclick(label(editor.newParticipant));
+    await retypeLabel(page, text.participants[2]);
+    await expect(label(text.participants[2])).toBeVisible();
+    await focusOn(camera, picture, 80, 0.8);
+    await page.waitForTimeout(700);
+
+    // 센서 노드 생명선의 맨 아래 + 를 서버 생명선으로 끈다. 새 메시지의 글 칸이 열린다
+    const sensorLine = await label(text.participants[1]).boundingBox();
+    const serverLine = await label(text.participants[2]).boundingBox();
+    const last = await label(text.messages[1]).boundingBox();
+    if (sensorLine === null || serverLine === null || last === null) throw new Error("생명선이 보이지 않는다");
+    const hoverAt = { x: sensorLine.x + sensorLine.width / 2, y: last.y + last.height + 40 };
+    await pointer.moveTo(hoverAt.x, hoverAt.y);
+    await page.mouse.move(hoverAt.x, hoverAt.y);
+    const plus = dialog.locator(".mw-lifeline-plus").last();
+    await expect(plus).toBeVisible();
+    const plusBox = await plus.boundingBox();
+    if (plusBox === null) throw new Error("+ 가 보이지 않는다");
+    const from = { x: plusBox.x + plusBox.width / 2, y: plusBox.y + plusBox.height / 2 };
+    const to = { x: serverLine.x + serverLine.width / 2, y: from.y };
+    await pointer.moveTo(from.x, from.y);
+    await page.mouse.move(from.x, from.y);
+    await page.waitForTimeout(400);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 24 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    pointer.movedTo(to.x, to.y);
+    await retypeLabel(page, text.messages[2]);
+    await expect(label(text.messages[2])).toBeVisible();
+
+    await pointer.click(dialog.getByRole("button", { name: editor.numberMessages }));
+    await page.waitForTimeout(1400);
+    await pointer.click(dialog.getByRole("button", { name: new RegExp(editor.done) }));
+    await expect(dialog).toHaveCount(0);
+    camera.reset(0.6);
+    await page.waitForTimeout(600);
+    await focusOn(camera, editorBody(page).locator("figure[data-diagram]").first(), 24, 0.9);
+    await page.waitForTimeout(2000);
   },
 });
 
