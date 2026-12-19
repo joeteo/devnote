@@ -30,7 +30,6 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["code-block", scenes.codeBlockScene],
   ["math", scenes.mathScene],
   ["callout", scenes.calloutScene],
-  ["text-format", scenes.textFormatScene],
   ["quick-open", scenes.quickOpenScene],
   ["organize-notes", scenes.organizeNotesScene],
   ["links", scenes.linksScene],
@@ -42,6 +41,9 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["ai-diagram", scenes.aiDiagramScene],
   ["hide-from-ai", scenes.hideFromAiScene],
 ];
+
+/** 첫 화면 영상에만 쓰는 장면. 사이트에 올리지 않는 media-src/<언어>/<이름>.mp4 로 찍는다 */
+const HERO_SOURCES: readonly (readonly [string, Scene])[] = [["text-format", scenes.textFormatScene]];
 
 /** 기능 캡처. public/images/<언어>/features/<이름>.png 로 찍고 사이트 npm run media 가 WebP 로 바꾼다 */
 const STILLS: readonly (readonly [string, stills.Still])[] = [
@@ -90,6 +92,14 @@ for (const language of LOCALES) {
     for (const [name, scene] of SCENES) {
       test(`기능 영상: ${name}`, async () => {
         await record(mp4(name), language, scene);
+      });
+    }
+
+    for (const [name, scene] of HERO_SOURCES) {
+      test(`첫 화면 장면: ${name}`, async () => {
+        const sources = join(SITE, "media-src", language);
+        await mkdir(sources, { recursive: true });
+        await record({ mp4: join(sources, `${name}.mp4`) }, language, scene);
       });
     }
 
@@ -142,7 +152,8 @@ for (const language of LOCALES) {
 
     // 위 기능 영상이 있어야 한다. 한 언어만 다시 만들 때도 마지막에 둔다
     test("첫 화면 영상", async () => {
-      const clips: Clip[] = HERO.map(({ name, ...trim }) => ({ file: join(folder, `${name}.mp4`), ...trim }));
+      const sourceOf = (name: string) => (HERO_SOURCES.some(([source]) => source === name) ? join(SITE, "media-src", language, `${name}.mp4`) : join(folder, `${name}.mp4`));
+      const clips: Clip[] = HERO.map(({ name, ...trim }) => ({ file: sourceOf(name), ...trim }));
       const chapters = joinClips(clips, join(folder, "hero.mp4"));
       // 사이트가 영상 아래 장면 칩을 지금 장면에 맞춰 칠한다
       await writeFile(join(folder, "hero.json"), `${JSON.stringify({ chapters })}
