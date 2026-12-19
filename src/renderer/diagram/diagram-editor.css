@@ -429,6 +429,7 @@
 
 /* WaveDrom 그림(코드로 쓰는 그림) */
 .wavedrom-preview {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -440,24 +441,89 @@
   overflow: auto;
 }
 
+/* 도구 줄과 그림을 한 덩어리로 가운데에 둔다. 도구 줄은 그림 왼쪽 위에 붙는다 */
+.wavedrom-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wavedrom-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wavedrom-width {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #18181b;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.wavedrom-width:hover {
+  background: #f4f4f5;
+}
+
+.wavedrom-hint {
+  color: #71717a;
+  font-size: 12px;
+}
+
+/* 그림 글자는 더블클릭해도 골라지지 않는다 */
+.wavedrom-picture {
+  user-select: none;
+}
+
 .wavedrom-picture svg {
   display: block;
   max-width: 100%;
   height: auto;
 }
 
-.wavedrom-picture rect[data-field-index] {
+.wavedrom-picture rect.register-field {
+  pointer-events: none;
+}
+
+.wavedrom-picture rect.register-bit {
   cursor: pointer;
 }
 
-.wavedrom-picture rect[data-field-index]:hover {
-  fill: rgba(37, 99, 235, 0.06);
+.wavedrom-picture rect.register-bit[data-reserved]:hover {
+  fill: rgba(37, 99, 235, 0.08);
 }
 
-.wavedrom-picture rect[data-field-index].is-selected {
+.wavedrom-picture rect.register-field.is-selected {
   fill: rgba(37, 99, 235, 0.1);
   stroke: #2563eb;
   stroke-width: 2;
+}
+
+.wavedrom-picture rect.register-bit.is-dragged {
+  fill: rgba(37, 99, 235, 0.18);
+}
+
+.wavedrom-picture rect.register-bit.is-blocked {
+  fill: rgba(220, 38, 38, 0.15);
+}
+
+/* 고른 레지스터 필드 옆에 뜨는 필드 창 */
+.wavedrom-field-anchor {
+  position: absolute;
+  z-index: 5;
+}
+
+.wavedrom-field-anchor .diagram-field-panel {
+  position: static;
 }
 
 .wavedrom-error {
@@ -532,6 +598,27 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.diagram-field-range {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.diagram-field-range-part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.diagram-field-range input {
+  width: 100%;
+}
+
+.diagram-field-range.taken input {
+  border-color: #dc2626;
 }
 
 .diagram-field-row input:disabled {

@@ -2,7 +2,7 @@ import type { Mermaid } from "mermaid";
 import { MermaidWysiwyg, type MermaidCanvasView, type MermaidWysiwygEditor } from "@visimer/react";
 import type { Tool } from "@visimer/dom";
 import type { ShapeId } from "@visimer/core";
-import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Rows3, Spline, Undo2, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Code2, ListOrdered, ListPlus, MousePointer2, Redo2, Spline, Undo2, UserPlus } from "lucide-react";
 import { SelectMenu } from "../ui/SelectMenu.js";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -23,7 +23,7 @@ import { WaveDromPreview } from "./WaveDromPreview.js";
 import { FieldPanel } from "./fields/FieldPanel.js";
 import type { FieldEdit } from "./fields/field-document.js";
 import { PacketFields } from "./fields/packet-fields.js";
-import { RegisterFields } from "./fields/register-fields.js";
+import { REGISTER_WIDTHS, RegisterFields } from "./fields/register-fields.js";
 import { selectPacketFieldsByBlock } from "./fields/packet-hits.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
@@ -248,7 +248,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
     }
     // 고른 필드: Alt+↑/↓ 로 옮기고 Del 로 지운다(범위는 다시 매긴다)
     if (fieldDoc !== null && selectedField !== null && field !== undefined && !(event.target instanceof HTMLTextAreaElement)) {
-      if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      if (fieldDoc instanceof PacketFields && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         event.preventDefault();
         event.stopPropagation();
         applyFieldEdit(fieldDoc.move(selectedField, event.key === "ArrowUp" ? -1 : 1));
@@ -303,22 +303,49 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
 
   const text = diagramEditorText();
   const title = kind?.name ?? text.diagram;
+  const [focusName, setFocusName] = useState<number | undefined>(undefined);
+  const registerDoc = fieldDoc instanceof RegisterFields ? fieldDoc : null;
+  const placedField = registerDoc === null || selectedField === null ? undefined : registerDoc.placed[selectedField];
+  /** 레지스터 필드를 만들거나 고른 뒤 이름 칸으로 들어간다 */
+  const nameField = (edit: FieldEdit | null): void => {
+    if (edit === null) return;
+    applyFieldEdit(edit);
+    setFocusName((count) => (count ?? 0) + 1);
+  };
   const fieldPanel =
     fieldDoc === null || selectedField === null || field === undefined ? null : (
       <FieldPanel
-        key={`${selectedField}:${field.name}:${field.size}:${field.reserved}`}
+        key={`${selectedField}:${field.name}:${field.size}:${field.reserved}:${placedField?.lsb ?? ""}`}
         field={field}
-        register={fieldDoc.reservable}
-        canMoveEarlier={selectedField > 0}
-        canMoveLater={selectedField < fieldDoc.fields.length - 1}
+        focusName={focusName}
         onRename={(name) => applyFieldEdit(fieldDoc.rename(selectedField, name))}
-        onResize={(size) => applyFieldEdit(fieldDoc.resize(selectedField, size))}
-        onReserved={(reserved) => applyFieldEdit(fieldDoc.setReserved(selectedField, reserved, text.newField))}
-        onMove={(delta) => applyFieldEdit(fieldDoc.move(selectedField, delta))}
-        onInsertAfter={() => applyFieldEdit(fieldDoc.insertAfter(selectedField, text.newField, 8))}
         onRemove={() => applyFieldEdit(fieldDoc.remove(selectedField))}
-        access={fieldDoc instanceof RegisterFields ? fieldDoc.access(selectedField) : undefined}
-        onAccess={fieldDoc instanceof RegisterFields ? (access) => applyFieldEdit(fieldDoc.setAccess(selectedField, access)) : undefined}
+        packet={
+          fieldDoc instanceof PacketFields
+            ? {
+                canMoveEarlier: selectedField > 0,
+                canMoveLater: selectedField < fieldDoc.fields.length - 1,
+                onResize: (size) => applyFieldEdit(fieldDoc.resize(selectedField, size)),
+                onMove: (delta) => applyFieldEdit(fieldDoc.move(selectedField, delta)),
+                onInsertAfter: () => applyFieldEdit(fieldDoc.insertAfter(selectedField, text.newField, 8)),
+              }
+            : undefined
+        }
+        register={
+          registerDoc !== null && placedField !== undefined
+            ? {
+                msb: placedField.msb,
+                lsb: placedField.lsb,
+                onRange: (msb, lsb) => {
+                  const edit = registerDoc.setRange(selectedField, msb, lsb);
+                  applyFieldEdit(edit);
+                  return edit !== null;
+                },
+                access: registerDoc.access(selectedField),
+                onAccess: (access) => applyFieldEdit(registerDoc.setAccess(selectedField, access)),
+              }
+            : undefined
+        }
       />
     );
   const canUndo = waveDrom ? history.canUndo : visimer?.editor.canUndo === true;
@@ -353,41 +380,43 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
       </div>
       <div className="diagram-editor-body">
         {waveDrom && (
-          <>
-            {fieldDoc !== null && (
-              <div className="diagram-tool-rail" role="toolbar" aria-label={text.tools} aria-orientation="vertical">
-                <button
-                  type="button"
-                  aria-label={text.insertItem(text.field)}
-                  title={text.insertItem(text.field)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyFieldEdit(fieldDoc.insertAfter(fieldDoc.fields.length - 1, text.newField, 1))}
-                >
-                  <ListPlus size={17} aria-hidden />
-                </button>
-                {fieldDoc instanceof RegisterFields && fieldDoc.fields.reduce((sum, item) => sum + item.size, 0) > 8 && (
-                  <SelectMenu
-                    label={text.rowBits}
-                    title={text.rowBits}
-                    value={fieldDoc.rowBits ?? 0}
-                    options={[
-                      { value: 0, label: text.singleRow },
-                      ...[8, 16, 32].filter((bits) => bits < fieldDoc.fields.reduce((sum, item) => sum + item.size, 0)).map((bits) => ({ value: bits, label: text.bitsPerRow(bits) })),
-                    ]}
-                    triggerClassName="diagram-rail-select"
-                    chevron={false}
-                    menuWidth={140}
-                    face={<Rows3 size={17} aria-hidden />}
-                    onChange={(bits) => applyFieldEdit(fieldDoc.setRowBits(bits === 0 ? null : bits))}
-                  />
-                )}
-              </div>
-            )}
-            <div className="diagram-stage">
-              <WaveDromPreview code={code} register={kind?.id === "register"} selected={registerField} onSelect={setRegisterField} />
-              {fieldPanel}
-            </div>
-          </>
+          <div className="diagram-stage">
+            <WaveDromPreview
+              code={code}
+              register={kind?.id === "register"}
+              selected={registerField}
+              onSelect={setRegisterField}
+              onCreate={(lsb, msb) => nameField(registerDoc?.createField(lsb, msb, text.newField) ?? null)}
+              onDoubleClick={(index, bit) => {
+                const placed = registerDoc?.placed[index];
+                if (placed === undefined) return;
+                if (placed.field.reserved) nameField(registerDoc?.createField(bit, bit, text.newField) ?? null);
+                else {
+                  setRegisterField(index);
+                  setFocusName((count) => (count ?? 0) + 1);
+                }
+              }}
+              panel={fieldPanel}
+              toolbar={
+                registerDoc === null ? undefined : (
+                  <div className="wavedrom-toolbar" role="toolbar" aria-label={text.tools}>
+                    <SelectMenu
+                      label={text.registerWidth}
+                      title={text.registerWidth}
+                      value={registerDoc.width}
+                      options={[...new Set([...REGISTER_WIDTHS.filter((bits) => bits >= registerDoc.usedWidth), registerDoc.width])]
+                        .sort((a, b) => a - b)
+                        .map((bits) => ({ value: bits, label: text.widthBits(bits) }))}
+                      triggerClassName="wavedrom-width"
+                      menuWidth={96}
+                      onChange={(bits) => applyFieldEdit(registerDoc.setWidth(bits))}
+                    />
+                    <span className="wavedrom-hint">{text.dragToCreate}</span>
+                  </div>
+                )
+              }
+            />
+          </div>
         )}
         {!waveDrom && (
         <>

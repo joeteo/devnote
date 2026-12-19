@@ -60,7 +60,7 @@ describe("레지스터 필드", () => {
     expect(doc.move(0, 1)!.source).toContain("{name: 'EN', bits: 1, attr: 'RW'}");
   });
 
-  it("접근은 글이면 고치고 없음이면 뺀다. 목록 같은 값은 고치지 않는다", () => {
+  it("접근은 글이면 고치고 비우면 뺀다. 목록 같은 값은 고치지 않는다", () => {
     const doc = RegisterFields.read("{reg: [{name: 'EN', bits: 1, attr: 'RW'}, {name: 'X', bits: 1, attr: ['RW', 1]}, {name: 'Y', bits: 6}]}")!;
     expect(doc.access(0)).toEqual({ value: "RW", editable: true });
     expect(doc.access(1)).toEqual({ value: null, editable: false });
@@ -69,19 +69,33 @@ describe("레지스터 필드", () => {
     expect(doc.setAccess(0, null).source).toContain("{name: 'EN', bits: 1},");
   });
 
-  it("한 줄 비트 수를 고르면 줄을 나누고, 줄에 맞지 않으면 맨 위에 예약 비트를 더한다. 한 줄로 하면 줄 나눔을 뺀다", () => {
-    const twelve = RegisterFields.read("{reg: [{name: 'A', bits: 4}, {name: 'B', bits: 8}], config: {hspace: 480}}")!;
-    expect(twelve.rowBits).toBeNull();
-    const split = twelve.setRowBits(8).source;
-    expect(split).toBe("{reg: [\n  {name: 'A', bits: 4},\n  {name: 'B', bits: 8},\n  {bits: 4},\n], config: {hspace: 480, lanes: 2}}");
-    expect(RegisterFields.read(split)!.rowBits).toBe(8);
-    expect(RegisterFields.read(split)!.setRowBits(null).source).toContain("config: {hspace: 480}}");
+  it("끌어 고른 비트 자리에 필드를 만들면 빈 곳은 예약 비트로 채우고, 이름 있는 필드와 겹치면 만들지 않는다", () => {
+    const doc = RegisterFields.read("{reg: [{name: 'EN', bits: 1}, {bits: 15}], config: {hspace: 480}}")!;
+    expect(doc.width).toBe(16);
+    const made = doc.createField(8, 15, "DIV")!;
+    expect(made.source).toBe("{reg: [\n  {name: 'EN', bits: 1},\n  {bits: 7},\n  {name: 'DIV', bits: 8},\n], config: {hspace: 480}}");
+    expect(made.selected).toBe(2);
+    expect(doc.createField(0, 3, "X")).toBeNull();
   });
 
-  it("줄을 나눈 레지스터는 필드를 고쳐도 한 줄 비트 수를 지키고, 남는 칸은 bits 로 채워 그린다", () => {
-    const doc = RegisterFields.read("{reg: [{name: 'A', bits: 8}, {name: 'B', bits: 8}], config: {lanes: 2}}")!;
-    expect(doc.rowBits).toBe(8);
-    expect(doc.resize(1, 10).source).toContain("config: {lanes: 3, bits: 24}}");
-    expect(doc.resize(1, 16).source).toContain("config: {lanes: 3}}");
+  it("비트 자리를 바꾸면 다른 필드 자리는 그대로이고, 겹치면 바꾸지 않는다. 지우면 그 자리가 예약 비트가 된다", () => {
+    const doc = RegisterFields.read("{reg: [{name: 'EN', bits: 1}, {bits: 7}, {name: 'DIV', bits: 8}]}")!;
+    expect(doc.placed.map((placed) => [placed.field.name, placed.msb, placed.lsb])).toEqual([["EN", 0, 0], ["", 7, 1], ["DIV", 15, 8]]);
+    expect(RegisterFields.read(doc.setRange(2, 11, 4)!.source)!.placed.map((placed) => [placed.field.name, placed.msb, placed.lsb])).toEqual([
+      ["EN", 0, 0],
+      ["", 3, 1],
+      ["DIV", 11, 4],
+      ["", 15, 12],
+    ]);
+    expect(doc.setRange(2, 8, 0)).toBeNull();
+    expect(RegisterFields.read(doc.remove(0).source)!.placed.map((placed) => [placed.field.name, placed.msb, placed.lsb])).toEqual([["", 7, 0], ["DIV", 15, 8]]);
+  });
+
+  it("폭을 늘리면 맨 위가 예약 비트, 이름 있는 필드보다 좁게는 못 줄인다", () => {
+    const doc = RegisterFields.read("{reg: [{name: 'EN', bits: 1}, {bits: 7}]}")!;
+    expect(doc.setWidth(32)!.source).toBe("{reg: [\n  {name: 'EN', bits: 1},\n  {bits: 31},\n]}");
+    const wide = RegisterFields.read("{reg: [{bits: 8}, {name: 'HI', bits: 8}]}")!;
+    expect(wide.usedWidth).toBe(16);
+    expect(wide.setWidth(8)).toBeNull();
   });
 });

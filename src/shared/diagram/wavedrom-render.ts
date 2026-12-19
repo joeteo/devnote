@@ -80,6 +80,7 @@ function withDrawnSize(svg: string): string {
 }
 
 interface PlacedField {
+  readonly name?: unknown;
   readonly bits: number;
   readonly lsb: number;
   readonly msb: number;
@@ -97,26 +98,36 @@ interface RegisterLayout {
   readonly legend?: unknown;
 }
 
-/** bit-field 가 그리며 적어 둔 자리(lsb·msb, 여백·한 줄 비트 수)로 필드마다 누를 칸을 만든다 */
+/** 레지스터를 그리는 한 줄 비트 수. 코드에 lanes 가 없으면 이 폭으로 줄을 나눈다 */
+export const REGISTER_ROW_BITS = 8;
+
+/**
+ * bit-field 가 그리며 적어 둔 자리(lsb·msb, 여백·한 줄 비트 수)로 누를 칸을 만든다.
+ * 필드마다 고른 표시를 그릴 테두리(register-field), 비트마다 누르고 끌 칸(register-bit). 칸은 아래 접근 글자 줄까지 덮는다
+ */
 function fieldHitRects(fields: readonly PlacedField[], layout: RegisterLayout): string {
   const { hspace, vspace, lanes, mod, margin } = layout;
   const width = hspace - margin.left - margin.right - 1;
   const height = vspace - margin.top - margin.bottom;
   const step = width / mod;
   const originY = layout.legend === undefined ? 0.5 : 12.5;
-  const rects: string[] = [];
+  const rowTop = (lane: number): number => originY + Math.round((layout.hflip === true ? lane : lanes - lane - 1) * (layout.compact === true ? height : vspace) + margin.top);
+  const columnX = (low: number, high: number): number => 0.5 + margin.left + step * (layout.vflip === true ? low : mod - high - 1);
+  const outlines: string[] = [];
+  const bits: string[] = [];
   fields.forEach((field, index) => {
     if (!(field.bits > 0)) return;
     for (let lane = Math.floor(field.lsb / mod); lane <= Math.floor(field.msb / mod); lane += 1) {
       const low = Math.floor(field.lsb / mod) === lane ? field.lsb % mod : 0;
       const high = Math.floor(field.msb / mod) === lane ? field.msb % mod : mod - 1;
-      const row = layout.hflip === true ? lane : lanes - lane - 1;
-      const y = originY + Math.round(row * (layout.compact === true ? height : vspace) + margin.top);
-      const x = 0.5 + margin.left + step * (layout.vflip === true ? low : mod - high - 1);
-      rects.push(`<rect data-field-index="${index}" x="${x}" y="${y}" width="${step * (high - low + 1)}" height="${height}" fill="transparent"/>`);
+      outlines.push(`<rect class="register-field" data-field-index="${index}" x="${columnX(low, high)}" y="${rowTop(lane)}" width="${step * (high - low + 1)}" height="${height}" fill="transparent"/>`);
+    }
+    for (let bit = field.lsb; bit <= field.msb; bit += 1) {
+      const column = bit % mod;
+      bits.push(`<rect class="register-bit" data-field-index="${index}" data-bit="${bit}"${field.name === undefined ? " data-reserved" : ""} x="${columnX(column, column)}" y="${rowTop(Math.floor(bit / mod))}" width="${step}" height="${vspace - margin.top}" fill="transparent"/>`);
     }
   });
-  return `<g class="register-field-hits">${rects.join("")}</g>`;
+  return `<g class="register-field-hits">${outlines.join("")}${bits.join("")}</g>`;
 }
 
 export function renderWaveDrom(source: string, options: WaveDromOptions): WaveDromRender {
@@ -126,6 +137,16 @@ export function renderWaveDrom(source: string, options: WaveDromOptions): WaveDr
   // bit-field 는 설정 객체에 그린 자리를 적어 둔다. 그 값을 읽으려고 새 객체를 넘긴다
   const config: Record<string, unknown> = { ...(isObject(value["config"]) ? value["config"] : {}) };
   if (read.kind === "register" && config["fontfamily"] === undefined) config["fontfamily"] = options.fontFamily;
+  if (read.kind === "register" && config["lanes"] === undefined) {
+    // 한 줄에 8비트. 넘으면 위로 쌓는다(위 줄이 높은 비트). 줄에 모자란 맨 위 칸은 비워 그린다
+    const total = (value["reg"] as { readonly bits?: unknown }[]).reduce((sum, field) => sum + (typeof field.bits === "number" ? field.bits : 0), 0);
+    const declared = typeof config["bits"] === "number" ? config["bits"] : total;
+    const lanes = Math.max(1, Math.ceil(declared / REGISTER_ROW_BITS));
+    if (lanes > 1) {
+      config["lanes"] = lanes;
+      config["bits"] = lanes * REGISTER_ROW_BITS;
+    }
+  }
   const drawn: Record<string, unknown> = { ...value, config };
   let svg: string;
   try {
