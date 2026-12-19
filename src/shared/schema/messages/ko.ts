@@ -56,6 +56,7 @@ export const ko: Translation<typeof en> = {
   cellFormulaFormat: "= 로 시작하는 한 줄",
   cellNumberFormat: (value) => `숫자(1,500 · 0x1F · 0b1010)가 아니다: "${value}"`,
   cellDecimalsFormat: (max) => `0~${max} 정수`,
+  cellDigitsFormat: (max) => `1~${max} 정수`,
   noteIdFormat: "노트 ID",
   timestampFormat: "ISO 8601 시각",
   diagramIdFormat: "다이어그램 ID",

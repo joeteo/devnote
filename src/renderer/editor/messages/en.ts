@@ -145,6 +145,8 @@ export const en = {
   thousandsSeparator: "Thousands separator",
   fewerDecimals: "Decrease decimal places",
   moreDecimals: "Increase decimal places",
+  fewerHexDigits: "Decrease hex digits",
+  moreHexDigits: "Increase hex digits",
   hexadecimal: "Hexadecimal",
 
   // 블록 안 단추·팝오버

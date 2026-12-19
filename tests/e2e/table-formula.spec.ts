@@ -126,9 +126,21 @@ test.describe("표 수식", () => {
     const bar = page.getByRole("toolbar", { name: "칸 서식" });
     await cell(page, 2, 2).click({ button: "right" });
     await page.keyboard.press("Escape");
-    await bar.getByRole("button", { name: "16진수" }).click();
+    await bar.getByRole("button", { name: "16진수", exact: true }).click();
     await cell(page, 3, 1).click();
     await expect(cell(page, 2, 2)).toHaveText("0x1F34");
+
+    // 16진수 칸에서는 소수 자리 단추가 16진수 자리 수 단추로 바뀐다
+    await cell(page, 2, 2).click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await expect(bar.getByRole("button", { name: "소수 자리 늘리기" })).toHaveCount(0);
+    await bar.getByRole("button", { name: "16진수 자리 늘리기" }).click();
+    await bar.getByRole("button", { name: "16진수 자리 늘리기" }).click();
+    await expect(cell(page, 2, 2)).toHaveText("0x001F34");
+    await expect(cell(page, 2, 2)).toHaveAttribute("data-digits", "6");
+    await bar.getByRole("button", { name: "16진수 자리 줄이기" }).click();
+    await expect(cell(page, 2, 2)).toHaveText("0x01F34");
+    await cell(page, 3, 1).click();
 
     await cell(page, 3, 0).click({ button: "right" });
     await page.keyboard.press("Escape");

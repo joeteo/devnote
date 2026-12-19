@@ -18,7 +18,7 @@ function cell(text: string, extra: Partial<SheetCellInput> = {}): SheetCellInput
 function formula(source: string, format: NumberFormat = PLAIN_NUMBER_FORMAT): SheetCellInput {
   return cell("", { formula: source, format });
 }
-const hex: NumberFormat = { comma: false, decimals: null, hex: true };
+const hex: NumberFormat = { comma: false, decimals: null, hex: true, digits: null };
 
 describe("표 수식 계산", () => {
   it("칸 주소·사칙연산·괄호·앞의 - 를 계산하고 머리글 행을 1행으로 센다", () => {
@@ -64,7 +64,7 @@ describe("표 수식 계산", () => {
   });
 
   it("서식을 입힌 친 숫자는 원래 값을 보이는 모양만 바꾼다", () => {
-    const sheet = new TableSheet([[cell("3.14", { value: "3.14159", format: { comma: false, decimals: 2, hex: false } }), formula("=A1*2")]], "#오류");
+    const sheet = new TableSheet([[cell("3.14", { value: "3.14159", format: { comma: false, decimals: 2, hex: false, digits: null } }), formula("=A1*2")]], "#오류");
     expect(sheet.result(0, 0).display).toBe("3.14");
     expect(sheet.result(0, 1).number).toBeCloseTo(6.28318);
   });
@@ -84,11 +84,14 @@ describe("숫자 읽기와 서식", () => {
 
   it("기본은 여섯째 자리에서 반올림하고, 쉼표·소수 자리·16진수를 고른 대로 보인다", () => {
     expect(formatCellNumber(0.1 + 0.2, PLAIN_NUMBER_FORMAT)).toBe("0.3");
-    expect(formatCellNumber(1234567.891, { comma: true, decimals: 2, hex: false })).toBe("1,234,567.89");
+    expect(formatCellNumber(1234567.891, { comma: true, decimals: 2, hex: false, digits: null })).toBe("1,234,567.89");
     expect(formatCellNumber(-255, hex)).toBe("-0xFF");
     // 친 16진수는 친 자리 수를 지킨다
     expect(formatCellNumber(0, hex, 2)).toBe("0x00");
     expect(formatCellNumber(0x1f, hex, 4)).toBe("0x001F");
+    // 자리 수를 정했으면 친 자리 수보다 그것을 따른다
+    expect(formatCellNumber(0x1f, { ...hex, digits: 4 }, 2)).toBe("0x001F");
+    expect(formatCellNumber(0x1f34, { ...hex, digits: 2 })).toBe("0x1F34");
     expect(() => formatCellNumber(1.5, hex)).toThrow();
     expect(shownDecimals(1 / 3)).toBe(6);
   });

@@ -8,10 +8,13 @@ export interface NumberFormat {
   readonly decimals: number | null;
   /** 0x1F 처럼 16진수로. 켜면 쉼표·소수 자리는 쓰지 않는다 */
   readonly hex: boolean;
+  /** 16진수 자리 수(앞을 0 으로 채운다). null 이면 친 자리 수, 수식 결과는 필요한 자리만 */
+  readonly digits: number | null;
 }
 
-export const PLAIN_NUMBER_FORMAT: NumberFormat = { comma: false, decimals: null, hex: false };
+export const PLAIN_NUMBER_FORMAT: NumberFormat = { comma: false, decimals: null, hex: false, digits: null };
 export const MAX_DECIMALS = 10;
+export const MAX_HEX_DIGITS = 16;
 const GENERAL_DECIMALS = 6;
 
 export function hasNumberFormat(format: NumberFormat): boolean {
@@ -38,14 +41,19 @@ export function hexDigitsOf(text: string): number {
   return HEX_PATTERN.exec(text.trim())?.[2]?.length ?? 0;
 }
 
-/** 보이는 글. 16진수는 hexDigits 자리까지 앞을 0 으로 채운다(친 0x00 이 0x0 이 되지 않게). 16진수로 보일 수 없는 값이면 FormulaError(hexNotInteger) */
+/** 보이는 글. 16진수는 format.digits(없으면 hexDigits) 자리까지 앞을 0 으로 채운다. 16진수로 보일 수 없는 값이면 FormulaError(hexNotInteger) */
 export function formatCellNumber(value: number, format: NumberFormat, hexDigits = 0): string {
   if (format.hex) {
     if (!Number.isSafeInteger(value)) throw new FormulaError({ kind: "hexNotInteger" });
-    return `${value < 0 ? "-" : ""}0x${Math.abs(value).toString(16).toUpperCase().padStart(hexDigits, "0")}`;
+    return `${value < 0 ? "-" : ""}0x${Math.abs(value).toString(16).toUpperCase().padStart(format.digits ?? hexDigits, "0")}`;
   }
   const text = format.decimals === null ? generalText(value) : value.toFixed(format.decimals);
   return format.comma ? withCommas(text) : text;
+}
+
+/** 16진수로 보일 때의 자리 수. 16진수 자리 늘리기·줄이기가 여기서 시작한다 */
+export function shownHexDigits(value: number, typed: string | null): number {
+  return Math.max(typed === null ? 0 : hexDigitsOf(typed), Math.abs(Math.trunc(value)).toString(16).length);
 }
 
 /** 서식 없이 보일 때의 소수 자리 수. 소수 자리 늘리기·줄이기가 여기서 시작한다 */

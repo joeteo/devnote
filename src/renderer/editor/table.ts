@@ -147,6 +147,7 @@ function formulaCellAttributes() {
     value: storedText("data-value"),
     comma: storedText("data-comma"),
     decimals: storedText("data-decimals"),
+    digits: storedText("data-digits"),
     hex: storedText("data-hex"),
     sort: storedText("data-sort"),
   };

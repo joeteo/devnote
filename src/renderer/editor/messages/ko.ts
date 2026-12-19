@@ -145,6 +145,8 @@ export const ko: Translation<typeof en> = {
   thousandsSeparator: "천 단위 쉼표",
   fewerDecimals: "소수 자리 줄이기",
   moreDecimals: "소수 자리 늘리기",
+  fewerHexDigits: "16진수 자리 줄이기",
+  moreHexDigits: "16진수 자리 늘리기",
   hexadecimal: "16진수",
 
   calloutType: "콜아웃 종류",

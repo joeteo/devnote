@@ -4,6 +4,7 @@ import { ChevronDown, DecimalsArrowLeft, DecimalsArrowRight, PaintBucket, TableC
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
 import type { NumberFormatChange } from "./table-data-commands.js";
+import { HexDigitsIcon } from "../ui/HexDigitsIcon.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
@@ -138,6 +139,8 @@ export function TableSelectionBar({
     focusEditorNow(editor);
   };
   const cellAttributes = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
+  // 16진수 칸에서는 소수 자리 단추가 16진수 자리 수를 늘리고 줄인다
+  const hexCells = cellAttributes["hex"] === "on";
   const numberChoice = (change: NumberFormatChange, label: string, icon: ReactNode, pressed?: boolean) => (
     <button
       key={change}
@@ -203,8 +206,12 @@ export function TableSelectionBar({
       ))}
       <span className="table-bar-divider" aria-hidden />
       {numberChoice("comma", text.thousandsSeparator, <span className="table-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
-      {numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
-      {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
+      {hexCells
+        ? numberChoice("fewerDecimals", text.fewerHexDigits, <HexDigitsIcon more={false} />)
+        : numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
+      {hexCells
+        ? numberChoice("moreDecimals", text.moreHexDigits, <HexDigitsIcon more />)
+        : numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
       <span className="table-bar-divider" aria-hidden />
       {numberChoice("hex", text.hexadecimal, <span className="table-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
       <span className="table-bar-divider" aria-hidden />

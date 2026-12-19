@@ -4,12 +4,14 @@ import { CellSelection, TableMap, isInTable, selectedRect, type TableRect } from
 import { compareText } from "@shared/i18n/index.js";
 import {
   MAX_DECIMALS,
+  MAX_HEX_DIGITS,
   columnLetters,
   formulaAfterDelete,
   formulaAfterInsert,
   parseCellNumber,
   shiftFormula,
   shownDecimals,
+  shownHexDigits,
 } from "@shared/table-formula/index.js";
 import { cellNumberFormat, cellText, isCell, replaceCellText, sheetOf, tableCells } from "./table-formula-cells.js";
 
@@ -94,7 +96,12 @@ export function changeNumberFormat(state: EditorState, tr: Transaction, change: 
     const attrs: Record<string, unknown> = { ...node.attrs };
     if (change === "comma") attrs["comma"] = first.comma ? null : "on";
     else if (change === "hex") attrs["hex"] = first.hex ? null : "on";
-    else {
+    else if (format.hex) {
+      // 16진수 칸에서는 소수 자리 대신 16진수 자리 수를 늘리고 줄인다
+      const typed = typeof node.attrs["value"] === "string" ? node.attrs["value"] : typeof node.attrs["formula"] === "string" ? null : cellText(node).trim();
+      const shown = format.digits ?? shownHexDigits(numbers.get(pos) ?? 0, typed);
+      attrs["digits"] = String(Math.max(1, Math.min(MAX_HEX_DIGITS, shown + (change === "moreDecimals" ? 1 : -1))));
+    } else {
       const shown = format.decimals ?? shownDecimals(numbers.get(pos) ?? 0);
       const next = Math.max(0, Math.min(MAX_DECIMALS, shown + (change === "moreDecimals" ? 1 : -1)));
       attrs["decimals"] = String(next);
@@ -213,6 +220,7 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
         value: source.attrs["value"],
         comma: source.attrs["comma"],
         decimals: source.attrs["decimals"],
+        digits: source.attrs["digits"],
         hex: source.attrs["hex"],
       };
       tr.replaceWith(pos + 1, pos + target.nodeSize - 1, source.content);

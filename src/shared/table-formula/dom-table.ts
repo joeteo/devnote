@@ -1,15 +1,17 @@
 import { formulaText } from "./messages/index.js";
-import { MAX_DECIMALS, type NumberFormat } from "./number-format.js";
+import { MAX_DECIMALS, MAX_HEX_DIGITS, type NumberFormat } from "./number-format.js";
 import { TableSheet, type SheetCellInput } from "./table-sheet.js";
 
-/** 칸 속성(data-comma·data-decimals·data-hex)의 숫자 서식 */
+/** 칸 속성(data-comma·data-decimals·data-hex·data-digits)의 숫자 서식 */
 export function numberFormatOf(attribute: (name: string) => string | null): NumberFormat {
   const decimals = attribute("data-decimals");
   const count = decimals === null ? NaN : Number(decimals);
+  const digits = Number(attribute("data-digits") ?? NaN);
   return {
     comma: attribute("data-comma") === "on",
     decimals: Number.isInteger(count) && count >= 0 && count <= MAX_DECIMALS ? count : null,
     hex: attribute("data-hex") === "on",
+    digits: Number.isInteger(digits) && digits >= 1 && digits <= MAX_HEX_DIGITS ? digits : null,
   };
 }
 

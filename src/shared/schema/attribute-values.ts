@@ -1,5 +1,5 @@
 import { BUTTON_VALUES } from "../render/link-button.js";
-import { MAX_DECIMALS, parseCellNumber } from "../table-formula/number-format.js";
+import { MAX_DECIMALS, MAX_HEX_DIGITS, parseCellNumber } from "../table-formula/number-format.js";
 import { isFileLinkHref, isValidFileLink } from "../vault-model/file-link.js";
 import { schemaText } from "./messages/index.js";
 import { parseStyleAttribute } from "./style.js";
@@ -33,6 +33,7 @@ const COLUMN_PERCENTS_PATTERN = /^(?:100|[1-9]\d?)(?:,(?:100|[1-9]\d?))*$/;
 const FOOTNOTE_NUMBER_PATTERN = /^[1-9]\d{0,2}$/;
 /** = 로 시작하는 한 줄 */
 const CELL_FORMULA_PATTERN = /^=[^\n\r]{1,2000}$/;
+const CELL_DIGITS_PATTERN = new RegExp(`^(?:${Array.from({ length: MAX_HEX_DIGITS }, (_, index) => index + 1).join("|")})$`);
 const CELL_DECIMALS_PATTERN = new RegExp(`^(?:${Array.from({ length: MAX_DECIMALS + 1 }, (_, index) => index).join("|")})$`);
 const FOOTNOTE_ID_PATTERN = /^fn-[1-9]\d{0,2}$/;
 const URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
@@ -138,6 +139,7 @@ function tableCellValidators(tag: "th" | "td"): Record<string, Validator> {
     [`${tag}.data-hex`]: (value) => oneOf(value, CELL_NUMBER_FLAGS),
     [`${tag}.data-sort`]: (value) => oneOf(value, CELL_SORT_DIRECTIONS),
     [`${tag}.data-decimals`]: (value) => matching(value, CELL_DECIMALS_PATTERN, schemaText().cellDecimalsFormat(MAX_DECIMALS)),
+    [`${tag}.data-digits`]: (value) => matching(value, CELL_DIGITS_PATTERN, schemaText().cellDigitsFormat(MAX_HEX_DIGITS)),
   };
 }
 
