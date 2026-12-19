@@ -20,7 +20,7 @@ import { formulaReferences, gridRange, nextReferenceColor, rangeDecorations, typ
 /**
  * 표 수식(설계서 9장 표). 칸 글은 보이는 결과이고, 커서가 든 칸만 식(서식을 입힌 친 숫자는 원래 글)을 보인다.
  * 칸을 나갈 때 고친 글이 = 로 시작하면 수식, '= 로 시작하면 글로 둔다(다시 들어가면 ' 를 붙여 보인다). 다른 칸이 바뀌면 그 표의 결과를 다시 쓴다.
- * 식을 고치는 동안 식의 주소와 가리키는 칸을 같은 색으로 칠하고, Esc 는 고친 것을 버리고 칸을 나간다.
+ * 식을 고치는 동안 식의 주소와 가리키는 칸을 같은 색으로 칠한다. Esc 는 고친 것을 버리고 칸을 나가고, Enter 는 넣고 아래 칸으로 간다.
  * 결과 쓰기·식 보이기는 되돌리기 기록에 넣지 않는다 — 되돌리면 속성이 돌아가고 결과는 여기서 다시 쓴다
  */
 
@@ -219,8 +219,9 @@ function insertAddressOnClick(view: EditorView, event: MouseEvent): boolean {
   return true;
 }
 
-/** 식을 고치는 칸에서 Esc: 고친 것을 버리고 칸 전체를 고른다 */
-function cancelFormulaEdit(view: EditorView, event: KeyboardEvent): boolean {
+/** 식을 고치는 칸의 Esc·Enter(Excel 과 같다). Esc 는 고친 것을 버리고 칸 전체를 고른다. Enter 는 넣고 아래 칸으로 간다(없으면 칸 전체를 고른다) */
+function formulaKeys(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.key === "Enter") return commitFormulaEdit(view, event);
   if (event.key !== "Escape" || event.isComposing) return false;
   const state = formulaKey.getState(view.state);
   if (state?.cellPos === null || state === undefined) return false;
@@ -232,6 +233,27 @@ function cancelFormulaEdit(view: EditorView, event: KeyboardEvent): boolean {
   if (state.before !== null && text !== state.before) replaceCellText(tr, state.cellPos, state.before);
   tr.setSelection(CellSelection.create(tr.doc, state.cellPos));
   view.dispatch(tr);
+  return true;
+}
+
+function commitFormulaEdit(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const state = formulaKey.getState(view.state);
+  if (state?.cellPos === null || state === undefined) return false;
+  const cell = view.state.doc.nodeAt(state.cellPos);
+  if (!isCell(cell) || !isFormulaText(cellText(cell))) return false;
+  const table = tableOf(view.state, state.cellPos);
+  const map = TableMap.get(table.node);
+  const rect = map.findCell(state.cellPos - table.pos - 1);
+  const tr = view.state.tr;
+  if (rect.bottom < map.height) {
+    const belowPos = table.pos + 1 + map.map[rect.bottom * map.width + rect.left]!;
+    const below = tr.doc.nodeAt(belowPos)!;
+    tr.setSelection(TextSelection.create(tr.doc, belowPos + below.nodeSize - 2));
+  } else {
+    tr.setSelection(CellSelection.create(tr.doc, state.cellPos));
+  }
+  view.dispatch(tr.scrollIntoView());
   return true;
 }
 
@@ -351,7 +373,7 @@ export function tableFormulas(): Plugin<FormulaState> {
     },
     props: {
       decorations: formulaDecorations,
-      handleKeyDown: cancelFormulaEdit,
+      handleKeyDown: formulaKeys,
       handleDOMEvents: {
         mousedown: onMouseDown,
       },

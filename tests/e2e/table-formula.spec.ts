@@ -91,7 +91,7 @@ test.describe("표 수식", () => {
     await expect(cell(page, 2, 0)).not.toHaveAttribute("data-formula");
   });
 
-  test("식을 고치다 Esc 를 누르면 고친 것을 버리고 칸을 나간다", async ({ page }) => {
+  test("식을 고치다 Esc 를 누르면 고친 것을 버리고, Enter 를 누르면 넣고 칸을 나간다", async ({ page }) => {
     await seedTable(page, "취소", ["수량", "단가", "금액"], [["3", "1500", ""]]);
     await cell(page, 2, 2).click();
     await page.keyboard.type("=A2*B2");
@@ -106,6 +106,13 @@ test.describe("표 수식", () => {
     await expect(cell(page, 2, 2)).toHaveText("4500");
     await cell(page, 2, 2).click();
     await expect(cell(page, 2, 2)).toHaveText("=A2*B2");
+
+    // Enter 는 넣고 아래 칸으로 간다. 아래 칸이 없으면 칸을 고른 채 나온다
+    await page.keyboard.press("End");
+    await page.keyboard.type("+1");
+    await page.keyboard.press("Enter");
+    await expect(cell(page, 2, 2)).toHaveText("4501");
+    await expect(editorBody(page).locator("tr")).toHaveCount(2);
   });
 
   test("16진수·비트 연산으로 바이트를 합치고, 숫자 서식은 보이는 모양만 바꾼다", async ({ page, vault }) => {
