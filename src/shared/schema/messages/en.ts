@@ -55,7 +55,7 @@ export const en = {
   cellNumberFormat: (value: string) => `Not a number (1,500 · 0x1F · 0b1010): "${value}"`,
   cellDecimalsFormat: (max: number) => `integer from 0 to ${max}`,
   cellDigitsFormat: (max: number) => `integer from 1 to ${max}`,
-  cellConditionFormat: (value: string) => `Not a condition (>100 · >=0x10 · =5 · =FAIL · in:900~1100 · out:900~1100): "${value}"`,
+  cellConditionFormat: (value: string) => `Not a condition (>100 · >=0x10 · =FAIL · !=PASS · has:ERR · in:900~1100 · out:900~1100): "${value}"`,
   noteIdFormat: "note ID",
   timestampFormat: "ISO 8601 timestamp",
   diagramIdFormat: "diagram ID",

@@ -1668,46 +1668,81 @@ body.table-column-dragging {
   gap: 6px;
 }
 
-.table-condition-label {
-  color: var(--text-soft);
-  font-size: 12px;
-}
-
-.table-condition-kinds {
+.table-condition-toggle {
+  align-self: flex-start;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.table-condition-kind-row {
-  display: flex;
+  align-items: center;
   gap: 2px;
-}
-
-.table-condition-kind {
-  flex: 1;
-  height: 24px;
-  min-width: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  height: 22px;
+  padding: 0 4px 0 0;
+  border: 0;
   background: transparent;
   color: var(--text-soft);
   font-size: 12px;
   cursor: pointer;
 }
 
-.table-condition-kind:hover,
-.table-condition-kind:focus-visible {
-  background: var(--hover);
+.table-condition-toggle:hover,
+.table-condition-toggle:focus-visible {
   color: var(--text);
   outline: none;
 }
 
-.table-condition-kind.active {
-  border-color: var(--link);
-  background: var(--selected);
+.table-condition-kind {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.table-condition-kind-button {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
   color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-condition-kind-button:focus-visible,
+.table-condition-kind-button[aria-expanded="true"] {
+  border-color: var(--link);
+  outline: none;
+}
+
+.table-condition-kind-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.table-condition-kind-option {
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-condition-kind-option.active {
+  background: var(--hover);
+}
+
+.table-condition-kind-option[aria-selected="true"] {
+  color: var(--link);
 }
 
 .table-condition-values {
@@ -1718,6 +1753,7 @@ body.table-column-dragging {
 
 .table-condition-input {
   width: 0;
+  min-width: 56px;
   flex: 1;
   height: 24px;
   padding: 0 6px;

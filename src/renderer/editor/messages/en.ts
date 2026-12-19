@@ -140,6 +140,8 @@ export const en = {
   conditionLess: "Less than",
   conditionLessOrEqual: "Less than or equal to",
   conditionInside: "Inside",
+  conditionNotEqual: "Not equal to",
+  conditionContains: "Contains",
   conditionEqual: "Equal to",
   conditionOutside: "Outside",
   conditionValue: "Value",

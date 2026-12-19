@@ -255,7 +255,11 @@ test.describe("표 수식", () => {
     const bar = page.getByRole("toolbar", { name: "칸 서식" });
     await bar.getByRole("button", { name: "배경색" }).click();
     const condition = bar.getByRole("group", { name: "조건" });
-    await condition.getByRole("radio", { name: "범위 밖" }).click();
+    // 조건은 접혀 있다가 펼친다
+    await expect(condition.getByRole("textbox")).toHaveCount(0);
+    await condition.getByRole("button", { name: "조건" }).click();
+    await condition.getByRole("combobox", { name: "조건 종류" }).click();
+    await condition.getByRole("option", { name: "범위 밖" }).click();
     await condition.getByRole("textbox", { name: "최소" }).fill("900");
     await condition.getByRole("textbox", { name: "최대" }).fill("1100");
     await condition.getByRole("menuitemradio", { name: "조건 맞으면 빨강" }).click();
@@ -288,12 +292,14 @@ test.describe("표 수식", () => {
     await cell(page, 4, 0).click({ button: "right" });
     await page.keyboard.press("Escape");
     await bar.getByRole("button", { name: "배경색" }).click();
+    // 조건이 있는 칸은 펼친 채로 열린다
+    await expect(condition.getByRole("combobox", { name: "조건 종류" })).toHaveText("범위 밖");
     await condition.getByRole("menuitemradio", { name: "조건 없음" }).click();
     await expect(cell(page, 4, 0)).not.toHaveAttribute("data-when", /./);
     await expect(cell(page, 4, 0)).not.toHaveAttribute("data-when-hit", /./);
   });
 
-  test("조건 이상(≥)은 경계값도 칠하고, = 는 글도 대소문자 없이 비교한다", async ({ page }) => {
+  test("조건 이상(≥)은 경계값도 칠하고, 다르면(≠)은 글을 대소문자 없이 비교한다", async ({ page }) => {
     await seedTable(page, "조건글", ["클럭", "결과"], [["1000000", "PASS"], ["999999", "fail"]]);
     const bar = page.getByRole("toolbar", { name: "칸 서식" });
     const condition = bar.getByRole("group", { name: "조건" });
@@ -303,17 +309,20 @@ test.describe("표 수식", () => {
       await cell(page, row + 1, column).click();
       await page.keyboard.up("Shift");
       await bar.getByRole("button", { name: "배경색" }).click();
-      await condition.getByRole("radio", { name: kind }).click();
+      await condition.getByRole("button", { name: "조건" }).click();
+      await condition.getByRole("combobox", { name: "조건 종류" }).click();
+      await condition.getByRole("option", { name: kind }).click();
       await condition.getByRole("textbox", { name: "값" }).click();
       await page.keyboard.type(value);
       await page.keyboard.press("Enter");
     };
-    await setCondition(2, 0, "이상", "1000000");
+    await setCondition(2, 0, "이상 (≥)", "1000000");
     await expect(cell(page, 2, 0)).toHaveAttribute("data-when", ">=1000000");
     await expect(cell(page, 2, 0)).toHaveAttribute("data-when-hit", "on");
     await expect(cell(page, 3, 0)).not.toHaveAttribute("data-when-hit", /./);
 
-    await setCondition(2, 1, "같으면", "FAIL");
+    await setCondition(2, 1, "다르면 (≠)", "pass");
+    await expect(cell(page, 3, 1)).toHaveAttribute("data-when", "!=pass");
     await expect(cell(page, 3, 1)).toHaveAttribute("data-when-hit", "on");
     await expect(cell(page, 2, 1)).not.toHaveAttribute("data-when-hit", /./);
   });

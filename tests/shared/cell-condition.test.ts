@@ -3,7 +3,7 @@ import { cellConditionMet, cellConditionText, parseCellCondition } from "../../s
 
 describe("조건부 색 조건", () => {
   it("저장 글을 읽고 다시 쓴다. 16진수 값도 된다", () => {
-    for (const text of [">100", ">=0x10", "<0x10", "<=5", "=5", "in:900~1100", "out:900~1100"]) expect(cellConditionText(parseCellCondition(text)!)).toBe(text);
+    for (const text of [">100", ">=0x10", "<0x10", "<=5", "=5", "=FAIL", "!=PASS", "has:ERR", "in:900~1100", "out:900~1100"]) expect(cellConditionText(parseCellCondition(text)!)).toBe(text);
     expect(parseCellCondition(">abc")).toBeNull();
     expect(parseCellCondition("out:1~")).toBeNull();
     expect(parseCellCondition("100")).toBeNull();
@@ -31,5 +31,13 @@ describe("조건부 색 조건", () => {
     expect(["FAIL", " Fail ", "PASS", "FAILED"].map((text) => cellConditionMet(fail, null, text))).toEqual([true, true, false, false]);
     expect(cellConditionMet(parseCellCondition("=0x10")!, 16, "16")).toBe(true);
     expect(cellConditionMet(parseCellCondition(">0")!, null, "FAIL")).toBe(false);
+  });
+
+  it("≠·포함은 글을 대소문자 없이 따지고 빈 칸은 칠하지 않는다", () => {
+    const notPass = parseCellCondition("!=PASS")!;
+    expect(["FAIL", "pass", "", "NG"].map((text) => cellConditionMet(notPass, null, text))).toEqual([true, false, false, true]);
+    const hasError = parseCellCondition("has:err")!;
+    expect(["I2C ERR", "ok", "", "Error 3"].map((text) => cellConditionMet(hasError, null, text))).toEqual([true, false, false, true]);
+    expect(parseCellCondition("has:")).toBeNull();
   });
 });

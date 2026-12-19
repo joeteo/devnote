@@ -140,6 +140,8 @@ export const ko: Translation<typeof en> = {
   conditionLess: "보다 작으면",
   conditionLessOrEqual: "이하",
   conditionInside: "범위 안",
+  conditionNotEqual: "다르면",
+  conditionContains: "포함하면",
   conditionEqual: "같으면",
   conditionOutside: "범위 밖",
   conditionValue: "값",

@@ -5,9 +5,7 @@ export { formulaAfterDelete, formulaAfterInsert, shiftFormula } from "./formula-
 export { MAX_DECIMALS, MAX_HEX_DIGITS, PLAIN_NUMBER_FORMAT, formatCellNumber, hasNumberFormat, parseCellNumber, shownDecimals, shownHexDigits, type NumberFormat } from "./number-format.js";
 export { numberFormatOf, writeTableResults } from "./dom-table.js";
 export {
-  CELL_COMPARE_KINDS,
   CELL_CONDITION_KINDS,
-  CELL_RANGE_KINDS,
   cellConditionMet,
   cellConditionText,
   isRangeCondition,

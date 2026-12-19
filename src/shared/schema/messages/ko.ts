@@ -57,7 +57,7 @@ export const ko: Translation<typeof en> = {
   cellNumberFormat: (value) => `숫자(1,500 · 0x1F · 0b1010)가 아니다: "${value}"`,
   cellDecimalsFormat: (max) => `0~${max} 정수`,
   cellDigitsFormat: (max) => `1~${max} 정수`,
-  cellConditionFormat: (value) => `조건(>100 · >=0x10 · =5 · =FAIL · in:900~1100 · out:900~1100)이 아니다: "${value}"`,
+  cellConditionFormat: (value) => `조건(>100 · >=0x10 · =FAIL · !=PASS · has:ERR · in:900~1100 · out:900~1100)이 아니다: "${value}"`,
   noteIdFormat: "노트 ID",
   timestampFormat: "ISO 8601 시각",
   diagramIdFormat: "다이어그램 ID",
