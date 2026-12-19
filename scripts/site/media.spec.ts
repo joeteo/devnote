@@ -5,6 +5,7 @@ import { LOCALES } from "../../src/shared/i18n/index.js";
 import { closeApp, test } from "../../tests/e2e/app.js";
 import { joinClips, launch, record, scaledShot, shot, type Clip, type Scene } from "../capture/recorder.js";
 import * as scenes from "../capture/scenes.js";
+import * as stills from "../capture/stills.js";
 import { DATASHEET_ANNOTATION, SITE, siteCapture } from "../capture/site-sources.js";
 
 /**
@@ -43,6 +44,26 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["hide-from-ai", scenes.hideFromAiScene],
 ];
 
+/** 기능 캡처. public/images/<언어>/features/<이름>.png 로 찍고 사이트 npm run media 가 WebP 로 바꾼다 */
+const STILLS: readonly (readonly [string, stills.Still])[] = [
+  ["text-format", stills.textFormat],
+  ["callout", stills.callout],
+  ["code-block", stills.codeBlock],
+  ["math", stills.math],
+  ["search", stills.search],
+  ["mcp-connect", stills.mcpConnect],
+  ["trash", stills.trash],
+  ["local-storage", stills.localStorage],
+  ["button-link", stills.buttonLink],
+  ["symbols", stills.symbols],
+  ["toggle", stills.toggle],
+  ["landscape", stills.landscape],
+  ["page-break", stills.pageBreak],
+  ["folder-note", stills.folderNote],
+  ["split-view", stills.splitView],
+  ["favorites", stills.favorites],
+];
+
 /** 링크 미리보기 카드 그림의 규격 */
 const OG_IMAGE = { width: 1200, height: 630 } as const;
 
@@ -70,6 +91,23 @@ for (const language of LOCALES) {
     for (const [name, scene] of SCENES) {
       test(`기능 영상: ${name}`, async () => {
         await record(mp4(name), language, scene);
+      });
+    }
+
+    for (const [name, still] of STILLS) {
+      test(`기능 캡처: ${name}`, async () => {
+        const features = join(SITE, "public", "images", language, "features");
+        await mkdir(features, { recursive: true });
+        const session = await launch(language, still.environment);
+        try {
+          const { page, clip } = await still.shoot(session);
+          await session.page.mouse.move(0, 0);
+          await page.waitForTimeout(400);
+          await page.screenshot({ path: join(features, `${name}.png`), ...(clip === undefined ? {} : { clip }) });
+        } finally {
+          await closeApp(session.app);
+          await rm(session.home, { recursive: true, force: true });
+        }
       });
     }
 
