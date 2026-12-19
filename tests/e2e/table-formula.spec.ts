@@ -207,11 +207,11 @@ test.describe("표 수식", () => {
     await seedTable(page, "정렬", ["핀", "번호"], [["R10", "3"], ["", "1"], ["R2", "10"], ["LED", "2"]]);
     const menu = page.getByRole("menu", { name: "표" });
     await cell(page, 2, 1).click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "번호 기준 내림차순 정렬", exact: true }).click();
+    await menu.getByRole("menuitem", { name: "내림차순 정렬 (번호)", exact: true }).click();
     await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["R2", "R10", "LED", ""]);
 
     await cell(page, 2, 0).click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "핀 기준 오름차순 정렬", exact: true }).click();
+    await menu.getByRole("menuitem", { name: "오름차순 정렬 (핀)", exact: true }).click();
     await expect(editorBody(page).locator("tr:not(:first-child) td:first-child")).toHaveText(["LED", "R2", "R10", ""]);
     await expect(cell(page, 1, 0)).toHaveText("핀");
   });
