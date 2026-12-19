@@ -1447,13 +1447,13 @@ export function annotateScene(png: Buffer, plan: AnnotationPlan): Scene {
       };
       await page.waitForTimeout(500);
 
-      await chooseTool(page, "r");
+      await clickTool(page, "r");
       await pick(text.strokeColor, color("red"));
       await pick(text.fill, text.fillTranslucent);
       await dragOn(plan.box[0], plan.box[1]);
       await page.waitForTimeout(500);
 
-      await chooseTool(page, "t");
+      await clickTool(page, "t");
       await clickOn(plan.note.at);
       await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
       await page.keyboard.type(SCENE_TEXT[language].annotate.note, { delay: 90 });
@@ -1462,27 +1462,27 @@ export function annotateScene(png: Buffer, plan: AnnotationPlan): Scene {
       await pick(text.background, color("lightYellow"));
       await pick(text.border, color("orange"));
 
-      await chooseTool(page, "a");
+      await clickTool(page, "a");
       await pick(text.strokeColor, color("orange"));
       await dragOn(plan.note.arrow[0], plan.note.arrow[1]);
       await page.waitForTimeout(500);
 
-      await chooseTool(page, "n");
+      await clickTool(page, "n");
       await pick(text.numberBackground, color("blue"));
       for (const at of plan.numbers) {
         await clickOn(at);
         await page.waitForTimeout(350);
       }
 
-      await chooseTool(page, "h");
+      await clickTool(page, "h");
       await dragOn(plan.highlight[0], plan.highlight[1]);
       await page.waitForTimeout(400);
 
-      await chooseTool(page, "m");
+      await clickTool(page, "m");
       await dragOn(plan.mosaic[0], plan.mosaic[1]);
       await page.waitForTimeout(900);
 
-      await chooseTool(page, "v");
+      await clickTool(page, "v");
       await page.waitForTimeout(600);
       await leave(page);
       await page.waitForTimeout(1200);
