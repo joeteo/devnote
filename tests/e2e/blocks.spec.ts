@@ -487,6 +487,33 @@ test.describe("표", () => {
     }).toBe(true);
   });
 
+  test("칸째로 고른 칸에서 끌기를 시작하면 내용을 옮기지 않고 여러 칸을 고른다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '고른 칸 끌기');");
+    await openNote(page, "고른 칸 끌기");
+    await editorBody(page).click();
+    await page.keyboard.type("/표");
+    await page.keyboard.press("Enter");
+    const cells = editorBody(page).locator("td");
+    await cells.nth(0).click();
+    await page.keyboard.type("0x0030");
+    await cells.nth(0).click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
+    // 브라우저가 고른 글을 옮기려는 끌기를 시작하지 않는다
+    const dragAllowed = await cells.nth(0).locator("p").evaluate((element) => element.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })));
+    expect(dragAllowed).toBe(false);
+
+    const text = (await cells.nth(0).locator("p").boundingBox())!;
+    const to = (await cells.nth(4).boundingBox())!;
+    await page.mouse.move(text.x + 10, text.y + text.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(4);
+    await expect(cells.nth(0)).toHaveText("0x0030");
+    await expect(cells.nth(4)).toHaveText("");
+  });
+
   test("우클릭하면 그 칸을 골라 칸 서식 막대가 뜨고, 막대로 셀을 합쳐 정렬·배경색을 입힌 뒤 메뉴로 표를 지운다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '병합');");
     await openNote(page, "병합");
