@@ -122,16 +122,18 @@ test.describe("표 수식", () => {
     await cell(page, 3, 1).click();
     await expect(cell(page, 2, 2)).toHaveText("7988");
 
-    const menu = page.getByRole("menu", { name: "표" });
+    // 칸을 칸째로 고르면(우클릭 뒤 Esc) 칸 서식 막대에서 숫자 서식을 입힌다
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
     await cell(page, 2, 2).click({ button: "right" });
-    await menu.getByRole("menuitemcheckbox", { name: "16진수" }).click();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "16진수" }).click();
     await cell(page, 3, 1).click();
     await expect(cell(page, 2, 2)).toHaveText("0x1F34");
 
     await cell(page, 3, 0).click({ button: "right" });
-    await menu.getByRole("menuitemcheckbox", { name: "천 단위 쉼표" }).click();
-    await cell(page, 3, 0).click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "소수 자리 늘리기" }).click();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "천 단위 쉼표" }).click();
+    await bar.getByRole("button", { name: "소수 자리 늘리기" }).click();
     await cell(page, 3, 1).click();
     await expect(cell(page, 3, 0)).toHaveText("1,500,000.0");
     await cell(page, 3, 0).click();

@@ -1719,7 +1719,7 @@ body.table-column-dragging {
 }
 
 /* 숫자 서식 단추의 글자 아이콘(쉼표·0x) */
-.table-menu-glyph {
+.table-bar-glyph {
   font-family: var(--font-code);
   font-size: 12px;
   font-weight: 600;
@@ -1730,59 +1730,6 @@ body.table-column-dragging {
   height: 1px;
   margin: 4px 2px;
   background: var(--border);
-}
-
-.table-menu-row {
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 6px 0 10px;
-}
-
-.table-menu-label {
-  flex: 0 0 auto;
-  width: 34px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.table-menu-icon {
-  width: 26px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-soft);
-  cursor: pointer;
-}
-
-.table-menu-icon:hover,
-.table-menu-icon:focus-visible,
-.table-menu-icon.active {
-  background: var(--hover);
-  color: var(--text);
-  outline: none;
-}
-
-.table-menu-icon.active {
-  background: var(--selected);
-}
-
-/* 칸 배경: 없음 + 11색, 6칸 두 줄(형광과 같은 자리·같은 계열) */
-.table-menu-row.colors {
-  height: auto;
-  align-items: flex-start;
-  padding-top: 4px;
-  padding-bottom: 6px;
-}
-
-.table-menu-row.colors .table-menu-label {
-  flex: 0 0 auto;
-  line-height: 20px;
 }
 
 .table-menu-swatches {

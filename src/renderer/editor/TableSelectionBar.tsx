@@ -1,8 +1,10 @@
 import type { Editor } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
-import { ChevronDown, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { CELL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
+import { ChevronDown, DecimalsArrowLeft, DecimalsArrowRight, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
+import type { NumberFormatChange } from "./table-data-commands.js";
+import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
 
@@ -47,7 +49,10 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
   return { right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
 }
 
-/** 표 칸을 고르면 고른 영역 오른쪽 위에 배경색·가로 정렬·셀 합치기(나누기) 막대를 띄운다. 끌어 고르는 동안은 숨긴다 */
+/**
+ * 표 칸을 칸째로 고르면(끌기·Shift·우클릭, 한 칸도) 고른 영역 오른쪽 위에 칸 서식 막대를 띄운다:
+ * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 서식(쉼표·소수 자리·16진수) · 셀 합치기(나누기). 끌어 고르는 동안은 숨긴다
+ */
 export function TableSelectionBar({
   editor,
   sheetRef,
@@ -127,6 +132,20 @@ export function TableSelectionBar({
     command(editor);
     focusEditorNow(editor);
   };
+  const cellAttributes = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
+  const numberChoice = (change: NumberFormatChange, label: string, icon: ReactNode, pressed?: boolean) => (
+    <button
+      key={change}
+      type="button"
+      className={pressed === true ? "table-bar-button active" : "table-bar-button"}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={() => apply((e) => e.chain().changeNumberFormat(change).run())}
+    >
+      {icon}
+    </button>
+  );
 
   return (
     <div
@@ -163,6 +182,25 @@ export function TableSelectionBar({
           {choice.icon}
         </button>
       ))}
+      <span className="table-bar-divider" aria-hidden />
+      {CELL_VERTICAL_ALIGNS.map((choice) => (
+        <button
+          key={choice.label}
+          type="button"
+          className={choice.valign === format.valign ? "table-bar-button active" : "table-bar-button"}
+          aria-label={text[choice.label]}
+          aria-pressed={choice.valign === format.valign}
+          title={text[choice.label]}
+          onClick={() => apply((e) => e.chain().setCellAttribute("valign", choice.valign).run())}
+        >
+          <VerticalAlignIcon at={choice.at} />
+        </button>
+      ))}
+      <span className="table-bar-divider" aria-hidden />
+      {numberChoice("comma", text.thousandsSeparator, <span className="table-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
+      {numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
+      {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
+      {numberChoice("hex", text.hexadecimal, <span className="table-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
       <span className="table-bar-divider" aria-hidden />
       {showSplit ? (
         <button

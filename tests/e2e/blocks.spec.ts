@@ -389,7 +389,13 @@ test.describe("표", () => {
     await expect(bar).toBeVisible();
     const barBox = await bar.boundingBox();
     if (barBox === null) throw new Error("막대가 보이지 않습니다");
-    expect(Math.abs(barBox.x + barBox.width - (to.x + to.width))).toBeLessThan(2);
+    // 오른쪽 끝을 고른 영역에 맞춘다. 막대가 더 넓으면 왼쪽 끝에 붙어 오른쪽으로 넘친다
+    const barRight = barBox.x + barBox.width;
+    const selectionRight = to.x + to.width;
+    if (Math.abs(barRight - selectionRight) >= 2) {
+      expect(barRight).toBeGreaterThan(selectionRight);
+      expect(barBox.x).toBeLessThanOrEqual(from.x);
+    }
     expect(barBox.y + barBox.height).toBeLessThanOrEqual(from.y);
 
     await bar.getByRole("button", { name: "가운데 정렬" }).click();
@@ -483,7 +489,7 @@ test.describe("표", () => {
     }).toBe(true);
   });
 
-  test("우클릭 메뉴로 셀을 합치고, 정렬·배경색을 입히고, 표를 지운다", async ({ page, vault }) => {
+  test("우클릭하면 그 칸을 골라 칸 서식 막대가 뜨고, 막대로 셀을 합쳐 정렬·배경색을 입힌 뒤 메뉴로 표를 지운다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '병합');");
     await openNote(page, "병합");
     await editorBody(page).click();
@@ -496,24 +502,27 @@ test.describe("표", () => {
     await page.keyboard.down("Shift");
     await cells.nth(1).click();
     await page.keyboard.up("Shift");
-    await cells.nth(0).click({ button: "right" });
 
-    const menu = page.getByRole("menu", { name: "표" });
-    await menu.getByRole("menuitem", { name: "셀 합치기" }).click();
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await bar.getByRole("button", { name: "셀 합치기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(1);
 
+    // 우클릭은 그 칸을 칸째로 골라 막대를 띄운다(한 칸이어도)
+    const menu = page.getByRole("menu", { name: "표" });
     await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
-    await menu.getByRole("menuitemradio", { name: "가운데 정렬" }).click();
-    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
-    await menu.getByRole("menuitemradio", { name: "가운데 맞춤" }).click();
-    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
-    await menu.getByRole("menuitemradio", { name: "배경 노랑" }).click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "가운데 정렬" }).click();
+    await bar.getByRole("button", { name: "가운데 맞춤" }).click();
+    await bar.getByRole("button", { name: "배경색" }).click();
+    await bar.getByRole("menu", { name: "배경색" }).getByRole("menuitemradio", { name: "배경 노랑" }).click();
     await expect.poll(() => readText(noteFile(vault, "병합.html")), { timeout: 6000 }).toContain(
       '<td colspan="2" data-align="center" data-valign="middle" data-bg="yellow">합칠 칸</td>',
     );
 
     await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
-    await menu.getByRole("menuitem", { name: "셀 나누기" }).click();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "셀 나누기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(0);
 
     await cells.first().click({ button: "right" });

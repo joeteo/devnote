@@ -1,11 +1,10 @@
 import type { Editor } from "@tiptap/core";
-import { Check, DecimalsArrowLeft, DecimalsArrowRight } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CellSelection, cellAround } from "@tiptap/pm/tables";
+import { Check } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { selectedCellSpan } from "./table.js";
-import { sortColumnOf, sortableRows, type NumberFormatChange } from "./table-data-commands.js";
+import { sortColumnOf, sortableRows } from "./table-data-commands.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
-import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
-import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
 import { useRestoreFocus } from "../ui/use-restore-focus.js";
@@ -69,11 +68,9 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
     focusEditorNow(editor);
   };
 
-  const { align: currentAlign, valign: currentVerticalAlign, background: currentBackground } = cellFormatOf(editor);
   const span = selectedCellSpan(editor.state);
   const headerRow = firstRowIsHeader(editor);
 
-  const cellAttributes = { ...editor.getAttributes("tableHeader"), ...editor.getAttributes("tableCell") };
   const canSort = sortableRows(editor.state) !== null;
   const sortColumn = sortColumnOf(editor.state);
   // 긴 머리글은 줄여 메뉴 폭을 지킨다
@@ -102,21 +99,6 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
     );
   };
 
-  const numberChoice = (change: NumberFormatChange, label: string, icon: ReactNode, checked?: boolean) => (
-    <button
-      key={change}
-      type="button"
-      role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
-      aria-checked={checked}
-      aria-label={label}
-      title={label}
-      className={checked === true ? "table-menu-icon active" : "table-menu-icon"}
-      onClick={run((e) => e.chain().changeNumberFormat(change).run())}
-    >
-      {icon}
-    </button>
-  );
-
   return (
     <div
       ref={menuRef}
@@ -132,57 +114,9 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       {item(text.insertColumnLeft(span.columns), (e) => e.chain().insertColumns("left").run())}
       {item(text.insertColumnRight(span.columns), (e) => e.chain().insertColumns("right").run())}
       <div className="table-menu-divider" />
-      {item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: editor.can().mergeCells() })}
-      {item(text.splitCell, (e) => e.chain().splitCell().run(), { enabled: editor.can().splitCell() })}
-      <div className="table-menu-divider" />
       {item(text.sortAscending(sortName), (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       {item(text.sortDescending(sortName), (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       <div className="table-menu-divider" />
-      <div className="table-menu-row" role="group" aria-label={text.alignment}>
-        <span className="table-menu-label">{text.alignment}</span>
-        {CELL_ALIGNS.map((choice) => (
-          <button
-            key={choice.label}
-            type="button"
-            role="menuitemradio"
-            aria-checked={choice.align === currentAlign}
-            aria-label={text[choice.label]}
-            title={text[choice.label]}
-            className={choice.align === currentAlign ? "table-menu-icon active" : "table-menu-icon"}
-            onClick={run((e) => e.chain().setCellAttribute("align", choice.align).run())}
-          >
-            {choice.icon}
-          </button>
-        ))}
-      </div>
-      <div className="table-menu-row" role="group" aria-label={text.verticalAlignment}>
-        <span className="table-menu-label">{text.verticalAlignment}</span>
-        {CELL_VERTICAL_ALIGNS.map((choice) => (
-          <button
-            key={choice.label}
-            type="button"
-            role="menuitemradio"
-            aria-checked={choice.valign === currentVerticalAlign}
-            aria-label={text[choice.label]}
-            title={text[choice.label]}
-            className={choice.valign === currentVerticalAlign ? "table-menu-icon active" : "table-menu-icon"}
-            onClick={run((e) => e.chain().setCellAttribute("valign", choice.valign).run())}
-          >
-            <VerticalAlignIcon at={choice.at} />
-          </button>
-        ))}
-      </div>
-      <div className="table-menu-row colors" role="group" aria-label={text.cellBackgroundColor}>
-        <span className="table-menu-label">{text.cellBackground}</span>
-        <CellBackgroundSwatches current={currentBackground} onPick={(color) => run((e) => e.chain().setCellBackground(color).run())()} />
-      </div>
-      <div className="table-menu-row" role="group" aria-label={text.numberFormat}>
-        <span className="table-menu-label">{text.numberFormat}</span>
-        {numberChoice("comma", text.thousandsSeparator, <span className="table-menu-glyph">,</span>, cellAttributes["comma"] === "on")}
-        {numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={14} aria-hidden />)}
-        {numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={14} aria-hidden />)}
-        {numberChoice("hex", text.hexadecimal, <span className="table-menu-glyph">0x</span>, cellAttributes["hex"] === "on")}
-      </div>
       {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>
@@ -198,15 +132,15 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
 }
 
 /**
- * 우클릭이 표 칸 위면 메뉴를 열 자리를 돌려준다. 고른 칸 밖을 눌렀으면 그 칸으로 커서를 옮긴다.
- * 표 밖이면 null 이라 기본 메뉴가 뜬다.
+ * 우클릭이 표 칸 위면 메뉴를 열 자리를 돌려준다. 고른 칸 밖을 눌렀으면 그 칸을 칸째로 고른다(스프레드시트처럼).
+ * 칸을 고르면 칸 서식 막대가 떠서 한 칸에도 맞춤·배경·숫자 서식을 입힌다. 표 밖이면 null 이라 기본 메뉴가 뜬다.
  */
 export function tableMenuAnchor(editor: Editor, event: MouseEvent): { x: number; y: number } | null {
   const cell = (event.target as Element | null)?.closest("td, th");
   if (cell === null || cell === undefined || !editor.view.dom.contains(cell)) return null;
   if (!cell.classList.contains("selectedCell")) {
-    const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
-    if (hit !== null) editor.commands.setTextSelection(hit.pos);
+    const $cell = cellAround(editor.state.doc.resolve(editor.view.posAtDOM(cell, 0)));
+    if ($cell !== null) editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, $cell.pos)));
   }
   return { x: event.clientX, y: event.clientY };
 }
