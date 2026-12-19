@@ -67,6 +67,7 @@ export function App() {
       registerCommand({ id: "palette.notes", title: text.quickOpen, shortcut: "Ctrl+P", run: () => usePaletteStore.getState().show("notes") }),
       registerCommand({ id: "palette.commands", title: text.commandPalette, shortcut: "Ctrl+Shift+P", run: () => usePaletteStore.getState().show("commands") }),
       registerCommand({ id: "app.settings", title: text.settings, shortcut: "Ctrl+,", run: () => void window.devnote.app.openSettings() }),
+      registerCommand({ id: "app.help", title: text.help, shortcut: "F1", run: () => void window.devnote.app.openSettings("help") }),
       registerCommand({ id: "app.shortcuts", title: text.keyboardShortcutsCommand, shortcut: "Ctrl+/", run: () => setShortcutsOpen((open) => !open) }),
       registerCommand({ id: "app.toggleOutline", title: text.toggleOutline, run: () => setSidePanelOpen((open) => !open) }),
       registerCommand({ id: "app.whatsNew", title: text.showWhatsNewCommand, run: () => void showLatestWhatsNew() }),
@@ -140,7 +141,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <TopBar vaultName={vaultName} onOpenSettings={() => void window.devnote.app.openSettings()} />
+      <TopBar vaultName={vaultName} onOpenSettings={() => void window.devnote.app.openSettings()} onOpenHelp={() => void window.devnote.app.openSettings("help")} />
       <div className="shell-body" style={{ "--left-width": `${leftWidth}px`, "--right-width": `${rightColumn}px` } as CSSProperties}>
         <LeftPanel />
         <PanelResizer

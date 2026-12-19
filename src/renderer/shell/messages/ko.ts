@@ -15,6 +15,8 @@ export const ko: Translation<typeof en> = {
 
   // 명령
   keyboardShortcutsCommand: "단축키 목록",
+  help: "사용법",
+  helpWithShortcut: "사용법 (F1)",
   toggleOutline: "목차 패널 접기·펼치기",
   trash: "휴지통",
   closeSplit: "분할 닫기",
@@ -90,8 +92,14 @@ export const ko: Translation<typeof en> = {
   generalSection: "일반",
   appearanceSection: "모양",
   mcpSection: "MCP",
+  helpSection: "사용법",
   aboutSection: "정보",
   couldNotSaveSettings: "설정을 저장하지 못했습니다",
+
+  // 설정 > 사용법
+  helpNeedsInternet: "사용법은 DevNote 사이트에 있습니다. 인터넷에 연결하면 여기서 볼 수 있습니다.",
+  openInBrowser: "브라우저에서 열기",
+  learnMore: "자세히",
 
   // 설정 > 일반
   vaultLocation: "Vault 위치",

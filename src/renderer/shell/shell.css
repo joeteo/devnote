@@ -643,6 +643,30 @@
   padding: 8px 28px 24px;
 }
 
+/* 설정 > 사용법: 사이트 페이지가 칸을 꽉 채운다 */
+.settings-content.help {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-help-frame {
+  flex: 1 1 auto;
+  border: 0;
+}
+
+.settings-help-offline {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-help-offline .settings-button {
+  margin-top: 6px;
+}
+
 .settings-content h3 {
   margin: 14px 0 4px;
   font-size: 15px;
@@ -766,6 +790,20 @@
 }
 
 /* MCP: AI 도구 한 줄 */
+/* 문장 안의 글자 단추(설정 > MCP 의 [자세히]) */
+.settings-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-link:hover {
+  text-decoration: underline;
+}
+
 .settings-intro {
   margin: 0 0 4px;
   font-size: 12.5px;

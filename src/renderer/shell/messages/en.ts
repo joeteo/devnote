@@ -11,6 +11,8 @@ export const en = {
 
   // 명령
   keyboardShortcutsCommand: "Keyboard shortcuts",
+  help: "Help",
+  helpWithShortcut: "Help (F1)",
   toggleOutline: "Toggle outline panel",
   trash: "Trash",
   closeSplit: "Close Split",
@@ -87,8 +89,14 @@ export const en = {
   generalSection: "General",
   appearanceSection: "Appearance",
   mcpSection: "MCP",
+  helpSection: "Help",
   aboutSection: "About",
   couldNotSaveSettings: "Couldn't save settings",
+
+  // 설정 > 사용법
+  helpNeedsInternet: "Help lives on the DevNote website. Connect to the internet to see it here.",
+  openInBrowser: "Open in browser",
+  learnMore: "Learn more",
 
   // 설정 > 일반
   vaultLocation: "Vault location",

@@ -2,6 +2,7 @@ import { BrowserWindow, app } from "electron";
 import { registerAssetScheme } from "@main/ipc/asset-protocol.js";
 import { guardWindowClose, registerCloseGuardChannel } from "@main/ipc/close-guard.js";
 import { registerExternalLinkChannel } from "@main/ipc/external-link.js";
+import { openNewWindowsInBrowser } from "@main/new-windows.js";
 import { receiveOpenNoteRequest, registerOpenNoteRequestChannel } from "@main/ipc/open-note-request.js";
 import { openNoteHandoffOf, openNoteRequestOf, type OpenNoteHandoff } from "@shared/open-note.js";
 import { registerAiToolsChannel } from "@main/ipc/ai-tools-bridge.js";
@@ -101,6 +102,7 @@ export function startApp(): void {
     registerCloseGuardChannel();
     registerOpenNoteRequestChannel();
     registerExternalLinkChannel();
+    openNewWindowsInBrowser();
     registerSettingsChannel();
     registerSettingsWindowChannels(() => mainWindow);
     registerAiToolsChannel();

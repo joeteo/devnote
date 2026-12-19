@@ -107,6 +107,32 @@ test.describe("설정", () => {
     await expect(page.getByRole("button", { name: "글꼴" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "글자 크기" })).toHaveCount(0);
   });
+test("사용법: ? 단추와 F1 이 설정 창을 사용법 분류로 열고, 앱 언어의 기능 페이지를 앱 안 모드로 띄운다", async ({ app, page }) => {
+  const settings = await openSettings(app, page, "사용법");
+  const root = settingsRoot(settings);
+  const helpTab = root.getByRole("button", { name: "사용법", exact: true });
+  await expect(helpTab).toHaveAttribute("aria-current", "page");
+  await expect(root.locator("iframe.settings-help-frame")).toHaveAttribute("src", "https://devnote-app.pages.dev/ko/features/?app");
+
+  // 열린 설정 창이 다른 분류여도 노트 창의 F1 이 사용법으로 돌린다
+  await root.getByRole("button", { name: "일반", exact: true }).click();
+  await expect(helpTab).not.toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("F1");
+  await expect(helpTab).toHaveAttribute("aria-current", "page");
+  expect(app.windows().filter((window) => window.url().includes("screen=settings"))).toHaveLength(1);
+
+  // 설정 창 안에서도 F1 이 사용법을 보인다
+  await root.getByRole("button", { name: "일반", exact: true }).click();
+  await settings.keyboard.press("F1");
+  await expect(helpTab).toHaveAttribute("aria-current", "page");
+
+  // MCP 의 [자세히] 는 사용법의 MCP 연결 페이지를 연다
+  await root.getByRole("button", { name: "MCP", exact: true }).click();
+  await root.getByRole("button", { name: "자세히", exact: true }).click();
+  await expect(helpTab).toHaveAttribute("aria-current", "page");
+  await expect(root.locator("iframe.settings-help-frame")).toHaveAttribute("src", "https://devnote-app.pages.dev/ko/features/mcp-connect/?app");
+});
+
 test("정보: 버전·업데이트·라이선스를 보이고, 자동 업데이트 스위치는 설정에 남는다", async ({ app, page, vault }) => {
     const settings = await openSettings(app, page);
     const dialog = settingsRoot(settings);

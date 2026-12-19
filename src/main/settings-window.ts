@@ -1,5 +1,6 @@
-import { BrowserWindow, ipcMain, screen, type Rectangle } from "electron";
-import { APP_CHANNEL, APP_EVENT, type NoteWindowRequest } from "@shared/ipc/contract.js";
+import { BrowserWindow, ipcMain, screen, shell, type Rectangle } from "electron";
+import { APP_CHANNEL, APP_EVENT, isSettingsSection, type NoteWindowRequest, type SettingsSection } from "@shared/ipc/contract.js";
+import { SITE_ORIGIN } from "@shared/app-links.js";
 import { appSettings, onAppSettingsChanged, updateAppSettings } from "@main/app-settings.js";
 import { PRELOAD_FILE, loadRenderer } from "@main/renderer-entry.js";
 import { followAppZoom, followSystemTheme, installAppMenu, windowChromeOptions } from "@main/window-chrome.js";
@@ -29,10 +30,23 @@ function initialBounds(noteWindow: BrowserWindow): Rectangle {
   return { x: Math.round(note.x + (note.width - width) / 2), y: Math.round(note.y + (note.height - height) / 2), width, height };
 }
 
-export function openSettingsWindow(noteWindow: BrowserWindow): void {
+/** 사용법 칸(사이트 iframe)이 사이트 밖으로 가려 하면 막고 기본 브라우저로 연다 */
+function keepHelpFrameOnSite(window: BrowserWindow): void {
+  window.webContents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame) return;
+    const url = URL.parse(event.url);
+    if (url !== null && url.origin === SITE_ORIGIN) return;
+    event.preventDefault();
+    if (url !== null && (url.protocol === "https:" || url.protocol === "http:")) void shell.openExternal(url.href);
+  });
+}
+
+/** 설정 창을 연다. section 을 주면 그 분류를 보인다(열려 있던 창도 바꾼다) */
+export function openSettingsWindow(noteWindow: BrowserWindow, section: SettingsSection | null = null): void {
   if (settingsWindow !== null && !settingsWindow.isDestroyed()) {
     if (settingsWindow.isMinimized()) settingsWindow.restore();
     settingsWindow.focus();
+    if (section !== null) settingsWindow.webContents.send(APP_EVENT.showSettingsSection, section);
     return;
   }
   const window = new BrowserWindow({
@@ -44,6 +58,7 @@ export function openSettingsWindow(noteWindow: BrowserWindow): void {
   });
   settingsWindow = window;
   installAppMenu(window);
+  keepHelpFrameOnSite(window);
   followSystemTheme(window);
   followAppZoom(window);
   window.on("close", () => {
@@ -53,7 +68,7 @@ export function openSettingsWindow(noteWindow: BrowserWindow): void {
   window.on("closed", () => {
     if (settingsWindow === window) settingsWindow = null;
   });
-  void loadRenderer(window, { screen: "settings" });
+  void loadRenderer(window, section === null ? { screen: "settings" } : { screen: "settings", section });
 }
 
 export function closeSettingsWindow(): void {
@@ -69,9 +84,9 @@ export function broadcastSettingsChanged(): void {
 
 /** 설정 창 열기·노트 창에 일 맡기기 채널과, 앱 설정이 바뀔 때 알리기 */
 export function registerSettingsWindowChannels(noteWindowOf: () => BrowserWindow | null): () => void {
-  ipcMain.handle(APP_CHANNEL.openSettings, () => {
+  ipcMain.handle(APP_CHANNEL.openSettings, (_event, section: unknown) => {
     const noteWindow = noteWindowOf();
-    if (noteWindow !== null) openSettingsWindow(noteWindow);
+    if (noteWindow !== null) openSettingsWindow(noteWindow, isSettingsSection(section) ? section : null);
   });
   ipcMain.handle(APP_CHANNEL.askNoteWindow, (_event, request: NoteWindowRequest) => {
     const noteWindow = noteWindowOf();

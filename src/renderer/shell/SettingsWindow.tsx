@@ -7,21 +7,30 @@ import { followSettingsChanges, useSettingsStore } from "./settings-store.js";
 import { SettingsRow } from "./SettingsRow.js";
 import { McpSection } from "./McpSection.js";
 import { AboutSection } from "./AboutSection.js";
+import { HelpSection } from "./HelpSection.js";
+import { SETTINGS_SECTIONS, isSettingsSection, type SettingsSection } from "@shared/ipc/contract.js";
 import { revealLabel } from "../ui/platform.js";
 import { LANGUAGE_OPTIONS, changeLanguage } from "./language.js";
 import { shellText } from "./messages/index.js";
 import { followUpdateState } from "./update-store.js";
 
-/** 설정 분류 */
-type Section = "general" | "appearance" | "mcp" | "about";
+/** 분류 이름의 메시지 항목 */
+const SECTION_NAMES = {
+  general: "generalSection",
+  appearance: "appearanceSection",
+  mcp: "mcpSection",
+  help: "helpSection",
+  about: "aboutSection",
+} as const satisfies Record<SettingsSection, string>;
 
-/** 분류와 그 이름의 메시지 항목. 이 순서로 보인다 */
-const SECTIONS: readonly (readonly [Section, "generalSection" | "appearanceSection" | "mcpSection" | "aboutSection"])[] = [
-  ["general", "generalSection"],
-  ["appearance", "appearanceSection"],
-  ["mcp", "mcpSection"],
-  ["about", "aboutSection"],
-];
+/** 설정 > MCP 의 [자세히] 가 여는 사이트 기능 페이지 */
+const MCP_HELP_PAGE = "mcp-connect";
+
+/** 창을 열 때 보일 분류. 노트 창의 F1·? 단추는 주소에 section=help 를 붙여 연다 */
+function initialSection(): SettingsSection {
+  const requested = new URLSearchParams(window.location.search).get("section");
+  return isSettingsSection(requested) ? requested : "general";
+}
 
 const THEMES: readonly (readonly [ThemeChoice, "themeSystem" | "themeLight" | "themeDark"])[] = [
   ["system", "themeSystem"],
@@ -161,7 +170,13 @@ function AppearanceSection() {
 /** 설정 창(별도 창). 위에 제목 막대, 왼쪽에 분류, 오른쪽에 그 분류의 항목. Esc 로 닫는다 */
 export function SettingsWindow() {
   const text = shellText();
-  const [section, setSection] = useState<Section>("general");
+  const [section, setSection] = useState<SettingsSection>(initialSection);
+  // 사용법에서 처음 열 기능 페이지. 분류 단추·F1 로 열면 첫 페이지다
+  const [helpPage, setHelpPage] = useState<string | null>(null);
+  const showSection = (next: SettingsSection): void => {
+    setHelpPage(null);
+    setSection(next);
+  };
   const [vaultName, setVaultName] = useState("");
   const vaultPath = useSettingsStore((state) => state.app.vaultPath);
 
@@ -178,20 +193,24 @@ export function SettingsWindow() {
     void useSettingsStore.getState().load();
     const stopFollowing = followSettingsChanges();
     const stopUpdates = followUpdateState();
+    const stopSectionRequests = window.devnote.app.onShowSettingsSection(showSection);
     const onKey = (event: KeyboardEvent): void => {
       // 열린 고르기 목록이 먼저 Esc 를 받는다
       if (event.key === "Escape" && !event.defaultPrevented) window.close();
+      else if (event.key === "F1") {
+        event.preventDefault();
+        showSection("help");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       stopFollowing();
       stopUpdates();
+      stopSectionRequests();
       window.removeEventListener("keydown", onKey);
     };
   }, []);
 
-  const titleMessage = SECTIONS.find(([id]) => id === section)?.[1];
-  const title = titleMessage === undefined ? "" : text[titleMessage];
 
   return (
     <div className="settings-window" aria-label={text.settings}>
@@ -200,16 +219,30 @@ export function SettingsWindow() {
       </header>
       <div className="settings-body">
         <nav className="settings-nav" aria-label={text.settingsSections}>
-          {SECTIONS.map(([id, message]) => (
-            <button key={id} type="button" aria-current={id === section ? "page" : undefined} onClick={() => setSection(id)}>
-              {text[message]}
+          {SETTINGS_SECTIONS.map((id) => (
+            <button key={id} type="button" aria-current={id === section ? "page" : undefined} onClick={() => showSection(id)}>
+              {text[SECTION_NAMES[id]]}
             </button>
           ))}
         </nav>
-        <main className="settings-content">
-          <h3>{title}</h3>
-          {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? <McpSection /> : <AboutSection />}
-        </main>
+        {/* 사용법은 사이트 페이지가 칸을 꽉 채운다. 제목은 사이트 페이지가 갖는다 */}
+        {section === "help" ? (
+          <main className="settings-content help">
+            <HelpSection key={helpPage ?? ""} page={helpPage} />
+          </main>
+        ) : (
+          <main className="settings-content">
+            <h3>{text[SECTION_NAMES[section]]}</h3>
+            {section === "general" ? <GeneralSection /> : section === "appearance" ? <AppearanceSection /> : section === "mcp" ? (
+              <McpSection
+                onShowHelp={() => {
+                  setHelpPage(MCP_HELP_PAGE);
+                  setSection("help");
+                }}
+              />
+            ) : <AboutSection />}
+          </main>
+        )}
       </div>
     </div>
   );
