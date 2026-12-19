@@ -8,7 +8,7 @@ import { DevNoteTableView } from "./table-view.js";
 import { tablePointer } from "./table-pointer.js";
 import { tableWidthSync } from "./table-widths.js";
 import { tableFormulas } from "./table-formula.js";
-import { afterLinesInserted, changeNumberFormat, deleteLines, fillDown, sortRows, type NumberFormatChange } from "./table-data-commands.js";
+import { afterLinesInserted, changeNumberFormat, clearCells, deleteLines, fillDown, sortRows, type NumberFormatChange } from "./table-data-commands.js";
 import { tableSortMarks } from "./table-sort-mark.js";
 
 /**
@@ -34,6 +34,8 @@ declare module "@tiptap/core" {
       deleteColumns: () => ReturnType;
       /** 아래로 채우기(수식은 $ 없는 주소를 민다) */
       fillDown: () => ReturnType;
+      /** 칸째로 고른 칸의 글과 식을 지운다 */
+      clearCells: () => ReturnType;
       /** 커서가 든 열로 행을 정렬한다 */
       sortRows: (direction: "ascending" | "descending") => ReturnType;
       /** 고른 칸의 숫자 서식 */
@@ -186,8 +188,13 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
   },
 
   addKeyboardShortcuts() {
+    const parent = this.parent?.() ?? {};
+    // 칸을 다 골랐으면 표를 지우는 기본 처리 뒤에, 고른 칸의 글과 식을 지운다(식만 남아 결과가 되살아나지 않게)
+    const clear = (key: "Backspace" | "Delete") => () => (parent[key]?.({ editor: this.editor }) ?? false) || this.editor.commands.clearCells();
     return {
-      ...this.parent?.(),
+      ...parent,
+      Backspace: clear("Backspace"),
+      Delete: clear("Delete"),
       "Mod-d": () => this.editor.commands.fillDown(),
     };
   },
@@ -225,6 +232,10 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
         () =>
         ({ state, tr, dispatch }) =>
           fillDown(state, dispatch ? tr : state.tr),
+      clearCells:
+        () =>
+        ({ state, tr, dispatch }) =>
+          clearCells(state, dispatch ? tr : state.tr),
       sortRows:
         (direction) =>
         ({ state, tr, dispatch }) =>

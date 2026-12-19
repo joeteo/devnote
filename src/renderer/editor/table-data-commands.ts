@@ -112,6 +112,19 @@ export function changeNumberFormat(state: EditorState, tr: Transaction, change: 
   return true;
 }
 
+/** 칸째로 고른 칸의 글을 지운다(Delete·Backspace). 식·친 값도 지우고 숫자 서식·맞춤·배경은 남긴다(Excel 과 같다) */
+export function clearCells(state: EditorState, tr: Transaction): boolean {
+  if (!(state.selection instanceof CellSelection)) return false;
+  const cells: { readonly node: ProseMirrorNode; readonly pos: number }[] = [];
+  state.selection.forEachCell((node, pos) => cells.push({ node, pos }));
+  for (const { node, pos } of cells) {
+    const mapped = tr.mapping.map(pos);
+    replaceCellText(tr, mapped, "");
+    tr.setNodeMarkup(mapped, undefined, { ...node.attrs, formula: null, value: null });
+  }
+  return true;
+}
+
 /** 이어 채울 수 있는 칸 글: 숫자, 16진수(0x0F), 끝이 숫자인 글(CH0·R12) */
 type SeriesPattern =
   | { readonly kind: "number"; readonly value: number; readonly places: number }

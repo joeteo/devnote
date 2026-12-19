@@ -217,6 +217,35 @@ test.describe("표 수식", () => {
     await expect(cell(page, 4, 0)).toHaveText("3");
   });
 
+  test("칸째로 고른 칸을 Delete 로 지우면 식도 지워지고 숫자 서식은 남는다", async ({ page, vault }) => {
+    await seedTable(page, "칸지우기", ["값", "두배"], [["0x10", ""], ["3", ""]]);
+    await cell(page, 2, 1).click();
+    await page.keyboard.type("=A2*2");
+    await cell(page, 3, 1).click();
+    await page.keyboard.type("=A3*2");
+    await cell(page, 3, 0).click();
+    await expect(cell(page, 2, 1)).toHaveText("32");
+    await cell(page, 2, 1).click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await page.getByRole("toolbar", { name: "칸 서식" }).getByRole("button", { name: "16진수", exact: true }).click();
+    await expect(cell(page, 2, 1)).toHaveText("0x20");
+
+    await page.keyboard.down("Shift");
+    await cell(page, 3, 1).click();
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("Delete");
+    await expect(cell(page, 2, 1)).toHaveText("");
+    await expect(cell(page, 3, 1)).toHaveText("");
+    await expect(cell(page, 2, 1)).not.toHaveAttribute("data-formula", /./);
+    await expect(cell(page, 2, 1)).toHaveAttribute("data-hex", "on");
+    // 다른 칸을 고쳐도 지운 식이 되살아나지 않는다
+    await cell(page, 2, 0).click();
+    await page.keyboard.type("1");
+    await cell(page, 3, 0).click();
+    await expect(cell(page, 2, 1)).toHaveText("");
+    await page.keyboard.press("ControlOrMeta+z");
+  });
+
   test("숫자·16진수·끝이 숫자인 글은 1씩(맨 위 두 칸의 간격으로) 늘려 채우고, 숫자 없는 글은 그대로 채운다", async ({ page }) => {
     await seedTable(page, "늘려채우기", ["번호", "주소", "채널", "이름"], [["1", "0x0E", "CH08", "센서"], ["", "", "", ""], ["", "", "", ""]]);
     await cell(page, 2, 0).click();
