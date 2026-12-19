@@ -499,8 +499,8 @@ test.describe("표", () => {
     await cells.nth(0).click({ button: "right" });
     await page.keyboard.press("Escape");
     await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
-    // 브라우저가 고른 글을 옮기려는 끌기를 시작하지 않는다
-    const dragAllowed = await cells.nth(0).locator("p").evaluate((element) => element.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })));
+    // 브라우저가 고른 글을 옮기려는 끌기를 시작하지 않는다(글을 끌면 dragstart 는 글자 노드에서 난다)
+    const dragAllowed = await cells.nth(0).locator("p").evaluate((element) => element.firstChild!.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })));
     expect(dragAllowed).toBe(false);
 
     const text = (await cells.nth(0).locator("p").boundingBox())!;

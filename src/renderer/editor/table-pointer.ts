@@ -14,8 +14,9 @@ export function tablePointer(): Plugin {
     key: new PluginKey("tablePointer"),
     props: {
       handleDOMEvents: {
+        // 고른 글을 끄는 dragstart 의 target 은 글자 노드라 칸을 찾지 않고 고른 상태만 본다
         dragstart(view, event) {
-          if (!(view.state.selection instanceof CellSelection) || cellOf(view, event) === null) return false;
+          if (!(view.state.selection instanceof CellSelection)) return false;
           event.preventDefault();
           return true;
         },
