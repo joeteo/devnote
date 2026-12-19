@@ -1,47 +1,50 @@
-import { mkdir } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { LOCALES } from "../../src/shared/i18n/index.js";
 import { test } from "../../tests/e2e/app.js";
-import { ROOT, record, videoToGif, type Scene } from "../capture/recorder.js";
-import { aiScene, annotateScene, diagramScene, mcpConnectScene, searchScene, slashMenuScene } from "../capture/scenes.js";
-import { DATASHEET_ANNOTATION, SITE, siteCapture } from "../capture/site-sources.js";
+import { ROOT, videoToGif } from "../capture/recorder.js";
+import { SITE } from "../capture/site-sources.js";
 
-/** README 의 움직이는 그림을 언어마다 실제 앱으로 만든다. docs/images/<언어>/. npm run readme-images */
+/**
+ * README 의 그림을 언어마다 사이트의 영상·캡처로 만든다. docs/images/<언어>/. npm run readme-images.
+ * 사이트 영상(npm run site-media)을 먼저 만든다
+ */
 const OUTPUT = join(ROOT, "docs", "images");
 
 /** README 맨 위 GIF 의 초당 장면 수. 1분 가까운 영상이라 GitHub 에서 뜨는 크기(9MB 안팎)에 맞춘다 */
-const HERO_FPS = 12;
+const HERO_FPS = 8;
 
-/** 움직이는 그림. 파일 이름, 시험 이름, 장면 */
-const ANIMATIONS: readonly (readonly [string, string, Scene])[] = [
-  ["diagram", "다이어그램을 그림 위에서 고치고 코드로도 고친다", diagramScene],
-  ["search", "모든 노트에서 찾아 그 자리로 가기", searchScene],
-  ["slash-menu", "/ 메뉴로 블록 넣기", slashMenuScene],
-  ["mcp-connect", "설정에서 Claude Code 에 연결하기", mcpConnectScene],
-  ["ai", "Claude Code 가 노트를 만들고 버전 기록에 AI 로 남는다", aiScene({ showHistory: true })],
-];
+/** 기능 GIF 의 초당 장면 수 */
+const FEATURE_FPS = 10;
+
+/** GIF 로 바꾸는 사이트 기능 영상(public/media/<언어>/<이름>.mp4) */
+const ANIMATIONS = ["ai-diagram", "ai-image-marks", "diagram", "table-formula", "image-editor", "slash-menu", "ai"] as const;
+
+/** 그대로 쓰는 사이트 기능 캡처(public/images/<언어>/features/<이름>.png) */
+const STILLS = ["mcp-connect"] as const;
 
 for (const language of LOCALES) {
   const folder = join(OUTPUT, language);
+  const media = join(SITE, "public", "media", language);
 
   test.describe(language, () => {
     test.beforeAll(async () => {
       await mkdir(folder, { recursive: true });
     });
 
-    // README 맨 위. 사이트 첫 화면 영상을 GIF 로 바꾼다. npm run site-media 로 그 영상을 먼저 만든다
     test("움직이는 그림: 첫 화면 영상", async () => {
-      videoToGif(join(SITE, "public", "media", language, "hero.mp4"), join(folder, "hero.gif"), HERO_FPS);
+      videoToGif(join(media, "hero.mp4"), join(folder, "hero.gif"), HERO_FPS);
     });
 
-    // 붙여 넣는 캡처는 사이트 저장소에 있다(site-sources)
-    test("움직이는 그림: 캡처에 표시하기", async () => {
-      await record({ gif: join(folder, "image-editor.gif") }, language, annotateScene(await siteCapture("datasheet-figure.png"), DATASHEET_ANNOTATION));
-    });
+    for (const name of ANIMATIONS) {
+      test(`움직이는 그림: ${name}`, async () => {
+        videoToGif(join(media, `${name}.mp4`), join(folder, `${name}.gif`), FEATURE_FPS);
+      });
+    }
 
-    for (const [name, title, scene] of ANIMATIONS) {
-      test(`움직이는 그림: ${title}`, async () => {
-        await record({ gif: join(folder, `${name}.gif`) }, language, scene);
+    for (const name of STILLS) {
+      test(`그림: ${name}`, async () => {
+        await copyFile(join(SITE, "public", "images", language, "features", `${name}.png`), join(folder, `${name}.png`));
       });
     }
   });
