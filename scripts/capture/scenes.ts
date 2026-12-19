@@ -563,6 +563,52 @@ async function dialogRegion(dialog: Locator): Promise<Region> {
   return box;
 }
 
+/** 타이밍: 코드 칸에 신호 줄을 치면 파형이 그려지고, 신호 이름과 데이터 글자는 그림에서 두 번 눌러 고친다 */
+export const timingScene: Scene = closeUp({
+  prepare: blankNote((text) => text.timing.title),
+  async act({ page, language, camera, pointer }) {
+    const text = SCENE_TEXT[language].timing;
+    const editor = diagramEditorText.in(language);
+    const dialog = await insertDiagramKind(page, language, pointer, diagramText.in(language).timingName);
+    const drawing = dialog.locator(".wavedrom-picture svg");
+    await expect(drawing).toContainText(text.rename[0]);
+    await page.waitForTimeout(800);
+    camera.focus(await dialogRegion(dialog), 0.8);
+    await page.waitForTimeout(900);
+
+    // 코드 끝 ]} 줄 앞에 신호 줄을 친다
+    const code = dialog.getByRole("textbox", { name: editor.waveDromCode });
+    await pointer.click(code);
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(400);
+    await page.keyboard.type(text.newSignal, { delay: 45 });
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await page.waitForTimeout(1200);
+
+    const retype = async ([from, to]: readonly [string, string]) => {
+      const box = dialog.getByRole("textbox", { name: editor.editText });
+      await pointer.dblclick(drawing.locator("text", { hasText: new RegExp(`^${from}$`) }).first());
+      await expect(box).toHaveValue(from);
+      await page.keyboard.press("ControlOrMeta+A");
+      await typeSlowly(page, to);
+      await page.keyboard.press("Enter");
+      await expect(drawing).toContainText(to);
+      await page.waitForTimeout(900);
+    };
+    await retype(text.rename);
+    await retype(text.data);
+    await page.waitForTimeout(600);
+
+    await pointer.click(dialog.getByRole("button", { name: new RegExp(editor.done) }));
+    await expect(dialog).toHaveCount(0);
+    camera.reset(0.6);
+    await page.waitForTimeout(600);
+    await focusOn(camera, editorBody(page).locator("figure[data-diagram]").first(), 24, 0.9);
+    await page.waitForTimeout(2000);
+  },
+});
+
 /** 트리에서 끌어 순서를 바꾸고, 폴더를 정렬하고, 여럿을 골라 옮긴 뒤 Ctrl+Z 로 되돌린다 */
 export const organizeNotesScene: Scene = {
   async prepare({ page, language, pointer }) {

@@ -33,6 +33,8 @@ export interface SceneText {
   readonly packet: { readonly title: string; readonly size: string; readonly newField: string };
   /** 레지스터. 폭을 늘린 뒤 끌어 만드는 필드의 비트 범위·이름·접근 */
   readonly register: { readonly title: string; readonly bits: readonly [number, number]; readonly newField: string; readonly access: string };
+  /** 타이밍. 예시 코드 끝에 치는 신호 줄과 그림에서 고치는 신호 이름·데이터 글자 [원래, 바꿀 것] */
+  readonly timing: { readonly title: string; readonly newSignal: string; readonly rename: readonly [string, string]; readonly data: readonly [string, string] };
   /** 캔버스 블록도의 도형과 연결선 글 */
   readonly canvas: {
     readonly title: string;

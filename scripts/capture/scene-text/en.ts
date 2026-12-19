@@ -15,6 +15,7 @@ export const en: SceneText = {
   sequence: { title: "Sensor read sequence", participants: ["App", "Sensor node", "Server"], messages: ["Read request", "Temp & humidity", "Upload"] },
   packet: { title: "UART frame", size: "2", newField: "Address" },
   register: { title: "CTRL register", bits: [11, 8], newField: "PRESC", access: "RO" },
+  timing: { title: "SPI read timing", newSignal: "  {name: 'IRQ', wave: '0.....1.'},\n", rename: ["CS", "nCS"], data: ["ADDR", "REG"] },
   canvas: { title: "Sensor node layout", temperature: "Temp sensor", humidity: "Humidity sensor", radio: "BLE module", battery: "Battery", bus: "I²C", serial: "UART", power: "3.7 V" },
   markdownInput: {
     title: "UART settings",

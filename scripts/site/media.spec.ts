@@ -20,6 +20,7 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["sequence", scenes.sequenceScene],
   ["packet", scenes.packetScene],
   ["register", scenes.registerScene],
+  ["timing", scenes.timingScene],
   ["search", scenes.searchScene],
   ["slash-menu", scenes.slashMenuScene],
   ["markdown-input", scenes.markdownInputScene],
