@@ -23,7 +23,8 @@ import { WaveDromPreview } from "./WaveDromPreview.js";
 import { FieldPanel } from "./fields/FieldPanel.js";
 import type { FieldEdit } from "./fields/field-document.js";
 import { PacketFields } from "./fields/packet-fields.js";
-import { REGISTER_WIDTHS, RegisterFields } from "./fields/register-fields.js";
+import { REGISTER_WIDTHS, RegisterFields, registerFieldSpans } from "./fields/register-fields.js";
+import { DiagramCode } from "./DiagramCode.js";
 import { selectPacketFieldsByBlock } from "./fields/packet-hits.js";
 import { diagramEditorText, type DiagramEditorLabel } from "./messages/index.js";
 import "./diagram-editor.css";
@@ -386,11 +387,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
               register={kind?.id === "register"}
               selected={registerField}
               onSelect={setRegisterField}
-              onCreate={(lsb, msb) => nameField(registerDoc?.createField(lsb, msb, text.newField) ?? null)}
+              onCreate={(lsb, msb) => nameField(registerDoc?.createField(lsb, msb) ?? null)}
               onDoubleClick={(index, bit) => {
                 const placed = registerDoc?.placed[index];
                 if (placed === undefined) return;
-                if (placed.field.reserved) nameField(registerDoc?.createField(bit, bit, text.newField) ?? null);
+                if (placed.field.reserved) nameField(registerDoc?.createField(bit, bit) ?? null);
                 else {
                   setRegisterField(index);
                   setFocusName((count) => (count ?? 0) + 1);
@@ -499,12 +500,11 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
         </>
         )}
         {(codeOpen || waveDrom) && (
-          <textarea
-            className="diagram-code"
-            aria-label={waveDrom ? text.waveDromCode : text.mermaidCode}
-            spellCheck={false}
+          <DiagramCode
+            label={waveDrom ? text.waveDromCode : text.mermaidCode}
             value={code}
-            onChange={(event) => (waveDrom ? history.record(event.target.value, true) : setCode(event.target.value))}
+            highlight={registerDoc === null || registerField === null ? null : (registerFieldSpans(code)?.[registerField] ?? null)}
+            onChange={(next) => (waveDrom ? history.record(next, true) : setCode(next))}
           />
         )}
       </div>

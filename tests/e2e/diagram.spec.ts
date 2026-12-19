@@ -593,7 +593,7 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "프레임.html")), { timeout: 6000 }).toMatch(/<figure data-diagram="mermaid"[\s\S]*1-2: "길이"[\s\S]*17: "새 필드"/);
   });
 
-  test("레지스터: 비트를 끌어 필드를 만들고 이름·비트 자리·접근을 고치며, 지우면 예약 비트로 돌아가고, 폭을 바꾸며, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
+  test("레지스터: 비트를 끌어 필드를 만들고(있던 필드는 덮어쓴다) 이름·비트 자리·접근을 고치며, 지우면 예약 비트로 돌아가고 이름을 치면 필드로 돌아오며, 폭을 바꾸고, 고른 필드의 코드를 강조하며, WaveDrom 코드로 저장된다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '레지스터');");
     await openNote(page, "레지스터");
     await insertKind(page, /레지스터/);
@@ -628,22 +628,29 @@ test.describe("다이어그램", () => {
     await access.fill("R/W1C");
     await access.press("Enter");
     await expect(code).toHaveValue(/\{name: 'MODE', bits: 3, attr: 'R\/W1C'\}/);
+    await expect(dialog.locator(".diagram-code-backdrop mark")).toHaveText("{name: 'MODE', bits: 3, attr: 'R/W1C'}");
 
-    // 지우면 그 자리는 예약 비트가 되고 다른 필드 자리는 그대로다
+    // 지우면 그 자리는 고른 채 예약 비트가 되고 다른 필드 자리는 그대로다. 이름을 치면 필드로 돌아온다
     await panel.getByRole("button", { name: "필드 지우기" }).click();
-    await expect(code).toHaveValue(/\{name: 'EN', bits: 1, attr: 'RW'\},\n {2}\{bits: 5\},\n {2}\{name: 'IRQ'/);
+    await expect(code).toHaveValue(/\{name: 'EN', bits: 1, attr: 'RW'\},\n {2}\{bits: 3\},\n {2}\{bits: 2\},\n {2}\{name: 'IRQ'/);
+    const name = panel.getByRole("textbox", { name: "이름" });
+    await expect(name).toHaveAttribute("placeholder", "Reserved");
+    await name.fill("MODE");
+    await name.press("Enter");
+    await expect(code).toHaveValue(/\{name: 'EN', bits: 1, attr: 'RW'\},\n {2}\{name: 'MODE', bits: 3\},\n {2}\{bits: 2\}/);
 
-    // 예약 비트를 끌면 그 자리에 필드를 만들고 이름 칸에 들어간다
-    const from = (await bit(1).boundingBox())!;
-    const to = (await bit(3).boundingBox())!;
+    // 끌면 있던 필드를 덮어써 이름 없는 칸을 만들고 이름 칸에 들어간다. 걸친 필드는 줄어든다
+    const from = (await bit(2).boundingBox())!;
+    const to = (await bit(4).boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + 10);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + 10, { steps: 4 });
     await page.mouse.up();
-    await expect(panel.getByRole("textbox", { name: "이름" })).toBeFocused();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue("");
     await page.keyboard.type("SPEED");
     await page.keyboard.press("Enter");
-    await expect(code).toHaveValue(/\{name: 'EN', bits: 1, attr: 'RW'\},\n {2}\{name: 'SPEED', bits: 3\},\n {2}\{bits: 2\}/);
+    await expect(code).toHaveValue(/\{name: 'EN', bits: 1, attr: 'RW'\},\n {2}\{name: 'MODE', bits: 1\},\n {2}\{name: 'SPEED', bits: 3\},\n {2}\{bits: 1\},\n {2}\{name: 'IRQ'/);
 
     // 폭을 16비트로 늘리면 맨 위가 예약 비트로 차고 두 줄로 그린다
     await dialog.getByRole("button", { name: "레지스터 폭" }).click();

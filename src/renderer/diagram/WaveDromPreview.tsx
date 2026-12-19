@@ -6,7 +6,7 @@ import { diagramEditorText } from "./messages/index.js";
  * 편집 화면의 WaveDrom 그림. 화면 폭에 맞게 키운다(원래 크기의 2배까지).
  * 코드를 고치는 동안 읽지 못하는 코드가 되면 마지막으로 그린 그림을 두고 아래에 까닭을 보인다.
  * 레지스터: 비트 칸을 누르면 그 필드를 고르고, 끌면 그 자리에 필드를 만들고, 더블클릭하면 이름을 고친다.
- * 고른 필드의 창(panel)은 그림 바로 아래, 필드와 같은 가로 자리에 띄운다(모자라면 필드 위).
+ * 고른 필드의 창(panel)은 그 필드 바로 아래(모자라면 위)에 띄운다.
  */
 
 const MAX_SCALE = 2;
@@ -76,16 +76,15 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
     const right = Math.max(...boxes.map((box) => box.right)) - area.left;
     const top = Math.min(...boxes.map((box) => box.top)) - area.top;
     const bottom = Math.max(...boxes.map((box) => box.bottom)) - area.top;
-    // 그림 바로 아래, 필드와 같은 가로 자리. 줄이 여럿이어도 다른 필드를 가리지 않는다. 아래가 모자라면 필드 위
-    const pictureBottom = picture.getBoundingClientRect().bottom - area.top;
+    // 필드 바로 아래(아래 줄은 잠시 가린다). 모자라면 필드 위
     const x = Math.max(PANEL_GAP, Math.min((left + right) / 2 - panelBox.width / 2, area.width - panelBox.width - PANEL_GAP));
-    const below = Math.max(bottom, pictureBottom) + PANEL_GAP + panelBox.height <= area.height;
-    const y = below ? Math.max(bottom, pictureBottom) + PANEL_GAP : Math.max(PANEL_GAP, top - PANEL_GAP - panelBox.height);
+    const below = bottom + PANEL_GAP + panelBox.height <= area.height;
+    const y = below ? bottom + PANEL_GAP : Math.max(PANEL_GAP, top - PANEL_GAP - panelBox.height);
     if (panelAt === null || Math.abs(panelAt.left - x) > 0.5 || Math.abs(panelAt.top - y) > 0.5) setPanelAt({ left: x, top: y });
   });
 
-  /** 누른 비트에서 끈 비트까지 칠한다. 이름 있는 필드에 걸리면 만들 수 없다는 색 */
-  const paintDrag = (from: number, to: number | null): boolean => {
+  /** 누른 비트에서 끈 비트까지 칠한다. 있던 필드는 덮어쓴다 */
+  const paintDrag = (from: number, to: number | null): void => {
     const low = to === null ? Infinity : Math.min(from, to);
     const high = to === null ? -Infinity : Math.max(from, to);
     const rects = Array.from(pictureRef.current?.querySelectorAll<SVGRectElement>("rect.register-bit") ?? []);
@@ -93,18 +92,14 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
       const bit = Number(rect.dataset["bit"]);
       return bit >= low && bit <= high;
     });
-    const free = inRange.every((rect) => rect.hasAttribute("data-reserved"));
-    for (const rect of rects) {
-      const on = inRange.includes(rect);
-      rect.classList.toggle("is-dragged", on && free);
-      rect.classList.toggle("is-blocked", on && !free);
-    }
-    return free;
+    for (const rect of rects) rect.classList.toggle("is-dragged", inRange.includes(rect));
   };
 
   const startDrag = (start: SVGRectElement): void => {
     const from = Number(start.dataset["bit"]);
     let to = from;
+    // 끄는 동안 필드 창이 아래 줄을 가리지 않게 숨긴다
+    previewRef.current?.classList.add("is-dragging");
     const onMove = (move: MouseEvent): void => {
       const hit = bitOf(document.elementFromPoint(move.clientX, move.clientY));
       if (hit === null || !pictureRef.current?.contains(hit)) return;
@@ -116,13 +111,13 @@ export function WaveDromPreview({ code, register, selected, onSelect, onCreate, 
       "mouseup",
       () => {
         window.removeEventListener("mousemove", onMove);
+        previewRef.current?.classList.remove("is-dragging");
         if (to === from) {
           onSelect(Number(start.dataset["fieldIndex"]));
           return;
         }
-        const free = paintDrag(from, to);
         paintDrag(from, null);
-        if (free) onCreate?.(Math.min(from, to), Math.max(from, to));
+        onCreate?.(Math.min(from, to), Math.max(from, to));
       },
       { once: true },
     );

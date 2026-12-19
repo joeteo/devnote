@@ -47,7 +47,7 @@ export const en = {
   rangeTaken: "Overlaps another field",
   registerWidth: "Register width",
   widthBits: (bits: number) => `${bits} bits`,
-  dragToCreate: "Drag across bits to add a field there",
+  dragToCreate: "Drag across bits, then type a name. Bits without a name are Reserved",
   moveFieldEarlier: "Move earlier (Alt+↑)",
   moveFieldLater: "Move later (Alt+↓)",
   insertFieldAfter: "Add field after",

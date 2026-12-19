@@ -320,19 +320,49 @@
 }
 
 /* 코드 칸 */
-.diagram-code {
+.diagram-code-box {
+  position: relative;
   flex: 0 0 min(420px, 38%);
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* 글 칸과 그 뒤 강조 띠는 같은 자리·글꼴·줄바꿈이어야 띠가 글에 맞는다 */
+.diagram-code,
+.diagram-code-backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
   padding: 14px 16px;
   border: 0;
-  border-left: 1px solid var(--border);
-  outline: none;
-  resize: none;
-  background: var(--surface);
-  color: var(--text);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   font-family: var(--font-code);
   font-size: 13px;
   line-height: 1.6;
   tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.diagram-code {
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+}
+
+.diagram-code-backdrop {
+  overflow-y: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.diagram-code-backdrop mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, #2563eb 16%, transparent);
+  color: transparent;
 }
 
 /* 종류 고르기 */
@@ -512,14 +542,15 @@
   fill: rgba(37, 99, 235, 0.18);
 }
 
-.wavedrom-picture rect.register-bit.is-blocked {
-  fill: rgba(220, 38, 38, 0.15);
-}
 
 /* 고른 레지스터 필드 옆에 뜨는 필드 창 */
 .wavedrom-field-anchor {
   position: absolute;
   z-index: 5;
+}
+
+.wavedrom-preview.is-dragging .wavedrom-field-anchor {
+  visibility: hidden;
 }
 
 .wavedrom-field-anchor .diagram-field-panel {

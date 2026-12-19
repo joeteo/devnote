@@ -4,7 +4,7 @@ import { FieldDocument, type DiagramField, type FieldEdit } from "./field-docume
 
 /**
  * WaveDrom reg 의 필드. 배열 앞이 비트 0(그림 오른쪽)이다. 이름이 없으면 예약 비트다.
- * 데이터시트처럼 비트 자리로 다룬다: 필드를 만들고 넓히고 지우면 빈 자리는 예약 비트가 되고 다른 필드의 자리는 그대로다.
+ * 데이터시트처럼 비트 자리로 다룬다: 끈 자리는 덮어쓰고, 지우면 그 자리는 예약 비트가 되며 다른 필드의 자리는 그대로다.
  * 고치면 코드를 한 필드 한 줄 모양으로 다시 쓴다(코드의 주석은 남지 않는다). 이름·비트 수 밖의 속성(attr·type 등)은 필드를 따라간다.
  */
 
@@ -58,13 +58,13 @@ function compose(fields: readonly RegisterField[], rest: Readonly<Record<string,
   return `{reg: [\n${fields.map((field) => `  ${fieldText(field)},`).join("\n")}\n]${tail}}`;
 }
 
-/** 이름 있는 필드를 비트 자리 차례로 놓고 빈 곳을 예약 비트로 채운다. 맨 위는 width 까지 */
-function laidOut(named: readonly PlacedRegisterField[], width: number): RegisterField[] {
+/** 놓을 필드(따로 둘 예약 비트 포함)를 비트 자리 차례로 놓고 빈 곳을 예약 비트로 채운다. 맨 위는 width 까지 */
+function laidOut(placedFields: readonly PlacedRegisterField[], width: number): RegisterField[] {
   const fields: RegisterField[] = [];
   let next = 0;
-  for (const placed of [...named].sort((a, b) => a.lsb - b.lsb)) {
+  for (const placed of [...placedFields].sort((a, b) => a.lsb - b.lsb)) {
     if (placed.lsb > next) fields.push(reserved(placed.lsb - next));
-    fields.push({ ...placed.field, size: placed.msb - placed.lsb + 1, reserved: false });
+    fields.push({ ...placed.field, size: placed.msb - placed.lsb + 1 });
     next = placed.msb + 1;
   }
   if (width > next) fields.push(reserved(width - next));
@@ -123,9 +123,9 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     return this.placed.filter((placed) => !placed.field.reserved);
   }
 
-  /** 이름 있는 필드 목록을 비트 자리대로 다시 쓰고, selectedLsb 에서 시작하는 필드를 고른다 */
-  private relaid(named: readonly PlacedRegisterField[], width: number, selectedLsb: number | null): FieldEdit {
-    const fields = laidOut(named, width);
+  /** 필드 목록을 비트 자리대로 다시 쓰고, selectedLsb 에서 시작하는 필드를 고른다 */
+  private relaid(placedFields: readonly PlacedRegisterField[], width: number, selectedLsb: number | null): FieldEdit {
+    const fields = laidOut(placedFields, width);
     const rest: Record<string, unknown> = { ...this.rest };
     const config = rest["config"];
     if (isRecord(config) && typeof config["bits"] === "number") rest["config"] = { ...config, bits: totalBits(fields) };
@@ -138,14 +138,22 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     return { source: compose(fields, rest), selected };
   }
 
-  /** lsb~msb 에 새 필드. 이름 있는 필드와 겹치면 null. 폭을 넘으면 8비트 단위로 넓힌다 */
-  createField(lsb: number, msb: number, name: string): FieldEdit | null {
+  /**
+   * lsb~msb 를 이름 없는 한 칸으로 떼어 고른다(이름을 치면 필드가 된다). 덮인 필드는 없어지고 걸친 필드는 겹친 만큼 준다.
+   * 폭을 넘으면 8비트 단위로 넓힌다
+   */
+  createField(lsb: number, msb: number): FieldEdit | null {
     const range = { lsb: Math.min(lsb, msb), msb: Math.max(lsb, msb) };
     if (range.lsb < 0) return null;
-    const named = this.named();
-    if (named.some((placed) => overlaps(placed, range))) return null;
-    const field: RegisterField = { name, size: range.msb - range.lsb + 1, reserved: false, extra: {} };
-    return this.relaid([...named, { field, ...range }], Math.max(this.width, Math.ceil((range.msb + 1) / 8) * 8), range.lsb);
+    const kept = this.named().flatMap((placed): PlacedRegisterField[] => {
+      if (!overlaps(placed, range)) return [placed];
+      const pieces: PlacedRegisterField[] = [];
+      if (placed.lsb < range.lsb) pieces.push({ field: placed.field, lsb: placed.lsb, msb: range.lsb - 1 });
+      if (placed.msb > range.msb) pieces.push({ field: placed.field, lsb: range.msb + 1, msb: placed.msb });
+      return pieces;
+    });
+    const slot = { field: reserved(range.msb - range.lsb + 1), ...range };
+    return this.relaid([...kept, slot], Math.max(this.width, Math.ceil((range.msb + 1) / 8) * 8), range.lsb);
   }
 
   /** 필드의 비트 자리를 바꾼다. 다른 이름 있는 필드와 겹치거나 예약 비트면 null */
@@ -159,12 +167,13 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     return this.relaid([...others, { field: target.field, ...range }], Math.max(this.width, Math.ceil((range.msb + 1) / 8) * 8), range.lsb);
   }
 
-  /** 필드를 지우면 그 자리는 예약 비트가 된다. 예약 비트는 지울 것이 없어 null */
+  /** 필드를 지우면 그 자리는 따로 둔 예약 비트가 되고 고른 채로 남는다(이름을 다시 치면 필드로 돌아온다) */
   override remove(index: number): FieldEdit {
     const target = this.placed[index];
     if (target === undefined || target.field.reserved) return { source: compose(this.fields, this.rest), selected: index };
-    const edit = this.relaid(this.named().filter((placed) => placed.lsb !== target.lsb), this.width, null);
-    return { source: edit.source, selected: null };
+    const others = this.named().filter((placed) => placed.lsb !== target.lsb);
+    const slot = { field: reserved(target.field.size), lsb: target.lsb, msb: target.msb };
+    return this.relaid([...others, slot], this.width, target.lsb);
   }
 
   /** 폭을 바꾼다. 늘리면 맨 위가 예약 비트, 이름 있는 필드가 있는 자리보다 줄이면 null */
@@ -206,4 +215,35 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     if (isRecord(config) && config["bits"] === totalBits(this.fields)) rest["config"] = { ...config, bits: totalBits(fields) };
     return compose(fields, rest);
   }
+}
+
+/** 코드에서 reg 목록 필드마다 글 자리(start 포함, end 제외). 목록을 못 찾으면 null */
+export function registerFieldSpans(source: string): { readonly start: number; readonly end: number }[] | null {
+  const open = /["']?\breg["']?\s*:\s*\[/.exec(source);
+  if (open === null) return null;
+  const spans: { start: number; end: number }[] = [];
+  let depth = 0;
+  let start = -1;
+  for (let at = open.index + open[0].length; at < source.length; at += 1) {
+    const char = source[at]!;
+    if (char === "'" || char === '"' || char === "`") {
+      for (at += 1; at < source.length && source[at] !== char; at += 1) if (source[at] === "\\") at += 1;
+    } else if (char === "/" && source[at + 1] === "/") {
+      while (at < source.length && source[at] !== "\n") at += 1;
+    } else if (char === "/" && source[at + 1] === "*") {
+      const close = source.indexOf("*/", at + 2);
+      at = close < 0 ? source.length : close + 1;
+    } else if (char === "{" || char === "[") {
+      if (depth === 0 && char === "{") start = at;
+      depth += 1;
+    } else if (char === "}" || char === "]") {
+      if (depth === 0) break;
+      depth -= 1;
+      if (depth === 0 && char === "}" && start >= 0) {
+        spans.push({ start, end: at + 1 });
+        start = -1;
+      }
+    }
+  }
+  return spans;
 }
