@@ -668,8 +668,11 @@ test.describe("다이어그램", () => {
     await page.getByRole("option", { name: "16비트" }).click();
     await expect(code).toHaveValue(/ {2}\{bits: 8\},\n\], config: \{hspace: 480\}\}$/);
     await expect(bit(15)).toHaveCount(1);
-    await page.keyboard.press("ControlOrMeta+z");
+    // 넓힌 폭은 메뉴에서 다시 줄인다(폭 밖 필드를 지우는 것은 단위 시험이 본다)
+    await dialog.getByRole("button", { name: "레지스터 폭" }).click();
+    await page.getByRole("option", { name: "8비트" }).click();
     await expect(bit(15)).toHaveCount(0);
+    await expect(code).toHaveValue(/\{name: 'SPEED', bits: 3\}/);
 
     // 필드를 누르면 이름 칸에 커서가 가서 바로 칠 수 있다
     await bit(0).click();

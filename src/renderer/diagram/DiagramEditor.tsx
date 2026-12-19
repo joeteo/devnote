@@ -412,7 +412,7 @@ export function DiagramEditor({ source, caption, onDone }: DiagramEditorProps) {
                       label={text.registerWidth}
                       title={text.registerWidth}
                       value={registerDoc.width}
-                      options={[...new Set([...REGISTER_WIDTHS.filter((bits) => bits >= registerDoc.usedWidth), registerDoc.width])]
+                      options={[...new Set([...REGISTER_WIDTHS, registerDoc.width])]
                         .sort((a, b) => a - b)
                         .map((bits) => ({ value: bits, label: text.widthBits(bits) }))}
                       triggerClassName="wavedrom-width"

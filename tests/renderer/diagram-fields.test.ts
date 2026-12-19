@@ -104,11 +104,10 @@ describe("레지스터 필드", () => {
     expect(registerFieldSpans(source)!.map((span) => source.slice(span.start, span.end))).toEqual(["{name: 'A}', bits: 1}", "{bits: 7, attr: ['R', {v: 1}]}"]);
   });
 
-  it("폭을 늘리면 맨 위가 예약 비트, 이름 있는 필드보다 좁게는 못 줄인다", () => {
+  it("폭을 늘리면 맨 위가 예약 비트, 줄이면 폭 밖 필드는 없어지고 걸친 필드는 폭까지 준다", () => {
     const doc = RegisterFields.read("{reg: [{name: 'EN', bits: 1}, {bits: 7}]}")!;
-    expect(doc.setWidth(32)!.source).toBe("{reg: [\n  {name: 'EN', bits: 1},\n  {bits: 31},\n]}");
-    const wide = RegisterFields.read("{reg: [{bits: 8}, {name: 'HI', bits: 8}]}")!;
-    expect(wide.usedWidth).toBe(16);
-    expect(wide.setWidth(8)).toBeNull();
+    expect(doc.setWidth(32).source).toBe("{reg: [\n  {name: 'EN', bits: 1},\n  {bits: 31},\n]}");
+    const wide = RegisterFields.read("{reg: [{name: 'LO', bits: 6}, {name: 'MID', bits: 4}, {bits: 6}, {name: 'HI', bits: 16}]}")!;
+    expect(wide.setWidth(8).source).toBe("{reg: [\n  {name: 'LO', bits: 6},\n  {name: 'MID', bits: 2},\n]}");
   });
 });

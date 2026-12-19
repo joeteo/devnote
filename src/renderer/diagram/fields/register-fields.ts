@@ -114,11 +114,6 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     return typeof bits === "number" ? Math.max(bits, totalBits(this.fields)) : totalBits(this.fields);
   }
 
-  /** 이름 있는 필드가 차지한 가장 높은 비트 + 1. 폭은 이보다 줄일 수 없다 */
-  get usedWidth(): number {
-    return this.placed.filter((placed) => !placed.field.reserved).reduce((top, placed) => Math.max(top, placed.msb + 1), 0);
-  }
-
   private named(): PlacedRegisterField[] {
     return this.placed.filter((placed) => !placed.field.reserved);
   }
@@ -176,10 +171,10 @@ export class RegisterFields extends FieldDocument<RegisterField> {
     return this.relaid([...others, slot], this.width, target.lsb);
   }
 
-  /** 폭을 바꾼다. 늘리면 맨 위가 예약 비트, 이름 있는 필드가 있는 자리보다 줄이면 null */
-  setWidth(width: number): FieldEdit | null {
-    if (width < this.usedWidth) return null;
-    return this.relaid(this.named(), width, null);
+  /** 폭을 바꾼다. 늘리면 맨 위가 예약 비트, 줄이면 폭 밖 필드는 없어지고 걸친 필드는 폭까지 준다(되돌리기로 살린다) */
+  setWidth(width: number): FieldEdit {
+    const kept = this.named().flatMap((placed): PlacedRegisterField[] => (placed.lsb >= width ? [] : [{ ...placed, msb: Math.min(placed.msb, width - 1) }]));
+    return this.relaid(kept, width, null);
   }
 
   /** 접근(attr). 글이 아닌 값(목록·숫자)은 필드 창에서 고치지 않는다 */
