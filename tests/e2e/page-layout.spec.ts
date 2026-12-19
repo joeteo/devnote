@@ -1,6 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { editorBody, expect, exportFolder, noteFile, openNote, readText, seed, statusBar, test, treeRow } from "./app.js";
+import type { Page } from "@playwright/test";
+import { editorBody, expect, exportFolder, noteFile, openNote, pasteImage, readText, seed, statusBar, test, treeRow } from "./app.js";
+
+/** 트리 우클릭으로 노트의 페이지 구분 표시를 켜거나 끄고 파일에 남을 때까지 기다린다. 페이지 나누기는 켠 노트에서만 넣는다 */
+async function setPageView(page: Page, vault: string, title: string, fileName: string, on: boolean): Promise<void> {
+  await treeRow(page, title).click({ button: "right" });
+  await page.getByRole("menuitem", { name: on ? "페이지 구분 표시" : "페이지 구분 숨기기" }).click();
+  const saved = expect.poll(() => readText(noteFile(vault, fileName)));
+  if (on) await saved.toContain('data-page-view="on"');
+  else await saved.not.toContain("data-page-view");
+}
 
 test.describe("가로 페이지 노트와 페이지 나누기", () => {
   test("트리 우클릭으로 가로 페이지로 바꾸면 본문이 넓어지고 파일에 남는다. 다시 세로로 돌린다", async ({ page, vault }) => {
@@ -39,6 +49,7 @@ test.describe("가로 페이지 노트와 페이지 나누기", () => {
   test("Ctrl+Enter 는 페이지 나누기를 넣고, PDF 에서 가로 페이지 두 장이 된다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '슬라이드');");
     await openNote(page, "슬라이드");
+    await setPageView(page, vault, "슬라이드", "슬라이드.html", true);
     await editorBody(page).click();
     await page.keyboard.insertText("첫 장");
     await page.keyboard.press("ControlOrMeta+Enter");
@@ -125,5 +136,56 @@ test.describe("페이지 구분 표시", () => {
     await page.keyboard.press("Enter");
     await expect(boundaries).toHaveCount(0);
     await expect.poll(() => readText(noteFile(vault, "긴-글.html"))).not.toContain("data-page-view");
+  });
+});
+
+test.describe("페이지 나누기 넣기", () => {
+  test("페이지 구분 표시가 꺼진 노트에서는 Ctrl+Enter 와 / 메뉴로 넣지 않고, 켜면 넣는다. 다시 꺼도 든 것은 남는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '메모');");
+    await openNote(page, "메모");
+    await editorBody(page).click();
+    await page.keyboard.insertText("첫 줄");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.keyboard.insertText("이어서");
+    await expect(editorBody(page).locator("p").first()).toHaveText("첫 줄이어서");
+    await expect(editorBody(page).locator(".page-break")).toHaveCount(0);
+    await expect(editorBody(page).locator("p br:not(.ProseMirror-trailingBreak)")).toHaveCount(0);
+
+    const menu = page.getByRole("listbox", { name: "삽입" });
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await expect(menu.getByRole("option", { name: /코드블록/ })).toBeVisible();
+    await expect(menu.getByRole("option", { name: /페이지 나누기/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Backspace");
+
+    await setPageView(page, vault, "메모", "메모.html", true);
+    await editorBody(page).locator("p").last().click();
+    await page.keyboard.type("/");
+    await expect(menu.getByRole("option", { name: /페이지 나누기/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(editorBody(page).locator(".page-break")).toHaveCount(1);
+
+    await setPageView(page, vault, "메모", "메모.html", false);
+    await expect(editorBody(page).locator(".page-break")).toHaveCount(1);
+    await expect.poll(() => readText(noteFile(vault, "메모.html"))).toContain('<div data-page-break=""></div>');
+  });
+
+  test("그림을 고른 채 Ctrl+Enter 를 누르면 그림은 그대로 두고 바로 뒤에 페이지 나누기를 넣는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '그림 뒤');");
+    await openNote(page, "그림 뒤");
+    await setPageView(page, vault, "그림 뒤", "그림-뒤.html", true);
+    await editorBody(page).click();
+    await page.keyboard.insertText("위");
+    await pasteImage(page, 200, 100);
+    const figure = editorBody(page).locator("figure[data-img]");
+    await figure.locator("img").click();
+    await expect(figure).toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(editorBody(page).locator(".page-break")).toHaveCount(1);
+    await expect(figure).toHaveCount(1);
+    await expect.poll(() => readText(noteFile(vault, "그림-뒤.html")), { timeout: 6000 }).toMatch(/<\/figure>\s*<div data-page-break=""><\/div>/);
   });
 });

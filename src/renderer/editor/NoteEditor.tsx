@@ -35,6 +35,7 @@ import { articleAttributeOf, registerOpenNote, withArticleAttribute } from "./ar
 import { ensureHeadingId, headingEntriesIn, headingPosAt } from "./heading-id.js";
 import { registerOpenNoteHeadings } from "./heading-link-target.js";
 import { pageOf, pageViewOf, setNotePage, setNotePageView } from "./page-orientation.js";
+import { setPageBreakEnabled } from "./page-break.js";
 import { noteWidthOf } from "@shared/render/note-width.js";
 import { RuleActions } from "./rule-color.js";
 import { PageBoundaries } from "./page-boundaries.js";
@@ -399,6 +400,8 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
         );
     return stopCommand;
   }, [note, page, active]);
+
+  useEffect(() => setPageBreakEnabled(editor, pageView), [editor, pageView]);
 
   // 페이지 구분 표시 명령(명령 팔레트)
   useEffect(() => {

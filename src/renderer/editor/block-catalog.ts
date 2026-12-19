@@ -1,9 +1,10 @@
-import type { ChainedCommands } from "@tiptap/core";
+import type { ChainedCommands, Editor } from "@tiptap/core";
 import type { LucideIcon } from "lucide-react";
 import { Code2, Image, Info, Link2, ListCollapse, Minus, Quote, SeparatorHorizontal, Shapes, Sigma, Superscript, Table, Workflow } from "lucide-react";
 import { activeLocale } from "@shared/i18n/index.js";
 import { hangulToKeys } from "@shared/i18n/hangul-keyboard.js";
 import { editorText } from "./messages/index.js";
+import { pageBreakEnabled } from "./page-break.js";
 
 /**
  * 넣을 수 있는 블록 목록. `/` 메뉴와 툴바 `+ 삽입` 이 이 목록 하나를 보인다.
@@ -20,7 +21,14 @@ export interface BlockCatalogItem {
   readonly icon: LucideIcon;
   /** 넣기 전에 고르는 창을 연다(다이어그램 종류·이미지 파일). 넣을 자리는 고른 뒤 그 기능이 정한다 */
   readonly picker?: true;
+  /** 이 노트에서 넣을 수 있는지. 없으면 늘 넣을 수 있다 */
+  readonly available?: (editor: Editor) => boolean;
   readonly insert: (chain: ChainedCommands) => void;
+}
+
+/** 이 노트에서 넣을 수 있는 블록 목록. `/` 메뉴와 `+ 삽입` 이 보인다 */
+export function insertableBlocks(editor: Editor): readonly BlockCatalogItem[] {
+  return blockCatalog().filter((item) => item.available?.(editor) ?? true);
 }
 
 /** 메시지의 검색어 목록("a, b, c")을 낱말로 나눈다 */
@@ -126,6 +134,7 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       keywords: keywordList(text.pageBreakKeywords),
       hint: "Ctrl+Enter",
       icon: SeparatorHorizontal,
+      available: pageBreakEnabled,
       insert: (chain) => chain.insertPageBreak().run(),
     },
     {

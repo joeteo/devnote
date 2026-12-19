@@ -55,6 +55,7 @@ export function useEditorCommands(editor: Editor, hooks: EditorCommandHooks, act
         id: `insert.block.${item.id}`,
         title: text.insertCommand(item.name),
         ...(item.hint === undefined || item.hint === "Ctrl+V" ? {} : { shortcut: item.hint }),
+        ...(item.available === undefined ? {} : { available: () => item.available?.(editor) ?? true }),
         run: () => item.insert(chain()),
       })),
     ].map((command) => ({ ...command, handledElsewhere: true }));

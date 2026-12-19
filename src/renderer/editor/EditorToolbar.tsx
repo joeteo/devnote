@@ -1,6 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import { AlignCenter, AlignLeft, AlignRight, Asterisk, ChevronDown, Code, Link2, List, ListChecks, ListOrdered, Omega, Plus, Subscript, Superscript } from "lucide-react";
-import { blockCatalog } from "./block-catalog.js";
+import { insertableBlocks } from "./block-catalog.js";
 import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
@@ -316,7 +316,7 @@ export function EditorToolbar({ editor, onEditLink, numberingOpen, onNumberingOp
       >
         {(close) => (
           <div className="insert-menu" role="menu" aria-label={text.insert}>
-            {blockCatalog().map((item) => (
+            {insertableBlocks(editor).map((item) => (
               <BlockMenuRow
                 key={item.id}
                 item={item}
