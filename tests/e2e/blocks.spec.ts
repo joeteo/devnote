@@ -499,9 +499,15 @@ test.describe("표", () => {
     await cells.nth(0).click({ button: "right" });
     await page.keyboard.press("Escape");
     await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
-    // 브라우저가 고른 글을 옮기려는 끌기를 시작하지 않는다(글을 끌면 dragstart 는 글자 노드에서 난다)
-    const dragAllowed = await cells.nth(0).locator("p").evaluate((element) => element.firstChild!.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })));
-    expect(dragAllowed).toBe(false);
+    // 고른 칸을 누르는 순간 칸째 고르기를 풀어 브라우저가 고른 글을 끌기 시작하지 않는다(누르기 기본 동작을 막는다)
+    const pressBox = (await cells.nth(0).locator("p").boundingBox())!;
+    const pressAllowed = await cells.nth(0).locator("p").evaluate((element, at) => element.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: at.x, clientY: at.y })), { x: pressBox.x + 10, y: pressBox.y + pressBox.height / 2 });
+    expect(pressAllowed).toBe(false);
+    await page.mouse.up();
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(0);
+    await cells.nth(0).click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(1);
 
     const text = (await cells.nth(0).locator("p").boundingBox())!;
     const to = (await cells.nth(4).boundingBox())!;
