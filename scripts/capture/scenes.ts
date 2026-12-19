@@ -561,28 +561,15 @@ export const linksScene: Scene = {
   },
 };
 
-/** 버전 기록 장면의 판 본문(제목 아래 HTML). 판마다 주체와 몇 시간 전인지. 마지막은 지금 상태 */
-function historyBodies(text: SceneText["history"]): { readonly versions: readonly { body: string; author: VersionAuthor; hoursAgo: number }[]; readonly current: string } {
-  const { headings } = text;
-  const symptom = (body: string) => `<h2>${headings.symptom}</h2><p>${body}</p>`;
-  const cause = `<h2>${headings.cause}</h2><p>${text.cause}</p>`;
-  const fix = `<h2>${headings.fix}</h2><p>${text.fix}</p>`;
-  const checked = `<p>${text.fixChecked}</p>`;
-  const prevention = `<h2>${headings.prevention}</h2><ul>${text.prevention.map((item) => `<li>${item}</li>`).join("")}</ul>`;
-  const edited = symptom(text.symptomEdited) + cause + fix + checked;
-  return {
-    versions: [
-      { body: symptom(text.symptom), author: "user", hoursAgo: 50 },
-      { body: symptom(text.symptom) + cause + fix, author: "ai", hoursAgo: 48 },
-      { body: edited, author: "user", hoursAgo: 26 },
-      { body: edited + prevention, author: "ai", hoursAgo: 3 },
-    ],
-    // 사람이 실수로 해결 절을 지웠다
-    current: symptom(text.symptomEdited) + cause + prevention,
-  };
-}
+/** 버전 기록 장면의 판마다 주체와 몇 시간 전인지. 본문은 scene-text 의 versions 와 같은 차례다 */
+const HISTORY_AUTHORS: readonly { author: VersionAuthor; hoursAgo: number }[] = [
+  { author: "user", hoursAgo: 50 },
+  { author: "ai", hoursAgo: 48 },
+  { author: "user", hoursAgo: 26 },
+  { author: "ai", hoursAgo: 3 },
+];
 
-/** AI 가 바꾼 판과 사람이 고친 판을 차례로 골라 바뀐 곳을 보고, 실수로 지운 절이 있는 판으로 되돌린다 */
+/** AI 판과 사람 판을 차례로 골라 바뀐 곳(지운 것·더한 것·고친 것)을 보고, 실수로 지운 절이 있는 판으로 되돌린다 */
 export const historyScene: Scene = {
   /** 버전이 쌓인 노트를 만든다. 버전은 시간을 정해 남겨야 해서 앱의 버전 저장소에 직접 쓴다 */
   async prepare({ page, vault, language, pointer }) {
@@ -596,14 +583,13 @@ export const historyScene: Scene = {
     const path = noteFile(vault, folder, note.fileName);
     const html = await readText(path);
     const withBody = (body: string) => html.replace("</h1>", `</h1>${body}`);
-    const bodies = historyBodies(text);
     const versions = createVersionStore(layoutOf(vault));
-    for (const version of bodies.versions) {
-      await versions.snapshot(note.id, withBody(version.body), version.author, new Date(Date.now() - version.hoursAgo * 3_600_000).toISOString());
+    for (const [index, { author, hoursAgo }] of HISTORY_AUTHORS.entries()) {
+      await versions.snapshot(note.id, withBody(text.versions[index] ?? ""), author, new Date(Date.now() - hoursAgo * 3_600_000).toISOString());
     }
     await page.evaluate(
       async ([category, fileName, next]) => window.devnote.vault.saveNote(category, fileName, next),
-      [folder, note.fileName, withBody(bodies.current)] as const,
+      [folder, note.fileName, withBody(text.current)] as const,
     );
     await page.evaluate("location.reload()");
     await page.locator(".tree-panel").waitFor();
@@ -620,22 +606,22 @@ export const historyScene: Scene = {
     await pointer.click(page.getByRole("menuitem", { name: treeText.in(language).versionHistory }));
     const dialog = page.getByRole("dialog", { name: history.versionHistory });
     await dialog.waitFor();
-    await focusOn(camera, dialog, 12, 0.8);
+    await focusOn(camera, dialog, 12, 0.6);
     // 지금 상태: 사람이 지운 절이 분홍으로 보인다
-    await page.waitForTimeout(2400);
-    // 목록은 지금 상태 다음에 최근 판부터: AI 가 더한 판 → 사람이 고친 판
-    for (const index of [1, 2]) {
+    await page.waitForTimeout(1500);
+    // 목록은 지금 상태 다음에 최근 판부터: AI → 사람 → AI
+    for (const index of [1, 2, 3]) {
       await pointer.click(dialog.locator(".history-version").nth(index));
-      await page.waitForTimeout(2600);
+      await page.waitForTimeout(1500);
     }
     await pointer.click(dialog.locator(".history-version").nth(1));
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(700);
     await pointer.click(dialog.getByRole("button", { name: history.restoreButton }));
     await expect(dialog).toHaveCount(0);
     camera.reset(0.8);
     // 지웠던 해결 절이 돌아온다
     await expect(editorBody(page)).toContainText("SystemClock_Config");
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(1500);
   },
 };
 
@@ -942,50 +928,67 @@ export function aiScene(options: AiSceneOptions): Scene {
   };
 }
 
-/** AI 아키텍처 장면의 캔버스 크기(px). 노트에는 노트 폭(720)으로 줄여 보인다 */
-const ARCHITECTURE_CANVAS = [1080, 600] as const;
-/** 사람이 끌어 옮기는 블록(디스플레이)의 가운데: 처음 자리와 옮길 자리(캔버스 px) */
-const ARCHITECTURE_MOVE = { from: [120, 455], to: [120, 530] } as const;
+/** AI 장면에서 치기·생각하기를 빨리 돌리는 배수 */
+const AI_FAST_FORWARD = 4;
 
-/** AI 가 그리는 아키텍처 블록도의 표시. 묶음 테두리 셋 안에 블록을 두고 선 색으로 전원·신호·데이터·네트워크를 가른다 */
+/** AI 아키텍처 장면의 캔버스 크기(px). 노트 폭(720)과 같아 글자 크기가 그대로 보인다 */
+const ARCHITECTURE_CANVAS = [720, 640] as const;
+/** 사람이 끌어 옮기는 블록(디스플레이)의 가운데: AI 가 둔 자리와 옮길 자리(캔버스 px) */
+const ARCHITECTURE_MOVE = { from: [630, 205], to: [630, 155] } as const;
+/** 블록 색(테두리, 채움). 전원 빨강·센서 주황·MCU 파랑·무선 초록·서버 보라·묶음 회색 */
+const BLOCK_COLORS = {
+  power: ["#e03131", "#fff5f5"],
+  sensor: ["#e8590c", "#fff4e6"],
+  mcu: ["#1971c2", "#e7f5ff"],
+  radio: ["#2f9e44", "#ebfbee"],
+  server: ["#7048e8", "#f3f0ff"],
+  frame: ["#495057", "#f8f9fa"],
+} as const;
+
+/** AI 가 그리는 아키텍처 블록도의 표시. 각진 블록에 "이름·부품" 두 줄, 선마다 색과 신호 이름을 단다 */
 function architectureMarks(text: SceneText["aiDiagram"]): readonly Readonly<Record<string, unknown>>[] {
-  const { groups, blocks } = text;
-  const group = (id: string, x: number, w: number, label: string) => ({
-    id, type: "rect", x, y: 20, w, h: 560, color: "gray", line: "dashed", rounded: true, label, valign: "top", size: 13, text_color: "gray",
+  type Kind = keyof typeof BLOCK_COLORS;
+  const group = (id: string, y: number, h: number, label: string) => ({
+    id, type: "rect", x: 10, y, w: 700, h, color: BLOCK_COLORS.frame[0], width: 1.5, line: "dashed", rounded: true, label, valign: "top", size: 12, text_color: BLOCK_COLORS.frame[0],
   });
-  const block = (id: string, x: number, y: number, w: number, h: number, label: string, fill: string) => ({
-    id, type: "rect", x, y, w, h, rounded: true, color: "black", width: 1.5, fill: "solid", fill_color: fill, label, size: 13, text_color: "black",
+  const block = (id: string, kind: Kind, x: number, y: number, w: number, h: number, label: string, extra: Record<string, unknown> = {}) => ({
+    id, type: "rect", x, y, w, h, color: BLOCK_COLORS[kind][0], width: 1.5, fill: "solid", fill_color: BLOCK_COLORS[kind][1], label, size: 12, text_color: "#212529", ...extra,
   });
-  const arrow = (id: string, from: unknown, to: unknown, color: string, extra: Record<string, unknown> = {}) => ({ id, type: "arrow", from, to, color, width: 2, ...extra });
-  const sensorRows = [150, 206, 262, 318];
+  const arrow = (id: string, kind: Kind, from: unknown, to: unknown, label?: string, extra: Record<string, unknown> = {}) => ({
+    id, type: "arrow", from, to, color: BLOCK_COLORS[kind][0], width: 1.5, ...(label === undefined ? {} : { label, size: 11, text_color: BLOCK_COLORS[kind][0] }), ...extra,
+  });
+  const sensorRows = [130, 186, 242, 298];
+  const taskRows = [178, 236, 294];
+  const mcu = { y: 120, h: 230 };
   return [
-    group("board", 20, 420, groups.board),
-    group("firmware", 470, 250, groups.firmware),
-    group("server", 750, 310, groups.server),
-    block("charger", 45, 60, 150, 50, blocks.charger, "lightRed"),
-    block("battery", 265, 60, 150, 50, blocks.battery, "lightRed"),
-    ...blocks.sensors.map((label, index) => block(`sensor${index + 1}`, 45, sensorRows[index] ?? 0, 150, 44, label, "lightBlue")),
-    block("mcu", 265, 150, 150, 212, blocks.mcu, "lightBlue"),
-    block("display", 45, 430, 150, 50, blocks.display, "lightBlue"),
-    block("radioModule", 295, 430, 120, 50, blocks.radioModule, "lightBlue"),
-    block("driver", 495, 90, 200, 56, blocks.driver, "lightGreen"),
-    block("processing", 495, 230, 200, 56, blocks.processing, "lightGreen"),
-    block("radio", 495, 370, 200, 56, blocks.radio, "lightGreen"),
-    block("collector", 780, 90, 250, 56, blocks.collector, "lightPurple"),
-    block("database", 780, 230, 250, 56, blocks.database, "lightPurple"),
-    block("web", 780, 370, 115, 56, blocks.web, "lightPurple"),
-    block("mobile", 915, 370, 115, 56, blocks.mobile, "lightPurple"),
-    arrow("chargeLine", "charger", "battery", "red"),
-    arrow("powerLine", { id: "battery", side: "bottom" }, { id: "mcu", side: "top" }, "red"),
-    ...sensorRows.map((_, index) => arrow(`signal${index + 1}`, { id: `sensor${index + 1}`, side: "right" }, { id: "mcu", side: "left", at: (sensorRows[index]! + 22 - 150) / 212 }, "blue")),
-    arrow("displayLine", { id: "mcu", side: "bottom", at: 0.1 }, { id: "display", side: "right" }, "blue", { kind: "elbow" }),
-    arrow("moduleLine", { id: "mcu", side: "bottom", at: 0.7 }, { id: "radioModule", side: "top", at: 0.625 }, "orange"),
-    arrow("pipeline1", "driver", "processing", "orange"),
-    arrow("pipeline2", "processing", "radio", "orange"),
-    arrow("link", { id: "radio", side: "right" }, { id: "collector", side: "left" }, "green", { kind: "elbow" }),
-    arrow("store", "collector", "database", "orange"),
-    arrow("toWeb", { id: "database", side: "bottom", at: 0.23 }, { id: "web", side: "top" }, "orange"),
-    arrow("toMobile", { id: "database", side: "bottom", at: 0.77 }, { id: "mobile", side: "top" }, "orange"),
+    group("board", 10, 420, text.groups.board),
+    group("server", 460, 170, text.groups.server),
+    block("usb", "power", 30, 40, 120, 46, text.power.usb),
+    block("charger", "power", 200, 40, 130, 46, text.power.charger),
+    block("battery", "power", 380, 40, 140, 46, text.power.battery),
+    block("regulator", "power", 570, 40, 120, 46, text.power.regulator),
+    ...text.sensors.map((label, index) => block(`sensor${index + 1}`, "sensor", 30, sensorRows[index] ?? 0, 130, 44, label)),
+    block("mcu", "mcu", 240, mcu.y, 240, mcu.h, text.mcu, { valign: "top" }),
+    ...text.tasks.map((label, index) => block(`task${index + 1}`, "mcu", 270, taskRows[index] ?? 0, 180, 32, label, { fill_color: "#ffffff" })),
+    block("display", "mcu", 560, 180, 140, 50, text.display),
+    block("radioModule", "radio", 560, 262, 140, 50, text.radioModule),
+    block("collector", "server", 30, 510, 170, 50, text.collector),
+    block("database", "server", 290, 510, 150, 50, text.database),
+    block("web", "server", 520, 490, 170, 40, text.web),
+    block("mobile", "server", 520, 560, 170, 40, text.mobile),
+    arrow("vbus", "power", "usb", "charger", "VBUS"),
+    arrow("vbat", "power", "charger", "battery", "VBAT"),
+    arrow("supply", "power", "battery", "regulator"),
+    arrow("rail", "power", { id: "regulator", side: "bottom" }, { id: "mcu", side: "top", at: 0.9 }, "3.3V", { kind: "elbow" }),
+    ...sensorRows.map((row, index) => arrow(`bus${index + 1}`, "sensor", { id: `sensor${index + 1}`, side: "right" }, { id: "mcu", side: "left", at: (row + 22 - mcu.y) / mcu.h }, "I²C")),
+    arrow("pipeline1", "mcu", "task1", "task2"),
+    arrow("pipeline2", "mcu", "task2", "task3"),
+    arrow("spi", "mcu", { id: "mcu", side: "right", at: 0.2 }, { id: "display", side: "left" }, "SPI", { kind: "elbow" }),
+    arrow("uart", "radio", { id: "mcu", side: "right", at: (287 - mcu.y) / mcu.h }, { id: "radioModule", side: "left" }, "UART"),
+    arrow("link", "radio", { id: "radioModule", side: "bottom" }, { id: "collector", side: "top" }, text.link, { kind: "elbow" }),
+    arrow("store", "server", "collector", "database"),
+    arrow("toWeb", "server", { id: "database", side: "right" }, { id: "web", side: "left" }, undefined, { kind: "elbow" }),
+    arrow("toMobile", "server", { id: "database", side: "right" }, { id: "mobile", side: "left" }, undefined, { kind: "elbow" }),
   ];
 }
 
@@ -994,11 +997,11 @@ function architectureMarks(text: SceneText["aiDiagram"]): readonly Readonly<Reco
  * 연결선이 따라오고, 다시 "Wi-Fi 빼고 LoRa로" 를 부탁하면 그 블록과 연결선 이름만 바뀐다
  */
 export const aiDiagramScene: Scene = {
-  async act({ page, vault, trash, language, camera, pointer }) {
+  async act({ page, vault, trash, language, camera, pointer, timeline }) {
     const text = SCENE_TEXT[language].aiDiagram;
     const folder = folderPath(SAMPLE_CONTENT[language].folder);
     const terminalRegion = { x: TERMINAL_PLACEMENT.left, y: TERMINAL_PLACEMENT.top, width: TERMINAL_PLACEMENT.width, height: TERMINAL_PLACEMENT.height };
-    const body = `<figure data-canvas="${ARCHITECTURE_CANVAS[0]}x${ARCHITECTURE_CANVAS[1]}" data-marks='${JSON.stringify(architectureMarks(text)).replace(/'/g, "&#39;")}'><figcaption>${text.caption}</figcaption></figure><p>${text.legend}</p>`;
+    const body = `<figure data-canvas="${ARCHITECTURE_CANVAS[0]}x${ARCHITECTURE_CANVAS[1]}" data-marks='${JSON.stringify(architectureMarks(text)).replace(/'/g, "&#39;")}'><figcaption>${text.caption}</figcaption></figure>`;
     const figure = editorBody(page).locator("figure img").first();
 
     const mcp = await McpDriver.start(vault, trash);
@@ -1006,15 +1009,15 @@ export const aiDiagramScene: Scene = {
       let terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
       camera.focus(terminalRegion, 0.9);
       await page.waitForTimeout(1000);
-      await terminal.type(text.request, 65);
-      await page.waitForTimeout(500);
+      await timeline.fastForward(AI_FAST_FORWARD, () => terminal.type(text.request, 65));
+      await page.waitForTimeout(400);
       await terminal.submit();
       await terminal.thinking(text.reading);
-      await page.waitForTimeout(1600);
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(3000));
       const guide = await mcp.tool("get_style_guide", { part: "images" });
       await terminal.tool("get_style_guide", 'part: "images"', firstLine(guide));
       await terminal.thinking(text.drawing);
-      await page.waitForTimeout(1600);
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
       const created = await mcp.tool("create_note", { folder, title: text.title, body });
       await terminal.tool("create_note", `title: "${text.title}", body: "<figure data-canvas=…"`, firstLine(created));
       const noteId = /n_[0-9a-f]+/.exec(created)?.[0];
@@ -1022,7 +1025,7 @@ export const aiDiagramScene: Scene = {
       await expect(treeRow(page, text.title)).toBeVisible({ timeout: 10_000 });
       await page.waitForTimeout(500);
       await terminal.say(text.reply);
-      await page.waitForTimeout(1800);
+      await page.waitForTimeout(1500);
       await terminal.close();
 
       camera.reset(0.8);
@@ -1058,19 +1061,22 @@ export const aiDiagramScene: Scene = {
       terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
       camera.focus(terminalRegion, 0.8);
       await page.waitForTimeout(900);
-      await terminal.type(text.edit.request, 65);
-      await page.waitForTimeout(500);
+      await timeline.fastForward(AI_FAST_FORWARD, () => terminal.type(text.edit.request, 65));
+      await page.waitForTimeout(400);
       await terminal.submit();
       await terminal.thinking(text.reading);
-      await page.waitForTimeout(1200);
+      await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(2000));
       const marks = await mcp.tool("read_image_marks", { image: imageId });
       await terminal.tool("read_image_marks", `image: "${imageId}"`, firstLine(marks));
       await page.waitForTimeout(800);
       const edited = await mcp.tool("edit_image_marks", {
         image: imageId,
-        update: [{ target: "radioModule", label: text.edit.radioModule }],
+        update: [
+          { target: "radioModule", label: text.edit.radioModule },
+          { target: "link", label: text.edit.link },
+        ],
       });
-      await terminal.tool("edit_image_marks", `update: radioModule → "${text.edit.radioModule}"`, firstLine(edited));
+      await terminal.tool("edit_image_marks", `update: radioModule, link → "${text.edit.link}"`, firstLine(edited));
       await page.waitForTimeout(500);
       await terminal.say(text.edit.reply);
       await page.waitForTimeout(1600);
@@ -1108,7 +1114,7 @@ const DATASHEET_MOVE = { from: [270, 384], to: [240, 384] } as const;
  */
 export function aiMarksScene(picture: Buffer): Scene {
   return {
-    async act({ page, vault, trash, language, camera, pointer }) {
+    async act({ page, vault, trash, language, camera, pointer, timeline }) {
       const text = SCENE_TEXT[language].aiMarks;
       const folder = folderPath(SAMPLE_CONTENT[language].folder);
       const terminalRegion = { x: TERMINAL_PLACEMENT.left, y: TERMINAL_PLACEMENT.top, width: TERMINAL_PLACEMENT.width, height: TERMINAL_PLACEMENT.height };
@@ -1122,22 +1128,20 @@ export function aiMarksScene(picture: Buffer): Scene {
 
       const mcp = await McpDriver.start(vault, trash);
       try {
-        let terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
+        const terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
         camera.focus(terminalRegion, 0.9);
         await page.waitForTimeout(1000);
-        await terminal.type(text.request, 45);
-        await page.waitForTimeout(500);
+        await timeline.fastForward(AI_FAST_FORWARD, () => terminal.type(text.request, 45));
+        await page.waitForTimeout(400);
         await terminal.submit();
         await terminal.thinking(text.finding);
-        await page.waitForTimeout(1600);
+        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
         const guide = await mcp.tool("get_style_guide", { part: "all" });
         await terminal.tool("get_style_guide", 'part: "all"', firstLine(guide));
         await terminal.thinking(text.marking);
-        await page.waitForTimeout(1400);
+        await timeline.fastForward(AI_FAST_FORWARD, () => page.waitForTimeout(4000));
         const created = await mcp.tool("create_note", { folder, title: text.title, body });
         await terminal.tool("create_note", `title: "${text.title}", body: "<figure data-src=… data-marks=…"`, firstLine(created));
-        const noteId = /n_[0-9a-f]+/.exec(created)?.[0];
-        if (noteId === undefined) throw new Error(`만든 노트 ID 가 없다: ${created}`);
         await expect(treeRow(page, text.title)).toBeVisible({ timeout: 10_000 });
         await page.waitForTimeout(500);
         await terminal.say(text.reply);
@@ -1148,7 +1152,7 @@ export function aiMarksScene(picture: Buffer): Scene {
         await pointer.click(treeRow(page, text.title));
         await expect(page.locator(".note-title")).toHaveValue(text.title);
         await figure.waitFor();
-        await focusOn(camera, editorBody(page), 0, 0.9);
+        await focusOnAll(camera, editorBody(page).locator("figure, ol"), 16, 0.9);
         await page.waitForTimeout(2600);
 
         // 사람이 조금 비껴 그려진 박스를 끌어 맞춘다
@@ -1168,40 +1172,14 @@ export function aiMarksScene(picture: Buffer): Scene {
         await page.waitForTimeout(1400);
         await leave(page);
         camera.reset(0.6);
-        await page.waitForTimeout(1000);
-
-        // "3번 지워 줘": 3번 박스·번호와 목록 3번째 줄을 지우고 4번을 3번으로 당긴다
-        const read = await mcp.tool("read_note", { id: noteId });
-        const imageId = /img_[0-9A-Za-z_-]+/.exec(read)?.[0];
-        if (imageId === undefined) throw new Error("노트에 그림 ID 가 없다");
-        const third = text.steps[2];
-        const item = new RegExp(`<li>(?:(?!</li>).)*${third.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:(?!</li>).)*</li>`).exec(read)?.[0];
-        if (item === undefined) throw new Error("노트에 3번 설명이 없다");
-        terminal = await Terminal.open(page, TERMINAL_PLACEMENT, { title: "Claude Code", folder: text.folder });
-        camera.focus(terminalRegion, 0.8);
-        await page.waitForTimeout(900);
-        await terminal.type(text.remove.request, 80);
-        await page.waitForTimeout(500);
-        await terminal.submit();
-        await terminal.thinking(text.marking);
-        await page.waitForTimeout(1000);
-        const edited = await mcp.tool("edit_image_marks", { image: imageId, remove: ["box3", "n3"], update: [{ target: "n4", number: 3 }] });
-        await terminal.tool("edit_image_marks", 'remove: ["box3", "n3"], update: n4 → 3', firstLine(edited));
         await page.waitForTimeout(600);
-        const listEdited = await mcp.tool("edit_note", { id: noteId, edits: [{ old_text: item, new_text: "" }] });
-        await terminal.tool("edit_note", `old_text: "<li>${third.slice(0, 12)}…"`, firstLine(listEdited));
-        await page.waitForTimeout(500);
-        await terminal.say(text.remove.reply);
-        await page.waitForTimeout(1600);
-        await terminal.close();
       } finally {
         await mcp.close();
         await rm(downloads, { recursive: true, force: true });
       }
-      // 화면 송출은 바뀐 화면만 보낸다. 터미널이 사라진 화면을 받도록 포인터를 옮긴다
       await pointer.moveTo(900, 640);
       await focusOnAll(camera, editorBody(page).locator("figure, ol"), 16, 0.9);
-      await page.waitForTimeout(3000);
+      await page.waitForTimeout(2200);
       camera.reset(0.8);
       await page.waitForTimeout(800);
     },

@@ -65,19 +65,10 @@ export interface SceneText {
   /** lead 를 치고 [[linkQuery 로 링크를 건 뒤 tail */
   readonly links: { readonly title: string; readonly lead: string; readonly linkQuery: string; readonly tail: string };
   /**
-   * 버전 기록 장면의 노트 조각. 처음 쓴 증상 → AI 가 원인·해결을 정리 → 사람이 증상을 고치고 확인을 더함 → AI 가 재발 방지를 더함 →
-   * 사람이 실수로 해결 절을 지운 지금 상태. headings 는 절 제목, 나머지는 그 절의 문단(HTML)
+   * 버전 기록 장면의 판 본문(제목 아래 HTML). 처음 쓴 메모 → AI 정리 → 사람이 고침 → AI 가 더함 차례이고, 판마다 지운 것·더한 것·고친 것이 섞인다.
+   * current 는 사람이 해결 절을 실수로 지운 지금 상태
    */
-  readonly history: {
-    readonly title: string;
-    readonly headings: { readonly symptom: string; readonly cause: string; readonly fix: string; readonly prevention: string };
-    readonly symptom: string;
-    readonly symptomEdited: string;
-    readonly cause: string;
-    readonly fix: string;
-    readonly fixChecked: string;
-    readonly prevention: readonly [string, string];
-  };
+  readonly history: { readonly title: string; readonly versions: readonly [string, string, string, string]; readonly current: string };
   readonly figures: { readonly title: string; readonly captions: readonly string[] };
   readonly annotate: { readonly title: string; readonly note: string };
   /** 샘플 흐름도를 그림 위에서 고친다. rename 은 도형 글자를 바꾸고, accent 는 강조 색을 칠할 도형의 글자다 */
@@ -95,8 +86,8 @@ export interface SceneText {
     readonly reply: string;
   };
   /**
-   * AI 가 저장소를 보고 아키텍처 블록도(캔버스)를 그리는 장면. blocks 는 그림 속 글자, edit 은 그린 뒤 고쳐 달라는 말과
-   * 바뀌는 블록 글자
+   * AI 가 저장소를 보고 아키텍처 블록도(캔버스)를 그리는 장면. 블록 글자는 "이름\n부품·사양" 두 줄이다.
+   * edit 은 그린 뒤 고쳐 달라는 말과 바뀌는 무선 모듈·연결 이름
    */
   readonly aiDiagram: {
     readonly folder: string;
@@ -105,29 +96,24 @@ export interface SceneText {
     readonly drawing: string;
     readonly title: string;
     readonly caption: string;
-    readonly legend: string;
-    readonly groups: { readonly board: string; readonly firmware: string; readonly server: string };
-    readonly blocks: {
-      readonly charger: string;
-      readonly battery: string;
-      readonly sensors: readonly [string, string, string, string];
-      readonly mcu: string;
-      readonly display: string;
-      readonly radioModule: string;
-      readonly driver: string;
-      readonly processing: string;
-      readonly radio: string;
-      readonly collector: string;
-      readonly database: string;
-      readonly web: string;
-      readonly mobile: string;
-    };
+    readonly groups: { readonly board: string; readonly server: string };
+    readonly power: { readonly usb: string; readonly charger: string; readonly battery: string; readonly regulator: string };
+    readonly sensors: readonly [string, string, string, string];
+    readonly mcu: string;
+    readonly tasks: readonly [string, string, string];
+    readonly display: string;
+    readonly radioModule: string;
+    readonly collector: string;
+    readonly database: string;
+    readonly web: string;
+    readonly mobile: string;
+    readonly link: string;
     readonly reply: string;
-    readonly edit: { readonly request: string; readonly radioModule: string; readonly reply: string };
+    readonly edit: { readonly request: string; readonly radioModule: string; readonly link: string; readonly reply: string };
   };
   /**
-   * AI 가 데이터시트 그림을 가져와 짚을 곳에 박스와 번호를 그려 노트에 넣는 장면. steps 는 번호마다 그림 아래 목록에 적는 말,
-   * remove 는 3번을 지워 달라는 말과 그 뒤 AI 의 말
+   * 데이터시트를 보고 정리해 달라고 하면 AI 가 그림을 가져와 짚을 곳에 박스와 번호를 그려 노트에 넣는 장면.
+   * steps 는 번호마다 그림 아래 목록에 적는 말
    */
   readonly aiMarks: {
     readonly folder: string;
@@ -138,7 +124,6 @@ export interface SceneText {
     readonly caption: string;
     readonly steps: readonly [string, string, string, string];
     readonly reply: string;
-    readonly remove: { readonly request: string; readonly reply: string };
   };
 }
 
