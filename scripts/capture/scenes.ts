@@ -609,6 +609,80 @@ export const timingScene: Scene = closeUp({
   },
 });
 
+/** 표 수식: 주소 열에 식을 넣어 16진수로 보이고, Ctrl+D 로 아래로 채우고, 끌어 고른 범위를 SUM 으로 더한 뒤 값을 고쳐 다시 계산한다 */
+export const tableFormulaScene: Scene = closeUp({
+  async prepare({ page, language }) {
+    const text = SCENE_TEXT[language].tableFormula;
+    const row = (cells: readonly string[], tag: string) => `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join("")}</tr>`;
+    const body = [row(text.header, "th"), ...text.rows.map(([name, offset, size]) => row([name, offset, "", size], "td")), row([text.total, "", "", ""], "td")];
+    const table = `<table><thead>${body[0]}</thead><tbody>${body.slice(1).join("")}</tbody></table><p></p>`;
+    const title = JSON.stringify(text.title);
+    await seed(page, `{ const n = (await v.createNote('', ${title})).result.note; const h = await v.readNote('', n.fileName); await v.saveNote('', n.fileName, h.replace('</h1>', '</h1>' + ${JSON.stringify(table)})); }`);
+    await openNote(page, text.title);
+    await page.waitForTimeout(600);
+  },
+  async act({ page, language, pointer }) {
+    const text = SCENE_TEXT[language].tableFormula;
+    const editor = editorText.in(language);
+    const body = editorBody(page);
+    const cell = (row: number, column: number) => body.locator("tr").nth(row - 1).locator("td, th").nth(column);
+    const bar = page.getByRole("toolbar", { name: editor.cellFormatBar });
+    const last = text.rows.length + 1;
+
+    await pointer.click(cell(2, 2));
+    await typeSlowly(page, "=0x40011000+B2");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    await pointer.click(cell(2, 2), { button: "right" });
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await pointer.click(bar.getByRole("button", { name: editor.hexadecimal, exact: true }));
+    await expect(cell(2, 2)).toHaveText("0x40011000");
+    await page.waitForTimeout(900);
+
+    // 맨 위 칸부터 끝 칸까지 골라 아래로 채운다
+    await pointer.click(cell(2, 2));
+    await page.keyboard.down("Shift");
+    await pointer.click(cell(last, 2));
+    await page.keyboard.up("Shift");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("ControlOrMeta+D");
+    await pointer.click(cell(last + 1, 0));
+    await expect(cell(last, 2)).toHaveText("0x4001100C");
+    await page.waitForTimeout(1200);
+
+    // 합계: 식을 쓰다 범위를 끌어 넣는다
+    await pointer.click(cell(last + 1, 3));
+    await typeSlowly(page, "=SUM(");
+    const from = await cell(2, 3).boundingBox();
+    const to = await cell(last, 3).boundingBox();
+    if (from === null || to === null) throw new Error("칸이 보이지 않는다");
+    await pointer.moveTo(from.x + 12, from.y + from.height / 2);
+    await page.mouse.down();
+    await pointer.moveTo(to.x + 12, to.y + to.height / 2);
+    await page.mouse.up();
+    await typeSlowly(page, ")");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Enter");
+    await expect(cell(last + 1, 3)).toHaveText("16");
+    await page.waitForTimeout(1000);
+    // 칸을 고른 채 나와 뜬 칸 서식 막대를 닫는다
+    await pointer.click(body.locator(":scope > p").last());
+    await expect(bar).toBeHidden();
+
+    // 값을 고치면 다시 계산한다
+    await pointer.click(cell(last, 3));
+    await page.keyboard.press("End");
+    await page.keyboard.press("Backspace");
+    await typeSlowly(page, "8");
+    await page.waitForTimeout(400);
+    await pointer.click(body.locator(":scope > p").last());
+    await expect(cell(last + 1, 3)).toHaveText("20");
+    await page.waitForTimeout(1600);
+  },
+});
+
 /** 트리에서 노트를 AI에게 숨기고, Claude Code 가 DevNote 도구로 찾아도 나오지 않는 것을 보인다. 앱에서는 그대로 연다 */
 export const hideFromAiScene: Scene = {
   async prepare({ page, language, pointer }) {

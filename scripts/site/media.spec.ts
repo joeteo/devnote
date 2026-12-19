@@ -26,6 +26,7 @@ const SCENES: readonly (readonly [string, Scene])[] = [
   ["markdown-input", scenes.markdownInputScene],
   ["markdown-paste", scenes.markdownPasteScene],
   ["table", scenes.tableScene],
+  ["table-formula", scenes.tableFormulaScene],
   ["code-block", scenes.codeBlockScene],
   ["math", scenes.mathScene],
   ["callout", scenes.calloutScene],

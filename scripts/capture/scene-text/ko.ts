@@ -12,6 +12,12 @@ export const ko: SceneText = {
     first: "1. 전원 점검",
     memos: ["회의 메모", "데이터시트 링크"],
   },
+  tableFormula: {
+    title: "UART 레지스터 맵",
+    header: ["레지스터", "오프셋", "주소", "크기"],
+    rows: [["SR", "0x00", "4"], ["DR", "0x04", "4"], ["BRR", "0x08", "4"], ["CR1", "0x0C", "4"]],
+    total: "합계",
+  },
   hideFromAi: {
     folder: "보드 bring-up",
     notes: ["1. 전원 점검", "2. 클럭 설정", "서버 접속 정보"],

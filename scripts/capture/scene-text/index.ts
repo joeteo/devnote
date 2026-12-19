@@ -24,6 +24,13 @@ export interface SceneText {
     readonly memos: readonly [string, string];
   };
   /** 시퀀스. 예시의 참여자 A·B 와 새 참여자, 예시의 두 메시지와 + 로 끌어 넣는 메시지 */
+  /** 표 수식. 주소 열에 base+오프셋 식을 넣어 16진수로 보이고 아래로 채운 뒤, 크기 열을 SUM 으로 더한다 */
+  readonly tableFormula: {
+    readonly title: string;
+    readonly header: readonly [string, string, string, string];
+    readonly rows: readonly (readonly [string, string, string])[];
+    readonly total: string;
+  };
   /** AI에게 숨기기. folder 안의 notes 중 secret 을 숨기고 터미널에서 query 로 찾게 한다 */
   readonly hideFromAi: {
     readonly folder: string;

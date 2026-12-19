@@ -12,6 +12,12 @@ export const en: SceneText = {
     first: "1. Power check",
     memos: ["Meeting notes", "Datasheet links"],
   },
+  tableFormula: {
+    title: "UART register map",
+    header: ["Register", "Offset", "Address", "Size"],
+    rows: [["SR", "0x00", "4"], ["DR", "0x04", "4"], ["BRR", "0x08", "4"], ["CR1", "0x0C", "4"]],
+    total: "Total",
+  },
   hideFromAi: {
     folder: "Board bring-up",
     notes: ["1. Power check", "2. Clock setup", "Server login info"],
