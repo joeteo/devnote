@@ -15,7 +15,7 @@ import { renderText } from "../../src/shared/render/messages/index.js";
 import { sceneText } from "../../src/shared/scene/messages/index.js";
 import { toSafeSegment } from "../../src/shared/vault-model/index.js";
 import { editorBody, expect, noteFile, openNote, readText, seed, statusBar, treeRow } from "../../tests/e2e/app.js";
-import { chooseTool, click, clickTool, drag, imageBox, imageEditorDialog, leave, openImageEditor } from "../../tests/e2e/image-editor-kit.js";
+import { chooseTool, click, clickTool, drag, imageBox, imageEditorDialog, leave, openImageEditor, settled } from "../../tests/e2e/image-editor-kit.js";
 import { SAMPLE_CONTENT } from "../sample-vault/content/index.js";
 import type { Camera, Region } from "./camera.js";
 import { fakeClaudeEnvironment } from "./fake-claude.js";
@@ -348,6 +348,197 @@ export const tableScene: Scene = closeUp({
     await page.waitForTimeout(600);
   },
 });
+
+/** 캔버스 장면의 자리(캔버스 px, 1600×900). 붙이는 보드 그림(520×380)은 가운데(540~1060, 260~640)에 들어온다 */
+const CANVAS_PLAN = {
+  /** 그림을 왼쪽으로 옮긴다(160~680, 210~590) */
+  picture: [[800, 450], [420, 400]],
+  sensor: [[1000, 150], [1300, 260]],
+  /** Ctrl 을 누른 채 센서를 아래로 끌어 복사한다(340~450) */
+  copy: [[1030, 175], [1030, 365]],
+  radio: [[1000, 560], [1300, 670]],
+  battery: [[600, 700], [880, 820]],
+  /** 그림 오른쪽 변에서 센서 둘과 무선 모듈로 가는 꺾인 선 */
+  links: [[[672, 330], [1008, 205]], [[672, 400], [1008, 395]], [[672, 470], [1008, 615]]],
+  /** 배터리에서 그림 아래 변으로 가는 곡선과 노란 조절점을 끌 거리 */
+  power: [[608, 760], [300, 582]],
+  bend: [-40, 70],
+  /** 센서 둘을 묶어 오른쪽으로 옮긴다 */
+  group: [[1040, 240], [1040, 430]],
+  groupMove: 90,
+} as const;
+
+/** / 메뉴로 캔버스를 넣고 보드 그림을 붙여 배경을 지운 뒤, 채운 도형·복사·꺾인 선·곡선·묶기로 블록도를 그린다. 옮기면 선이 따라온다 */
+export function canvasScene(board: Buffer): Scene {
+  return closeUp({
+    prepare: blankNote((text) => text.canvas.title),
+    async act({ page, language, camera, pointer }) {
+      const text = SCENE_TEXT[language].canvas;
+      const editorText = imageEditorText.in(language);
+      const color = sceneText.in(language).paletteColorName;
+      await typeSlowly(page, `/${SCENE_TEXT[language].blockQuery.canvas}`);
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Enter");
+      await page.locator(".image-stage .excalidraw canvas").first().waitFor();
+      const dialog = await imageEditorDialog(page);
+      await expect(dialog).toBeFocused();
+      const box = await imageBox(page, [1600, 900]);
+      const panel = page.locator(".image-tool-panel");
+      const panelBox = await panel.boundingBox();
+      const rail = await dialog.getByRole("button", { name: `${editorText.toolName("rect")} (R)` }).boundingBox();
+      if (panelBox === null || rail === null) throw new Error("편집 화면이 보이지 않는다");
+      const left = Math.min(box.x, rail.x) - 24;
+      const top = Math.min(box.y, panelBox.y) - 24;
+      camera.focus({ x: left, y: top, width: panelBox.x + panelBox.width - left, height: box.y + box.height + 24 - top }, 0.8);
+      await page.waitForTimeout(800);
+
+      const ratio = ([x, y]: readonly [number, number]): [number, number] => [x / 1600, y / 900];
+      const spot = (at: readonly [number, number]) => ({ x: box.x + (box.width * at[0]) / 1600, y: box.y + (box.height * at[1]) / 900 });
+      const dragOn = async (from: readonly [number, number], to: readonly [number, number]) => {
+        await pointer.moveTo(spot(from).x, spot(from).y);
+        await drag(page, box, ratio(from), ratio(to));
+        pointer.movedTo(spot(to).x, spot(to).y);
+      };
+      const clickOn = async (at: readonly [number, number]) => {
+        await pointer.moveTo(spot(at).x, spot(at).y);
+        await click(page, box, ratio(at));
+      };
+      // 도구는 막대 단추로 고른다. 그린 것을 고른 채 친 글자는 그 안에 들어가므로 키로 고르지 않는다
+      const useTool = async (id: "rect" | "ellipse" | "arrow" | "select", key: string) => {
+        const button = dialog.getByRole("button", { name: `${editorText.toolName(id)} (${key})` });
+        await pointer.click(button);
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await page.waitForTimeout(200);
+      };
+      const pick = async (group: string, name: string) => {
+        await pointer.click(panel.getByRole("radiogroup", { name: group }).getByRole("radio", { name, exact: true }));
+        await page.waitForTimeout(250);
+      };
+      // 도형 글은 두 번 눌러 글쓰기에 들어가 친다. 있던 글은 모두 골라 바꾼다
+      const label = async (shape: readonly [readonly [number, number], readonly [number, number]], words: string) => {
+        const center: [number, number] = [(shape[0][0] + shape[1][0]) / 2, (shape[0][1] + shape[1][1]) / 2];
+        await pointer.moveTo(spot(center).x, spot(center).y);
+        await page.mouse.dblclick(spot(center).x, spot(center).y);
+        await expect(page.locator(".excalidraw-wysiwyg")).toBeFocused();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type(words, { delay: 80 });
+        await page.keyboard.press("Escape");
+        await settled(page);
+        await page.waitForTimeout(300);
+      };
+      const write = async (label: string) => {
+        await page.waitForTimeout(200);
+        await page.keyboard.type(label, { delay: 80 });
+        await page.keyboard.press("Escape");
+        await settled(page);
+        await page.waitForTimeout(300);
+      };
+
+      // 보드 그림을 넣고 바탕을 지운다
+      const chooser = page.waitForEvent("filechooser");
+      await pointer.click(dialog.getByRole("button", { name: `${editorText.insertPicture} (I)` }));
+      await (await chooser).setFiles({ name: "board.png", mimeType: "image/png", buffer: board });
+      const removeBackground = panel.getByRole("button", { name: editorText.removeBackground, exact: true });
+      await removeBackground.waitFor();
+      await page.waitForTimeout(700);
+      await pointer.click(removeBackground);
+      const tolerance = panel.getByRole("slider", { name: editorText.backgroundTolerance });
+      await tolerance.waitFor();
+      // 배경 지우기를 켜면 바탕이 바로 지워진다. 지운 곳을 누르면 되살아나므로 누르지 않고 적용한다
+      await page.waitForTimeout(1400);
+      await pointer.click(panel.getByRole("button", { name: new RegExp(editorText.apply) }));
+      await expect(tolerance).toBeHidden();
+      await page.waitForTimeout(400);
+      await dragOn(CANVAS_PLAN.picture[0], CANVAS_PLAN.picture[1]);
+      await page.waitForTimeout(400);
+
+      // 둥근 모서리에 채운 도형. 센서 하나를 그리고 Ctrl 끌기로 복사해 이름만 바꾼다
+      await useTool("rect", "R");
+      await pick(editorText.strokeColor, color("blue"));
+      await pick(editorText.fill, editorText.fillSolid);
+      await pick(editorText.fillColor, color("lightBlue"));
+      await pick(editorText.corners, editorText.cornerRound);
+      await dragOn(CANVAS_PLAN.sensor[0], CANVAS_PLAN.sensor[1]);
+      await label(CANVAS_PLAN.sensor, text.temperature);
+      await useTool("select", "V");
+      await pointer.moveTo(spot(CANVAS_PLAN.copy[0]).x, spot(CANVAS_PLAN.copy[0]).y);
+      await page.keyboard.down("ControlOrMeta");
+      await drag(page, box, ratio(CANVAS_PLAN.copy[0]), ratio(CANVAS_PLAN.copy[1]));
+      await page.keyboard.up("ControlOrMeta");
+      pointer.movedTo(spot(CANVAS_PLAN.copy[1]).x, spot(CANVAS_PLAN.copy[1]).y);
+      const shift = CANVAS_PLAN.copy[1][1] - CANVAS_PLAN.copy[0][1];
+      const [[sx, sy], [ex, ey]] = CANVAS_PLAN.sensor;
+      await label([[sx, sy + shift], [ex, ey + shift]], text.humidity);
+      await useTool("rect", "R");
+      await pick(editorText.strokeColor, color("green"));
+      await pick(editorText.fillColor, color("lightGreen"));
+      await dragOn(CANVAS_PLAN.radio[0], CANVAS_PLAN.radio[1]);
+      await label(CANVAS_PLAN.radio, text.radio);
+      await useTool("ellipse", "O");
+      await pick(editorText.strokeColor, color("orange"));
+      await pick(editorText.fillColor, color("lightOrange"));
+      await dragOn(CANVAS_PLAN.battery[0], CANVAS_PLAN.battery[1]);
+      await label(CANVAS_PLAN.battery, text.battery);
+
+      // 그림 변에서 꺾인 선으로 잇는다. 선마다 도구를 다시 골라 방금 그린 선이 바뀌지 않게 한다
+      const [i2cA, i2cB, uart] = CANVAS_PLAN.links;
+      await useTool("arrow", "A");
+      await pick(editorText.connectorKind, editorText.kindElbow);
+      await pick(editorText.strokeColor, color("blue"));
+      await dragOn(i2cA[0], i2cA[1]);
+      await write(text.bus);
+      await useTool("arrow", "A");
+      await dragOn(i2cB[0], i2cB[1]);
+      await write(text.bus);
+      await useTool("arrow", "A");
+      await pick(editorText.strokeColor, color("green"));
+      await dragOn(uart[0], uart[1]);
+      await write(text.serial);
+      // 전원은 곡선. 노란 조절점을 끌어 휘는 정도를 고친다
+      await useTool("arrow", "A");
+      await pick(editorText.connectorKind, editorText.kindCurved);
+      await pick(editorText.strokeColor, color("red"));
+      await dragOn(CANVAS_PLAN.power[0], CANVAS_PLAN.power[1]);
+      const handle = await dialog.getByRole("slider", { name: editorText.curveHandle }).boundingBox();
+      if (handle === null) throw new Error("곡선 조절점이 없다");
+      const from = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+      const to = { x: from.x + (box.width * CANVAS_PLAN.bend[0]) / 1600, y: from.y + (box.height * CANVAS_PLAN.bend[1]) / 900 };
+      await pointer.moveTo(from.x, from.y);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 10 });
+      await page.mouse.up();
+      await settled(page);
+      pointer.movedTo(to.x, to.y);
+      await write(text.power);
+
+      // 센서 둘을 묶어 옮기면 선이 따라온다
+      await useTool("select", "V");
+      await clickOn(CANVAS_PLAN.group[0]);
+      await page.keyboard.down("ControlOrMeta");
+      await clickOn(CANVAS_PLAN.group[1]);
+      await page.keyboard.up("ControlOrMeta");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("ControlOrMeta+g");
+      await settled(page);
+      await page.waitForTimeout(500);
+      const [gx, gy] = CANVAS_PLAN.group[0];
+      await dragOn([gx, gy], [gx + CANVAS_PLAN.groupMove, gy]);
+      await page.waitForTimeout(900);
+
+      // 고른 것을 풀고 캔버스를 내용에 맞춘다
+      await page.keyboard.press("Escape");
+      await settled(page);
+      await pointer.click(panel.getByRole("button", { name: editorText.fitToContent }));
+      await page.waitForTimeout(1600);
+      await leave(page);
+      camera.reset(0.6);
+      await page.waitForTimeout(600);
+      await focusOn(camera, editorBody(page).locator("figure img").first(), 24, 0.9);
+      await page.waitForTimeout(2200);
+    },
+  });
+}
 
 export const codeBlockScene: Scene = closeUp({
   prepare: blankNote((text) => text.codeBlock.title),

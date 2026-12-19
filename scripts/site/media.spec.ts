@@ -71,6 +71,10 @@ for (const language of LOCALES) {
       await record(mp4("figures"), language, scenes.figuresScene(images));
     });
 
+    test("기능 영상: canvas", async () => {
+      await record(mp4("canvas"), language, scenes.canvasScene(await siteCapture("canvas-board.png")));
+    });
+
     test("기능 영상: ai-image-marks", async () => {
       await record(mp4("ai-image-marks"), language, scenes.aiMarksScene(await siteCapture("clock-tree.png")));
     });

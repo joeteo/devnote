@@ -1,10 +1,11 @@
 import type { SceneText } from "./index.js";
 
 export const en: SceneText = {
-  blockQuery: { table: "table", codeBlock: "code", callout: "callout" },
+  blockQuery: { table: "table", codeBlock: "code", callout: "callout", canvas: "canvas" },
   diagram: { codeParts: ["\n  loop --> sleep", "[Low-power idle]", "\n  sleep --> ", "loop"] },
   search: { query: "link", hits: ["note is deleted", "For example: Note"] },
   slashMenu: { cells: ["Port", "Speed", "Purpose", "COM3", "115200", "Debug console"] },
+  canvas: { title: "Sensor node layout", temperature: "Temp sensor", humidity: "Humidity sensor", radio: "BLE module", battery: "Battery", bus: "I²C", serial: "UART", power: "3.7 V" },
   markdownInput: {
     title: "UART settings",
     heading: "## Connection settings",
