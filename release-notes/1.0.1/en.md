@@ -1,3 +1,0 @@
-- **See how to use DevNote inside the app.** Press `F1` or the **?** button in the top bar to open **Help** in Settings. It shows each feature with a short video or picture, and you can move between features in the list on the left. **Learn more** under Settings → **MCP** opens the page on connecting AI tools. Help needs an internet connection.
-- **Smaller fixes**
-  - The sample note in a new vault now shows toggles, button links, page breaks, table formulas, a canvas and packet, register and timing diagrams, and its block formula renders as math.
