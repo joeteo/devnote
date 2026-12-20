@@ -757,6 +757,9 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           x={figureMenu.x}
           y={figureMenu.y}
           items={[
+            { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
+            ...(figureMenu.edited ? [{ label: text.copyOriginalImage, run: () => copyFigureImage(figureMenu.figure, "original") }] : []),
+            MENU_SEPARATOR,
             {
               label: text.copyId,
               run: () => {
@@ -769,9 +772,6 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
                 copyReference(labeledId(caption, id));
               },
             },
-            MENU_SEPARATOR,
-            { label: figureMenu.figure.kind === "image" ? text.copyImage : text.copyAsImage, run: () => copyFigureImage(figureMenu.figure) },
-            ...(figureMenu.edited ? [{ label: text.copyOriginalImage, run: () => copyFigureImage(figureMenu.figure, "original") }] : []),
           ]}
           onClose={() => setFigureMenu(null)}
         />

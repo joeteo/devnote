@@ -318,8 +318,8 @@ test.describe("이미지", () => {
     await editorBody(page).click();
     await pasteImage(page, 1600, 900);
     await editorBody(page).locator("figure img").click({ button: "right" });
-    // 묶음: ID 복사 | 이미지 복사
-    await expect(page.getByRole("menuitem")).toHaveText(["ID 복사", "이미지 복사"]);
+    // 묶음: 이미지 복사 | ID 복사
+    await expect(page.getByRole("menuitem")).toHaveText(["이미지 복사", "ID 복사"]);
     await expect(page.locator(".context-menu-separator")).toHaveCount(1);
     await page.getByRole("menuitem", { name: "이미지 복사" }).click();
     await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
@@ -338,7 +338,7 @@ test.describe("이미지", () => {
     const scene = join(vault, "assets", folder!, "scene.json");
     await writeFile(scene, JSON.stringify({ ...JSON.parse(await readFile(scene, "utf8")), crop: { x: 0, y: 0, w: 800, h: 450 } }));
     await editorBody(page).locator("figure img").click({ button: "right" });
-    await expect(page.getByRole("menuitem")).toHaveText(["ID 복사", "이미지 복사", "원본 이미지 복사"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["이미지 복사", "원본 이미지 복사", "ID 복사"]);
     await page.getByRole("menuitem", { name: "원본 이미지 복사" }).click();
     await expect(statusBar(page)).toContainText("이미지를 복사했습니다.");
     expect(await clipboardImage(page)).toMatchObject({ width: 1600, height: 900 });
