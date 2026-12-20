@@ -1,6 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
-import { Bold, Code, Italic, Link2, Strikethrough, Underline } from "lucide-react";
+import { Code, Link2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { boxInSheet, centerFloatingBar, floatingBarTop, scrollParentOf, type FloatingBox } from "./floating-bar.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
@@ -106,10 +106,10 @@ export function SelectionFormatBar({
 
   return (
     <div ref={barRef} className="floating-bar" role="toolbar" aria-label={text.selectionFormatBar} style={{ top: floatingBarTop(box) }}>
-      {markButton(text.bold, "Ctrl+B", state.bold, () => chain().toggleBold().run(), <Bold size={15} aria-hidden />)}
-      {markButton(text.italic, "Ctrl+I", state.italic, () => chain().toggleItalic().run(), <Italic size={15} aria-hidden />)}
-      {markButton(text.underline, "Ctrl+U", state.underline, () => chain().toggleUnderline().run(), <Underline size={15} aria-hidden />)}
-      {markButton(text.strikethrough, "Ctrl+Shift+S", state.strike, () => chain().toggleStrike().run(), <Strikethrough size={15} aria-hidden />)}
+      {markButton(text.bold, "Ctrl+B", state.bold, () => chain().toggleBold().run(), <strong>B</strong>)}
+      {markButton(text.italic, "Ctrl+I", state.italic, () => chain().toggleItalic().run(), <em>I</em>)}
+      {markButton(text.underline, "Ctrl+U", state.underline, () => chain().toggleUnderline().run(), <u>U</u>)}
+      {markButton(text.strikethrough, "Ctrl+Shift+S", state.strike, () => chain().toggleStrike().run(), <s>S</s>)}
       <span className="floating-bar-divider" aria-hidden />
       {markButton(text.inlineCode, "Ctrl+E", state.code, () => chain().toggleCode().run(), <Code size={15} aria-hidden />)}
       <span className="floating-bar-divider" aria-hidden />

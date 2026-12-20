@@ -308,18 +308,30 @@
 }
 
 /* 서식 글자 B·I·U·S 는 같은 크기로 보이게 맞춘다. 밑줄은 가늘게, 취소선은 글자 가운데를 지나 글자가 작아 보이므로 한 단계 키운다 */
+/* 굵게·기울임·밑줄·취소선 글자 단추. 툴바와 글 서식 막대가 같은 모양이다 */
 .toolbar-button strong,
 .toolbar-button em,
-.toolbar-button u {
+.toolbar-button u,
+.floating-bar-button strong,
+.floating-bar-button em,
+.floating-bar-button u {
   font-size: 14px;
 }
 
-.toolbar-button u {
+/* 글 서식 막대의 글자 단추도 툴바처럼 단추가 굵기를 정하고 굵게(strong)는 그보다 굵다 */
+.floating-bar-button {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.toolbar-button u,
+.floating-bar-button u {
   text-decoration-thickness: 1px;
   text-underline-offset: 2.5px;
 }
 
-.toolbar-button s {
+.toolbar-button s,
+.floating-bar-button s {
   font-size: 15px;
   text-decoration-thickness: 1.25px;
   text-decoration-color: currentColor;
