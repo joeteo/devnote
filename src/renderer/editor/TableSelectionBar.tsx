@@ -33,7 +33,7 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
 
 /**
  * 표 칸을 칸째로 고르면(끌기·Shift·우클릭, 한 칸도) 고른 영역 가운데 위에 칸 서식 막대를 띄운다:
- * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 서식(쉼표·소수 자리·16진수). 끌어 고르는 동안은 숨긴다
+ * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 표기(쉼표·16진수) · 자릿수(소수 자리, 16진수 칸이면 16진수 자리). 끌어 고르는 동안은 숨긴다
  */
 export function TableSelectionBar({
   editor,
@@ -183,14 +183,14 @@ export function TableSelectionBar({
       ))}
       <span className="floating-bar-divider" aria-hidden />
       {numberChoice("comma", text.thousandsSeparator, <span className="floating-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
+      {numberChoice("hex", text.hexadecimal, <span className="floating-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
+      <span className="floating-bar-divider" aria-hidden />
       {hexCells
         ? numberChoice("fewerDecimals", text.fewerHexDigits, <HexDigitsIcon more={false} />)
         : numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
       {hexCells
         ? numberChoice("moreDecimals", text.moreHexDigits, <HexDigitsIcon more />)
         : numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
-      <span className="floating-bar-divider" aria-hidden />
-      {numberChoice("hex", text.hexadecimal, <span className="floating-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
       {colorsOpen && (
         <div className="floating-bar-panel" role="menu" aria-label={text.cellBackgroundColor}>
           <CellBackgroundSwatches
