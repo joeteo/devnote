@@ -216,7 +216,8 @@ test.describe("이미지", () => {
     await openNote(page, "이어 붙이기");
     await editorBody(page).click();
     await pasteImage(page, 80, 40);
-    await editorBody(page).locator("figure img").click();
+    // 작은 이미지는 위쪽을 마우스를 올리면 뜨는 버튼이 덮는다. 버튼이 없는 왼쪽 아래를 눌러 고른다
+    await editorBody(page).locator("figure img").click({ position: { x: 8, y: 32 } });
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("첫 캡션");
     await pasteImage(page, 80, 40);
