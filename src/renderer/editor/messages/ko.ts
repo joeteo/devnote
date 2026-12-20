@@ -68,6 +68,10 @@ export const ko: Translation<typeof en> = {
   insert: "삽입",
   insertCommand: (block) => `넣기: ${block}`,
   copyAsMarkdown: "마크다운으로 복사",
+  copyForTistory: "티스토리용으로 복사",
+  copiedForTistory: "티스토리용으로 복사했습니다. 그림은 [그림] 자리에 붙여 넣습니다",
+  tistoryImageSlot: (caption) => (caption === "" ? "[그림]" : `[그림: ${caption}]`),
+  tistoryDiagramSlot: (caption) => (caption === "" ? "[다이어그램]" : `[다이어그램: ${caption}]`),
 
   codeBlock: "코드블록",
   codeBlockDescription: "언어별 색과 복사 버튼이 붙습니다",

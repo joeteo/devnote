@@ -44,6 +44,7 @@ import { FavoriteMark } from "../favorites/FavoriteMark.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { TableSelectionBar } from "./TableSelectionBar.js";
 import { SelectionFormatBar } from "./SelectionFormatBar.js";
+import { copyNoteForTistory, isWholeNoteSelected } from "./tistory-html.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { ButtonLookPicker } from "./ButtonLookPicker.js";
@@ -185,6 +186,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
   const [listMenu, setListMenu] = useState<{ readonly x: number; readonly y: number; readonly continued: number | null } | null>(null);
   const [ruleMenu, setRuleMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [headingMenu, setHeadingMenu] = useState<{ readonly x: number; readonly y: number; readonly pos: number } | null>(null);
+  const [wholeNoteMenu, setWholeNoteMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [ruleColorRequest, setRuleColorRequest] = useState(0);
   const [numberingOpen, setNumberingOpen] = useState(false);
   const [readOnly, setReadOnly] = useState(initialProblem !== null);
@@ -677,6 +679,12 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             editor={editor}
             className="note-body"
             onContextMenu={(event) => {
+              // 노트 전체를 골랐을 때(Ctrl+A)만 티스토리용 복사 메뉴를 띄운다
+              if (isWholeNoteSelected(editor)) {
+                event.preventDefault();
+                setWholeNoteMenu({ x: event.clientX, y: event.clientY });
+                return;
+              }
               // 파일 링크는 표 안에서도 링크 메뉴가 먼저다(폴더에서 보기·경로 복사)
               const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
               const file = link?.getAttribute("data-file") ?? null;
@@ -753,6 +761,9 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           items={[{ label: text.copyHeadingLink, run: () => void copyHeadingLink(headingMenu.pos) }]}
           onClose={() => setHeadingMenu(null)}
         />
+      )}
+      {wholeNoteMenu !== null && (
+        <ContextMenu x={wholeNoteMenu.x} y={wholeNoteMenu.y} items={[{ label: text.copyForTistory, run: () => copyNoteForTistory(editor) }]} onClose={() => setWholeNoteMenu(null)} />
       )}
       {figureMenu !== null && (
         <ContextMenu

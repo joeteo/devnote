@@ -66,6 +66,10 @@ export const en = {
   insert: "Insert",
   insertCommand: (block: string) => `Insert: ${block}`,
   copyAsMarkdown: "Copy as Markdown",
+  copyForTistory: "Copy for Tistory",
+  copiedForTistory: "Copied for Tistory. Paste images into the [Image] spots",
+  tistoryImageSlot: (caption: string) => (caption === "" ? "[Image]" : `[Image: ${caption}]`),
+  tistoryDiagramSlot: (caption: string) => (caption === "" ? "[Diagram]" : `[Diagram: ${caption}]`),
 
   // 넣을 블록 목록(/ 메뉴·삽입 메뉴). 검색어는 쉼표로 나눈다
   codeBlock: "Code block",
