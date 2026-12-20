@@ -124,6 +124,7 @@ export const ko: Translation<typeof en> = {
   insertColumnLeft: (count) => (count === 1 ? "왼쪽에 열 추가" : `왼쪽에 열 ${count}개 추가`),
   insertColumnRight: (count) => (count === 1 ? "오른쪽에 열 추가" : `오른쪽에 열 ${count}개 추가`),
   cellFormatBar: "칸 서식",
+  selectionFormatBar: "글 서식",
   mergeCells: "셀 합치기",
   splitCell: "셀 나누기",
   equalizeColumns: "열 너비 같게",

@@ -1598,8 +1598,8 @@ body.table-column-dragging {
   user-select: none;
 }
 
-/* 고른 칸 막대: 고른 영역 오른쪽 위(자리가 없으면 아래). 높이는 TableSelectionBar BAR_HEIGHT 와 같다 */
-.table-bar {
+/* 편집기 위에 뜨는 막대(칸 서식·고른 글 서식): 고른 영역 가운데 위(자리가 없으면 아래). 높이는 floating-bar.ts FLOATING_BAR_HEIGHT 와 같다 */
+.floating-bar {
   position: absolute;
   z-index: 6;
   height: 32px;
@@ -1614,7 +1614,7 @@ body.table-column-dragging {
   white-space: nowrap;
 }
 
-.table-bar-button {
+.floating-bar-button {
   height: 26px;
   min-width: 26px;
   display: flex;
@@ -1629,32 +1629,32 @@ body.table-column-dragging {
   cursor: pointer;
 }
 
-.table-bar-button:hover:not(:disabled),
-.table-bar-button:focus-visible,
-.table-bar-button[aria-expanded="true"] {
+.floating-bar-button:hover:not(:disabled),
+.floating-bar-button:focus-visible,
+.floating-bar-button[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
   outline: none;
 }
 
-.table-bar-button.active {
+.floating-bar-button.active {
   background: var(--selected);
   color: var(--text);
 }
 
-.table-bar-button:disabled {
+.floating-bar-button:disabled {
   color: var(--faint);
   cursor: default;
 }
 
-.table-bar-divider {
+.floating-bar-divider {
   width: 1px;
   height: 16px;
   margin: 0 3px;
   background: var(--border);
 }
 
-.table-bar-panel {
+.floating-bar-panel {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
@@ -1844,7 +1844,7 @@ body.table-column-dragging {
 }
 
 /* 숫자 서식 단추의 글자 아이콘(쉼표·0x) */
-.table-bar-glyph {
+.floating-bar-glyph {
   font-family: var(--font-code);
   font-size: 12px;
   font-weight: 600;

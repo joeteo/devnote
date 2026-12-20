@@ -5,11 +5,8 @@ import { BlockMenuRow } from "./BlockMenuRow.js";
 import { insertBlockAtCursor } from "./slash-command.js";
 import type { BlockAlignment } from "./extensions.js";
 import { useEffect, type ReactNode } from "react";
-import {
-  BLOCK_STYLES,
-  HIGHLIGHT_CHOICES,
-  TEXT_COLORS,
-} from "./text-format.js";
+import { BLOCK_STYLES } from "./text-format.js";
+import { HighlightFace, HighlightGrid, TextColorFace, TextColorGrid } from "./TextColorChoices.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { ToolbarPopover } from "./ToolbarPopover.js";
 import { NumberingPanel } from "./NumberingPanel.js";
@@ -146,90 +143,11 @@ export function EditorToolbar({ editor, onEditLink, numberingOpen, onNumberingOp
       </ToolbarButton>
       <Divider />
 
-      <ToolbarPopover
-        label={text.highlight}
-        title={`${text.highlight} (${shortcutLabel("Ctrl+Shift+H")})`}
-        compact
-        face={
-          <span className="toolbar-select">
-            {state.highlight === null ? <span className="highlight-face none" /> : <span className="highlight-face" style={{ background: `var(--mark-${state.highlight})` }}>A</span>}
-            <ChevronDown size={11} aria-hidden />
-          </span>
-        }
-      >
-        {(close) => (
-          <div className="color-grid">
-            <button
-              type="button"
-              className={state.highlight === null ? "swatch-button active" : "swatch-button"}
-              aria-label={text.noHighlight}
-              title={text.none}
-              onClick={() => {
-                chain().unsetHighlight().run();
-                close();
-              }}
-            >
-              <span className="color-chip none" />
-            </button>
-            {HIGHLIGHT_CHOICES.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={color === state.highlight ? "swatch-button active" : "swatch-button"}
-                aria-label={text.highlightNamed(text.colorName(color))}
-                title={text.colorName(color)}
-                onClick={() => {
-                  chain().setHighlight({ color }).run();
-                  close();
-                }}
-              >
-                <span className="color-chip" style={{ background: `var(--mark-${color})` }}>A</span>
-              </button>
-            ))}
-          </div>
-        )}
+      <ToolbarPopover label={text.highlight} title={`${text.highlight} (${shortcutLabel("Ctrl+Shift+H")})`} compact face={<HighlightFace current={state.highlight} />}>
+        {(close) => <HighlightGrid editor={editor} current={state.highlight} onDone={close} />}
       </ToolbarPopover>
-      <ToolbarPopover
-        label={text.textColor}
-        title={text.textColor}
-        face={
-          <span className="toolbar-select">
-            <span className="text-color-face" style={state.color === null ? undefined : { color: state.color }}>A</span>
-            <ChevronDown size={11} aria-hidden />
-          </span>
-        }
-      >
-        {(close) => (
-          <div className="color-grid">
-            <button
-              type="button"
-              className={state.color === null ? "swatch-button active" : "swatch-button"}
-              aria-label={text.defaultColor}
-              title={text.defaultColor}
-              onClick={() => {
-                chain().setTextColor(null).run();
-                close();
-              }}
-            >
-              <span className="color-chip default">A</span>
-            </button>
-            {TEXT_COLORS.map((choice) => (
-              <button
-                key={choice.value}
-                type="button"
-                className={choice.value === state.color ? "swatch-button active" : "swatch-button"}
-                aria-label={text.colorName(choice.color)}
-                title={text.colorName(choice.color)}
-                onClick={() => {
-                  chain().setTextColor(choice.value).run();
-                  close();
-                }}
-              >
-                <span className="color-chip" style={{ color: choice.value }}>A</span>
-              </button>
-            ))}
-          </div>
-        )}
+      <ToolbarPopover label={text.textColor} title={text.textColor} face={<TextColorFace current={state.color} />}>
+        {(close) => <TextColorGrid editor={editor} current={state.color} onDone={close} />}
       </ToolbarPopover>
       <Divider />
 

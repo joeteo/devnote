@@ -124,6 +124,7 @@ export const en = {
   insertColumnLeft: (count: number) => (count === 1 ? "Insert column left" : `Insert ${count} columns left`),
   insertColumnRight: (count: number) => (count === 1 ? "Insert column right" : `Insert ${count} columns right`),
   cellFormatBar: "Cell format",
+  selectionFormatBar: "Text format",
   mergeCells: "Merge cells",
   splitCell: "Split cell",
   equalizeColumns: "Distribute columns",

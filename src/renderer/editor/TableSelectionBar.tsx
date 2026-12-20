@@ -9,30 +9,9 @@ import { HexDigitsIcon } from "../ui/HexDigitsIcon.js";
 import { VerticalAlignIcon } from "../ui/VerticalAlignIcon.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
+import { boxInSheet, centerFloatingBar, floatingBarTop, scrollParentOf, type FloatingBox } from "./floating-bar.js";
 
-/** 막대와 고른 영역 사이 */
-const GAP = 6;
-/** editor.css .table-bar 높이와 같다 */
-const BAR_HEIGHT = 32;
-
-/** 고른 칸 영역(시트 기준)과 그 위에 보이는 여유 */
-interface SelectionBox {
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-  readonly roomAbove: number;
-}
-
-function scrollParentOf(element: HTMLElement): HTMLElement | null {
-  for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
-    const { overflowY } = getComputedStyle(parent);
-    if (overflowY === "auto" || overflowY === "scroll") return parent;
-  }
-  return null;
-}
-
-function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement | null): SelectionBox | null {
+function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement | null): FloatingBox | null {
   const selection = editor.state.selection;
   if (!(selection instanceof CellSelection)) return null;
   let left = Infinity;
@@ -49,9 +28,7 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
     bottom = Math.max(bottom, rect.bottom);
   });
   if (right === -Infinity) return null;
-  const sheetRect = sheet.getBoundingClientRect();
-  const visibleTop = viewport === null ? 0 : viewport.getBoundingClientRect().top;
-  return { left: left - sheetRect.left, right: right - sheetRect.left, top: top - sheetRect.top, bottom: bottom - sheetRect.top, roomAbove: top - visibleTop };
+  return boxInSheet({ left, right, top, bottom }, sheet, viewport);
 }
 
 /**
@@ -67,7 +44,7 @@ export function TableSelectionBar({
   readonly sheetRef: RefObject<HTMLElement | null>;
   readonly readOnly: boolean;
 }) {
-  const [box, setBox] = useState<SelectionBox | null>(null);
+  const [box, setBox] = useState<FloatingBox | null>(null);
   const [dragging, setDragging] = useState(false);
   const [colorsOpen, setColorsOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
@@ -124,8 +101,7 @@ export function TableSelectionBar({
     const bar = barRef.current;
     const sheet = sheetRef.current;
     if (bar === null || sheet === null || box === null) return;
-    const centered = (box.left + box.right - bar.offsetWidth) / 2;
-    bar.style.left = `${Math.max(0, Math.min(centered, sheet.clientWidth - bar.offsetWidth))}px`;
+    centerFloatingBar(bar, sheet, box);
   });
 
   if (box === null || dragging || readOnly) return null;
@@ -133,8 +109,7 @@ export function TableSelectionBar({
   const format = cellFormatOf(editor);
   const canMerge = editor.can().mergeCells();
   const showSplit = !canMerge && editor.can().splitCell();
-  const below = box.roomAbove < BAR_HEIGHT + GAP;
-  const top = below ? box.bottom + GAP : box.top - GAP - BAR_HEIGHT;
+  const top = floatingBarTop(box);
   const apply = (command: (editor: Editor) => void): void => {
     command(editor);
     focusEditorNow(editor);
@@ -146,7 +121,7 @@ export function TableSelectionBar({
     <button
       key={change}
       type="button"
-      className={pressed === true ? "table-bar-button active" : "table-bar-button"}
+      className={pressed === true ? "floating-bar-button active" : "floating-bar-button"}
       aria-label={label}
       aria-pressed={pressed}
       title={label}
@@ -159,7 +134,7 @@ export function TableSelectionBar({
   return (
     <div
       ref={barRef}
-      className="table-bar"
+      className="floating-bar"
       role="toolbar"
       aria-label={text.cellFormatBar}
       style={{ top }}
@@ -170,7 +145,7 @@ export function TableSelectionBar({
     >
       <button
         type="button"
-        className="table-bar-button colors"
+        className="floating-bar-button colors"
         aria-label={text.cellBackgroundColor}
         title={text.cellBackgroundColor}
         aria-haspopup="menu"
@@ -180,12 +155,12 @@ export function TableSelectionBar({
         <PaintBucket size={15} aria-hidden />
         <ChevronDown size={12} aria-hidden />
       </button>
-      <span className="table-bar-divider" aria-hidden />
+      <span className="floating-bar-divider" aria-hidden />
       {CELL_ALIGNS.map((choice) => (
         <button
           key={choice.label}
           type="button"
-          className={choice.align === format.align ? "table-bar-button active" : "table-bar-button"}
+          className={choice.align === format.align ? "floating-bar-button active" : "floating-bar-button"}
           aria-label={text[choice.label]}
           aria-pressed={choice.align === format.align}
           title={text[choice.label]}
@@ -194,12 +169,12 @@ export function TableSelectionBar({
           {choice.icon}
         </button>
       ))}
-      <span className="table-bar-divider" aria-hidden />
+      <span className="floating-bar-divider" aria-hidden />
       {CELL_VERTICAL_ALIGNS.map((choice) => (
         <button
           key={choice.label}
           type="button"
-          className={choice.valign === format.valign ? "table-bar-button active" : "table-bar-button"}
+          className={choice.valign === format.valign ? "floating-bar-button active" : "floating-bar-button"}
           aria-label={text[choice.label]}
           aria-pressed={choice.valign === format.valign}
           title={text[choice.label]}
@@ -208,21 +183,21 @@ export function TableSelectionBar({
           <VerticalAlignIcon at={choice.at} />
         </button>
       ))}
-      <span className="table-bar-divider" aria-hidden />
-      {numberChoice("comma", text.thousandsSeparator, <span className="table-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
+      <span className="floating-bar-divider" aria-hidden />
+      {numberChoice("comma", text.thousandsSeparator, <span className="floating-bar-glyph">,</span>, cellAttributes["comma"] === "on")}
       {hexCells
         ? numberChoice("fewerDecimals", text.fewerHexDigits, <HexDigitsIcon more={false} />)
         : numberChoice("fewerDecimals", text.fewerDecimals, <DecimalsArrowLeft size={15} aria-hidden />)}
       {hexCells
         ? numberChoice("moreDecimals", text.moreHexDigits, <HexDigitsIcon more />)
         : numberChoice("moreDecimals", text.moreDecimals, <DecimalsArrowRight size={15} aria-hidden />)}
-      <span className="table-bar-divider" aria-hidden />
-      {numberChoice("hex", text.hexadecimal, <span className="table-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
-      <span className="table-bar-divider" aria-hidden />
+      <span className="floating-bar-divider" aria-hidden />
+      {numberChoice("hex", text.hexadecimal, <span className="floating-bar-glyph">0x</span>, cellAttributes["hex"] === "on")}
+      <span className="floating-bar-divider" aria-hidden />
       {showSplit ? (
         <button
           type="button"
-          className="table-bar-button"
+          className="floating-bar-button"
           aria-label={text.splitCell}
           title={text.splitCell}
           onClick={() => apply((e) => e.chain().splitCell().run())}
@@ -232,7 +207,7 @@ export function TableSelectionBar({
       ) : (
         <button
           type="button"
-          className="table-bar-button"
+          className="floating-bar-button"
           aria-label={text.mergeCells}
           title={text.mergeCells}
           disabled={!canMerge}
@@ -243,7 +218,7 @@ export function TableSelectionBar({
       )}
       <button
         type="button"
-        className="table-bar-button"
+        className="floating-bar-button"
         aria-label={text.equalizeColumns}
         title={text.equalizeColumns}
         disabled={!editor.can().equalizeColumns()}
@@ -252,7 +227,7 @@ export function TableSelectionBar({
         <Columns3 size={15} aria-hidden />
       </button>
       {colorsOpen && (
-        <div className="table-bar-panel" role="menu" aria-label={text.cellBackgroundColor}>
+        <div className="floating-bar-panel" role="menu" aria-label={text.cellBackgroundColor}>
           <CellBackgroundSwatches
             current={format.background}
             onPick={(color) => {

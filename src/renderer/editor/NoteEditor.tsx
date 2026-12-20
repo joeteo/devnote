@@ -43,6 +43,7 @@ import { NoteTitle } from "./NoteTitle.js";
 import { FavoriteMark } from "../favorites/FavoriteMark.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { TableSelectionBar } from "./TableSelectionBar.js";
+import { SelectionFormatBar } from "./SelectionFormatBar.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { ButtonLookPicker } from "./ButtonLookPicker.js";
@@ -659,6 +660,7 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
           <DiagramHoverActions editor={editor} sheetRef={sheetRef} onZoom={setViewingDiagram} onEdit={(pos) => editDiagramRef.current(pos)} />
           <RuleActions editor={editor} sheetRef={sheetRef} openRequest={ruleColorRequest} readOnly={readOnly} />
           <TableSelectionBar editor={editor} sheetRef={sheetRef} readOnly={readOnly} />
+          <SelectionFormatBar editor={editor} sheetRef={sheetRef} readOnly={readOnly} onEditLink={editLink} />
           <PageBoundaries editor={editor} sheetRef={sheetRef} title={note.title} orientation={page} enabled={pageView} />
           <Breadcrumb trail={trail} />
           <div className="note-title-row">

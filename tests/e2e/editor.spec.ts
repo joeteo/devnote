@@ -60,7 +60,7 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await openNote(page, "코드");
     await typeAtEnd(page, "wsl");
     await page.keyboard.press(caretKeys.selectToLineStart);
-    await page.getByRole("button", { name: "인라인 코드" }).click();
+    await page.locator(".editor-toolbar").getByRole("button", { name: "인라인 코드" }).click();
     await expect(editorBody(page).locator("code")).toHaveText("wsl");
     await expect.poll(() => readText(noteFile(vault, "코드.html")), { timeout: 6000 }).toContain("<p><code>wsl</code></p>");
   });
@@ -70,7 +70,7 @@ test.describe("정렬·인라인 코드·붙여넣기", () => {
     await openNote(page, "코드끝");
     await typeAtEnd(page, "wsl");
     await page.keyboard.press(caretKeys.selectToLineStart);
-    const codeButton = page.getByRole("button", { name: "인라인 코드" });
+    const codeButton = page.locator(".editor-toolbar").getByRole("button", { name: "인라인 코드" });
     await codeButton.click();
     await page.keyboard.press(caretKeys.documentEnd);
     await page.keyboard.type("x");
@@ -127,12 +127,12 @@ test.describe("색 고르기", () => {
     await editorBody(page).click();
     await page.keyboard.insertText("초록 글");
     await page.keyboard.press(caretKeys.selectToLineStart);
-    await page.getByRole("button", { name: "형광" }).click();
+    await page.locator(".editor-toolbar").getByRole("button", { name: "형광" }).click();
     await expect(page.getByRole("button", { name: "형광 없음" })).toHaveText("");
     const marks = page.locator(".color-grid .swatch-button");
     await expect(marks).toHaveCount(12);
     await page.getByRole("button", { name: "형광 청록" }).click();
-    await page.getByRole("button", { name: "글자색" }).click();
+    await page.locator(".editor-toolbar").getByRole("button", { name: "글자색" }).click();
     await expect(page.getByRole("button", { name: "기본색" })).toHaveText("A");
     await expect(page.locator(".color-grid .swatch-button")).toHaveCount(12);
     await page.getByRole("button", { name: "초록", exact: true }).click();
@@ -438,5 +438,46 @@ test.describe("버튼 모양 링크", () => {
     await expect(asButton).toBeChecked();
     await asButton.uncheck();
     await expect(link).not.toHaveAttribute("data-button");
+  });
+});
+
+test.describe("글 서식 막대", () => {
+  test("글을 끌어 고르고 손을 떼면 고른 곳 위에 막대가 뜨고 굵게·형광을 적용하며, 커서만 있거나 코드블록 안이면 뜨지 않는다", async ({ page, vault }) => {
+    await seed(page, "await v.createNote('', '서식막대');");
+    await openNote(page, "서식막대");
+    await typeAtEnd(page, "자주 쓰는 서식");
+    const bar = page.getByRole("toolbar", { name: "글 서식" });
+    await expect(bar).toHaveCount(0);
+
+    const words = await editorBody(page).locator("p", { hasText: "자주 쓰는 서식" }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.move(words.left + 1, words.y);
+    await page.mouse.down();
+    await page.mouse.move(words.right - 1, words.y, { steps: 8 });
+    await expect(bar).toHaveCount(0);
+    await page.mouse.up();
+    await expect(bar).toBeVisible();
+    const barBox = (await bar.boundingBox())!;
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(words.top);
+
+    await bar.getByRole("button", { name: "굵게" }).click();
+    await expect(bar.getByRole("button", { name: "굵게" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "형광" }).click();
+    await page.getByRole("button", { name: "형광 노랑" }).click();
+    await expect.poll(() => readText(noteFile(vault, "서식막대.html")), { timeout: 6000 }).toContain('<strong><mark data-color="yellow">자주 쓰는 서식</mark></strong>');
+
+    await page.keyboard.press(caretKeys.documentEnd);
+    await expect(bar).toHaveCount(0);
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("```");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("int x;");
+    await page.keyboard.press(caretKeys.selectToLineStart);
+    await expect(bar).toHaveCount(0);
   });
 });
