@@ -132,6 +132,8 @@ export const ko: Translation<typeof en> = {
   mergeCells: "셀 합치기",
   splitCell: "셀 나누기",
   equalizeColumns: "열 너비 같게",
+  mergeUnavailable: "칸을 둘 이상 고르면 합칠 수 있습니다",
+  equalizeUnavailable: "열을 둘 이상 고르면 너비를 같게 할 수 있습니다",
   verticalAlignment: "맞춤",
   alignTop: "위쪽 맞춤",
   alignMiddle: "가운데 맞춤",

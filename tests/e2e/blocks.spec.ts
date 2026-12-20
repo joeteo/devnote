@@ -365,7 +365,7 @@ test.describe("표", () => {
     await expect(cell).toHaveClass(/selectedCell/);
   });
 
-  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 가운데 위에 막대가 뜨고, 정렬·배경색·셀 합치기를 적용한다", async ({ page, vault }) => {
+  test("칸을 끌어 고르면 손을 뗀 뒤 고른 영역 가운데 위에 막대가 뜨고 정렬·배경색을 적용하며, 셀 합치기·나누기는 우클릭 메뉴에 있다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '막대');");
     await openNote(page, "막대");
     await editorBody(page).click();
@@ -405,29 +405,36 @@ test.describe("표", () => {
       /<td data-align="center" data-bg="yellow">가<\/td>\s*<td data-align="center" data-bg="yellow"><\/td>/,
     );
 
-    await bar.getByRole("button", { name: "셀 합치기" }).click();
+    const menu = page.getByRole("menu", { name: "표" });
+    await cells.nth(0).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "셀 합치기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(1);
-    await bar.getByRole("button", { name: "셀 나누기" }).click();
+    await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "셀 나누기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(0);
 
     await cells.last().click();
     await expect(bar).toHaveCount(0);
   });
 
-  test("여러 열을 고르고 열 너비 같게를 누르면 고른 열끼리 너비를 나누고, 한 열만 고르면 누를 수 없다", async ({ page, vault }) => {
+  test("여러 열을 고르고 우클릭 메뉴의 열 너비 같게를 누르면 고른 열끼리 너비를 나누고, 한 열만 고르면 흐리게 까닭을 보인다", async ({ page, vault }) => {
     await seed(
       page,
       "const r = await v.createNote('', '같게'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id=\"' + n.id + '\"><h1>같게</h1><table><tbody><tr><td data-width=\"20\">가</td><td data-width=\"31\">나</td><td data-width=\"49\">다</td></tr></tbody></table></article>');",
     );
     await openNote(page, "같게");
     const cells = editorBody(page).locator("td");
-    const bar = page.getByRole("toolbar", { name: "칸 서식" });
-    await cells.nth(0).click({ modifiers: ["ControlOrMeta"] });
-    await expect(bar.getByRole("button", { name: "열 너비 같게" })).toBeDisabled();
+    const menu = page.getByRole("menu", { name: "표" });
+    await cells.nth(0).click({ button: "right" });
+    const equalize = menu.getByRole("menuitem", { name: "열 너비 같게" });
+    await expect(equalize).toHaveAttribute("aria-disabled", "true");
+    await expect(equalize).toHaveAttribute("title", "열을 둘 이상 고르면 너비를 같게 할 수 있습니다");
+    await page.keyboard.press("Escape");
 
     await cells.nth(1).click({ modifiers: ["Shift"] });
     await expect(editorBody(page).locator(".selectedCell")).toHaveCount(2);
-    await bar.getByRole("button", { name: "열 너비 같게" }).click();
+    await cells.nth(1).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "열 너비 같게" }).click();
     await expect.poll(() => readText(noteFile(vault, "같게.html")), { timeout: 6000 }).toMatch(
       /<td data-width="26">가<\/td>\s*<td data-width="25">나<\/td>\s*<td data-width="49">다<\/td>/,
     );
@@ -448,7 +455,6 @@ test.describe("표", () => {
     await expect(cells.nth(2)).toHaveClass(/selectedCell/);
     const bar = page.getByRole("toolbar", { name: "칸 서식" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "셀 합치기" })).toBeDisabled();
 
     await cells.nth(1).click();
     await insertNoteLink(page, "대상", "대상 노트");
@@ -555,11 +561,12 @@ test.describe("표", () => {
     await page.keyboard.up("Shift");
 
     const bar = page.getByRole("toolbar", { name: "칸 서식" });
-    await bar.getByRole("button", { name: "셀 합치기" }).click();
+    const menu = page.getByRole("menu", { name: "표" });
+    await cells.nth(1).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "셀 합치기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(1);
 
     // 우클릭은 그 칸을 칸째로 골라 막대를 띄운다(한 칸이어도)
-    const menu = page.getByRole("menu", { name: "표" });
     await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
     await expect(menu).toBeVisible();
     await page.keyboard.press("Escape");
@@ -572,8 +579,7 @@ test.describe("표", () => {
     );
 
     await editorBody(page).locator("td[colspan='2']").click({ button: "right" });
-    await page.keyboard.press("Escape");
-    await bar.getByRole("button", { name: "셀 나누기" }).click();
+    await menu.getByRole("menuitem", { name: "셀 나누기" }).click();
     await expect(editorBody(page).locator("td[colspan='2']")).toHaveCount(0);
 
     await cells.first().click({ button: "right" });

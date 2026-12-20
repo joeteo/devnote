@@ -72,6 +72,8 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
   const headerRow = firstRowIsHeader(editor);
 
   const canSort = sortableRows(editor.state) !== null;
+  const canMerge = editor.can().mergeCells();
+  const showSplit = !canMerge && editor.can().splitCell();
 
   /** reason: 못 쓸 때 마우스를 올리면 보일 까닭(흐린 항목도 툴팁이 뜨게 disabled 대신 aria-disabled) */
   const item = (
@@ -115,6 +117,11 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       {item(text.sortDescending, (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       <div className="table-menu-divider" />
       {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
+      <div className="table-menu-divider" />
+      {showSplit
+        ? item(text.splitCell, (e) => e.chain().splitCell().run())
+        : item(text.mergeCells, (e) => e.chain().mergeCells().run(), { enabled: canMerge, reason: text.mergeUnavailable })}
+      {item(text.equalizeColumns, (e) => e.chain().equalizeColumns().run(), { enabled: editor.can().equalizeColumns(), reason: text.equalizeUnavailable })}
       <div className="table-menu-divider" />
       <button type="button" role="menuitemcheckbox" aria-checked={headerRow} className="table-menu-item" onClick={run((e) => e.chain().toggleHeaderRow().run())}>
         {text.headerRow}

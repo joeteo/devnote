@@ -132,6 +132,8 @@ export const en = {
   mergeCells: "Merge cells",
   splitCell: "Split cell",
   equalizeColumns: "Distribute columns",
+  mergeUnavailable: "Select two or more cells to merge them",
+  equalizeUnavailable: "Select two or more columns to even out their widths",
   verticalAlignment: "Vertical align",
   alignTop: "Align top",
   alignMiddle: "Align middle",
