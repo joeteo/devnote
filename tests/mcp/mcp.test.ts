@@ -86,6 +86,14 @@ describe("노트 절과 그림 경로", () => {
     expect(outlineOf("  <p>제목 없음</p>")).toEqual([]);
   });
 
+  it("맨 숫자가 outline 번호와 제목 글의 번호로 다른 절을 가리키면 둘 다 알린다", () => {
+    const numbered = ["  <h2>1. 개요</h2>", "  <h3>1.1 범위</h3>", "  <h2>2. 설치</h2>", "  <h2>3. 설정</h2>", "  <p>c</p>"].join("\n");
+    expect(() => sectionOf(numbered, "3")).toThrow('outline number 3 is "2. 설치", but "3. 설정" (outline number 4) has 3 in its text');
+    expect(sectionOf(numbered, "4")).toBe(["<h2>3. 설정</h2>", "<p>c</p>"].join("\n"));
+    expect(sectionOf(numbered, "1")).toContain("<h2>1. 개요</h2>");
+    expect(sectionOf(body, "2")).toBe("<h3>세부</h3>\n<p>b</p>");
+  });
+
   it("보기 형식은 줄 앞 들여쓰기·img src·글의 &gt; 를 빼고, pre 안 줄은 그대로 둔다", () => {
     const stored = [
       "  <ul>",

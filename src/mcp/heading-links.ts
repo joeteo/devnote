@@ -10,7 +10,7 @@ import {
   type ParsedNode,
 } from "@shared/schema/index.js";
 import { ToolError } from "./protocol.js";
-import { splitNote, textOf } from "./note-parts.js";
+import { ambiguousNumberOf, splitNote, textOf } from "./note-parts.js";
 import { requireNote, type VaultTree } from "./vault-notes.js";
 import type { OpenedVault } from "./vault-access.js";
 
@@ -78,6 +78,8 @@ function pick(candidates: readonly HeadingCandidate[], wanted: string, noteLabel
   const byNumber = /^\d+$/.test(key) ? numbered.filter((candidate) => candidate.number === Number(key)) : [];
   const exact = candidates.filter((candidate) => candidate.text === key);
   const loose = candidates.filter((candidate) => candidate.text.toLowerCase().includes(key.toLowerCase()));
+  const ambiguous = byId.length === 0 ? ambiguousNumberOf(numbered, key) : null;
+  if (ambiguous !== null) throw new ToolError(`The note wasn't saved. In ${noteLabel}, ${ambiguous}`);
   const found = [byId, byNumber, exact, loose].find((list) => list.length > 0) ?? [];
   const listed = (list: readonly HeadingCandidate[]): string => list.map((candidate) => (candidate.number === null ? candidate.text : `${candidate.number}. ${candidate.text}`)).join(", ");
   if (found.length === 0) {

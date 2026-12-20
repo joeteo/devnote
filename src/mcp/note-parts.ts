@@ -123,9 +123,28 @@ export function outlineOf(body: string): OutlineItem[] {
 }
 
 /** 제목(글, outline 번호, 제목 ID)의 절. 보기 형식이라 edit_note 의 old_text 로 그대로 쓸 수 있다 */
+/** 제목 글이 스스로 단 번호("5. 버퍼", "5) 버퍼", "5 버퍼"). "5.1" 은 5 가 아니다. 없으면 null */
+export function writtenNumberOf(headingText: string): number | null {
+  const match = /^(\d+)(?:[.)](?!\d)|\s)/.exec(headingText.trim());
+  return match === null ? null : Number(match[1]);
+}
+
+/** 맨 숫자 key 가 outline 번호로는 한 제목, 제목 글의 번호로는 다른 제목을 가리키면 그 사정을 알리는 글. 아니면 null */
+export function ambiguousNumberOf(headings: readonly { readonly number: number | null; readonly text: string }[], key: string): string | null {
+  if (!/^\d+$/.test(key)) return null;
+  const wanted = Number(key);
+  const byOutline = headings.find((item) => item.number === wanted);
+  if (byOutline === undefined || writtenNumberOf(byOutline.text) === wanted) return null;
+  const byText = headings.filter((item) => item !== byOutline && item.number !== null && writtenNumberOf(item.text) === wanted);
+  if (byText.length === 0) return null;
+  return `"${key}" is ambiguous: outline number ${key} is "${byOutline.text}", but ${byText.map((item) => `"${item.text}" (outline number ${item.number})`).join(", ")} has ${key} in its text. Pass the heading text or its outline number.`;
+}
+
 export function sectionOf(body: string, heading: string): string {
   const { lines, sections } = sectionsOf(body);
   const wanted = heading.trim();
+  const ambiguous = ambiguousNumberOf(sections.map((section) => ({ number: section.index, text: section.text })), wanted);
+  if (ambiguous !== null) throw new ToolError(ambiguous);
   const byNumber = /^\d+$/.test(wanted) ? sections.filter((section) => section.index === Number(wanted)) : [];
   const byId = sections.filter((section) => section.id !== null && section.id === wanted);
   const exact = sections.filter((section) => section.index > 0 && section.text === wanted);
