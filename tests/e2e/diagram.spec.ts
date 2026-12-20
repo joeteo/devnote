@@ -400,6 +400,40 @@ test.describe("다이어그램", () => {
     await expect.poll(() => readText(noteFile(vault, "캡션끌기.html")), { timeout: 6000 }).toContain("<figcaption>새 캡션</figcaption>");
   });
 
+  test("다이어그램 캡션 글 옆 빈 곳에서 끌어도 글자가 골라지고, 복사해 빈 줄에 붙이면 캡션 글만 들어간다", async ({ page }) => {
+    await seedDiagramNote(page, "캡션복사");
+    await openNote(page, "캡션복사");
+    const figure = editorBody(page).locator("figure[data-diagram]");
+    await expect(figure.locator(".diagram-frame svg")).toBeVisible();
+
+    // 캡션 글 오른쪽 빈 곳(그림 폭 안)에서 글 처음까지 끈다
+    const caption = figure.locator("figcaption");
+    const area = await figure.boundingBox();
+    const text = await caption.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, y: rect.top + rect.height / 2 };
+    });
+    if (area === null) throw new Error("다이어그램 위치를 읽지 못했다");
+    await page.mouse.move(area.x + area.width - 10, text.y);
+    await page.mouse.down();
+    await page.mouse.move(text.left + 1, text.y, { steps: 12 });
+    await page.mouse.up();
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("측정 순서");
+
+    // 다이어그램 위 문단 앞에 빈 줄을 만들어 붙인다
+    await page.keyboard.press("ControlOrMeta+c");
+    await editorBody(page).locator("p", { hasText: "통신 순서" }).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(editorBody(page).locator("p").first()).toHaveText("측정 순서");
+    await expect(editorBody(page).locator("figure[data-diagram]")).toHaveCount(1);
+  });
+
   test("다이어그램 캡션 끝에서 Enter 를 누르면 다이어그램 아래 새 문단으로 내려간다", async ({ page, vault }) => {
     await seedDiagramNote(page, "캡션엔터");
     await openNote(page, "캡션엔터");

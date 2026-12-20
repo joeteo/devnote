@@ -24,6 +24,7 @@ import { NoteLinkSuggestion } from "./note-link-suggestion.js";
 import { Figure, type ImportImage, type ImportedImage, type SceneImage } from "./figure.js";
 import { FigureGroup } from "./figure-group.js";
 import { Diagram } from "./diagram.js";
+import { CaptionClipboard } from "./figure-caption.js";
 import { Footnote } from "./footnote.js";
 import { InlineAtomCaret } from "./inline-atom-caret.js";
 import { MathBlock, MathInline } from "./math.js";
@@ -408,6 +409,7 @@ export function editorExtensions(options: EditorExtensionOptions = {}): Extensio
     FigureGroup,
     // 화면이 있으면 고칠 수 없는 편집기(버전 기록 미리보기)도 그림·수식·각주 번호를 그린다
     Diagram.configure({ onEdit: options.editDiagram ?? null, onPickKind: options.pickDiagramKind ?? null, drawn: options.interactive === true }),
+    CaptionClipboard,
     Footnote.configure({ onEdit: options.editFootnote ?? null, drawn: options.interactive === true }),
     MathInline.configure({ onEdit: options.editMath ?? null, drawn: options.interactive === true }),
     MathBlock.configure({ onEdit: options.editMath ?? null, drawn: options.interactive === true }),

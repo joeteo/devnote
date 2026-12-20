@@ -1362,6 +1362,12 @@
   display: block;
 }
 
+/* 캡션 칸은 그림 폭 전체다. 글 옆 빈 곳을 눌러도 캡션에 커서가 들고 그림이 끌리지 않는다 */
+.note-body figure[data-img] > figcaption,
+.note-body figure[data-diagram] > figcaption {
+  align-self: stretch;
+}
+
 .note-body figure[data-img]:not(.has-caption):not(.ProseMirror-selectednode):not(.is-editing) figcaption {
   display: none;
 }

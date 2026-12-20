@@ -151,6 +151,44 @@ test.describe("이미지", () => {
     await expect.poll(() => readText(noteFile(vault, "캡션고르기.html")), { timeout: 6000 }).toContain("<figcaption>새 캡션</figcaption>");
   });
 
+  test("캡션 글 옆 빈 곳에서 끌어도 글자가 골라지고, 복사해 빈 줄에 붙이면 캡션 글만 들어간다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '캡션복사');");
+    await openNote(page, "캡션복사");
+    await editorBody(page).click();
+    await pasteImage(page, 400, 200);
+    const figure = editorBody(page).locator("figure[data-img]");
+    await figure.locator("img").click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("기능 체크 화면");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("아래 문단");
+
+    // 캡션 글 오른쪽 빈 곳(그림 폭 안)에서 글 처음까지 끈다
+    const caption = figure.locator("figcaption");
+    const area = await figure.boundingBox();
+    const text = await caption.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, y: rect.top + rect.height / 2 };
+    });
+    if (area === null) throw new Error("그림 위치를 읽지 못했다");
+    await page.mouse.move(area.x + area.width - 10, text.y);
+    await page.mouse.down();
+    await page.mouse.move(text.left + 1, text.y, { steps: 12 });
+    await page.mouse.up();
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("기능 체크 화면");
+
+    await page.keyboard.press("ControlOrMeta+c");
+    await editorBody(page).locator("p", { hasText: "아래 문단" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect(editorBody(page).locator(":scope > p").filter({ hasText: /^기능 체크 화면$/ })).toHaveCount(1);
+    await expect(editorBody(page).locator("figure[data-img]")).toHaveCount(1);
+  });
+
   test("캡션이 빈 이미지는 고르지 않으면 캡션 자리를 비워 둔다", async ({ page }) => {
     await seed(page, "await v.createNote('', '빈 캡션');");
     await openNote(page, "빈 캡션");
