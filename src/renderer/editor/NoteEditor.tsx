@@ -44,7 +44,7 @@ import { FavoriteMark } from "../favorites/FavoriteMark.js";
 import { TableContextMenu, tableMenuAnchor } from "./TableContextMenu.js";
 import { TableSelectionBar } from "./TableSelectionBar.js";
 import { SelectionFormatBar } from "./SelectionFormatBar.js";
-import { copyNoteForTistory, isWholeNoteSelected } from "./tistory-html.js";
+import { copyNoteForTistory, offersTistoryCopy } from "./tistory-html.js";
 import { refreshNoteLinks } from "./link.js";
 import { LinkPopover } from "./LinkPopover.js";
 import { ButtonLookPicker } from "./ButtonLookPicker.js";
@@ -679,8 +679,8 @@ function NoteEditorBody({ note, pane, document, fileHtml, problem: initialProble
             editor={editor}
             className="note-body"
             onContextMenu={(event) => {
-              // 노트 전체를 골랐을 때(Ctrl+A)만 티스토리용 복사 메뉴를 띄운다
-              if (isWholeNoteSelected(editor)) {
+              // 한국어 화면에서 노트 전체를 골랐을 때(Ctrl+A)만 티스토리용 복사 메뉴를 띄운다
+              if (offersTistoryCopy(editor)) {
                 event.preventDefault();
                 setWholeNoteMenu({ x: event.clientX, y: event.clientY });
                 return;

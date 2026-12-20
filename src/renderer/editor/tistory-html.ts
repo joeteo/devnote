@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { AllSelection } from "@tiptap/pm/state";
+import { activeLocale } from "@shared/i18n/index.js";
 import { editorToStoredHtml } from "./schema-bridge.js";
 import { editorText } from "./messages/index.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
@@ -269,9 +270,9 @@ export function toTistoryHtml(storedBody: string): string {
   return root.innerHTML;
 }
 
-/** 편집기의 노트 전체를 골랐는가(Ctrl+A). 티스토리용 복사는 이때만 우클릭 메뉴에 뜬다 */
-export function isWholeNoteSelected(editor: Editor): boolean {
-  return editor.state.selection instanceof AllSelection;
+/** 티스토리용 복사를 우클릭 메뉴에 띄울 때: 한국어 화면에서 노트 전체를 골랐을 때(Ctrl+A)만. 티스토리는 한국 서비스다 */
+export function offersTistoryCopy(editor: Editor): boolean {
+  return activeLocale() === "ko" && editor.state.selection instanceof AllSelection;
 }
 
 /** 노트 전체를 티스토리용 HTML(과 글)로 복사한다 */

@@ -29,4 +29,17 @@ test.describe("티스토리용 복사", () => {
     await expect.poll(() => page.locator("body").getAttribute("data-pasted-html")).toContain('<p data-ke-size="size16">부팅 순서</p>');
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("부팅 순서");
   });
+
+  test.describe("영어 화면", () => {
+    test.use({ language: "en" });
+
+    test("영어 화면에서는 노트 전체를 골라 우클릭해도 티스토리용 복사가 없다", async ({ page }) => {
+      await seed(page, "await v.createNote('', 'Blog');");
+      await openNote(page, "Blog");
+      await typeAtEnd(page, "Boot order");
+      await page.keyboard.press("ControlOrMeta+a");
+      await editorBody(page).locator("p", { hasText: "Boot order" }).click({ button: "right" });
+      await expect(page.getByRole("menuitem", { name: "Copy for Tistory" })).toHaveCount(0);
+    });
+  });
 });
