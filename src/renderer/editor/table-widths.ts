@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
-import { columnPercents } from "@shared/render/table-columns.js";
+import { columnPercents, roundToHundred } from "@shared/render/table-columns.js";
 
 /**
  * 표 열 너비(%)를 칸 속성 colwidth 에 둔다. 병합 칸은 걸친 열마다 하나씩 담는다.
@@ -48,6 +48,14 @@ export function writeColumnWidths(tr: Transaction, tablePos: number, table: Pros
     changed = true;
   }
   return changed;
+}
+
+/** left 이상 right 미만 열의 너비 합을 그 열들에 똑같이 나눈다. 나머지는 앞 열부터 1씩. 다른 열은 그대로 */
+export function equalizedPercents(percents: readonly number[], left: number, right: number): number[] {
+  const whole = roundToHundred(percents);
+  const count = right - left;
+  const total = whole.slice(left, right).reduce((sum, width) => sum + width, 0);
+  return whole.map((width, column) => (column < left || column >= right ? width : Math.floor(total / count) + (column - left < total % count ? 1 : 0)));
 }
 
 /** 열을 더하거나 지운 뒤 너비를 합 100 으로 다시 맞춘다. 너비를 정한 적 없는 표는 그대로(균등) */

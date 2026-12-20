@@ -6,7 +6,7 @@ import { CELL_VERTICAL_ALIGNMENTS, HIGHLIGHT_COLORS } from "@shared/schema/index
 import { parseColumnWidths } from "@shared/render/table-columns.js";
 import { DevNoteTableView } from "./table-view.js";
 import { tablePointer } from "./table-pointer.js";
-import { tableWidthSync } from "./table-widths.js";
+import { equalizedPercents, tableColumnPercents, tableWidthSync, writeColumnWidths } from "./table-widths.js";
 import { tableFormulas } from "./table-formula.js";
 import { afterLinesInserted, changeNumberFormat, clearCells, deleteLines, fillDown, sortRows, type NumberFormatChange } from "./table-data-commands.js";
 import { tableSortMarks } from "./table-sort-mark.js";
@@ -27,6 +27,8 @@ declare module "@tiptap/core" {
       setCellBackground: (color: CellBackground | null) => ReturnType;
       /** 머리글 행이 있는 3×3 표를 넣는다. 머리글 칸은 가운데 정렬이다 */
       insertNoteTable: () => ReturnType;
+      /** 칸째로 고른 열(둘 이상)의 너비를 같게 한다. 다른 열과 표 폭은 그대로 */
+      equalizeColumns: () => ReturnType;
       /** 고른 행 수만큼(커서만 있으면 하나) 위·아래에 행을 넣는다. 되돌리기 한 번에 모두 돌아간다 */
       insertRows: (side: "above" | "below") => ReturnType;
       /** 고른 열 수만큼(커서만 있으면 하나) 왼쪽·오른쪽에 열을 넣는다 */
@@ -213,6 +215,18 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
         (color) =>
         ({ commands }) =>
           commands.setCellAttribute("background", color),
+      equalizeColumns:
+        () =>
+        ({ state, tr, dispatch }) => {
+          if (!(state.selection instanceof CellSelection)) return false;
+          const rect = selectedRect(state);
+          if (rect.right - rect.left < 2) return false;
+          if (dispatch) {
+            const percents = equalizedPercents(tableColumnPercents(rect.table), rect.left, rect.right);
+            writeColumnWidths(tr, rect.tableStart - 1, rect.table, percents);
+          }
+          return true;
+        },
       insertNoteTable:
         () =>
         ({ commands, tr }) => {

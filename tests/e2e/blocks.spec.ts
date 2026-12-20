@@ -414,6 +414,25 @@ test.describe("표", () => {
     await expect(bar).toHaveCount(0);
   });
 
+  test("여러 열을 고르고 열 너비 같게를 누르면 고른 열끼리 너비를 나누고, 한 열만 고르면 누를 수 없다", async ({ page, vault }) => {
+    await seed(
+      page,
+      "const r = await v.createNote('', '같게'); const n = r.result.note; await v.saveNote(n.categoryPath, n.fileName, '<article data-id=\"' + n.id + '\"><h1>같게</h1><table><tbody><tr><td data-width=\"20\">가</td><td data-width=\"31\">나</td><td data-width=\"49\">다</td></tr></tbody></table></article>');",
+    );
+    await openNote(page, "같게");
+    const cells = editorBody(page).locator("td");
+    const bar = page.getByRole("toolbar", { name: "칸 서식" });
+    await cells.nth(0).click({ modifiers: ["ControlOrMeta"] });
+    await expect(bar.getByRole("button", { name: "열 너비 같게" })).toBeDisabled();
+
+    await cells.nth(1).click({ modifiers: ["Shift"] });
+    await expect(editorBody(page).locator(".selectedCell")).toHaveCount(2);
+    await bar.getByRole("button", { name: "열 너비 같게" }).click();
+    await expect.poll(() => readText(noteFile(vault, "같게.html")), { timeout: 6000 }).toMatch(
+      /<td data-width="26">가<\/td>\s*<td data-width="25">나<\/td>\s*<td data-width="49">다<\/td>/,
+    );
+  });
+
   test("Ctrl+클릭은 그 칸 하나를 고르고 막대를 띄운다. 링크 글자 위 Ctrl+클릭은 링크를 연다", async ({ page }) => {
     await seed(page, "await v.createNote('', '한 칸'); await v.createNote('', '대상 노트');");
     await openNote(page, "한 칸");

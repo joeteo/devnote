@@ -126,6 +126,7 @@ export const en = {
   cellFormatBar: "Cell format",
   mergeCells: "Merge cells",
   splitCell: "Split cell",
+  equalizeColumns: "Distribute columns",
   verticalAlignment: "Vertical align",
   alignTop: "Align top",
   alignMiddle: "Align middle",

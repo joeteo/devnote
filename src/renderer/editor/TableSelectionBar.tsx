@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
-import { ChevronDown, DecimalsArrowLeft, DecimalsArrowRight, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
+import { ChevronDown, Columns3, DecimalsArrowLeft, DecimalsArrowRight, PaintBucket, TableCellsMerge, TableCellsSplit } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CELL_ALIGNS, CELL_VERTICAL_ALIGNS, CellBackgroundSwatches, cellFormatOf } from "./table-cell-format.js";
 import { CellConditionEditor } from "./CellConditionEditor.js";
@@ -56,7 +56,7 @@ function selectionBox(editor: Editor, sheet: HTMLElement, viewport: HTMLElement 
 
 /**
  * 표 칸을 칸째로 고르면(끌기·Shift·우클릭, 한 칸도) 고른 영역 가운데 위에 칸 서식 막대를 띄운다:
- * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 서식(쉼표·소수 자리·16진수) · 셀 합치기(나누기). 끌어 고르는 동안은 숨긴다
+ * 배경색 · 가로 맞춤 · 세로 맞춤 · 숫자 서식(쉼표·소수 자리·16진수) · 셀 합치기(나누기)·열 너비 같게. 끌어 고르는 동안은 숨긴다
  */
 export function TableSelectionBar({
   editor,
@@ -241,6 +241,16 @@ export function TableSelectionBar({
           <TableCellsMerge size={15} aria-hidden />
         </button>
       )}
+      <button
+        type="button"
+        className="table-bar-button"
+        aria-label={text.equalizeColumns}
+        title={text.equalizeColumns}
+        disabled={!editor.can().equalizeColumns()}
+        onClick={() => apply((e) => e.chain().equalizeColumns().run())}
+      >
+        <Columns3 size={15} aria-hidden />
+      </button>
       {colorsOpen && (
         <div className="table-bar-panel" role="menu" aria-label={text.cellBackgroundColor}>
           <CellBackgroundSwatches

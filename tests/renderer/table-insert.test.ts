@@ -113,3 +113,20 @@ describe("새 표", () => {
     expect([...stored.matchAll(/<td>/g)]).toHaveLength(6);
   });
 });
+
+describe("열 너비 같게", () => {
+  it("고른 열끼리 너비 합을 똑같이 나누고 다른 열은 그대로다", () => {
+    const row = '<tr><td data-width="20">a</td><td data-width="31">b</td><td data-width="49">c</td></tr>';
+    editor = new Editor({ extensions: editorExtensions(), content: storedToEditorHtml(`<table><tbody>${row}${row}</tbody></table>`) });
+    selectCells(editor, "a", "b");
+    expect(editor.commands.equalizeColumns()).toBe(true);
+    const widths = [...editorToStoredHtml(editor.getHTML()).matchAll(/data-width="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(widths).toEqual([26, 25, 49, 26, 25, 49]);
+  });
+
+  it("한 열만 골랐으면 쓸 수 없다", () => {
+    open();
+    selectCells(editor!, "1a", "2a");
+    expect(editor!.can().equalizeColumns()).toBe(false);
+  });
+});
