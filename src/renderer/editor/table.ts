@@ -25,6 +25,8 @@ declare module "@tiptap/core" {
     tableCellFormat: {
       /** null 이면 배경색을 지운다. 고른 칸 모두에 적용한다. */
       setCellBackground: (color: CellBackground | null) => ReturnType;
+      /** 머리글 행이 있는 3×3 표를 넣는다. 머리글 칸은 가운데 정렬이다 */
+      insertNoteTable: () => ReturnType;
       /** 고른 행 수만큼(커서만 있으면 하나) 위·아래에 행을 넣는다. 되돌리기 한 번에 모두 돌아간다 */
       insertRows: (side: "above" | "below") => ReturnType;
       /** 고른 열 수만큼(커서만 있으면 하나) 왼쪽·오른쪽에 열을 넣는다 */
@@ -211,6 +213,21 @@ const StoredTable = Table.extend<TableOptions & { interactive: boolean }>({
         (color) =>
         ({ commands }) =>
           commands.setCellAttribute("background", color),
+      insertNoteTable:
+        () =>
+        ({ commands, tr }) => {
+          if (!commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true })) return false;
+          const { $from } = tr.selection;
+          for (let depth = $from.depth; depth > 0; depth -= 1) {
+            if ($from.node(depth).type.spec["tableRole"] !== "table") continue;
+            const tablePos = $from.before(depth);
+            tr.doc.nodeAt(tablePos)!.firstChild!.forEach((cell, offset) => {
+              if (cell.type.spec["tableRole"] === "header_cell") tr.setNodeAttribute(tablePos + 2 + offset, "align", "center");
+            });
+            break;
+          }
+          return true;
+        },
       insertRows:
         (side) =>
         ({ state, tr, dispatch }) => {

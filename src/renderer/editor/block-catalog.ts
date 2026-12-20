@@ -71,7 +71,7 @@ export function blockCatalog(): readonly BlockCatalogItem[] {
       description: text.tableDescription,
       keywords: keywordList(text.tableKeywords),
       icon: Table,
-      insert: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+      insert: (chain) => chain.insertNoteTable().run(),
     },
     {
       id: "diagram",

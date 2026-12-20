@@ -103,3 +103,13 @@ describe("고른 수만큼 행·열 추가", () => {
     expect(rowTexts(target)).toEqual(["1a _ 1b", "2a _ 2b", "3a _ 3b"]);
   });
 });
+
+describe("새 표", () => {
+  it("머리글 행이 있는 3×3 을 넣고 머리글 칸만 가운데 정렬이다", () => {
+    editor = new Editor({ extensions: editorExtensions(), content: "<p>앞</p>" });
+    editor.chain().setTextSelection(3).insertNoteTable().run();
+    const stored = editorToStoredHtml(editor.getHTML());
+    expect([...stored.matchAll(/<th data-align="center">/g)]).toHaveLength(3);
+    expect([...stored.matchAll(/<td>/g)]).toHaveLength(6);
+  });
+});

@@ -275,7 +275,7 @@ test.describe("콜아웃", () => {
 });
 
 test.describe("표", () => {
-  test("/ 메뉴로 3×3 표를 넣고, Tab 으로 칸을 옮기며 쓰면 thead 로 저장된다", async ({ page, vault }) => {
+  test("/ 메뉴로 3×3 표를 넣고, Tab 으로 칸을 옮기며 쓰면 thead 로 저장되고 머리글 칸은 가운데 정렬이다", async ({ page, vault }) => {
     await seed(page, "await v.createNote('', '표');");
     await openNote(page, "표");
     await editorBody(page).click();
@@ -289,7 +289,7 @@ test.describe("표", () => {
     await expect(table.locator("tr")).toHaveCount(3);
     await expect(table.locator("th")).toHaveCount(3);
     await expect.poll(() => readText(noteFile(vault, "표.html")), { timeout: 6000 }).toMatch(
-      /<table>\s*<thead>\s*<tr>\s*<th>이름<\/th>\s*<th>값<\/th>\s*<th><\/th>/,
+      /<table>\s*<thead>\s*<tr>\s*<th data-align="center">이름<\/th>\s*<th data-align="center">값<\/th>\s*<th data-align="center"><\/th>/,
     );
   });
 
@@ -572,7 +572,7 @@ test.describe("표", () => {
     await editorBody(page).locator("th").first().click({ button: "right" });
     await page.getByRole("menuitemcheckbox", { name: "머리글 행" }).click();
     await expect(editorBody(page).locator("th")).toHaveCount(0);
-    await expect.poll(() => readText(noteFile(vault, "머리글.html")), { timeout: 6000 }).toMatch(/<table>\s*<tbody>\s*<tr>\s*<td>첫 칸<\/td>/);
+    await expect.poll(() => readText(noteFile(vault, "머리글.html")), { timeout: 6000 }).toMatch(/<table>\s*<tbody>\s*<tr>\s*<td[^>]*>첫 칸<\/td>/);
   });
 
   test("열 경계를 끌어 너비를 바꾸면 data-width(%) 로 저장된다", async ({ page, vault }) => {
@@ -592,7 +592,7 @@ test.describe("표", () => {
     await page.mouse.down();
     await page.mouse.move(edgeX - 80, middleY, { steps: 8 });
     await page.mouse.up();
-    await expect.poll(() => readText(noteFile(vault, "너비.html")), { timeout: 6000 }).toMatch(/<th data-width="\d+">가<\/th>/);
+    await expect.poll(() => readText(noteFile(vault, "너비.html")), { timeout: 6000 }).toMatch(/<th[^>]* data-width="\d+"[^>]*>가<\/th>/);
   });
 });
 
