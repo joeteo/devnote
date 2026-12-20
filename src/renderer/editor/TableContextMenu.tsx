@@ -3,7 +3,7 @@ import { CellSelection, cellAround } from "@tiptap/pm/tables";
 import { Check } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { selectedCellSpan } from "./table.js";
-import { sortColumnOf, sortableRows } from "./table-data-commands.js";
+import { sortableRows } from "./table-data-commands.js";
 import { shortcutLabel } from "../ui/shortcut-label.js";
 import { focusEditorNow } from "./focus-now.js";
 import { editorText } from "./messages/index.js";
@@ -72,9 +72,6 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
   const headerRow = firstRowIsHeader(editor);
 
   const canSort = sortableRows(editor.state) !== null;
-  const sortColumn = sortColumnOf(editor.state);
-  // 긴 머리글은 줄여 메뉴 폭을 지킨다
-  const sortName = sortColumn === null ? "" : sortColumn.header === null ? text.sortColumn(sortColumn.letters) : sortColumn.header.length > 16 ? `${sortColumn.header.slice(0, 15)}…` : sortColumn.header;
 
   /** reason: 못 쓸 때 마우스를 올리면 보일 까닭(흐린 항목도 툴팁이 뜨게 disabled 대신 aria-disabled) */
   const item = (
@@ -114,8 +111,8 @@ export function TableContextMenu({ editor, x, y, onClose }: TableContextMenuProp
       {item(text.insertColumnLeft(span.columns), (e) => e.chain().insertColumns("left").run())}
       {item(text.insertColumnRight(span.columns), (e) => e.chain().insertColumns("right").run())}
       <div className="table-menu-divider" />
-      {item(text.sortAscending(sortName), (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
-      {item(text.sortDescending(sortName), (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
+      {item(text.sortAscending, (e) => e.chain().sortRows("ascending").run(), { enabled: canSort, reason: text.sortUnavailable })}
+      {item(text.sortDescending, (e) => e.chain().sortRows("descending").run(), { enabled: canSort, reason: text.sortUnavailable })}
       <div className="table-menu-divider" />
       {item(text.fillDown, (e) => e.chain().fillDown().run(), { enabled: editor.can().fillDown(), shortcut: "Ctrl+D" })}
       <div className="table-menu-divider" />

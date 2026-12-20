@@ -246,18 +246,6 @@ export function fillDown(state: EditorState, tr: Transaction): boolean {
   return changed;
 }
 
-/** 정렬 기준 열의 이름: 머리글 행의 그 열 글(없으면 null)과 열 글자 */
-export function sortColumnOf(state: EditorState): { readonly header: string | null; readonly letters: string } | null {
-  const around = tableAround(state);
-  if (around === null) return null;
-  const { rect } = around;
-  const { map, table } = rect;
-  const first = table.child(0);
-  const headerCell = isHeaderRow(first) ? table.nodeAt(map.map[rect.left]!) : null;
-  const header = headerCell === null ? "" : cellText(headerCell).trim();
-  return { header: header === "" ? null : header, letters: columnLetters(rect.left) };
-}
-
 /** 정렬할 행 범위. 행 여럿을 골랐으면 그 행, 아니면 맨 위 머리글 행을 뺀 모든 행. 행을 걸쳐 합친 칸이 있으면 null */
 export function sortableRows(state: EditorState): { readonly top: number; readonly bottom: number } | null {
   const around = tableAround(state);
