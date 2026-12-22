@@ -310,10 +310,13 @@ export async function renameNote(note: TreeNoteNode, title: string, { undoable }
 
 /** 폴더 이름을 바꾸고 옛 경로를 들고 있던 화면 상태(펼침·선택·복사해 둔 노트·되돌리기)를 새 경로로 옮긴다 */
 async function renameFolderAt(path: string, title: string): Promise<MoveCategoryReply> {
+  const selectionBefore = store().selection;
   const renamed = await vault().renameCategory(path, title);
   recordFolderPathChange(path, renamed.path);
   useNoteClipboard.getState().rebase(path, renamed.path);
-  const selection = mapSelection(store().selection, (key) => rebaseKey(key, path, renamed.path));
+  // 기다리는 사이 트리가 새로 읽히면 옛 경로의 선택이 지워진다. 그때는 바꾸기 전 선택을 쓴다
+  const current = store().selection.keys.size === 0 ? selectionBefore : store().selection;
+  const selection = mapSelection(current, (key) => rebaseKey(key, path, renamed.path));
   // 트리를 다시 읽는 사이 접혀 보이지 않게 새 경로를 먼저 더하고, 옛 경로는 읽은 뒤에 뺀다
   const expanded = [...store().expanded].map((folder) => rebaseCategoryPath(folder, path, renamed.path));
   store().setExpandedFolders([...store().expanded, ...expanded]);

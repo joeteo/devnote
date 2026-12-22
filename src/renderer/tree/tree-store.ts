@@ -11,6 +11,7 @@ interface TreeState {
   readonly selection: TreeSelection;
   readonly editing: TreeEditing | null;
 
+  /** 읽는 사이 다시 부르면 마지막 것만 싣고, 앞서 부른 쪽도 그것이 끝난 뒤에 풀린다 */
   reload(): Promise<void>;
   toggleExpanded(categoryPath: string): void;
   setExpanded(categoryPath: string, expanded: boolean): void;
@@ -24,6 +25,7 @@ interface TreeState {
 }
 
 let latestRequest = 0;
+let latestReload: Promise<void> = Promise.resolve();
 
 export const useTreeStore = create<TreeState>()((set, get) => ({
   root: null,
@@ -33,22 +35,26 @@ export const useTreeStore = create<TreeState>()((set, get) => ({
   selection: EMPTY_SELECTION,
   editing: null,
 
-  async reload() {
+  reload() {
     const request = ++latestRequest;
-    try {
-      const root = await window.devnote.vault.tree();
-      if (request !== latestRequest) return;
-      const index = indexByKey(root);
-      set({
-        root,
-        index,
-        loadError: null,
-        selection: pruneSelection(get().selection, (key) => index.has(key)),
-      });
-    } catch (cause) {
-      if (request !== latestRequest) return;
-      set({ loadError: cause instanceof Error ? cause.message : String(cause) });
-    }
+    const load = async (): Promise<void> => {
+      try {
+        const root = await window.devnote.vault.tree();
+        if (request !== latestRequest) return latestReload;
+        const index = indexByKey(root);
+        set({
+          root,
+          index,
+          loadError: null,
+          selection: pruneSelection(get().selection, (key) => index.has(key)),
+        });
+      } catch (cause) {
+        if (request !== latestRequest) return latestReload;
+        set({ loadError: cause instanceof Error ? cause.message : String(cause) });
+      }
+    };
+    latestReload = load();
+    return latestReload;
   },
 
   toggleExpanded(categoryPath) {
