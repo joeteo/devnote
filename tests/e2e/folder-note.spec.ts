@@ -1,7 +1,7 @@
 import { editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
 
 test.describe("폴더 노트", () => {
-  test("폴더 우클릭으로 추가하면 폴더 이름의 노트가 열리고, 트리에는 따로 보이지 않고 폴더에 아이콘이 붙는다. 줄은 펼치고 접기만, 아이콘이 폴더 노트를 연다", async ({ page }) => {
+  test("폴더 우클릭으로 추가하면 폴더 이름의 노트가 열리고, 트리에는 따로 보이지 않고 폴더에 아이콘이 붙는다. 줄이 폴더 노트를 열고 꺾쇠만 펼치고 접는다", async ({ page }) => {
     await seed(page, "const f = await v.createCategory('', '개발 환경'); await v.createNote(f.path, 'WSL'); await v.createNote('', '다른 노트');");
     await treeRow(page, "개발 환경").click({ button: "right" });
     await page.getByRole("menuitem", { name: "폴더 노트 추가하기" }).click();
@@ -14,17 +14,40 @@ test.describe("폴더 노트", () => {
     await page.keyboard.type("이 폴더는 개발 환경을 모은다");
     await expect(statusBar(page)).toContainText("저장됨", { timeout: 6000 });
 
-    // 다른 노트를 열었다가 폴더 노트 아이콘을 누르면 폴더 노트가 다시 열린다
+    const title = page.getByRole("textbox", { name: "노트 제목" });
+    const folder = treeRow(page, "개발 환경");
     await openNote(page, "다른 노트");
-    await treeRow(page, "개발 환경").locator(".tree-folder-note").click();
-    await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("개발 환경");
+    // 꺾쇠는 접고 펼치기만 하고 연 노트는 그대로다. 꺾쇠 그림 옆 여백을 눌러도 꺾쇠다
+    await folder.click({ position: { x: 3, y: 4 } });
+    await expect(folder).toHaveAttribute("aria-expanded", "false");
+    await expect(title).toHaveValue("다른 노트");
+    // 이름이나 아이콘을 누르면 폴더 노트만 열리고 접힌 채로 있다
+    await folder.locator(".tree-label").click();
+    await expect(title).toHaveValue("개발 환경");
     await expect(editorBody(page)).toContainText("이 폴더는 개발 환경을 모은다");
-    // 폴더 이름을 누르면 접고 펼치기만 하고 연 노트는 그대로다
-    await treeRow(page, "개발 환경").locator(".tree-label").click();
-    await expect(treeRow(page, "WSL")).toHaveCount(0);
-    await treeRow(page, "개발 환경").locator(".tree-label").click();
+    await expect(folder).toHaveAttribute("aria-expanded", "false");
+    await openNote(page, "다른 노트");
+    await folder.locator(".tree-folder-note").click();
+    await expect(title).toHaveValue("개발 환경");
+    await expect(folder).toHaveAttribute("aria-expanded", "false");
+    await folder.locator(".tree-chevron").click();
     await expect(treeRow(page, "WSL")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "노트 제목" })).toHaveValue("개발 환경");
+  });
+
+  test("방향키로 폴더 노트가 있는 폴더에 오면 폴더 노트가 보이고, Enter 는 펼치고 접기만 한다", async ({ page }) => {
+    await seed(page, "await v.createNote('', '첫 노트'); const f = await v.createCategory('', '소개'); await v.createFolderNote(f.path); await v.createNote(f.path, '안의 노트');");
+    const title = page.getByRole("textbox", { name: "노트 제목" });
+    await openNote(page, "첫 노트");
+    await treeRow(page, "첫 노트").click();
+    await page.keyboard.press("ArrowDown");
+    await expect(title).toHaveValue("소개");
+    await expect(page.locator(".tree")).toBeFocused();
+    await expect(treeRow(page, "안의 노트")).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(treeRow(page, "안의 노트")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(treeRow(page, "안의 노트")).toHaveCount(0);
+    await expect(title).toHaveValue("소개");
   });
 
   test("글 끝 '이 폴더 안' 에 바로 아래 항목이 보이고 누르면 연다. 제목을 고치면 폴더 이름이 바뀐다", async ({ page }) => {

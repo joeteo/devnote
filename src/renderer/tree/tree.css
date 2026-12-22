@@ -102,10 +102,32 @@
 }
 
 .tree-chevron {
+  position: relative;
   flex: 0 0 12px;
+  height: 100%;
   display: grid;
   place-items: center;
   color: var(--muted);
+}
+
+/* 누르는 자리는 줄 높이만큼, 옆으로는 이름 앞까지 넓다 */
+.tree-chevron::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px 0 -8px;
+}
+
+/* 폴더 노트가 있는 폴더는 꺾쇠만 펼치므로 따로 눌리는 자리임을 보인다. 누르는 자리(::before)는 줄이지 않는다 */
+.tree-row.has-folder-note .tree-chevron:hover::after {
+  content: "";
+  position: absolute;
+  inset: 5px -3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.tree-row.has-folder-note .tree-chevron:hover {
+  color: var(--text);
 }
 
 .tree-label {

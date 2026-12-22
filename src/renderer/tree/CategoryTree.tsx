@@ -39,6 +39,7 @@ import {
   type TreeKey,
   type TreeRow,
   introNoteOf,
+  noteShownBy,
 } from "./tree-model.js";
 import { BASE_INDENT, CHEVRON_SPACE, INDENT_PER_LEVEL, ROW_HEIGHT, TreeRowView, type DropPayload } from "./TreeRowView.js";
 import { TreeFooter } from "./TreeFooter.js";
@@ -258,11 +259,11 @@ export function CategoryTree() {
 
   const preview = useKeyboardPreview(actions.openNote);
 
-  /** 방향키로 옮긴다. Shift 를 누르고 있으면 시작점부터 범위로 고른다. 노트 하나로 옮기면 잠시 뒤 본문에 보인다 */
+  /** 방향키로 옮긴다. Shift 를 누르고 있으면 시작점부터 범위로 고른다. 노트나 폴더 노트가 있는 폴더 하나로 옮기면 잠시 뒤 본문에 보인다 */
   const focusRow = (row: TreeRow | undefined, extend = false): void => {
     if (row === undefined || row.type !== "node") return;
     store().setSelection(extend ? selectRange(selection, visibleKeys(), row.key) : selectOnly(row.key));
-    preview.schedule(!extend && row.node.kind === "note" ? row.node : null);
+    preview.schedule(extend ? null : noteShownBy(row.node));
   };
 
   const onRowClick = (row: TreeRow, event: MouseEvent): void => {
@@ -279,23 +280,11 @@ export function CategoryTree() {
       return;
     }
     store().setSelection(selectOnly(row.key));
-    if (row.node.kind === "note") {
-      actions.openNote(row.node);
-      return;
-    }
-    // 폴더 줄은 펼치고 접기만 한다. 폴더 노트는 줄 끝 아이콘으로 연다
-    const intro = introNoteOf(row.node);
-    const onFolderNote = (event.target as HTMLElement).closest(".tree-folder-note") !== null;
-    if (intro === null || !onFolderNote) {
-      store().toggleExpanded(row.node.path);
-      return;
-    }
-    openFolderNote(row.node, intro);
-  };
-
-  const openFolderNote = (folder: TreeCategoryNode, intro: TreeNoteNode): void => {
-    store().setExpanded(folder.path, true);
-    actions.openNote(intro);
+    // 폴더 노트가 있는 폴더는 꺾쇠만 펼치고 접는다. 나머지 자리는 폴더 노트를 연다
+    const onChevron = (event.target as HTMLElement).closest(".tree-chevron") !== null;
+    const note = noteShownBy(row.node);
+    if (row.node.kind === "category" && (onChevron || note === null)) store().toggleExpanded(row.node.path);
+    else if (note !== null) actions.openNote(note);
   };
 
   const openMenu = (event: MouseEvent, target: TreeNode | null): void => {
@@ -350,7 +339,7 @@ export function CategoryTree() {
     if (target.kind === "category") {
       const intro = single ? introNoteOf(target) : null;
       const items: ContextMenuEntry[] = [
-        ...(intro === null ? [] : ([{ label: text.openFolderNote, run: () => openFolderNote(target, intro) }, MENU_SEPARATOR] as const)),
+        ...(intro === null ? [] : ([{ label: text.openFolderNote, run: () => actions.openNote(intro) }, MENU_SEPARATOR] as const)),
         ...createMenuItems(target.path),
         target.introNoteId === null
           ? { label: text.addFolderNote, run: () => void actions.addFolderNote(target) }

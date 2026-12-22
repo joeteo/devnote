@@ -5,7 +5,7 @@ import type { TreeNoteNode } from "@shared/ipc/contract.js";
 export const KEYBOARD_PREVIEW_MS = 150;
 
 export interface DelayedOpen<T> {
-  /** null(폴더 줄)이면 본문을 그대로 두고 기다리던 것만 거둔다 */
+  /** null(폴더 노트가 없는 폴더 줄)이면 본문을 그대로 두고 기다리던 것만 거둔다 */
   schedule(item: T | null): void;
   cancel(): void;
 }

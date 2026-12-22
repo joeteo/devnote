@@ -101,6 +101,11 @@ export function introNoteOf(category: TreeCategoryNode): TreeNoteNode | null {
   return category.children.find((child): child is TreeNoteNode => child.kind === "note" && child.id === category.introNoteId) ?? null;
 }
 
+/** 트리에서 그 줄에 왔을 때 본문에 보일 노트. 폴더면 폴더 노트이고, 없으면 null */
+export function noteShownBy(node: TreeNode): TreeNoteNode | null {
+  return node.kind === "note" ? node : introNoteOf(node);
+}
+
 /** 노트면 그 노트가 든 카테고리, 카테고리면 자기 자신. 새 노트를 만들 위치다. */
 export function containingCategoryPath(node: TreeNode): string {
   return node.kind === "category" ? node.path : node.categoryPath;

@@ -93,6 +93,7 @@ function TreeNodeRow(props: TreeNodeRowProps) {
   if (props.dropLine !== null) classes.push(`drop-${props.dropLine}`);
   if (draggable.isDragging) classes.push("dragging");
   if (unreadable) classes.push("unreadable");
+  if (node.kind === "category" && node.introNoteId !== null) classes.push("has-folder-note");
 
   return (
     <div
