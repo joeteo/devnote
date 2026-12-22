@@ -220,6 +220,19 @@ export async function dragRow(page: Page, from: string, to: string): Promise<voi
   await page.mouse.move(source.x + 50, source.y + source.height / 2 + 10, { steps: 4 });
   await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 12 });
   await page.mouse.up();
+  await clicksPassAgain(page);
+}
+
+/** dnd-kit 는 끌기를 놓은 뒤 50ms 동안 문서의 클릭을 막는다. 다음 클릭이 삼켜지지 않게 풀릴 때까지 기다린다. */
+export async function clicksPassAgain(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    let passed = false;
+    probe.addEventListener("click", () => (passed = true));
+    probe.dispatchEvent(new MouseEvent("click", { bubbles: false }));
+    probe.remove();
+    return passed;
+  });
 }
 
 /** 앱의 IPC 로 Vault 를 꾸린다. 준비 단계라 화면 조작을 거치지 않는다. */

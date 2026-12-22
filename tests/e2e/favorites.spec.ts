@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { dragRow, editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
+import { clicksPassAgain, dragRow, editorBody, expect, openNote, seed, statusBar, test, treeRow } from "./app.js";
 
 function favorites(page: Page): Locator {
   return page.getByRole("list", { name: "즐겨찾기 노트" });
@@ -30,6 +30,7 @@ async function dragFavorite(page: Page, from: string, to: string): Promise<void>
   await page.mouse.move(target.x + 40, target.y + 4, { steps: 12 });
   await expect(favoriteRow(page, to)).toHaveClass(/drop-before/);
   await page.mouse.up();
+  await clicksPassAgain(page);
 }
 
 test.describe("즐겨찾기", () => {

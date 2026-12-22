@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { dragRow, editorBody, expect, seed, statusBar, test, treeRow } from "./app.js";
+import { clicksPassAgain, dragRow, editorBody, expect, seed, statusBar, test, treeRow } from "./app.js";
 
 /** 트리 작업 되돌리기: 트리에 초점이 있을 때 Ctrl+Z 가 트리에서 한 마지막 작업을 되돌린다 */
 
@@ -28,6 +28,7 @@ async function dragTo(page: Page, from: string, to: string, ratio: number): Prom
   await page.mouse.move(source.x + 50, source.y + source.height / 2 + 10, { steps: 4 });
   await page.mouse.move(target.x + 40, target.y + target.height * ratio, { steps: 12 });
   await page.mouse.up();
+  await clicksPassAgain(page);
 }
 
 const introOf = (page: Page, title: string) =>
