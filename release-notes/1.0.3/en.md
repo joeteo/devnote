@@ -1,0 +1,2 @@
+- **Click a folder to open its folder note.** If a folder has a folder note, clicking its name opens the note, and the arrow beside the name expands and collapses the folder. Moving onto the folder with `↑` or `↓` shows its folder note too. Folders without a folder note expand and collapse as before.
+- **Renaming a folder renames it on disk.** The real folder name and the path you copy now change along with the name in the sidebar. For folders you renamed in an earlier version, rename them once more to bring the path in line.

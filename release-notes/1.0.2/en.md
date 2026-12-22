@@ -1,7 +1,0 @@
-- **Format selected text in place.** When you select text, a small bar appears above it with bold, italic, underline, strikethrough, inline code, highlight, text color and link.
-- **Tidier table menu.** **Distribute columns** gives the selected columns equal widths, and merging and splitting cells now live in the table's right-click menu. The sort items read **Sort ascending** and **Sort descending**, and the number buttons on the cell format bar are grouped into notation (thousands separator, hex) and decimal places.
-- **Smaller fixes**
-  - Dragging in the empty space beside a caption selects the caption text instead of moving the picture, and copying caption text copies only the text (images, canvases and diagrams).
-  - In the right-click menu of an image, canvas or diagram, image copy comes first and **Copy ID** last.
-  - Header cells of a new table are centered.
-  - When an AI tool asks for a section by number and the outline number and the number written in a heading point to different sections, DevNote tells it about both instead of reading the wrong one.
