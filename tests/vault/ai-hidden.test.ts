@@ -41,12 +41,12 @@ async function hiddenTitles(): Promise<string[]> {
 
 describe("AI에게 숨기기 저장", () => {
   it("폴더는 숨겼을 때만 _category.json 에 적고, 이름·순서를 바꿔도 남는다", async () => {
-    const { path } = await vault.createCategory("", "비밀");
-    const file = join(root, "notes", path, "_category.json");
-    expect(await readFile(file, "utf8")).not.toContain("aiHidden");
+    const created = await vault.createCategory("", "비밀");
+    expect(await readFile(join(root, "notes", created.path, "_category.json"), "utf8")).not.toContain("aiHidden");
 
-    await vault.setFolderAiHidden(path, true);
-    await vault.renameCategory(path, "새 이름");
+    await vault.setFolderAiHidden(created.path, true);
+    const { path } = await vault.renameCategory(created.path, "새 이름");
+    const file = join(root, "notes", path, "_category.json");
     await vault.setChildOrder(path, []);
     expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ title: "새 이름", aiHidden: true });
     expect(await hiddenTitles()).toEqual(["새 이름"]);

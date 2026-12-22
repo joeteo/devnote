@@ -39,6 +39,11 @@ export function splitCategoryPath(path: string): readonly string[] {
   return path.split("/").filter((segment) => "" !== segment);
 }
 
+/** 폴더 from 의 경로가 to 로 바뀐 뒤의 path. from 자신이나 그 아래가 아니면 그대로 */
+export function rebaseCategoryPath(path: string, from: string, to: string): string {
+  return path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
+}
+
 export function joinCategoryPath(segments: readonly string[]): string {
   return segments.join("/");
 }

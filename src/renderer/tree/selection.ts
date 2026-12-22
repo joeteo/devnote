@@ -59,6 +59,15 @@ export function pickedPair(selection: TreeSelection): readonly [TreeKey, TreeKey
   return first === undefined ? null : [first, second];
 }
 
+/** 항목의 키가 바뀌었을 때(폴더 이름 바꾸기) 같은 항목을 고른 채로 둔다 */
+export function mapSelection(selection: TreeSelection, keyFor: (key: TreeKey) => TreeKey): TreeSelection {
+  return {
+    keys: new Set([...selection.keys].map(keyFor)),
+    focus: selection.focus === null ? null : keyFor(selection.focus),
+    anchor: selection.anchor === null ? null : keyFor(selection.anchor),
+  };
+}
+
 /** 트리를 다시 읽은 뒤 사라진 항목을 선택에서 뺀다. */
 export function pruneSelection(
   selection: TreeSelection,

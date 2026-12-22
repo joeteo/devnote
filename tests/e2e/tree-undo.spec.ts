@@ -48,6 +48,34 @@ test.describe("트리 되돌리기", () => {
     await expect(treeRow(page, "폴더 이름")).toBeVisible();
   });
 
+  test("폴더 이름을 바꾸면 실제 폴더가 바뀌고 펼침·편집 중인 글이 남으며, 앞서 한 옮기기도 되돌린다", async ({ page }) => {
+    await seed(page, "await v.createCategory('', '보관'); await v.createCategory('보관', '하위'); await v.createNote('보관/하위', '깊은 노트'); await v.createNote('', '옮길 노트');");
+    await treeRow(page, "보관").click();
+    await treeRow(page, "하위").click();
+    await dragRow(page, "옮길 노트", "보관");
+    await expect(treeRow(page, "옮길 노트")).toHaveAttribute("aria-level", "2");
+    await treeRow(page, "깊은 노트").click();
+    await editorBody(page).click();
+    await page.keyboard.type("저장 전에 쓴 글");
+
+    await treeRow(page, "보관").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "이름 바꾸기" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("새 보관");
+    await page.keyboard.press("Enter");
+    await expect(treeRow(page, "새 보관")).toHaveClass(/selected/);
+    await expect(treeRow(page, "깊은 노트")).toBeVisible();
+    const read = (path: string) => page.evaluate((folder) => (window as unknown as { devnote: { vault: { readNote(path: string, file: string): Promise<string> } } }).devnote.vault.readNote(folder, "깊은-노트.html"), path);
+    expect(await read("새-보관/하위")).toContain("저장 전에 쓴 글");
+
+    await undo(page);
+    await expect(treeRow(page, "보관")).toBeVisible();
+    expect(await read("보관/하위")).toContain("저장 전에 쓴 글");
+    await expect(treeRow(page, "깊은 노트")).toBeVisible();
+    await undo(page);
+    await expect(treeRow(page, "옮길 노트")).toHaveAttribute("aria-level", "1");
+  });
+
   test("다른 폴더로 옮긴 것과 줄 사이로 옮긴 것을 원래 폴더와 자리로 되돌린다", async ({ page }) => {
     await seed(page, "await v.createCategory('', '보관'); for (const t of ['가', '나', '다']) await v.createNote('', t);");
     await expect.poll(() => labels(page)).toEqual(["보관", "가", "나", "다"]);

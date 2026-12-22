@@ -32,6 +32,7 @@ export {
   imageSourceOf,
   isContainedPath,
   joinCategoryPath,
+  rebaseCategoryPath,
   noteVaultPath,
   splitCategoryPath,
   NOTES_FOLDER,

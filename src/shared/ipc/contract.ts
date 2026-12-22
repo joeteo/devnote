@@ -325,7 +325,7 @@ export interface CreateCategoryReply {
   readonly pathReport: PathLengthReport;
 }
 
-/** 옮긴 카테고리의 새 경로. 안에서 가장 긴 파일 경로로 길이를 보고한다. */
+/** 옮기거나 이름을 바꾼 카테고리의 새 경로. 안에서 가장 긴 파일 경로로 길이를 보고한다. */
 export interface MoveCategoryReply {
   readonly path: string;
   readonly pathReport: PathLengthReport;
@@ -468,7 +468,8 @@ export interface DevNoteApi {
     /** 앱 휴지통으로 옮긴다 */
     trashNote(categoryPath: string, fileName: string): Promise<TrashEntrySummary>;
     createCategory(parentPath: string, title: string): Promise<CreateCategoryReply>;
-    renameCategory(categoryPath: string, title: string): Promise<void>;
+    /** 표시명과 폴더명을 함께 바꾼다. 경로가 바뀐다 */
+    renameCategory(categoryPath: string, title: string): Promise<MoveCategoryReply>;
     /** 자기 자신이나 하위로 옮기면 거부한다. */
     moveCategory(categoryPath: string, toParentPath: string): Promise<MoveCategoryReply>;
     trashCategory(categoryPath: string): Promise<TrashEntrySummary>;

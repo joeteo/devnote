@@ -1,15 +1,17 @@
-import type { PathLengthReport, RestoredTrashItem, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import type { MoveCategoryReply, PathLengthReport, RestoredTrashItem, TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
 import { askConfirm } from "../shell/confirm-store.js";
 import { useSettingsStore } from "../shell/settings-store.js";
 import { placeInOrder } from "@shared/vault-model/child-order.js";
+import { rebaseCategoryPath } from "@shared/vault-model/paths.js";
 import { orderNameOf, parentPathOfNode } from "./drop-intent.js";
 import { flushAllPendingSaves } from "../editor/pending-saves.js";
 import { reportError, reportNotice } from "../shell/notice-store.js";
 import { useWorkspaceStore, type NoteReveal, type SplitDirection } from "../shell/workspace-store.js";
-import { selectMany, selectOnly } from "./selection.js";
+import { followFolderPaths, recordFolderPathChange } from "./folder-path-changes.js";
+import { mapSelection, pruneSelection, selectMany, selectOnly } from "./selection.js";
 import { useTreeStore } from "./tree-store.js";
 import { useNoteClipboard } from "./note-clipboard.js";
-import { categoryKey, findNoteById, folderOfIntro, introNoteOf, isWithin, itemCount, keyOf, noteKey, notesUnder, parentPathOf, type TreeItems } from "./tree-model.js";
+import { categoryKey, findNoteById, folderOfIntro, introNoteOf, isWithin, itemCount, keyOf, noteKey, notesUnder, parentPathOf, rebaseKey, type TreeItems } from "./tree-model.js";
 import { recordTreeUndo, undoTreeStep, type TreeUndoStep } from "./tree-undo.js";
 import { treeText, type TreeSubject } from "./messages/index.js";
 import { sortedChildOrder, type TreeSort } from "./tree-sort.js";
@@ -117,13 +119,14 @@ export async function addFolderNote(category: TreeCategoryNode): Promise<void> {
     store().setSelection(selectOnly(categoryKey(category.path)));
     useWorkspaceStore.getState().open(reply.result.note.id);
     if (category.introNoteId === null) {
-      const path = category.path;
+      const follow = followFolderPaths();
       const noteId = reply.result.note.id;
       recordTreeUndo({
         kind: "addFolderNote",
         undo: async () => {
           await flushAllPendingSaves();
           await store().reload();
+          const path = follow(category.path);
           if (categoryAt(path)?.introNoteId !== noteId) return false;
           closeIfOpen(new Set([noteId]));
           await vault().removeFolderNote(path);
@@ -168,7 +171,8 @@ export async function sortCategory(categoryPath: string, sort: TreeSort): Promis
     await vault().setChildOrder(categoryPath, order);
     await store().reload();
     if (categoryPath !== "") store().setExpanded(categoryPath, true);
-    recordTreeUndo({ kind: "sort", undo: () => restoreOrders(new Map([[categoryPath, before]])) });
+    const follow = followFolderPaths();
+    recordTreeUndo({ kind: "sort", undo: () => restoreOrders(followOrders(follow, new Map([[categoryPath, before]]))) });
   } catch (cause) {
     reportError(treeText().sortFailed, cause);
   }
@@ -249,15 +253,17 @@ export async function createCategory(parentPath: string, title: string): Promise
     store().setSelection(selectOnly(categoryKey(reply.path)));
     if (reply.pathReport.status === "ok") reportNotice({ level: "info", text: text.folderCreated(title) });
     else reportPathLength(reply.pathReport);
+    const follow = followFolderPaths();
     recordTreeUndo({
       kind: "createFolder",
       undo: async () => {
         await flushAllPendingSaves();
         await store().reload();
-        const created = categoryAt(reply.path);
+        const path = follow(reply.path);
+        const created = categoryAt(path);
         if (created === null) return false;
         closeIfOpen(new Set(notesUnder(created).map((note) => note.id)));
-        await vault().trashCategory(reply.path);
+        await vault().trashCategory(path);
         await store().reload();
         return true;
       },
@@ -302,19 +308,37 @@ export async function renameNote(note: TreeNoteNode, title: string, { undoable }
   }
 }
 
+/** 폴더 이름을 바꾸고 옛 경로를 들고 있던 화면 상태(펼침·선택·복사해 둔 노트·되돌리기)를 새 경로로 옮긴다 */
+async function renameFolderAt(path: string, title: string): Promise<MoveCategoryReply> {
+  const renamed = await vault().renameCategory(path, title);
+  recordFolderPathChange(path, renamed.path);
+  useNoteClipboard.getState().rebase(path, renamed.path);
+  const selection = mapSelection(store().selection, (key) => rebaseKey(key, path, renamed.path));
+  // 트리를 다시 읽는 사이 접혀 보이지 않게 새 경로를 먼저 더하고, 옛 경로는 읽은 뒤에 뺀다
+  const expanded = [...store().expanded].map((folder) => rebaseCategoryPath(folder, path, renamed.path));
+  store().setExpandedFolders([...store().expanded, ...expanded]);
+  await store().reload();
+  store().setExpandedFolders(expanded);
+  store().setSelection(pruneSelection(selection, (key) => store().index.has(key)));
+  return renamed;
+}
+
 export async function renameCategory(category: TreeCategoryNode, title: string, { undoable }: RenameOptions = { undoable: false }): Promise<void> {
   try {
-    await vault().renameCategory(category.path, title);
-    await store().reload();
-    const path = category.path;
+    // 폴더 경로가 바뀐다. 안의 노트를 편집 중이면 옛 위치에 쓰지 않게 먼저 저장한다
+    await flushAllPendingSaves();
+    const renamed = await renameFolderAt(category.path, title);
+    if (renamed.pathReport.status !== "ok") reportPathLength(renamed.pathReport);
     const oldTitle = category.title;
+    const follow = followFolderPaths();
     if (undoable) recordTreeUndo({
       kind: "rename",
       undo: async () => {
+        await flushAllPendingSaves();
         await store().reload();
+        const path = follow(renamed.path);
         if (categoryAt(path) === null) return false;
-        await vault().renameCategory(path, oldTitle);
-        await store().reload();
+        await renameFolderAt(path, oldTitle);
         return true;
       },
     });
@@ -405,6 +429,24 @@ async function restoreOrders(orders: ReadonlyMap<string, readonly string[]>): Pr
   for (const [path, order] of orders) await vault().setChildOrder(path, order);
   await store().reload();
   return true;
+}
+
+/** 폴더들의 순서를 그 뒤에 바뀐 폴더 이름에 맞춘다 */
+function followOrders(follow: (path: string) => string, orders: ReadonlyMap<string, readonly string[]>): Map<string, readonly string[]> {
+  return new Map([...orders].map(([path, order]) => [follow(path), order.map((name) => followName(follow, path, name))]));
+}
+
+function followName(follow: (path: string) => string, parentPath: string, name: string): string {
+  return follow(parentPath === "" ? name : `${parentPath}/${name}`).split("/").pop() ?? name;
+}
+
+/** 옮긴 기록을 그 뒤에 바뀐 폴더 이름에 맞춘다 */
+function followMove(follow: (path: string) => string, record: MoveRecord): MoveRecord {
+  return {
+    orders: followOrders(follow, record.orders),
+    notes: record.notes.map((moved) => ({ ...moved, fromPath: follow(moved.fromPath) })),
+    categories: record.categories.map((moved) => ({ fromPath: follow(moved.fromPath), name: followName(follow, moved.fromPath, moved.name), movedPath: follow(moved.movedPath) })),
+  };
 }
 
 /** 옮기기 전 모습. 옮긴 것을 원래 폴더로 되돌리고 관련 폴더 순서를 그때 것으로 다시 쓴다 */
@@ -506,7 +548,8 @@ export async function placeItems(items: TreeItems, parentPath: string, anchor: T
   } catch (cause) {
     reportError(text.moveFailed, cause);
   }
-  if (placed.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(record) });
+  const follow = followFolderPaths();
+  if (placed.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(followMove(follow, record)) });
   await store().reload();
   store().reveal(parentPath);
   if (placed.length > 0) store().setSelection(selectMany(placed.map((entry) => entry.key)));
@@ -539,7 +582,8 @@ export async function moveItems(items: TreeItems, targetPath: string): Promise<v
   } catch (cause) {
     reportError(text.moveFailed, cause);
   }
-  if (record.notes.length + record.categories.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(record) });
+  const follow = followFolderPaths();
+  if (record.notes.length + record.categories.length > 0) recordTreeUndo({ kind: "move", undo: () => undoMove(followMove(follow, record)) });
   await store().reload();
   store().reveal(targetPath);
   if (movedKeys.length === 0) return;

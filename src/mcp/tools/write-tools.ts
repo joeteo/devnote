@@ -205,8 +205,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const note = requireNote(tree, requiredString(args, "id"));
           const folder = tree.folders.get(note.categoryPath);
           if (folder !== undefined && folder.introNoteId === note.id) {
-            await vault.session.renameCategory(folder.path, title);
-            return `Renamed the folder note and its folder to "${title}".`;
+            const { path } = await vault.session.renameCategory(folder.path, title);
+            return `Renamed the folder note and its folder to "${title}" — new folder path: ${path}`;
           }
           const outcome = await vault.session.renameNote(note.categoryPath, note.fileName, title, "ai");
           if (!outcome.ok) throw new ToolError(`Couldn't rename the note: ${outcome.violations[0]?.detail ?? "format error"}`);
@@ -278,7 +278,7 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
     {
       name: "rename_folder",
       title: "Rename a folder",
-      description: "Changes the folder's display name. Its path stays the same.",
+      description: "Renames a folder and returns its new path.",
       inputSchema: { type: "object", properties: { folder: FOLDER_SCHEMA, title: { type: "string", description: "New name" } }, required: ["folder", "title"] },
       readOnly: false,
       run: (args) =>
@@ -287,8 +287,8 @@ export function writeTools(context: ToolContext): readonly ToolSpec[] {
           const tree = await loadTree(vault.session);
           const folder = requireFolder(tree, requiredString(args, "folder"));
           if (folder.path === "" || title === "") throw new ToolError("The top-level folder can't be renamed, and title can't be empty.");
-          await vault.session.renameCategory(folder.path, title);
-          return `Renamed the folder to "${title}".`;
+          const { path } = await vault.session.renameCategory(folder.path, title);
+          return `Renamed the folder to "${title}" — new path: ${path}`;
         }),
     },
     {

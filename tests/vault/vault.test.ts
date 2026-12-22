@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -122,14 +122,13 @@ describe("카테고리", () => {
     const target = (await vault.createCategory("", "도착")).path;
     await vault.createCategory(target, "겹침");
     const source = (await vault.createCategory("", "겹침")).path;
-    await vault.renameCategory(source, "겹침 원본");
 
     const moved = await vault.moveCategory(source, target);
     expect(moved.path).toBe("도착/겹침-2");
     const tree = await vault.tree();
     const arrived = tree.children[0];
     if (arrived?.kind !== "category") throw new Error("카테고리 아님");
-    expect(arrived.children.map((node) => node.title)).toContain("겹침 원본");
+    expect(arrived.children.map((node) => node.title)).toEqual(["겹침", "겹침"]);
   });
 
   it("자기 자신이나 하위로는 옮기지 않는다", async () => {
@@ -167,13 +166,50 @@ describe("카테고리", () => {
     expect(entry?.noteIds).toHaveLength(1);
   });
 
-  it("표시명을 바꿔도 폴더는 그대로다", async () => {
+  it("이름을 바꾸면 실제 폴더 이름도 바뀌고, 안의 것과 순서 자리는 그대로다", async () => {
     const path = (await vault.createCategory("", "옛 이름")).path;
-    await vault.renameCategory(path, "새 이름");
+    const child = (await vault.createCategory(path, "하위")).path;
+    const { outcome } = await vault.createNote(child, "안의 노트");
+    if (!outcome.ok) throw new Error("생성 실패");
+    await vault.createCategory("", "가 폴더");
+    const renamed = await vault.renameCategory(path, "새 이름");
 
+    expect(renamed.path).toBe("새-이름");
+    expect(existsSync(join(root, "notes", "옛-이름"))).toBe(false);
     const tree = await vault.tree();
-    expect(tree.children[0]).toMatchObject({ path: "옛-이름", title: "새 이름" });
+    expect(tree.children.map((node) => node.title)).toEqual(["새 이름", "가 폴더"]);
+    expect(tree.children[0]).toMatchObject({ path: "새-이름", title: "새 이름" });
+    expect((await vault.noteRecord("새-이름/하위", outcome.record.fileName))?.id).toBe(outcome.record.id);
   });
+
+  it("같은 이름의 폴더가 있으면 번호를 붙이고, 폴더명이 이미 맞으면 그대로 둔다", async () => {
+    await vault.createCategory("", "겹침");
+    const path = (await vault.createCategory("", "다른 이름")).path;
+    expect((await vault.renameCategory(path, "겹침")).path).toBe("겹침-2");
+    expect((await vault.renameCategory("겹침-2", "겹침")).path).toBe("겹침-2");
+    const english = (await vault.createCategory("", "driver")).path;
+    expect((await vault.renameCategory(english, "Driver")).path).toBe("Driver");
+    expect(await readdir(join(root, "notes"))).toContain("Driver");
+  });
+
+  it("같은 이름의 파일이 있으면 덮어쓰지 않고 번호를 붙인다", async () => {
+    const path = (await vault.createCategory("", "옛 이름")).path;
+    await writeFile(join(root, "notes", "새-이름"), "사용자 파일", "utf8");
+    expect((await vault.renameCategory(path, "새 이름")).path).toBe("새-이름-2");
+    expect(await readFile(join(root, "notes", "새-이름"), "utf8")).toBe("사용자 파일");
+  });
+
+  // 열린 파일이 폴더 이름 바꾸기를 막는 것은 Windows 뿐이다
+  it.runIf(process.platform === "win32")("안의 파일이 잠겨 폴더명을 바꾸지 못하면 표시명도 그대로다", async () => {
+    const path = (await vault.createCategory("", "옛 이름")).path;
+    const locked = await open(join(root, "notes", path, "_category.json"), "r");
+    try {
+      await expect(vault.renameCategory(path, "새 이름")).rejects.toThrow();
+    } finally {
+      await locked.close();
+    }
+    expect((await vault.tree()).children[0]).toMatchObject({ path: "옛-이름", title: "옛 이름" });
+  }, 20000);
 });
 
 describe("노트", () => {
@@ -568,6 +604,15 @@ describe("휴지통", () => {
     expect(restored.kind === "note" ? restored.fileName : "").toBe("같은-이름-2.html");
   });
 
+  it("지운 뒤 위 폴더 이름을 바꿔도 바뀐 폴더로 되살린다", async () => {
+    const outer = (await vault.createCategory("", "바깥")).path;
+    const inner = (await vault.createCategory(outer, "안쪽")).path;
+    const note = await createdNote(inner, "지운 노트");
+    const entry = await vault.trashNote(inner, note.fileName);
+    await vault.renameCategory(outer, "새 바깥");
+    expect(await vault.restoreTrashEntry(entry.id)).toMatchObject({ kind: "note", categoryPath: "새-바깥/안쪽", movedToRoot: false });
+  });
+
   it("폴더 노트를 지웠다 되살리면 다시 폴더 노트가 된다", async () => {
     const folder = await vault.createCategory("", "소개 폴더");
     const created = await vault.createFolderNote(folder.path);
@@ -723,6 +768,19 @@ describe("워처를 켠 Vault", () => {
     }
   }, 10000);
 
+  it("감시 중에도 하위 폴더가 있는 카테고리의 이름을 바꾼다", async () => {
+    const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), { now: () => NOW, watch: true, trash: TEST_TRASH });
+    try {
+      const source = (await watched.createCategory("", "옛 이름")).path;
+      const child = (await watched.createCategory(source, "하위")).path;
+      await watched.createNote(child, "노트");
+      expect((await watched.renameCategory(source, "새 이름")).path).toBe("새-이름");
+    } finally {
+      await watched.close();
+      await rm(watched.layout.root, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }, 10000);
+
   it("감시 중에도 하위 폴더가 있는 카테고리를 옮기고 지운다", async () => {
     const watched = await openVault(await mkdtemp(join(tmpdir(), "devnote-watch-")), {
       now: () => NOW,
@@ -842,13 +900,13 @@ describe("폴더 노트", () => {
     const folder = await vault.createCategory("", "옛 이름");
     const created = await vault.createFolderNote(folder.path);
     if (!created.outcome.ok) throw new Error("실패");
-    await vault.renameCategory(folder.path, "새 이름");
+    const renamed = await vault.renameCategory(folder.path, "새 이름");
     let tree = await vault.tree();
     let node = tree.children.find((child) => child.kind === "category");
     if (node?.kind !== "category") throw new Error("폴더 없음");
     const intro = node.children.find((child) => child.kind === "note");
     expect(intro?.title).toBe("새 이름");
-    await vault.removeFolderNote(folder.path);
+    await vault.removeFolderNote(renamed.path);
     tree = await vault.tree();
     node = tree.children.find((child) => child.kind === "category");
     if (node?.kind !== "category") throw new Error("폴더 없음");

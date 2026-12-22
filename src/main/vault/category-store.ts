@@ -151,15 +151,17 @@ export function parentCategoryPath(categoryPath: string): string {
   return joinCategoryPath(splitCategoryPath(categoryPath).slice(0, -1));
 }
 
-/** 같은 부모 아래에서 겹치지 않는 폴더명을 만든다. */
+/** 같은 부모 아래에서 겹치지 않는 폴더명을 만든다. own 은 이름을 바꾸는 폴더의 지금 폴더명이라 겹침으로 보지 않는다. */
 export async function uniqueCategorySegment(
   layout: VaultLayout,
   parentPath: string,
   title: string,
+  own?: string,
 ): Promise<string> {
   const base = toSafeSegment(title);
-  const children = await listCategoryChildren(layout, parentPath);
-  const taken = new Set(children.categories.map((name) => name.toLowerCase()));
+  // 파일과도 겹치지 않게 본다. Windows 는 폴더를 같은 이름의 파일 자리로 옮기면 그 파일을 덮어쓴다
+  const names = await readdir(toLongPath(categoryDirectory(layout, parentPath))).catch(() => []);
+  const taken = new Set(names.filter((name) => name !== own).map((name) => name.toLowerCase()));
 
   let candidate = base;
   let suffix = 2;
@@ -206,6 +208,25 @@ export function longestPathReport(directory: string, files: readonly string[]): 
 export interface MoveCategoryOutcome {
   readonly path: string;
   readonly pathReport: PathLengthReport;
+}
+
+/** 폴더명을 새 표시명에 맞춘다. 메타의 표시명은 바꾸지 않는다. */
+export async function renameCategoryFolder(
+  layout: VaultLayout,
+  categoryPath: string,
+  title: string,
+): Promise<MoveCategoryOutcome> {
+  const segments = splitCategoryPath(categoryPath);
+  const name = segments[segments.length - 1] ?? "";
+  const parentPath = parentCategoryPath(categoryPath);
+  const segment = await uniqueCategorySegment(layout, parentPath, title, name);
+  const path = joinCategoryPath([...splitCategoryPath(parentPath), segment]);
+
+  const target = categoryDirectory(layout, path);
+  if (path !== categoryPath) await renameWithRetry(categoryDirectory(layout, categoryPath), target);
+
+  const { files } = await entriesUnder(target);
+  return { path, pathReport: longestPathReport(target, files) };
 }
 
 /**

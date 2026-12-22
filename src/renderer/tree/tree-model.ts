@@ -1,4 +1,5 @@
 import type { TreeCategoryNode, TreeNode, TreeNoteNode } from "@shared/ipc/contract.js";
+import { rebaseCategoryPath } from "@shared/vault-model/paths.js";
 import { treeText } from "./messages/index.js";
 
 /** 트리 항목을 가리키는 키. 카테고리와 노트가 겹치지 않는다. */
@@ -140,6 +141,12 @@ export function deepestLevel(rows: readonly TreeRow[]): number {
 /** 경로가 그 카테고리 자신이거나 그 아래에 있는가. 루트("")는 모든 경로를 품는다. */
 export function isWithin(path: string, categoryPath: string): boolean {
   return categoryPath === "" || path === categoryPath || path.startsWith(`${categoryPath}/`);
+}
+
+/** 폴더 from 의 경로가 to 로 바뀐 뒤의 트리 키. from 밖의 항목은 그대로다 */
+export function rebaseKey(key: TreeKey, from: string, to: string): TreeKey {
+  const at = key.indexOf(":") + 1;
+  return key.slice(0, at) + rebaseCategoryPath(key.slice(at), from, to);
 }
 
 /** 옮기거나 지울 항목. 카테고리를 옮기면 그 안의 것도 함께 간다. */

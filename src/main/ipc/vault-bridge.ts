@@ -232,7 +232,7 @@ export function registerVaultBridge(
       vault.createCategory(parentPath, title),
   );
 
-  handle(VAULT_CHANNEL.renameCategory, (categoryPath: string, title: string) =>
+  handle(VAULT_CHANNEL.renameCategory, (categoryPath: string, title: string): Promise<MoveCategoryReply> =>
     vault.renameCategory(categoryPath, title),
   );
 

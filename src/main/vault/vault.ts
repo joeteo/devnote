@@ -31,6 +31,7 @@ import {
   listCategoryChildren,
   moveCategory as moveCategoryFolder,
   readCategoryMeta,
+  renameCategoryFolder,
   uniqueCategorySegment,
   writeCategoryMeta,
   type MoveCategoryOutcome,
@@ -39,7 +40,7 @@ import { AiIgnoreSync } from "./ai-ignore.js";
 import type { ChangeAuthor } from "./change-author.js";
 import { trashUnusedAssets } from "./asset-cleanup.js";
 import { createVersionStore, type NoteVersion, type VersionAuthor } from "./versions.js";
-import { expiredTrash, listTrash, moveToTrash, removeFromTrash, takeFromTrash, trashedContentOf, trashEntry, type TrashEntry } from "./trash-store.js";
+import { expiredTrash, listTrash, moveToTrash, rebaseTrashParents, removeFromTrash, takeFromTrash, trashedContentOf, trashEntry, type TrashEntry } from "./trash-store.js";
 import { categoryDirectory, categoryMetaFile, isNoteFileName, layoutOf, noteFile, segmentOfNoteFileName, type VaultLayout } from "./layout.js";
 import { reportPathLength, toLongPath, type PathLengthReport } from "./path-guard.js";
 import {
@@ -195,7 +196,8 @@ export interface VaultSession {
   ): Promise<TrashEntry>;
 
   createCategory(parentPath: string, title: string): Promise<CreateCategoryOutcome>;
-  renameCategory(categoryPath: string, title: string): Promise<void>;
+  /** 표시명과 폴더명을 함께 바꾼다. 폴더명을 바꾸지 못하면 표시명도 그대로 두고 던진다 */
+  renameCategory(categoryPath: string, title: string): Promise<MoveCategoryOutcome>;
   moveCategory(
     categoryPath: string,
     toParentPath: string,
@@ -772,13 +774,25 @@ export async function openVault(
     },
 
     async renameCategory(categoryPath, title) {
-      const meta = await readCategoryMeta(layout, categoryPath);
-      claim(categoryDirectory(layout, categoryPath));
-      await writeCategoryMeta(layout, categoryPath, { ...meta, title });
-      announce([vaultPathOf(layout, categoryMetaFile(layout, categoryPath))]);
+      const segments = splitCategoryPath(categoryPath);
+      if (segments.length === 0) throw new Error(vaultText().cannotRenameRoot);
+      const before = await claimTree(categoryDirectory(layout, categoryPath));
+      const renamed = await renameCategoryFolder(layout, categoryPath, title);
+      const paths = [...before];
+      if (renamed.path !== categoryPath) {
+        paths.push(...(await claimTree(categoryDirectory(layout, renamed.path))));
+        const orderFile = await replaceInOrder(joinCategoryPath(segments.slice(0, -1)), segments[segments.length - 1] ?? "", splitCategoryPath(renamed.path).at(-1) ?? "");
+        if (orderFile !== null) paths.push(orderFile);
+        await rebaseTrashParents(layout, categoryPath, renamed.path);
+      }
+      const meta = await readCategoryMeta(layout, renamed.path);
+      paths.push(claim(categoryMetaFile(layout, renamed.path)));
+      await writeCategoryMeta(layout, renamed.path, { ...meta, title });
+      announce(paths);
       // 폴더 노트의 제목은 폴더 이름과 한 몸이다
-      const intro = await folderNoteOf(categoryPath);
-      if (intro !== null && intro.title !== title) await renameNoteAt(categoryPath, intro.fileName, title, "user");
+      const intro = await folderNoteOf(renamed.path);
+      if (intro !== null && intro.title !== title) await renameNoteAt(renamed.path, intro.fileName, title, "user");
+      return renamed;
     },
 
     async createCanvas() {

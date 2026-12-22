@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { rebaseCategoryPath } from "@shared/vault-model/index.js";
+import { writeAtomically } from "./atomic-write.js";
 import { removeTreeWithRetry, renameWithRetry } from "./fs-retry.js";
 import type { ChangeAuthor } from "./change-author.js";
 import type { VaultLayout } from "./layout.js";
@@ -115,6 +117,16 @@ export async function trashEntry(layout: VaultLayout, id: string): Promise<Trash
   const found = (await listTrash(layout)).find((entry) => entry.id === id);
   if (found === undefined) throw new Error(vaultText().trashEntryMissing);
   return found;
+}
+
+/** 폴더 from 의 이름이 to 로 바뀌면 거기서 지운 항목이 돌아갈 자리도 바꾼다. 고치지 못한 항목은 되살릴 때 맨 위로 간다 */
+export async function rebaseTrashParents(layout: VaultLayout, from: string, to: string): Promise<void> {
+  const moved = (await listTrash(layout))
+    .map((entry) => ({ entry, parentPath: rebaseCategoryPath(entry.parentPath, from, to) }))
+    .filter(({ entry, parentPath }) => parentPath !== entry.parentPath);
+  await Promise.allSettled(
+    moved.map(({ entry, parentPath }) => writeAtomically(join(entryFolder(layout, entry.id), ENTRY_FILE), JSON.stringify({ ...entry, parentPath }, null, 2))),
+  );
 }
 
 /** 휴지통에서 target 으로 꺼내고 항목을 지운다 */
